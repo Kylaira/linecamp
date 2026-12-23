@@ -1,5 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -27,7 +27,7 @@ import WorkflowRunsParentWaitIndexMigration from "../persistence/Migrations/158_
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 
-const sender = { answeredBy: "t3 CLI", answeredAt: "2026-01-01T00:00:00.000Z" };
+const sender = { answeredBy: "linecamp CLI", answeredAt: "2026-01-01T00:00:00.000Z" };
 
 const withStore = <A, E>(
   use: Effect.Effect<
@@ -39,7 +39,7 @@ const withStore = <A, E>(
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-workflow-store-" });
+    const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-workflow-store-" });
     const database = NodeSqliteClient.layer({ filename: path.join(directory, "state.sqlite") });
     const migrated = Layer.effectDiscard(
       Effect.andThen(WorkflowsMigration, WorkflowSkippedRunsMigration).pipe(
@@ -1088,6 +1088,26 @@ it.effect("keeps new runs in start order when the list and watch share a timesta
           ["run-b", "run-c", "run-a"],
         );
       }
+    }),
+  ),
+);
+
+it.effect("profile caps narrow queued admission while active reservations drain", () =>
+  withStore(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`CREATE TABLE workflow_pool_caps(pool TEXT PRIMARY KEY,cap INTEGER NOT NULL)`;
+      yield* sql`INSERT INTO workflow_pool_caps VALUES('agent-profile:builder',2)`;
+      const { ask, leave, held } = yield* pools(["a", "b", "c"]);
+      assert.isTrue(yield* ask("a", "one", 3, "agent-profile:builder"));
+      assert.isTrue(yield* ask("b", "one", 3, "agent-profile:builder"));
+      assert.isFalse(yield* ask("c", "one", 3, "agent-profile:builder"));
+      yield* sql`UPDATE workflow_pool_caps SET cap=1`;
+      assert.deepStrictEqual(yield* held, ["a/one", "b/one"]);
+      assert.deepStrictEqual(yield* leave("a", "one"), []);
+      assert.deepStrictEqual(yield* leave("b", "one"), ["c/one"]);
+      yield* sql`UPDATE workflow_pool_caps SET cap=0`;
+      assert.deepStrictEqual(yield* held, ["c/one"]);
     }),
   ),
 );

@@ -1,9 +1,9 @@
-import type { EnvironmentId as EnvironmentIdType } from "@t3tools/contracts";
+import type { EnvironmentId as EnvironmentIdType } from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as EnvironmentRegistry from "../connection/registry.ts";
-import type * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 
 export function runStreamInEnvironment<A, E, R>(
   environmentId: EnvironmentIdType,
@@ -60,5 +60,27 @@ export function removedEnvironmentIds(
         return [current, removed] as const;
       },
     ),
+  );
+}
+
+/** Mask outward projections while retaining the underlying offline cache. */
+export function maskCoordinatorStream<A>(
+  registry: EnvironmentRegistry.EnvironmentRegistry["Service"],
+  environmentId: EnvironmentIdType,
+  stream: Stream.Stream<A>,
+  empty: A,
+): Stream.Stream<A> {
+  const access = registry.followStream(
+    environmentId,
+    Stream.unwrap(
+      Effect.map(EnvironmentSupervisor.EnvironmentSupervisor, (supervisor) =>
+        SubscriptionRef.changes(supervisor.state),
+      ),
+    ),
+  );
+  return Stream.zipLatestWith(stream, access, (value, state) =>
+    state.coordinatorAccess !== undefined && state.coordinatorAccess.status !== "allowed"
+      ? empty
+      : value,
   );
 }

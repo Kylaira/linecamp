@@ -1,7 +1,8 @@
-// T3 ingest retains events and deduplicates retries by UUID.
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { isCiEnvironment, isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";
-import type { ClientOs } from "@t3tools/contracts";
+// Nothing is sent unless whoever runs the server sets both an ingest host and a key.
+// The ingest retains events and deduplicates retries by UUID.
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import { isCiEnvironment, isDoNotTrackSet } from "@linecamp/shared/otelEnvironment";
+import type { ClientOs } from "@linecamp/contracts";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -68,15 +69,11 @@ function retryDelayMs(failures: number, random: number): number {
 }
 
 const TelemetryEnvConfig = Config.all({
-  ingestKey: Config.String("T3CODE_TELEMETRY_KEY").pipe(
-    Config.withDefault("phc_XOWci4oZP4VvLiEyrFqkFjP4CZn55mjYYBMREK5Wd6m"),
-  ),
-  ingestHost: Config.String("T3CODE_TELEMETRY_HOST").pipe(
-    Config.withDefault("https://ingest.t3.codes"),
-  ),
-  enabled: Config.Boolean("T3CODE_TELEMETRY_ENABLED").pipe(Config.option),
-  flushBatchSize: Config.Number("T3CODE_TELEMETRY_FLUSH_BATCH_SIZE").pipe(Config.withDefault(20)),
-  maxBufferedEvents: Config.Number("T3CODE_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
+  ingestKey: Config.String("LINECAMP_TELEMETRY_KEY").pipe(Config.withDefault("")),
+  ingestHost: Config.String("LINECAMP_TELEMETRY_HOST").pipe(Config.withDefault("")),
+  enabled: Config.Boolean("LINECAMP_TELEMETRY_ENABLED").pipe(Config.option),
+  flushBatchSize: Config.Number("LINECAMP_TELEMETRY_FLUSH_BATCH_SIZE").pipe(Config.withDefault(20)),
+  maxBufferedEvents: Config.Number("LINECAMP_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
     Config.withDefault(1_000),
   ),
   wslDistroName: Config.String("WSL_DISTRO_NAME").pipe(Config.option),
@@ -129,7 +126,7 @@ export class AnalyticsService extends Context.Service<
       observedBy: "server" | "client",
     ) => Effect.Effect<void>;
   }
->()("t3/telemetry/AnalyticsService") {}
+>()("linecamp/telemetry/AnalyticsService") {}
 
 function serverOsFromNodePlatform(platform: string): ClientOs {
   switch (platform) {
@@ -151,7 +148,8 @@ function serverOsFromNodePlatform(platform: string): ClientOs {
 export const make = Effect.gen(function* () {
   const telemetryConfig = yield* TelemetryEnvConfig;
   const hostEnvironment = yield* HostProcess.Environment;
-  const awaitingShellConsent = hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1";
+  const awaitingShellConsent = hostEnvironment.LINECAMP_DESKTOP_SHELL_DISCOVERY_PENDING === "1";
+  const hasDestination = telemetryConfig.ingestHost !== "" && telemetryConfig.ingestKey !== "";
   const enabledByDefault = !isCiEnvironment(hostEnvironment);
   const enabledAtStartup = Option.getOrElse(telemetryConfig.enabled, () => enabledByDefault);
   // A managed policy can switch analytics off over the environment, never on.
@@ -159,17 +157,18 @@ export const make = Effect.gen(function* () {
     ManagedPolicy.deniedBy(yield* ManagedPolicy.ManagedPolicy, "telemetry") === undefined;
   // The desktop's startup preference can come from the previous login shell's cache.
   const telemetryEnabled = Effect.suspend(() => {
-    if (!policyAllows || isDoNotTrackSet(hostEnvironment)) return Effect.succeed(false);
-    if (!awaitingShellConsent) return Effect.succeed(enabledAtStartup);
-    if (hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1")
+    if (!hasDestination || !policyAllows || isDoNotTrackSet(hostEnvironment))
       return Effect.succeed(false);
-    const preference = hostEnvironment.T3CODE_TELEMETRY_ENABLED;
-    return Config.Boolean("T3CODE_TELEMETRY_ENABLED").pipe(
+    if (!awaitingShellConsent) return Effect.succeed(enabledAtStartup);
+    if (hostEnvironment.LINECAMP_DESKTOP_SHELL_DISCOVERY_PENDING === "1")
+      return Effect.succeed(false);
+    const preference = hostEnvironment.LINECAMP_TELEMETRY_ENABLED;
+    return Config.Boolean("LINECAMP_TELEMETRY_ENABLED").pipe(
       Config.withDefault(enabledByDefault),
       Effect.provideService(
         ConfigProvider.ConfigProvider,
         ConfigProvider.fromEnv({
-          env: preference === undefined ? {} : { T3CODE_TELEMETRY_ENABLED: preference },
+          env: preference === undefined ? {} : { LINECAMP_TELEMETRY_ENABLED: preference },
         }),
       ),
       Effect.orElseSucceed(() => false),
@@ -248,7 +247,7 @@ export const make = Effect.gen(function* () {
           ? {
               ...event.properties,
               $process_person_profile: false,
-              t3CodeVersion: packageJson.version,
+              lineCampVersion: packageJson.version,
               telemetryChannel: ServerConfig.telemetryChannel,
             }
           : {
@@ -258,7 +257,7 @@ export const make = Effect.gen(function* () {
               platform: hostPlatform,
               wsl: wslDistro,
               arch: hostArchitecture,
-              t3CodeVersion: packageJson.version,
+              lineCampVersion: packageJson.version,
               telemetryChannel: ServerConfig.telemetryChannel,
               clientType,
               serverOs: serverOsFromNodePlatform(hostPlatform),

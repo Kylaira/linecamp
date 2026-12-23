@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { toggleThreadGroupCollapse } from "@t3tools/client-runtime/state/thread-groups";
-import type { ThreadListGroupHeading } from "@t3tools/client-runtime/state/thread-list";
+import { toggleThreadGroupCollapse } from "@linecamp/client-runtime/state/thread-groups";
+import type { ThreadListGroupHeading } from "@linecamp/client-runtime/state/thread-list";
 import { AsyncResult } from "effect/reactivity";
 import { useMemo } from "react";
 
@@ -11,6 +11,15 @@ export function useThreadListShelfPreferences() {
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const loaded = AsyncResult.isSuccess(preferencesResult);
+  const settledVisibility = {
+    sidebarSettledAutoClearDays:
+      loaded && preferencesResult.value.sidebarSettledAutoClearDays !== undefined
+        ? preferencesResult.value.sidebarSettledAutoClearDays
+        : (7 as const),
+    sidebarSettledClearedThrough: loaded
+      ? (preferencesResult.value.sidebarSettledClearedThrough ?? null)
+      : null,
+  };
   const snoozedShelfExpanded =
     loaded && preferencesResult.value.threadListSnoozedShelfExpanded === true;
   const settledShelfExpanded =
@@ -80,6 +89,7 @@ export function useThreadListShelfPreferences() {
 
   return {
     loaded,
+    settledVisibility,
     settledShelfExpanded,
     snoozedShelfExpanded,
     workingShelfEnabled,

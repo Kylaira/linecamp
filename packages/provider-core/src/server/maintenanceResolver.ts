@@ -3,21 +3,21 @@ import * as NodeCrypto from "node:crypto";
 export type {
   ProviderMaintenanceCapabilities,
   ProviderMaintenanceCommandAction,
-} from "@t3tools/provider-core/server/maintenance";
+} from "@linecamp/provider-core/server/maintenance";
 import type {
   ProviderMaintenanceCapabilities,
   ProviderMaintenanceCommandAction,
-} from "@t3tools/provider-core/server/maintenance";
+} from "@linecamp/provider-core/server/maintenance";
 import {
   ProviderDriverKind,
   type ServerProvider,
   type ServerProviderVersionAdvisory,
-} from "@t3tools/contracts";
-import { stripAppImageRuntimeEnv } from "@t3tools/shared/appImageRuntimeEnv";
-import { compareSemverVersions, satisfiesSemverRange } from "@t3tools/shared/semver";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { causeErrorTag } from "@t3tools/shared/observability";
-import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
+} from "@linecamp/contracts";
+import { stripAppImageRuntimeEnv } from "@linecamp/shared/appImageRuntimeEnv";
+import { compareSemverVersions, satisfiesSemverRange } from "@linecamp/shared/semver";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import { causeErrorTag } from "@linecamp/shared/observability";
+import { resolveCommandPath, resolveSpawnCommand } from "@linecamp/shared/shell";
 import * as Arr from "effect/Array";
 import * as Cache from "effect/Cache";
 import * as Config from "effect/Config";
@@ -766,7 +766,7 @@ export const resolveMiseProviderMaintenance = Effect.fn("resolveMiseProviderMain
     // Asked even off mise's usual paths, since `MISE_DATA_DIR` can put installs anywhere.
     const which = nonEmptyString(yield* runProbe(misePath, ["which", miseTool], context.env));
     const resolvedPath = which ? yield* realPath(which) : null;
-    // Through a shim T3 Code runs whatever mise resolves; otherwise the configured binary.
+    // Through a shim LineCamp runs whatever mise resolves; otherwise the configured binary.
     const binaryPath = isShim ? resolvedPath : context.realCommandPath;
     if (!binaryPath) return manual(context.realCommandPath);
     const binary = normalizeCommandPath(binaryPath);
@@ -938,7 +938,7 @@ export const resolvePackageManagedProviderMaintenance = Effect.fn(
   });
   const commandPaths = [context.resolvedCommandPath, context.realCommandPath];
   const packageName = definition.npmPackageName;
-  // WinGet-managed claude update exits 0 without updating; T3 does not run winget upgrade.
+  // WinGet-managed claude update exits 0 without updating; LineCamp does not run winget upgrade.
   if (
     definition.provider === "claudeAgent" &&
     context.platform === "win32" &&
@@ -1403,7 +1403,7 @@ const withConfiguredNpmVersionLookup = Effect.fn("withConfiguredNpmVersionLookup
   const services = yield* Effect.context<ProviderMaintenanceResolverServices>();
   const path = yield* Path.Path;
   // `npm view` downloads the whole packument into its cache's tmp directory and a killed npm
-  // leaves it there. A cache only T3 writes to can drop that directory without touching another
+  // leaves it there. A cache only LineCamp writes to can drop that directory without touching another
   // npm run's files, and lasting across lookups lets npm revalidate instead of re-downloading.
   const cacheDir = npmCacheDir && path.join(npmCacheDir, encodeURIComponent(packageName));
   const lookup = Effect.gen(function* () {
@@ -1467,7 +1467,7 @@ const maskVersionFolders = (commandPath: string) =>
     .join("/");
 
 /**
- * Names an installation alike across T3 servers and the versions it updates through: the real
+ * Names an installation alike across LineCamp servers and the versions it updates through: the real
  * file past links and PATH wrappers, with version folders masked, since an update re-points a
  * link to a new one (`claude/versions/X`, Homebrew's `Cellar/<formula>/X`, Codex `releases/X`).
  * An npm global updates in place, and its prefix can sit in a Node version's folder.
@@ -1550,7 +1550,7 @@ export const makeCachedProviderMaintenanceResolution = Effect.fn(
 
 function manualUpdateMessage(latestVersion: string, installPath: string | undefined): string {
   return installPath
-    ? `Version ${latestVersion} is out. T3 Code runs ${installPath}; update it with the app or tool that installed it.`
+    ? `Version ${latestVersion} is out. LineCamp runs ${installPath}; update it with the app or tool that installed it.`
     : `Version ${latestVersion} is out. Update it with the app or tool that installed it.`;
 }
 

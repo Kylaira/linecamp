@@ -1,4 +1,4 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { msg } from "gt-i18n";
 import type { ComponentType } from "react";
 import { Platform } from "nitro-ui-core";
@@ -34,6 +34,7 @@ import { NavigationTabsScreen } from "./NavigationTabsScreen.tsx";
 import { NotificationsScreen } from "./NotificationsScreen.tsx";
 import { ChatScreen, GeneralScreen, KeyboardScreen, LanguageScreen } from "./PreferencePages.tsx";
 import { ProjectScreen, ProjectsScreen } from "./ProjectsScreen.tsx";
+import { AgentsScreen } from "./AgentsScreen.tsx";
 import { ProvidersScreen } from "./ProvidersScreen.tsx";
 import { ScheduledTaskBranchScreen, ScheduledTaskThreadScreen } from "./ScheduledTaskPickers.tsx";
 import { ScheduledTaskScreen, ScheduledTasksScreen } from "./ScheduledTasksScreen.tsx";
@@ -79,6 +80,7 @@ const StandardVoiceScreen = standardSettings(VoiceScreen);
 const StandardVoiceAdvancedScreen = standardSettings(VoiceAdvancedScreen);
 const StandardVoiceModelsScreen = standardSettings(VoiceModelsScreen);
 const StandardCloudVoiceScreen = standardSettings(CloudVoiceScreen);
+const StandardAgentsScreen = standardSettings(AgentsScreen);
 const StandardProvidersScreen = standardSettings(ProvidersScreen);
 const StandardSourceControlProviderScreen = standardSettings(SourceControlProviderScreen);
 const StandardIssueTrackerScreen = standardSettings(IssueTrackerScreen);
@@ -195,6 +197,12 @@ export function SettingsTab() {
         options={{ title: m(msg("Cloud providers")) }}
       />
       <SettingsStack.Screen
+        name="Agents"
+        component={StandardAgentsScreen}
+        getId={() => "Agents"}
+        options={{ title: m(msg("Agents and rooms")) }}
+      />
+      <SettingsStack.Screen
         name="Providers"
         component={StandardProvidersScreen}
         getId={() => "Providers"}
@@ -301,7 +309,7 @@ export function SettingsTab() {
       <SettingsStack.Screen
         name="ConnectOnboarding"
         component={ConnectOnboardingScreen}
-        options={{ title: m(msg`Set up ${{ product: "T3 Connect" }}`) }}
+        options={{ title: m(msg`Set up ${{ product: "LineCamp Connect" }}`) }}
       />
       <SettingsStack.Screen
         name="Labs"

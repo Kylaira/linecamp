@@ -7,15 +7,18 @@ import * as NodeChildProcess from "node:child_process";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- the hook signals through a FIFO.
 import * as NodeFSP from "node:fs/promises";
 import type * as NodeNet from "node:net";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
 import {
   EventId,
   type ManagedPolicyDocument,
   type ProjectTrackedFolder,
+  type TaskFolderError,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as DateTime from "effect/DateTime";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -48,7 +51,7 @@ const layerFor = (state: TaskFoldersTestState, policy?: ManagedPolicyDocument) =
     Layer.provideMerge(ProjectionStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))),
     Layer.provideMerge(
       GitVcsDriver.layer.pipe(
-        Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-task-folders-" })),
+        Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "lc-task-folders-" })),
         Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       ),
     ),
@@ -59,7 +62,7 @@ const fixture = Effect.gen(function* () {
   const path = yield* Path.Path;
   const git = yield* GitVcsDriver.GitVcsDriver;
   const tmp = yield* fileSystem.realPath(
-    yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-task-folders-" }),
+    yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-task-folders-" }),
   );
   const run = (cwd: string, ...args: ReadonlyArray<string>) =>
     git
@@ -401,14 +404,14 @@ it.live("adopts the checkouts a project's own layout command makes, and runs its
       const web = yield* repository("shop/web");
       // The project checks `api` out itself, copies its build cache and leaves `web` out.
       yield* fileSystem.writeFileString(
-        path.join(shop, "t3.json"),
+        path.join(shop, "linecamp.json"),
         JSON.stringify({
           worktreeLayout: {
             // A plain project's folder is no worktree, even when the command leaves a `.git` there.
-            create: `mkdir -p "$T3_WORKTREE_PROJECT_PATH/cache" && git init -q "$T3_WORKTREE_PROJECT_PATH" && printf %s "$T3_WORKTREE_REPOSITORIES" > "$T3_WORKTREE_PROJECT_PATH/chosen" && git -C "$T3_PROJECT_ROOT/${apiName}" worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH/${apiName}" "$T3_WORKTREE_BASE"`,
+            create: `mkdir -p "$LINECAMP_WORKTREE_PROJECT_PATH/cache" && git init -q "$LINECAMP_WORKTREE_PROJECT_PATH" && printf %s "$LINECAMP_WORKTREE_REPOSITORIES" > "$LINECAMP_WORKTREE_PROJECT_PATH/chosen" && git -C "$LINECAMP_PROJECT_ROOT/${apiName}" worktree add -q -b "$LINECAMP_WORKTREE_BRANCH" "$LINECAMP_WORKTREE_PROJECT_PATH/${apiName}" "$LINECAMP_WORKTREE_BASE"`,
             // Cleanup never deletes files that exist only here, so the teardown clears its own.
             remove:
-              'touch "$T3_PROJECT_ROOT/torn-down" && rm -rf "$T3_WORKTREE_PROJECT_PATH/cache" "$T3_WORKTREE_PROJECT_PATH/chosen" "$T3_WORKTREE_PROJECT_PATH/.git"',
+              'touch "$LINECAMP_PROJECT_ROOT/torn-down" && rm -rf "$LINECAMP_WORKTREE_PROJECT_PATH/cache" "$LINECAMP_WORKTREE_PROJECT_PATH/chosen" "$LINECAMP_WORKTREE_PROJECT_PATH/.git"',
           },
         }),
       );
@@ -474,14 +477,14 @@ it.live("adopts and restores symlinked layout worktrees with relative Git paths"
         path.join(project, "layout.cjs"),
         `const { execFileSync } = require("node:child_process");
 const { rmdirSync, symlinkSync } = require("node:fs");
-const { T3_WORKTREE_PROJECT_PATH: folder, T3_WORKTREE_BRANCH: branch } = process.env;
+const { LINECAMP_WORKTREE_PROJECT_PATH: folder, LINECAMP_WORKTREE_BRANCH: branch } = process.env;
 const checkout = ${JSON.stringify(checkout)};
 execFileSync("git", ["worktree", "add", "-q", checkout, branch]);
 rmdirSync(folder);
 symlinkSync(checkout, folder, process.platform === "win32" ? "junction" : "dir");`,
       );
       yield* fileSystem.writeFileString(
-        path.join(project, "t3.json"),
+        path.join(project, "linecamp.json"),
         JSON.stringify({ worktreeLayout: { create: "node layout.cjs" } }),
       );
       state.workspaceRoot = project;
@@ -520,11 +523,11 @@ it.live("keeps a checkout that gained work while its folder's remove command wai
       const ran = path.join(tmp, "ran");
       // The project's teardown clears a checkout's drafts.
       yield* fileSystem.writeFileString(
-        path.join(shop, "t3.json"),
+        path.join(shop, "linecamp.json"),
         JSON.stringify({
           worktreeLayout: {
-            create: `mkdir -p "$T3_WORKTREE_PROJECT_PATH" && git -C "$T3_PROJECT_ROOT/api" worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH/api"`,
-            remove: `echo "$T3_WORKTREE_ROOT" >> "${ran}"; rm -f "$T3_WORKTREE_PROJECT_PATH/api/draft.txt"`,
+            create: `mkdir -p "$LINECAMP_WORKTREE_PROJECT_PATH" && git -C "$LINECAMP_PROJECT_ROOT/api" worktree add -q -b "$LINECAMP_WORKTREE_BRANCH" "$LINECAMP_WORKTREE_PROJECT_PATH/api"`,
+            remove: `echo "$LINECAMP_WORKTREE_ROOT" >> "${ran}"; rm -f "$LINECAMP_WORKTREE_PROJECT_PATH/api/draft.txt"`,
           },
         }),
       );
@@ -707,10 +710,10 @@ it.live("leaves a project's layout commands out for a request that may not run t
       const api = yield* repository("shop/api");
       const ran = path.join(tmp, "ran");
       yield* fileSystem.writeFileString(
-        path.join(shop, "t3.json"),
+        path.join(shop, "linecamp.json"),
         JSON.stringify({
           worktreeLayout: {
-            create: `echo create >> "${ran}" && mkdir -p "$T3_WORKTREE_PROJECT_PATH" && git -C "$T3_PROJECT_ROOT/api" worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH/api"`,
+            create: `echo create >> "${ran}" && mkdir -p "$LINECAMP_WORKTREE_PROJECT_PATH" && git -C "$LINECAMP_PROJECT_ROOT/api" worktree add -q -b "$LINECAMP_WORKTREE_BRANCH" "$LINECAMP_WORKTREE_PROJECT_PATH/api"`,
             remove: `echo remove >> "${ran}"`,
           },
         }),
@@ -771,7 +774,7 @@ it.live(
         const taskFolders = yield* TaskFolders.TaskFolders;
         const attempt = Effect.fnUntraced(function* (command: string) {
           yield* fileSystem.writeFileString(
-            path.join(shop, "t3.json"),
+            path.join(shop, "linecamp.json"),
             JSON.stringify({ worktreeLayout: { create: command } }),
           );
           yield* approveLayoutCommands;
@@ -788,26 +791,26 @@ it.live(
         });
 
         yield* attempt(
-          'mkdir -p "$T3_WORKTREE_PROJECT_PATH" && git -C "$T3_PROJECT_ROOT/api" worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH/api" && exit 1',
+          'mkdir -p "$LINECAMP_WORKTREE_PROJECT_PATH" && git -C "$LINECAMP_PROJECT_ROOT/api" worktree add -q -b "$LINECAMP_WORKTREE_BRANCH" "$LINECAMP_WORKTREE_PROJECT_PATH/api" && exit 1',
         );
         assert.equal(yield* worktreeCount(api), 1);
 
         // A clone has no worktree registration to remove, and no thread branch to rename.
         const refused = yield* attempt(
-          'mkdir -p "$T3_WORKTREE_PROJECT_PATH" && git clone -q "$T3_PROJECT_ROOT/api" "$T3_WORKTREE_PROJECT_PATH/api"',
+          'mkdir -p "$LINECAMP_WORKTREE_PROJECT_PATH" && git clone -q "$LINECAMP_PROJECT_ROOT/api" "$LINECAMP_WORKTREE_PROJECT_PATH/api"',
         );
         assert.include(refused.detail, "is not a Git worktree of");
 
         // The refused checkout's folder is deleted, so its registration must go too.
         const wrongBranch = yield* attempt(
-          'mkdir -p "$T3_WORKTREE_PROJECT_PATH" && git -C "$T3_PROJECT_ROOT/api" worktree add -q -b other "$T3_WORKTREE_PROJECT_PATH/api"',
+          'mkdir -p "$LINECAMP_WORKTREE_PROJECT_PATH" && git -C "$LINECAMP_PROJECT_ROOT/api" worktree add -q -b other "$LINECAMP_WORKTREE_PROJECT_PATH/api"',
         );
         assert.include(wrongBranch.detail, "is not on the branch feature");
         assert.equal(yield* worktreeCount(api), 1);
 
         // A branch that was there before the command checked it out outlives the rollback.
         yield* attempt(
-          'mkdir -p "$T3_WORKTREE_PROJECT_PATH" && git -C "$T3_PROJECT_ROOT/web" worktree add -q "$T3_WORKTREE_PROJECT_PATH/web" "$T3_WORKTREE_BRANCH" && exit 1',
+          'mkdir -p "$LINECAMP_WORKTREE_PROJECT_PATH" && git -C "$LINECAMP_PROJECT_ROOT/web" worktree add -q "$LINECAMP_WORKTREE_PROJECT_PATH/web" "$LINECAMP_WORKTREE_BRANCH" && exit 1',
         );
         assert.equal(yield* worktreeCount(web), 1);
         assert.deepEqual((yield* run(web, "branch", "--format=%(refname:short)")).split("\n"), [
@@ -829,11 +832,11 @@ it.live.each([{ linked: false }])(
         const mono = path.join(tmp, "mono");
         if (linked) yield* run(origin, "worktree", "add", "-q", "-b", "dev", mono);
         yield* fileSystem.writeFileString(
-          path.join(mono, "t3.json"),
+          path.join(mono, "linecamp.json"),
           JSON.stringify({
             worktreeLayout: {
               create:
-                '(git worktree add -q "$T3_WORKTREE_PROJECT_PATH" "$T3_WORKTREE_BRANCH" 2>/dev/null || git worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH") && touch "$T3_WORKTREE_PROJECT_PATH/prepared"',
+                '(git worktree add -q "$LINECAMP_WORKTREE_PROJECT_PATH" "$LINECAMP_WORKTREE_BRANCH" 2>/dev/null || git worktree add -q -b "$LINECAMP_WORKTREE_BRANCH" "$LINECAMP_WORKTREE_PROJECT_PATH") && touch "$LINECAMP_WORKTREE_PROJECT_PATH/prepared"',
             },
           }),
         );
@@ -1517,18 +1520,18 @@ it.live("keeps a repository git will not remove and removes the rest", () =>
   ),
 );
 
-// A project whose `t3.json` lays its own folder out, with a marker file per command that ran.
+// A project whose `linecamp.json` lays its own folder out, with a marker file per command that ran.
 const layoutProject = Effect.gen(function* () {
   const { fileSystem, path, tmp, run, repository } = yield* fixture;
   const project = yield* repository("project");
   const ran = (name: string) => fileSystem.exists(path.join(tmp, name));
   const writeLayout = (create: string, remove: string) =>
     fileSystem.writeFileString(
-      path.join(project, "t3.json"),
+      path.join(project, "linecamp.json"),
       JSON.stringify({
         worktreeLayout: {
           // Restore runs it again, when the branch is already there.
-          create: `touch "${path.join(tmp, create)}" && (git worktree add -q "$T3_WORKTREE_PROJECT_PATH" "$T3_WORKTREE_BRANCH" 2>/dev/null || git worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH")`,
+          create: `touch "${path.join(tmp, create)}" && (git worktree add -q "$LINECAMP_WORKTREE_PROJECT_PATH" "$LINECAMP_WORKTREE_BRANCH" 2>/dev/null || git worktree add -q -b "$LINECAMP_WORKTREE_BRANCH" "$LINECAMP_WORKTREE_PROJECT_PATH")`,
           remove: `touch "${path.join(tmp, remove)}"`,
         },
       }),
@@ -1818,7 +1821,7 @@ it.effect("findWorktreeThreadIds matches threads that store a symlink alias of t
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const tmp = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-worktree-alias-" });
+    const tmp = yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-worktree-alias-" });
     const worktree = path.join(tmp, "feature");
     const alias = path.join(tmp, "feature-alias");
     yield* fileSystem.makeDirectory(worktree);
@@ -1835,4 +1838,234 @@ it.effect("findWorktreeThreadIds matches threads that store a symlink alias of t
     );
     assert.deepEqual(matched, [aliasOwnerId]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+// Durable intent changes while these real services keep their original process-local state.
+const pendActivation = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`INSERT INTO coordinator_activation (singleton, proposed_epoch, requested_pid) VALUES (1, 'next-test-epoch', 1)`;
+  yield* sql`UPDATE coordinator_policy SET revision = revision + 1 WHERE singleton = 1`;
+  yield* (yield* CoordinatorPolicy.CoordinatorPolicy).reload;
+});
+
+it.live(
+  "activation pending refuses new workspace work and grants; parked recovery cannot run teardown",
+  () =>
+    withState((state) =>
+      Effect.gen(function* () {
+        const { fileSystem, project, ran, writeLayout, createFor, approved } = yield* layoutProject;
+        yield* writeLayout("create", "remove");
+        state.workspaceRoot = project;
+        yield* approveLayoutCommands;
+        // Ordinary off-mode retains the existing manual path.
+        const created = (yield* createFor("existing"))!;
+        const folders = yield* TaskFolders.TaskFolders;
+        const folder = (yield* folders.find(created.worktree.path))!;
+        const plan = (yield* folders.plan({ projectId }))!;
+        let dispatched = 0;
+        state.onLayoutCommand = Effect.sync(() => {
+          dispatched++;
+        });
+        yield* pendActivation;
+        assert.include((yield* createFor("blocked").pipe(Effect.flip)).detail, "activation");
+        assert.include(
+          (yield* folders
+            .create({
+              plan,
+              branch: "direct",
+              startFromOrigin: false,
+              projectStart: { refName: "main", baseRefName: "main" },
+              projectCommands: "permitted",
+            })
+            .pipe(Effect.flip)).detail,
+          "activation",
+        );
+        assert.include(
+          (yield* folders.addRepository({ threadId, repositoryPath: project }).pipe(Effect.flip))
+            .message,
+          "activation",
+        );
+        yield* approveLayoutCommands.pipe(Effect.flip);
+        assert.deepEqual(yield* approved, [true, true]);
+        yield* revokeCreateCommand;
+        assert.deepEqual(yield* approved, [false, true]);
+        yield* (yield* CoordinatorPolicy.CoordinatorPolicy).sealForRestart;
+        assert.include(
+          (yield* folders
+            .remove({ root: folder.root, force: true, forget: true, projectCommands: "permitted" })
+            .pipe(Effect.flip)).message,
+          "activation",
+        );
+        assert.include(
+          (yield* folders
+            .removeWorktree({
+              cwd: project,
+              path: created.worktree.path,
+              force: true,
+              projectCommands: "permitted",
+            })
+            .pipe(Effect.flip)).message,
+          "activation",
+        );
+        assert.include(
+          (yield* folders
+            .renameBranch({ root: folder.root, oldBranch: "existing", newBranch: "renamed" })
+            .pipe(Effect.flip)).message,
+          "activation",
+        );
+        assert.include(
+          (yield* folders
+            .restore({
+              taskFolder: folder,
+              branch: "existing",
+              projectCommands: "permitted",
+              recreate: () => Effect.die("parked restore must not recreate"),
+            })
+            .pipe(Effect.flip)).message,
+          "activation",
+        );
+        assert.equal(dispatched, 0);
+        assert.isFalse(yield* ran("remove"));
+        assert.isTrue(yield* fileSystem.exists(folder.root));
+        assert.isNotNull(yield* folders.find(folder.root));
+      }),
+    ),
+);
+
+it.live(
+  "activation pending refuses a layout command admitted before waiting for its project lock",
+  () =>
+    withState((state) =>
+      Effect.gen(function* () {
+        const { run, project, ran, writeLayout, createFor } = yield* layoutProject;
+        yield* writeLayout("create", "remove");
+        state.workspaceRoot = project;
+        yield* approveLayoutCommands;
+        const second = yield* afterWaitingItsTurn(
+          state,
+          createFor("first"),
+          createFor("second"),
+          pendActivation,
+        );
+        assert.include((yield* Effect.flip(second)).detail, "activation");
+        assert.equal(yield* run(project, "branch", "--list", "second"), "");
+        assert.isFalse(yield* ran("remove"));
+      }),
+    ),
+);
+
+it.live.each(["pending", "parked", "after-prune"] as const)(
+  "activation pending preserves accepted rollback only before the process is parked: %s",
+  (mode) =>
+    withState((state) =>
+      Effect.gen(function* () {
+        const { fileSystem, path, project, ran, createFor } = yield* layoutProject;
+        const cleanupGit: string[] = [];
+        yield* fileSystem.writeFileString(
+          path.join(project, "linecamp.json"),
+          JSON.stringify({
+            worktreeLayout: {
+              create:
+                'git worktree add -q -b "$LINECAMP_WORKTREE_BRANCH" "$LINECAMP_WORKTREE_PROJECT_PATH" && exit 1',
+              remove: `touch "${path.join(path.dirname(project), "cleanup")}"`,
+            },
+          }),
+        );
+        state.workspaceRoot = project;
+        yield* approveLayoutCommands;
+        const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+        const sql = yield* SqlClient.SqlClient;
+        state.onCleanupGit = (operation) =>
+          Effect.sync(() => void cleanupGit.push(operation)).pipe(
+            Effect.andThen(
+              mode === "after-prune" && operation === "prune" ? policy.sealForRestart : Effect.void,
+            ),
+          );
+        // The command has passed its final admission check; pending begins while it executes.
+        state.onLayoutCommand = Effect.gen(function* () {
+          state.onLayoutCommand = Effect.void;
+          yield* pendActivation;
+          if (mode === "parked") yield* policy.sealForRestart;
+        }).pipe(
+          Effect.provideService(CoordinatorPolicy.CoordinatorPolicy, policy),
+          Effect.provideService(SqlClient.SqlClient, sql),
+          Effect.orDie,
+        );
+        yield* createFor("failed").pipe(Effect.flip);
+        assert.equal(yield* ran("cleanup"), mode !== "parked");
+        if (mode === "parked") assert.deepEqual(cleanupGit, []);
+        else if (mode === "after-prune")
+          assert.deepEqual(cleanupGit.slice(cleanupGit.indexOf("prune")), ["prune"]);
+        else assert.includeMembers(cleanupGit, ["prune", "deleteBranch"]);
+      }),
+    ),
+);
+
+it.live.each(["pending", "parked", "bound", "released", "reused"] as const)(
+  "activation creation rollback capability is scoped to its unused allocation: %s",
+  (mode) =>
+    withState((state) =>
+      Effect.gen(function* () {
+        const { fileSystem, path, project, ran, writeLayout } = yield* layoutProject;
+        yield* writeLayout("create", "remove");
+        state.workspaceRoot = project;
+        yield* approveLayoutCommands;
+        const folders = yield* TaskFolders.TaskFolders;
+        const plan = (yield* folders.plan({ projectId }))!;
+        let rollback: Effect.Effect<void, TaskFolderError> = Effect.die("no rollback captured");
+        let release = Effect.void;
+        const input = {
+          plan,
+          branch: "accepted",
+          projectStart: { refName: "main", baseRefName: "main" },
+          startFromOrigin: false,
+          projectCommands: "permitted",
+        } as const;
+        const created = yield* folders.create({
+          ...input,
+          onRollbackReady: (captured, dispose) =>
+            Effect.sync(() => {
+              rollback = captured;
+              release = dispose;
+            }),
+        });
+        const root = created.taskFolder.root;
+        if (mode === "bound") {
+          const projections = yield* ProjectionStore.ProjectionStoreV2;
+          yield* projections.apply(
+            threadCreatedEvent(
+              "attached",
+              makeThread(threadId, yield* DateTime.now, {
+                worktreePath: created.taskFolder.projectPath,
+              }),
+            ),
+          );
+        }
+        if (mode === "released") yield* release;
+        if (mode === "reused") {
+          yield* folders.remove({
+            root,
+            force: true,
+            forget: true,
+            deleteBranch: created.branch,
+            projectCommands: "permitted",
+          });
+          const newer = yield* folders.create(input);
+          assert.equal(newer.taskFolder.root, root);
+          yield* fileSystem.remove(path.join(path.dirname(project), "remove"));
+        }
+        yield* pendActivation;
+        if (mode === "parked") yield* (yield* CoordinatorPolicy.CoordinatorPolicy).sealForRestart;
+        if (mode === "pending") {
+          yield* rollback;
+          assert.isTrue(yield* ran("remove"));
+          assert.isFalse(yield* fileSystem.exists(root));
+          assert.include((yield* rollback.pipe(Effect.flip)).message, "already used");
+        } else {
+          yield* rollback.pipe(Effect.flip);
+          assert.isFalse(yield* ran("remove"));
+          assert.isTrue(yield* fileSystem.exists(root));
+        }
+      }),
+    ),
 );

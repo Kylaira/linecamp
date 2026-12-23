@@ -1,18 +1,18 @@
-import { foldSearchText } from "@t3tools/shared/path";
-import type { ArchivedSnapshotEntry } from "@t3tools/client-runtime/state/threads";
+import { foldSearchText } from "@linecamp/shared/path";
+import type { ArchivedSnapshotEntry } from "@linecamp/client-runtime/state/threads";
 import {
   scopeProject,
   scopeThreadShell,
   type EnvironmentProject,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/state/shell";
+import type { EnvironmentId } from "@linecamp/contracts";
 import {
   foldSearchQuery,
   projectSearchPathTerm,
   rankSearchItems,
   scoreThreadSearch,
-} from "@t3tools/shared/paletteSearch";
+} from "@linecamp/shared/paletteSearch";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import {
   DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
+  AssetGrantDenied,
   EnvironmentId,
   type ReviewDiffPreviewInput,
   type ReviewDiffPreviewResult,
@@ -12,7 +13,7 @@ import {
   type TerminalMetadataStreamEvent,
   type TerminalSummary,
   WS_METHODS,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -1802,13 +1803,7 @@ describe("finite environment subscription lifecycle", () => {
             Deferred.await(releaseFinal).pipe(Effect.as({ complete: true, count: 123 })),
           ),
         ).pipe(Stream.ensuring(Deferred.succeed(closed, undefined)));
-        const environmentRegistry = EnvironmentRegistry.EnvironmentRegistry.of({
-          followStream: (_environmentId: EnvironmentId, source: typeof stream) =>
-            Stream.concat(source, Stream.never),
-        } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
-        const runtime = Atom.runtime(
-          Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
-        );
+        const { runtime } = yield* makeEnvironmentQueryHarness(Effect.void);
         const family = createEnvironmentSubscriptionAtomFamily(runtime, {
           label: "test.finite-subscription",
           subscribe: () => stream,
@@ -2622,3 +2617,86 @@ describe("atomCommandFailureMessage", () => {
     expect(atomCommandFailureMessage({ cause: Cause.fail(42) })).toBe("42");
   });
 });
+
+it.effect("masks persisted and previous-success query data throughout coordinator retry", () =>
+  Effect.gen(function* () {
+    let saved = Option.some("saved");
+    const persistence: QueryPersistence<string> = {
+      load: () => Effect.sync(() => saved),
+      save: (_id, _key, value) =>
+        Effect.sync(() => {
+          saved = Option.some(value);
+        }),
+    };
+    const harness = yield* makeEnvironmentQueryHarness(Effect.succeed("live"), { persistence });
+    const other = yield* makeEnvironmentQueryHarness(Effect.succeed("other"));
+    const registry = yield* mountEnvironmentQuery(harness.atom);
+    const otherRegistry = yield* mountEnvironmentQuery(other.atom);
+    expect(yield* readEnvironmentQuery(registry, harness.atom)).toBe("live");
+    expect(yield* readEnvironmentQuery(otherRegistry, other.atom)).toBe("other");
+    for (const status of ["blocked", "checking"] as const) {
+      yield* SubscriptionRef.set(
+        harness.supervisorState,
+        queryConnectionState({
+          phase: status === "blocked" ? "blocked" : "connecting",
+          coordinatorAccess: { status },
+        }),
+      );
+      yield* AtomRegistry.toStream(registry, harness.atom).pipe(
+        Stream.filter(AsyncResult.isInitial),
+        Stream.take(1),
+        Stream.runDrain,
+      );
+      expect(Option.isNone(AsyncResult.value(registry.get(harness.atom)))).toBe(true);
+      expect(otherRegistry.get(other.atom)._tag).toBe("Success");
+      expect(saved).toEqual(Option.some("live"));
+    }
+    yield* SubscriptionRef.set(
+      harness.supervisorState,
+      queryConnectionState({ coordinatorAccess: { status: "allowed" } }),
+    );
+    expect(yield* readEnvironmentQuery(registry, harness.atom)).toBe("live");
+  }),
+);
+
+it.effect(
+  "clears protected query presentation on access loss and remints after authorization",
+  () =>
+    Effect.gen(function* () {
+      const harness = yield* makeEnvironmentQueryHarness(Effect.void);
+      let mints = 0;
+      const family = createEnvironmentQueryAtomFamily(harness.runtime, {
+        label: "test-protected-assets",
+        staleTimeMs: 3600000,
+        execute: () => Effect.sync(() => ({ url: `url-${++mints}`, proof: `proof-${mints}` })),
+        accessLossError: () => new AssetGrantDenied({ cause: "access lost" }),
+      });
+      const atom = family({ environmentId: QUERY_ENVIRONMENT.environmentId, input: undefined });
+      const registry = yield* mountEnvironmentQuery(atom);
+      expect(yield* readEnvironmentQuery(registry, atom)).toEqual({
+        url: "url-1",
+        proof: "proof-1",
+      });
+      yield* SubscriptionRef.set(
+        harness.supervisorState,
+        queryConnectionState({ phase: "blocked", coordinatorAccess: { status: "blocked" } }),
+      );
+      yield* AtomRegistry.toStream(registry, atom).pipe(
+        Stream.filter(AsyncResult.isFailure),
+        Stream.take(1),
+        Stream.runDrain,
+      );
+      expect(Option.isNone(AsyncResult.value(registry.get(atom)))).toBe(true);
+      yield* SubscriptionRef.set(
+        harness.supervisorState,
+        queryConnectionState({ coordinatorAccess: { status: "allowed" } }),
+      );
+      const fresh = yield* AtomRegistry.toStream(registry, atom).pipe(
+        Stream.filter((result) => AsyncResult.isSuccess(result) && !result.waiting),
+        Stream.runHead,
+      );
+      expect(
+        Option.isSome(fresh) && AsyncResult.isSuccess(fresh.value) ? fresh.value.value : null,
+      ).toEqual({ url: "url-2", proof: "proof-2" });
+    }),
+);

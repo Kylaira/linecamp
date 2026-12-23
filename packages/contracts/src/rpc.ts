@@ -1,4 +1,56 @@
 import {
+  CoordinatorSetupStatus,
+  CoordinatorSetupChange,
+  CoordinatorSetupError,
+} from "./coordinatorSetup.ts";
+import { WorkspaceRole, WorkspaceOwnerAccess } from "./workspaceOwner.ts";
+import {
+  AgentAssignmentRequest,
+  AgentAssignmentReceipt,
+  AgentAssignmentId,
+  AgentAssignmentListInput,
+  AgentAssignmentList,
+  AgentAssignmentError,
+} from "./agentAssignment.ts";
+import {
+  Room,
+  RoomId,
+  RoomListInput,
+  RoomList,
+  RoomDetail,
+  RoomCreate,
+  RoomPost,
+  RoomMessage,
+  RoomHistoryInput,
+  RoomHistory,
+  RoomSetArchived,
+  RoomSetMember,
+  RoomError,
+} from "./room.ts";
+import { CoordinatorTransportError } from "./coordinatorAuthorization.ts";
+import { OrchestratorMcpCapabilitiesResult } from "./orchestratorMcp.ts";
+import {
+  AgentProfile,
+  AgentProfileId,
+  AgentProfileCreate,
+  AgentProfileUpdate,
+  AgentProfileSetArchived,
+  AgentProfileReadinessInput,
+  AgentProfileReadiness,
+  AgentProfileError,
+  AgentProfileRemoteCatalogInput,
+  AgentProfileRemoteProjectsInput,
+  AgentProfileRemoteProjects,
+} from "./agentProfile.ts";
+import { AuthSessionId } from "./baseSchemas.ts";
+import {
+  WorkspaceOwnerStatus,
+  WorkspaceOwnerBinding,
+  WorkspaceOwnerClient,
+  WorkspaceOwnerError,
+} from "./workspaceOwner.ts";
+import { VerifiedTaskStartInput } from "./verifiedTasks.ts";
+import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -147,6 +199,7 @@ import {
   AttachmentCreateUploadUrlResult,
   AttachmentDeleteInput,
   AttachmentUploadSigningKeyError,
+  AssetGrantDenied,
 } from "./assets.ts";
 import {
   PersistChatAttachmentsError,
@@ -660,6 +713,35 @@ export const WS_METHODS = {
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
+  agentProfilesRemoteCatalog: "agentProfiles.remoteCatalog",
+  agentProfilesRemoteProjects: "agentProfiles.remoteProjects",
+  roomsList: "rooms.list",
+  roomsGet: "rooms.get",
+  roomsCreate: "rooms.create",
+  roomsPost: "rooms.post",
+  roomsHistory: "rooms.history",
+  roomsSetArchived: "rooms.setArchived",
+  roomsSetMember: "rooms.setMember",
+  agentAssignmentsAccept: "agentAssignments.accept",
+  agentAssignmentsGet: "agentAssignments.get",
+  agentAssignmentsList: "agentAssignments.list",
+  agentAssignmentsCancel: "agentAssignments.cancel",
+  agentProfilesList: "agentProfiles.list",
+  agentProfilesGet: "agentProfiles.get",
+  agentProfilesCreate: "agentProfiles.create",
+  agentProfilesUpdate: "agentProfiles.update",
+  agentProfilesSetArchived: "agentProfiles.setArchived",
+  agentProfilesReadiness: "agentProfiles.readiness",
+  coordinatorSetupStatus: "coordinatorSetup.status",
+  coordinatorSetupActivate: "coordinatorSetup.activate",
+  coordinatorSetupReverse: "coordinatorSetup.reverse",
+  workspaceOwnerSubscribeAccess: "workspaceOwner.subscribeAccess",
+  workspaceOwnerStatus: "workspaceOwner.status",
+  workspaceOwnerClaim: "workspaceOwner.claim",
+  workspaceOwnerClients: "workspaceOwner.clients",
+  workspaceOwnerBindings: "workspaceOwner.bindings",
+  workspaceOwnerBindSession: "workspaceOwner.bindSession",
+  workspaceOwnerUnbindSession: "workspaceOwner.unbindSession",
   peerLinksList: "peerLinks.list",
   peerLinksNames: "peerLinks.names",
   threadHandoffOptions: "threadHandoff.options",
@@ -710,6 +792,7 @@ export const WS_METHODS = {
   workflowsAnswer: "workflows.answer",
   workflowsResume: "workflows.resume",
   workflowsCancel: "workflows.cancel",
+  tasksStart: "tasks.start",
   workflowsGetDefinition: "workflows.getDefinition",
   workflowsSaveDefinition: "workflows.saveDefinition",
   workflowsDeleteDefinition: "workflows.deleteDefinition",
@@ -1029,7 +1112,7 @@ const WsToolsListRpc = Rpc.make(WS_METHODS.toolsList, {
   error: Schema.Union([AgentToolsListError, ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
-/** Servers the environment's agents load from their own configs, ready to add to T3's list. */
+/** Servers the environment's agents load from their own configs, ready to add to LineCamp's list. */
 const WsToolsAgentMcpServersRpc = Rpc.make(WS_METHODS.toolsAgentMcpServers, {
   payload: Schema.Struct({}),
   success: AgentMcpServers,
@@ -1118,6 +1201,176 @@ const WsThreadHandoffAdoptRpc = Rpc.make(WS_METHODS.threadHandoffAdopt, {
 const WsServerReclaimDatabaseSpaceRpc = Rpc.make(WS_METHODS.serverReclaimDatabaseSpace, {
   payload: Schema.Struct({}),
   error: Schema.Union([DatabaseReclaimError, EnvironmentAuthorizationError]),
+});
+
+const WsRoomsListRpc = Rpc.make(WS_METHODS.roomsList, {
+  payload: RoomListInput,
+  success: RoomList,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsRoomsGetRpc = Rpc.make(WS_METHODS.roomsGet, {
+  payload: Schema.Struct({ id: RoomId }),
+  success: RoomDetail,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsRoomsCreateRpc = Rpc.make(WS_METHODS.roomsCreate, {
+  payload: RoomCreate,
+  success: Room,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsRoomsPostRpc = Rpc.make(WS_METHODS.roomsPost, {
+  payload: RoomPost,
+  success: RoomMessage,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsRoomsHistoryRpc = Rpc.make(WS_METHODS.roomsHistory, {
+  payload: RoomHistoryInput,
+  success: RoomHistory,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsRoomsSetArchivedRpc = Rpc.make(WS_METHODS.roomsSetArchived, {
+  payload: RoomSetArchived,
+  success: Room,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsRoomsSetMemberRpc = Rpc.make(WS_METHODS.roomsSetMember, {
+  payload: RoomSetMember,
+  success: RoomDetail,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentAssignmentsAcceptRpc = Rpc.make(WS_METHODS.agentAssignmentsAccept, {
+  payload: AgentAssignmentRequest,
+  success: AgentAssignmentReceipt,
+  error: Schema.Union([
+    AgentAssignmentError,
+    AgentProfileError,
+    WorkspaceOwnerError,
+    EnvironmentAuthorizationError,
+  ]),
+});
+const WsAgentAssignmentsGetRpc = Rpc.make(WS_METHODS.agentAssignmentsGet, {
+  payload: Schema.Struct({ id: AgentAssignmentId }),
+  success: AgentAssignmentReceipt,
+  error: Schema.Union([
+    AgentAssignmentError,
+    AgentProfileError,
+    WorkspaceOwnerError,
+    EnvironmentAuthorizationError,
+  ]),
+});
+const WsAgentAssignmentsListRpc = Rpc.make(WS_METHODS.agentAssignmentsList, {
+  payload: AgentAssignmentListInput,
+  success: AgentAssignmentList,
+  error: Schema.Union([
+    AgentAssignmentError,
+    AgentProfileError,
+    WorkspaceOwnerError,
+    EnvironmentAuthorizationError,
+  ]),
+});
+const WsAgentAssignmentsCancelRpc = Rpc.make(WS_METHODS.agentAssignmentsCancel, {
+  payload: Schema.Struct({ id: AgentAssignmentId }),
+  success: Schema.Void,
+  error: Schema.Union([
+    AgentAssignmentError,
+    AgentProfileError,
+    WorkspaceOwnerError,
+    EnvironmentAuthorizationError,
+  ]),
+});
+const WsAgentProfilesListRpc = Rpc.make(WS_METHODS.agentProfilesList, {
+  payload: Schema.Struct({ includeArchived: Schema.optionalKey(Schema.Boolean) }),
+  success: Schema.Array(AgentProfile),
+  error: Schema.Union([AgentProfileError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsAgentProfilesGetRpc = Rpc.make(WS_METHODS.agentProfilesGet, {
+  payload: Schema.Struct({ id: AgentProfileId }),
+  success: AgentProfile,
+  error: Schema.Union([AgentProfileError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsAgentProfilesCreateRpc = Rpc.make(WS_METHODS.agentProfilesCreate, {
+  payload: AgentProfileCreate,
+  success: AgentProfile,
+  error: Schema.Union([AgentProfileError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsAgentProfilesUpdateRpc = Rpc.make(WS_METHODS.agentProfilesUpdate, {
+  payload: AgentProfileUpdate,
+  success: AgentProfile,
+  error: Schema.Union([AgentProfileError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsAgentProfilesSetArchivedRpc = Rpc.make(WS_METHODS.agentProfilesSetArchived, {
+  payload: AgentProfileSetArchived,
+  success: AgentProfile,
+  error: Schema.Union([AgentProfileError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsAgentProfilesRemoteCatalogRpc = Rpc.make(WS_METHODS.agentProfilesRemoteCatalog, {
+  payload: AgentProfileRemoteCatalogInput,
+  success: OrchestratorMcpCapabilitiesResult,
+  error: Schema.Union([AgentProfileError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsAgentProfilesReadinessRpc = Rpc.make(WS_METHODS.agentProfilesReadiness, {
+  payload: AgentProfileReadinessInput,
+  success: AgentProfileReadiness,
+  error: Schema.Union([AgentProfileError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentProfilesRemoteProjectsRpc = Rpc.make(WS_METHODS.agentProfilesRemoteProjects, {
+  payload: AgentProfileRemoteProjectsInput,
+  success: AgentProfileRemoteProjects,
+  error: Schema.Union([AgentProfileError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+
+const WsCoordinatorSetupStatusRpc = Rpc.make(WS_METHODS.coordinatorSetupStatus, {
+  payload: Schema.Struct({}),
+  success: CoordinatorSetupStatus,
+  error: Schema.Union([CoordinatorSetupError, EnvironmentAuthorizationError]),
+});
+const WsCoordinatorSetupActivateRpc = Rpc.make(WS_METHODS.coordinatorSetupActivate, {
+  payload: CoordinatorSetupChange,
+  success: CoordinatorSetupStatus,
+  error: Schema.Union([CoordinatorSetupError, EnvironmentAuthorizationError]),
+});
+const WsCoordinatorSetupReverseRpc = Rpc.make(WS_METHODS.coordinatorSetupReverse, {
+  payload: CoordinatorSetupChange,
+  success: CoordinatorSetupStatus,
+  error: Schema.Union([CoordinatorSetupError, EnvironmentAuthorizationError]),
+});
+const WsWorkspaceOwnerSubscribeAccessRpc = Rpc.make(WS_METHODS.workspaceOwnerSubscribeAccess, {
+  payload: Schema.Struct({}),
+  success: WorkspaceOwnerAccess,
+  stream: true,
+  error: Schema.Union([WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsWorkspaceOwnerStatusRpc = Rpc.make(WS_METHODS.workspaceOwnerStatus, {
+  payload: Schema.Struct({}),
+  success: WorkspaceOwnerStatus,
+  error: Schema.Union([WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsWorkspaceOwnerClaimRpc = Rpc.make(WS_METHODS.workspaceOwnerClaim, {
+  payload: Schema.Struct({}),
+  success: WorkspaceOwnerStatus,
+  error: Schema.Union([WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsWorkspaceOwnerBindingsRpc = Rpc.make(WS_METHODS.workspaceOwnerBindings, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(WorkspaceOwnerBinding),
+  error: Schema.Union([WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsWorkspaceOwnerClientsRpc = Rpc.make(WS_METHODS.workspaceOwnerClients, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(WorkspaceOwnerClient),
+  error: Schema.Union([WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsWorkspaceOwnerBindSessionRpc = Rpc.make(WS_METHODS.workspaceOwnerBindSession, {
+  payload: Schema.Struct({ sessionId: AuthSessionId, role: Schema.optional(WorkspaceRole) }),
+  success: Schema.Void,
+  error: Schema.Union([WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsWorkspaceOwnerUnbindSessionRpc = Rpc.make(WS_METHODS.workspaceOwnerUnbindSession, {
+  payload: Schema.Struct({ sessionId: AuthSessionId }),
+  success: Schema.Void,
+  error: Schema.Union([WorkspaceOwnerError, EnvironmentAuthorizationError]),
 });
 
 const WsPeerLinksListRpc = Rpc.make(WS_METHODS.peerLinksList, {
@@ -1978,7 +2231,11 @@ const WsAssetsPersistChatAttachmentsRpc = Rpc.make(WS_METHODS.assetsPersistChatA
 const WsAttachmentsCreateUploadUrlRpc = Rpc.make(WS_METHODS.attachmentsCreateUploadUrl, {
   payload: AttachmentCreateUploadUrlInput,
   success: AttachmentCreateUploadUrlResult,
-  error: Schema.Union([AttachmentUploadSigningKeyError, EnvironmentAuthorizationError]),
+  error: Schema.Union([
+    AttachmentUploadSigningKeyError,
+    AssetGrantDenied,
+    EnvironmentAuthorizationError,
+  ]),
 });
 
 const WsAttachmentsDeleteRpc = Rpc.make(WS_METHODS.attachmentsDelete, {
@@ -2635,6 +2892,12 @@ const WsWorkflowsResumeRpc = Rpc.make(WS_METHODS.workflowsResume, {
   error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
 });
 
+const WsTasksStartRpc = Rpc.make(WS_METHODS.tasksStart, {
+  payload: VerifiedTaskStartInput,
+  success: Schema.Struct({ runId: Schema.String }),
+  error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
+});
+
 const WsWorkflowsCancelRpc = Rpc.make(WS_METHODS.workflowsCancel, {
   payload: WorkflowRunCancelInput,
   error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
@@ -2772,8 +3035,8 @@ const WsSubscribeResourceTelemetryRpc = Rpc.make(WS_METHODS.subscribeResourceTel
 });
 
 export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthorization>()(
-  "t3/contracts/RpcScopeAuthorization",
-  { error: EnvironmentAuthorizationError },
+  "linecamp/contracts/RpcScopeAuthorization",
+  { error: Schema.Union([EnvironmentAuthorizationError, CoordinatorTransportError]) },
 ) {}
 
 export const WsRpcGroup = RpcGroup.make(
@@ -2826,6 +3089,35 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,
   WsServerUpdateSettingsRpc,
+  WsRoomsListRpc,
+  WsRoomsGetRpc,
+  WsRoomsCreateRpc,
+  WsRoomsPostRpc,
+  WsRoomsHistoryRpc,
+  WsRoomsSetArchivedRpc,
+  WsRoomsSetMemberRpc,
+  WsAgentAssignmentsAcceptRpc,
+  WsAgentAssignmentsGetRpc,
+  WsAgentAssignmentsListRpc,
+  WsAgentAssignmentsCancelRpc,
+  WsAgentProfilesListRpc,
+  WsAgentProfilesGetRpc,
+  WsAgentProfilesCreateRpc,
+  WsAgentProfilesUpdateRpc,
+  WsAgentProfilesSetArchivedRpc,
+  WsAgentProfilesReadinessRpc,
+  WsAgentProfilesRemoteCatalogRpc,
+  WsAgentProfilesRemoteProjectsRpc,
+  WsCoordinatorSetupStatusRpc,
+  WsCoordinatorSetupActivateRpc,
+  WsCoordinatorSetupReverseRpc,
+  WsWorkspaceOwnerSubscribeAccessRpc,
+  WsWorkspaceOwnerStatusRpc,
+  WsWorkspaceOwnerClaimRpc,
+  WsWorkspaceOwnerBindingsRpc,
+  WsWorkspaceOwnerClientsRpc,
+  WsWorkspaceOwnerBindSessionRpc,
+  WsWorkspaceOwnerUnbindSessionRpc,
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
   WsThreadHandoffOptionsRpc,
@@ -2873,6 +3165,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsAnswerRpc,
   WsWorkflowsResumeRpc,
   WsWorkflowsCancelRpc,
+  WsTasksStartRpc,
   WsWorkflowsGetDefinitionRpc,
   WsWorkflowsSaveDefinitionRpc,
   WsWorkflowsDeleteDefinitionRpc,

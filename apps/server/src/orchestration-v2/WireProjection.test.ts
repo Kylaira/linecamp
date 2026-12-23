@@ -18,12 +18,12 @@ import {
   type OrchestrationV2ThreadStreamItem,
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemJson,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
-import { restoreSubagentBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
+import { restoreSubagentBodies } from "@linecamp/shared/orchestrationV2DedupedBodies";
 import { coalesceLiveUpdatedEvents } from "./ThreadLiveEventCoalescer.ts";
 import {
   compactHistoryPageForWire,
@@ -200,7 +200,7 @@ describe("orchestration V2 wire projection", () => {
     const item = {
       ...base,
       type: "dynamic_tool" as const,
-      toolName: "mcp__t3-code__device_screenshot",
+      toolName: "mcp__linecamp__device_screenshot",
       input: { deviceId: "phone" },
       output: {
         content: [{ type: "image", source: { type: "base64", media_type: "image/png", data } }],
@@ -211,7 +211,7 @@ describe("orchestration V2 wire projection", () => {
     });
     expect(item.output.content[0]?.source.data).toBe(data);
 
-    const t3McpApp = {
+    const lcMcpApp = {
       attachmentId: "app-html",
       server: "repro",
       tool: "chart",
@@ -222,12 +222,12 @@ describe("orchestration V2 wire projection", () => {
       ...item,
       toolName: "repro.chart",
       output: {
-        t3McpApp,
+        lcMcpApp,
         result: { content: [text, { type: "image", mimeType: "image/png", data }] },
       },
     };
     expect(projectTurnItemForDetail(appItem)).toMatchObject({
-      output: { t3McpApp, result: { content: [text, { type: "image", mimeType: "image/png" }] } },
+      output: { lcMcpApp, result: { content: [text, { type: "image", mimeType: "image/png" }] } },
     });
     const largeOutput = projectTurnItemForDetail(appItem);
     expect(
@@ -235,7 +235,7 @@ describe("orchestration V2 wire projection", () => {
     ).not.toContain(data);
 
     const smallApp = {
-      t3McpApp,
+      lcMcpApp,
       result: { content: [text, { type: "image", mimeType: "image/png", data: "iVBORw0KGgo=" }] },
     };
     expect(projectTurnItemForDetail({ ...appItem, output: smallApp })).toMatchObject({
@@ -244,7 +244,7 @@ describe("orchestration V2 wire projection", () => {
 
     const forged = projectTurnItemForDetail({
       ...appItem,
-      output: { t3McpApp: { ...t3McpApp, resourceUri: data }, result: { content: [text] } },
+      output: { lcMcpApp: { ...lcMcpApp, resourceUri: data }, result: { content: [text] } },
     });
     expect(
       JSON.stringify(forged.type === "dynamic_tool" ? forged.output : null).length,
@@ -252,7 +252,7 @@ describe("orchestration V2 wire projection", () => {
   });
 
   it("never hands an MCP app a truncated string in place of its large tool result", () => {
-    const t3McpApp = {
+    const lcMcpApp = {
       attachmentId: "app-html",
       server: "repro",
       tool: "tasks",
@@ -269,11 +269,11 @@ describe("orchestration V2 wire projection", () => {
       type: "dynamic_tool" as const,
       toolName: "repro.tasks",
       input: {},
-      output: { t3McpApp, result },
+      output: { lcMcpApp, result },
     });
     const output = detail.type === "dynamic_tool" ? detail.output : undefined;
 
-    expect(output).toMatchObject({ t3McpApp });
+    expect(output).toMatchObject({ lcMcpApp });
     expect(typeof (output as { result?: unknown } | undefined)?.result).toBe("object");
     expect(output).toMatchObject({
       result: { structuredContent: result.structuredContent, _meta: result._meta },
@@ -288,7 +288,7 @@ describe("orchestration V2 wire projection", () => {
       toolName: "repro.tasks",
       input: {},
       output: {
-        t3McpApp,
+        lcMcpApp,
         result: { ...result, content: [{ type: "text", text: "\u0001".repeat(200_000) }] },
       },
     });
@@ -474,7 +474,7 @@ describe("live body deduper", () => {
         parentCheckpointId: null,
         ordinalWithinScope: 1,
         appRunOrdinal: null,
-        ref: CheckpointRef.make("refs/t3/checkpoints/large"),
+        ref: CheckpointRef.make("refs/linecamp/checkpoints/large"),
         status: "ready",
         files,
         capturedAt: at,
@@ -856,7 +856,7 @@ describe("compactItemBodies wire projection", () => {
       parentCheckpointId: null,
       ordinalWithinScope: 1,
       appRunOrdinal: 1,
-      ref: CheckpointRef.make("refs/t3/checkpoints/compact"),
+      ref: CheckpointRef.make("refs/linecamp/checkpoints/compact"),
       status: "ready" as const,
       files,
       capturedAt: at,

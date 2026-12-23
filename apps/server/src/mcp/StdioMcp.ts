@@ -1,5 +1,6 @@
-import type { McpStdioTransport } from "@t3tools/contracts";
-import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
+import * as Deferred from "effect/Deferred";
+import type { McpStdioTransport } from "@linecamp/contracts";
+import { signalProcessGroup } from "@linecamp/provider-core/server/processGroup";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -214,6 +215,7 @@ export const makeStdioRoute = Effect.fn("McpGateway.makeStdioRoute")(function* <
 ) {
   const expired = HttpServerResponse.empty({ status: 404 });
   let disposed = false;
+  const ended = yield* Deferred.make<void>();
   let latest = initial;
   const open = Effect.gen(function* () {
     const catalog = latest;
@@ -629,6 +631,8 @@ export const makeStdioRoute = Effect.fn("McpGateway.makeStdioRoute")(function* <
   });
   return {
     ...server,
+    ended: Deferred.await(ended),
+    active: Effect.sync(() => !disposed),
     handle,
     failed: () => current.failed(),
     reset,
@@ -640,6 +644,7 @@ export const makeStdioRoute = Effect.fn("McpGateway.makeStdioRoute")(function* <
     }),
     close: () => {
       disposed = true;
+      Deferred.doneUnsafe(ended, Effect.void);
       current.close();
     },
   };

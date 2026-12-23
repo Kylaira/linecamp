@@ -32,6 +32,7 @@ describe("local environment IPC", () => {
     const layer = Layer.mergeAll(
       DesktopAppSettings.layerTest({
         ...DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS,
+        localEnvironmentEnabled: true,
         wslBackendEnabled: true,
       }),
       Layer.mock(DesktopLifecycle.DesktopLifecycle, {

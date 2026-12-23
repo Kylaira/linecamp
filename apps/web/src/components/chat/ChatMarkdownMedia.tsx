@@ -1,16 +1,16 @@
-import { mediaFileReference, mediaUrlReference } from "@t3tools/client-runtime/media-reference";
+import { mediaFileReference, mediaUrlReference } from "@linecamp/client-runtime/media-reference";
 import type {
   AssetImageDimensions,
   AssetResource,
   EnvironmentId,
   ScopedThreadRef,
   SOURCE_CONTROL_MEDIA_ASSET,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   isWindowsAbsolutePath,
   normalizeProjectPathForComparison,
   resolveWorkspaceFilePath,
-} from "@t3tools/shared/path";
+} from "@linecamp/shared/path";
 import { msg, useGT, useMessages } from "gt-react";
 import { TriangleAlertIcon } from "lucide-react";
 import {
@@ -31,7 +31,7 @@ import {
 } from "../../assets/assetUrls";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
-import { DRIVE_COLON } from "@t3tools/shared/markdownClipboard";
+import { DRIVE_COLON } from "@linecamp/shared/markdownClipboard";
 import { rightPanelHostRef, useRightPanelStore } from "../../rightPanelStore";
 import { readProject, readThreadShell } from "../../state/entities";
 import { cancelDetachedImage } from "../media/cancelDetachedImage";

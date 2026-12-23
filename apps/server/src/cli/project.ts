@@ -7,10 +7,10 @@ import {
   type ProjectMutation,
   type ProjectSnapshot,
   ProjectId,
-} from "@t3tools/contracts";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { normalizeFileMetadataPath } from "@t3tools/shared/path";
+} from "@linecamp/contracts";
+import { expandHomePath } from "@linecamp/provider-core/server/pathExpansion";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import { normalizeFileMetadataPath } from "@linecamp/shared/path";
 import * as Console from "effect/Console";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -24,6 +24,7 @@ import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
 import { HttpClient, HttpClientError } from "effect/http";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 
 import * as ServerConfig from "../config.ts";
@@ -33,9 +34,9 @@ import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.t
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as ProjectService from "../project/ProjectService.ts";
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@linecamp/shared/graphemes";
 import { projectMutationOperation } from "../project/ProjectMutation.ts";
-import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
+import * as LCProjectFileLoader from "../project/LCProjectFileLoader.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { discoverFolders, mergeProjectFolders } from "../workspace/WorkspaceFolders.ts";
@@ -268,7 +269,7 @@ const makeProjectCliRuntimeLayer = (layerProjectService: typeof RuntimeLayer.lay
     Layer.provideMerge(
       ProjectFaviconResolver.layer.pipe(
         Layer.provide(WorkspacePaths.layer),
-        Layer.provide(T3ProjectFileLoader.layer),
+        Layer.provide(LCProjectFileLoader.layer),
       ),
     ),
     Layer.provideMerge(WorkspacePaths.layer),
@@ -277,6 +278,7 @@ const makeProjectCliRuntimeLayer = (layerProjectService: typeof RuntimeLayer.lay
         Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layer)),
       ),
     ),
+    Layer.provideMerge(CoordinatorPolicy.layer),
     // Built after acquireServerOwnership; layerCliConfig would contend with this process's own lock.
     Layer.provideMerge(SqlitePersistence.layerConfig),
   );

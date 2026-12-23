@@ -1,6 +1,8 @@
+import * as AuthSessions from "../persistence/AuthSessions.ts";
+import * as Option from "effect/Option";
 import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AuthAdministrativeClientScopes, connectDeviceVerificationCode } from "@t3tools/contracts";
+import { AuthAdministrativeClientScopes, connectDeviceVerificationCode } from "@linecamp/contracts";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -32,7 +34,7 @@ const layerServerConfig = (overrides?: Partial<ServerConfig.ServerConfig["Servic
         port: TEST_SERVER_PORT,
       } satisfies ServerConfig.ServerConfig["Service"];
     }),
-  ).pipe(Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-auth-server-test-" })));
+  ).pipe(Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "lc-auth-server-test-" })));
 
 const layerEnvironmentAuth = (overrides?: Partial<ServerConfig.ServerConfig["Service"]>) =>
   EnvironmentAuth.layer.pipe(
@@ -78,6 +80,65 @@ const requestMetadata = {
 it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
   "EnvironmentAuth.layer",
   (it) => {
+    it.effect.each(["client", "agent", "unknown"] as const)(
+      "preserves %s provenance through pairing and browser exchange despite client labels",
+      (audience) =>
+        Effect.gen(function* () {
+          const auth = yield* EnvironmentAuth.EnvironmentAuth;
+          const sessions = yield* SessionStore.SessionStore;
+          const rows = yield* AuthSessions.AuthSessionRepository;
+          const caller = yield* sessions.issue({
+            audience,
+            subject: "desktop-bootstrap",
+            scopes: AuthAdministrativeClientScopes,
+            client: { label: "Owner", deviceType: "desktop" },
+          });
+          const pairing = yield* auth.issuePairingCredential(
+            { label: "Owner" },
+            undefined,
+            caller.sessionId,
+          );
+          const browser = yield* auth.createBrowserSession(pairing.credential, requestMetadata);
+          const verified = yield* sessions.verify(browser.sessionToken);
+          const row = Option.getOrThrow(yield* rows.getById({ sessionId: verified.sessionId }));
+          expect(row.audience).toBe(audience);
+          const nextPairing = yield* auth.issuePairingCredential(
+            undefined,
+            undefined,
+            verified.sessionId,
+          );
+          const exchanged = yield* auth.exchangeBootstrapCredentialForAccessToken(
+            nextPairing.credential,
+            undefined,
+            requestMetadata,
+            { proofKeyThumbprint: "provenance-proof" },
+          );
+          const next = yield* sessions.verify(exchanged.access_token);
+          expect(
+            Option.getOrThrow(yield* rows.getById({ sessionId: next.sessionId })).audience,
+          ).toBe(audience);
+        }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
+    it.effect("assigns provenance at trusted issuance rather than arbitrary subjects", () =>
+      Effect.gen(function* () {
+        const auth = yield* EnvironmentAuth.EnvironmentAuth;
+        const sessions = yield* SessionStore.SessionStore;
+        const rows = yield* AuthSessions.AuthSessionRepository;
+        const direct = yield* auth.issueSession({ subject: "desktop-bootstrap", label: "Owner" });
+        const unknown = yield* sessions.issue({ subject: "desktop-bootstrap" });
+        const localPair = yield* auth.createPairingLink();
+        const browser = yield* auth.createBrowserSession(localPair.credential, requestMetadata);
+        const client = yield* sessions.verify(browser.sessionToken);
+        for (const [sessionId, audience] of [
+          [direct.sessionId, "agent"],
+          [unknown.sessionId, "unknown"],
+          [client.sessionId, "client"],
+        ] as const) {
+          expect(Option.getOrThrow(yield* rows.getById({ sessionId })).audience).toBe(audience);
+        }
+      }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
     it.effect("exchanges the reusable dev token for a local scoped OAuth session", () =>
       Effect.gen(function* () {
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
@@ -143,7 +204,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const sessions = yield* SessionStore.SessionStore;
         const bearer = yield* serverAuth.issueSession();
         const verified = yield* serverAuth.authenticateHttpRequest({
-          cookies: { [sessions.legacyCookieName ?? "t3_session"]: "stale" },
+          cookies: { [sessions.legacyCookieName ?? "lc_session"]: "stale" },
           headers: { authorization: `Bearer ${bearer.token}` },
         } as never);
 
@@ -152,7 +213,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
     );
 
     it.effect(
-      "holds an untrusted T3 Connect device until it is approved, and revocation cuts it off",
+      "holds an untrusted LineCamp Connect device until it is approved, and revocation cuts it off",
       () =>
         Effect.gen(function* () {
           const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
@@ -226,8 +287,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           });
           const [oldestDeviceSession, newestDeviceSession] = yield* deviceSessions();
           expect(newestDeviceSession).toBeDefined();
-          // Authorized clients lists T3 Connect sessions under this name.
-          expect(newestDeviceSession?.client.label).toBe("T3 Connect");
+          // Authorized clients lists LineCamp Connect sessions under this name.
+          expect(newestDeviceSession?.client.label).toBe("LineCamp Connect");
           // Revoking any one of the device's sessions ends all of them and its trust.
           expect(
             yield* serverAuth.revokeClientSession(admin.sessionId, oldestDeviceSession!.sessionId),
@@ -333,7 +394,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const wrongKey = yield* refused(renewed.access_token, other.thumbprint);
         expect(wrongKey._tag).toBe("ServerAuthInvalidCredentialError");
         expect(wrongKey).not.toHaveProperty("credentialFailureReason");
-        // Bearer and T3 Connect sessions keep their fixed lifetimes, so unlinking still cuts off.
+        // Bearer and LineCamp Connect sessions keep their fixed lifetimes, so unlinking still cuts off.
         const bearer = yield* pair();
         const nonRenewableBearer = yield* refused(bearer.access_token, key.thumbprint);
         expect(nonRenewableBearer._tag).toBe("ServerAuthInvalidCredentialError");
@@ -427,7 +488,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const day = 24 * 60 * 60 * 1000;
         const issue = (peerLink: boolean) =>
           serverAuth.issueMcpClientSession({
-            label: peerLink ? "T3 Code · A" : "ChatGPT",
+            label: peerLink ? "LineCamp · A" : "ChatGPT",
             access: "auto",
             peerLink,
             client: requestMetadata,
@@ -648,7 +709,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const paired = yield* serverAuth.exchangeBootstrapCredentialForAccessToken(
           pairing.credential,
           undefined,
-          { ...requestMetadata, label: "T3 Code Desktop" },
+          { ...requestMetadata, label: "LineCamp Desktop" },
         );
         const first = yield* serverAuth.exchangeBootstrapCredentialForAccessToken(
           "desktop-bootstrap-token",
@@ -875,7 +936,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           origin: "https://box.tail1234.ts.net",
           "x-forwarded-host": "box.tail1234.ts.net",
         });
-        yield* upgrade({ origin: "t3code://app" });
+        yield* upgrade({ origin: "linecamp://app" });
+        yield* upgrade({ origin: "linecamp-dev://app" });
         yield* upgrade({ origin: "http://localhost:5733" });
         yield* upgrade({});
 

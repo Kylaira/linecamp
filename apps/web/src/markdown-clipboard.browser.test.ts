@@ -8,7 +8,7 @@ import {
   serializeTableElementToCsv,
   serializeTableElementToHtml,
   serializeTableElementToMarkdown,
-} from "@t3tools/shared/markdownClipboard";
+} from "@linecamp/shared/markdownClipboard";
 import { markdownTree, wordsHast } from "./markdown/wordsHast";
 
 describe("restoring pasted Markdown links", () => {
@@ -47,10 +47,10 @@ describe("restoring pasted Markdown links", () => {
     {
       case: "bare web addresses that URL normalization rewrites",
       plain:
-        "See https://t3.codes, https://de.wikipedia.org/wiki/Straße, https://T3.CODES/docs, https://t3.codes:443/docs, http://t3.codes:80/docs, https://t3.codes?q=1, and https://t3.codes#top.",
-      html: '<p>See <a href="https://t3.codes/">https://t3.codes</a>, <a href="https://de.wikipedia.org/wiki/Stra%C3%9Fe">https://de.wikipedia.org/wiki/Straße</a>, <a href="https://t3.codes/docs">https://T3.CODES/docs</a>, <a href="https://t3.codes/docs">https://t3.codes:443/docs</a>, <a href="http://t3.codes/docs">http://t3.codes:80/docs</a>, <a href="https://t3.codes/?q=1">https://t3.codes?q=1</a>, and <a href="https://t3.codes/#top">https://t3.codes#top</a>.</p>',
+        "See https://linecamp.invalid, https://de.wikipedia.org/wiki/Straße, https://LINECAMP.INVALID/docs, https://linecamp.invalid:443/docs, http://linecamp.invalid:80/docs, https://linecamp.invalid?q=1, and https://linecamp.invalid#top.",
+      html: '<p>See <a href="https://linecamp.invalid/">https://linecamp.invalid</a>, <a href="https://de.wikipedia.org/wiki/Stra%C3%9Fe">https://de.wikipedia.org/wiki/Straße</a>, <a href="https://linecamp.invalid/docs">https://LINECAMP.INVALID/docs</a>, <a href="https://linecamp.invalid/docs">https://linecamp.invalid:443/docs</a>, <a href="http://linecamp.invalid/docs">http://linecamp.invalid:80/docs</a>, <a href="https://linecamp.invalid/?q=1">https://linecamp.invalid?q=1</a>, and <a href="https://linecamp.invalid/#top">https://linecamp.invalid#top</a>.</p>',
       expected:
-        "See https://t3.codes, https://de.wikipedia.org/wiki/Straße, https://T3.CODES/docs, https://t3.codes:443/docs, http://t3.codes:80/docs, https://t3.codes?q=1, and https://t3.codes#top.",
+        "See https://linecamp.invalid, https://de.wikipedia.org/wiki/Straße, https://LINECAMP.INVALID/docs, https://linecamp.invalid:443/docs, http://linecamp.invalid:80/docs, https://linecamp.invalid?q=1, and https://linecamp.invalid#top.",
     },
     {
       case: "links inside a numbered list whose plain text writes the numbers",

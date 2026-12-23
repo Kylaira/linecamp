@@ -1,4 +1,4 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey } from "@linecamp/client-runtime/environment";
 import { useMatches } from "@tanstack/react-router";
 import { useState } from "react";
 

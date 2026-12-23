@@ -3,7 +3,7 @@ import { type M, msg } from "gt-react-native";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@linecamp/client-runtime/state/shell";
 
 import type {
   AgentActivityPhase,
@@ -70,7 +70,7 @@ export function buildShowcaseAgentActivity(
     });
   }
   return {
-    title: "T3 Code",
+    title: "LineCamp",
     subtitle: m(msg("Agent work in progress")),
     activeCount: rows.filter((row) => ACTIVE_PHASES.has(row.phase)).length,
     updatedAt: new Date(now).toISOString(),
@@ -101,7 +101,7 @@ export function showcaseAndroidActivityData(
   const hero = activity.activities[0];
   const alert = showcaseAgentAlert(activity);
   return {
-    t3_kind: "agent_activity",
+    lc_kind: "agent_activity",
     updated_at: String(now),
     active: String(activity.activeCount > 0),
     activity_chip: attentionCount > 0 ? "Review" : "Active",

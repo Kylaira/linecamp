@@ -1,4 +1,5 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { BoringSidebarRow, ThreadGroupsRows } from "./LabsSettingsPanel";
+import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
 import { NotificationSettings } from "./NotificationSettings";
@@ -8,7 +9,7 @@ import {
   DEFAULT_RESIZE_IMAGE_ATTACHMENTS,
   useResizeImageAttachments,
 } from "../../hooks/useResizeImageAttachments";
-import { PRIVACY_POLICY_URL } from "../../legalLinks";
+import { PRIVACY_URL } from "../../legalLinks";
 import { CheckIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -22,7 +23,7 @@ import {
   ProviderDriverKind,
   type ProviderInstanceId,
   type SidebarProjectGroupingMode,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   DEFAULT_UNIFIED_SETTINGS,
   type DiffLayout,
@@ -33,20 +34,19 @@ import {
   SidebarProjectSortOrder,
   ScreenReaderAnnouncements,
   ToolCallVisibility,
-} from "@t3tools/contracts/settings";
+} from "@linecamp/contracts/settings";
 import {
   managedUpdatesDenial,
   managedUpdatesMessage,
-} from "@t3tools/client-runtime/contract-labels";
-import { desktopDownloadPage, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
-import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
-import { resolvePastedPath } from "@t3tools/shared/path";
+} from "@linecamp/client-runtime/contract-labels";
+import { desktopDownloadPage, desktopUpdateChannelOf } from "@linecamp/shared/cliRelease";
+import { createModelSelection, pickModelSelection } from "@linecamp/shared/model";
+import { resolvePastedPath } from "@linecamp/shared/path";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
-import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
 import {
   canCheckForUpdate,
   getDesktopUpdateButtonTooltip,
@@ -78,7 +78,7 @@ import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
-import { managedTelemetryOffMessage, usePrimaryManagedPolicy } from "../../state/managedPolicy";
+import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import {
   getTextGenerationModelOptionsByInstance,
   resolveAppModelSelectionState,
@@ -132,7 +132,7 @@ import {
   SettingsSection,
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
+import { nativeLanguageName, SYSTEM_LANGUAGE } from "@linecamp/client-runtime/locales";
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
 import { AdvancedSettings } from "./AdvancedSettings";
@@ -532,7 +532,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Only when a thread needs you`]
       : []),
     ...(isElectron && !settings.hostRequestNotificationsEnabled
-      ? [gt`T3 Connect join requests`]
+      ? [gt`LineCamp Connect join requests`]
       : []),
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
@@ -934,7 +934,7 @@ export function GeneralSettingsPanel() {
                 onCheckedChange={(checked) =>
                   updateSettings({ hostRequestNotificationsEnabled: checked })
                 }
-                aria-label={gt`T3 Connect join requests`}
+                aria-label={gt`LineCamp Connect join requests`}
               />
             }
           />
@@ -1022,6 +1022,61 @@ export function GeneralSettingsPanel() {
             </Select>
           }
         />
+        <BoringSidebarRow />
+        <ThreadGroupsRows />
+        <SettingsRow
+          {...setting("settled-auto-clear")}
+          description={gt`Hide settled threads from this device’s sidebar. History and workspaces are kept.`}
+          control={
+            <Select
+              value={String(settings.sidebarSettledAutoClearDays ?? "off")}
+              onValueChange={(value) =>
+                updateSettings({
+                  sidebarSettledAutoClearDays: value === "7" ? 7 : value === "30" ? 30 : null,
+                })
+              }
+            >
+              <SelectTrigger
+                aria-label={gt`Automatically clear settled threads`}
+                className="min-w-36"
+              >
+                <SelectValue>
+                  {settings.sidebarSettledAutoClearDays === 7
+                    ? gt`After 7 days`
+                    : settings.sidebarSettledAutoClearDays === 30
+                      ? gt`After 30 days`
+                      : gt`Off`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                <SelectItem value="off">{gt`Off`}</SelectItem>
+                <SelectItem value="7">{gt`After 7 days`}</SelectItem>
+                <SelectItem value="30">{gt`After 30 days`}</SelectItem>
+              </SelectPopup>
+            </Select>
+          }
+        >
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                updateSettings({ sidebarSettledClearedThrough: new Date().toISOString() })
+              }
+            >{gt`Clear all settled`}</Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                updateSettings({
+                  sidebarSettledClearedThrough: null,
+                  sidebarSettledAutoClearDays: null,
+                })
+              }
+            >{gt`Show all settled`}</Button>
+          </div>
+          <p className="pb-2 text-sm text-muted-foreground">{gt`Show cleared settled threads and turn automatic clearing off.`}</p>
+        </SettingsRow>
         <SettingsRow
           {...setting("working-shelf")}
           description={
@@ -2528,12 +2583,12 @@ const AGENT_FEEDBACK_MODE_LABELS: Record<AgentFeedbackMode, string> = {
   auto: msg("Automatic"),
 };
 const AGENT_FEEDBACK_MODE_DESCRIPTIONS: Record<AgentFeedbackMode, string> = {
-  off: msg("Agents send no feedback to the T3 team."),
+  off: msg("Agents send no feedback to the LineCamp maintainers."),
   "on-request": msg(
-    "When you ask, agents show you a short report about T3 Code and send it to the T3 team if you approve.",
+    "When you ask, agents show you a short report about LineCamp and send it to the LineCamp maintainers if you approve.",
   ),
   auto: msg(
-    "Agents also report T3 Code problems they hit on their own, such as a T3 tool that failed.",
+    "Agents also report LineCamp problems they hit on their own, such as a LineCamp tool that failed.",
   ),
 };
 
@@ -2738,11 +2793,9 @@ export function MaintenanceSettingsPanel() {
 export function AboutSettingsPanel() {
   const setting = useSearchableSetting();
   const gt = useGT();
-  const messages = useMessages();
   const primaryPolicy = usePrimaryManagedPolicy();
   // The Welcome page sets up this computer, so it needs one.
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const telemetryOff = managedTelemetryOffMessage(primaryPolicy, messages);
   return (
     <SettingsPageContainer>
       <SettingsSection id="about" title={gt`App`}>
@@ -2776,11 +2829,10 @@ export function AboutSettingsPanel() {
             />
           </>
         )}
-        <MobileAppSettingsRow />
         {primaryEnvironmentId === null ? null : (
           <SettingsRow
             {...setting("welcome-page")}
-            description={gt`See your agents, import projects, and set up your phone.`}
+            description={gt`See your agents and import projects.`}
             control={
               // The agents hash opens setup itself, past the first-run sign-in step.
               <Button
@@ -2798,24 +2850,20 @@ export function AboutSettingsPanel() {
       <SettingsSection id="legal" title={gt`Legal`}>
         <SettingsRow
           {...setting("privacy-policy")}
-          description={
-            telemetryOff === undefined
-              ? gt`How we handle your data, including the pseudonymous product usage data T3 Code collects.`
-              : gt`How we handle your data. ${{ telemetryOff }}`
-          }
+          description={gt`LineCamp sends no usage data. See what leaves your computer.`}
           control={
             <Button
-              render={<a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer noopener" />}
+              render={<a href={PRIVACY_URL} target="_blank" rel="noreferrer noopener" />}
               size="sm"
               variant="outline"
             >
-              <T>View policy</T>
+              <T context="verb, opens a page">Open</T>
             </Button>
           }
         />
         <SettingsRow
           {...setting("open-source-licenses")}
-          description={gt`Notices for dependencies, assets, and optional tools used by T3 Code.`}
+          description={gt`Notices for dependencies, assets, and optional tools used by LineCamp.`}
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}

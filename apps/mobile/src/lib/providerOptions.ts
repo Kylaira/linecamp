@@ -5,12 +5,12 @@ import type {
   ProviderOptionDescriptor,
   ProviderOptionSelection,
   ServerProviderModel,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,
   withImplicitFastModeDefault,
-} from "@t3tools/shared/model";
+} from "@linecamp/shared/model";
 
 export function resolveProviderOptionDescriptors(input: {
   readonly capabilities: ModelCapabilities | null | undefined;

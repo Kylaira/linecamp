@@ -1,20 +1,20 @@
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
-import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import { parseGrepOutput } from "@t3tools/shared/grepOutput";
-import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import type { OrchestrationV2TurnItem } from "@linecamp/contracts";
+import { splitsSurrogatePair } from "@linecamp/shared/assistantCitations";
+import { parseGrepOutput } from "@linecamp/shared/grepOutput";
+import { HTML_RENDER_TOOL_NAME } from "@linecamp/shared/htmlRender";
+import { resolveLCMcpToolId } from "@linecamp/shared/lcMcpToolPresentation";
 import {
   commandDescription,
   formatReadToolLabel,
   formatSearchToolLabel,
-} from "@t3tools/shared/toolActivity";
+} from "@linecamp/shared/toolActivity";
 import {
   MAX_TOOL_OUTPUT_IMAGES,
   readToolOutputImage,
   SEND_TO_USER_TOOL_NAME,
   sentMessageFromToolItem,
   type ToolOutputImage,
-} from "@t3tools/shared/toolOutput";
+} from "@linecamp/shared/toolOutput";
 
 export function openCodeToolOutput(
   output: string | undefined,
@@ -53,10 +53,10 @@ type ToolItemBase = Omit<
 function openCodeToolProjectionKind(
   toolName: string,
 ): "command_execution" | "file_change" | "file_search" | "web_search" | "dynamic_tool" {
-  if (toolName.startsWith("mcp__") || resolveT3McpToolId(toolName) !== null) return "dynamic_tool";
-  // OpenCode 2 registers the user's MCP servers as `t3u-<digest>-<server>`, so their tool names
+  if (toolName.startsWith("mcp__") || resolveLCMcpToolId(toolName) !== null) return "dynamic_tool";
+  // OpenCode 2 registers the user's MCP servers as `lcu-<digest>-<server>`, so their tool names
   // say nothing about what the tool does.
-  if (toolName.startsWith("t3u-")) return "dynamic_tool";
+  if (toolName.startsWith("lcu-")) return "dynamic_tool";
   const normalized = toolName.toLowerCase();
   if (normalized === "todowrite") {
     return "dynamic_tool";

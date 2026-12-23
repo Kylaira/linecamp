@@ -11,17 +11,16 @@ import {
   type ServerConfigStreamEvent,
   type ServerProvider,
   type UsageLimitSourceSnapshot,
-  WsSubscribeServerConfigRpc,
   WS_METHODS,
-} from "@t3tools/contracts";
-import { KEYBINDINGS_DEFAULTS_DIGEST } from "@t3tools/shared/keybindings";
+} from "@linecamp/contracts";
+import { KEYBINDINGS_DEFAULTS_DIGEST } from "@linecamp/shared/keybindings";
 import {
   DEFAULT_SOCKET_ACK_WINDOW,
   joinSocketFrameParts,
   SOCKET_ACK_WINDOW_QUERY_PARAM,
   SOCKET_BYTE_WINDOWED_STREAMS,
   SOCKET_FRAME_PARTS_QUERY_PARAM,
-} from "@t3tools/shared/socketFrameParts";
+} from "@linecamp/shared/socketFrameParts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -40,7 +39,6 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import type * as Rpc from "effect/rpc/Rpc";
 import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
@@ -335,7 +333,7 @@ export type ServerConfigSubscriptionDefaults = Omit<
 
 /** Config subscription options the connection's sessions were opened with. */
 export const ServerConfigSubscription = Context.Reference<ServerConfigSubscriptionDefaults>(
-  "@t3tools/client-runtime/rpc/session/ServerConfigSubscription",
+  "@linecamp/client-runtime/rpc/session/ServerConfigSubscription",
   { defaultValue: () => ({}) },
 );
 
@@ -346,15 +344,15 @@ export class RpcSessionFactory extends Context.Service<
       connection: PreparedConnection,
     ) => Effect.Effect<RpcSession, ConnectionAttemptError, Scope.Scope>;
   }
->()("@t3tools/client-runtime/rpc/session/RpcSessionFactory") {}
+>()("@linecamp/client-runtime/rpc/session/RpcSessionFactory") {}
 
 type InitialConfigError = Effect.Error<
   ReturnType<WsRpcProtocolClient[typeof WS_METHODS.serverGetConfig]>
 >;
 type ProbeError = Effect.Error<ReturnType<WsRpcProtocolClient[typeof WS_METHODS.serverProbe]>>;
-type ServerConfigSubscriptionError =
-  | Rpc.ErrorExit<typeof WsSubscribeServerConfigRpc>
-  | RpcClientError.RpcClientError;
+type ServerConfigSubscriptionError = Stream.Error<
+  ReturnType<WsRpcProtocolClient[typeof WS_METHODS.subscribeServerConfig]>
+>;
 type ServerConfigSubscription = Stream.Stream<
   ServerConfigStreamEvent,
   ServerConfigSubscriptionError
@@ -418,6 +416,22 @@ function mapSessionRpcError(
     case "ConnectionBlockedError":
     case "ConnectionTransientError":
       return error;
+    case "CoordinatorTransportError":
+      return error.reason === "access_denied"
+        ? new ConnectionBlockedError({
+            reason: "permission",
+            failureCause: "coordinator",
+            detail: error.message,
+            hop: "server",
+            via,
+          })
+        : new ConnectionTransientErrorClass({
+            reason: "remote-unavailable",
+            failureCause: "coordinator",
+            detail: error.message,
+            hop: "server",
+            via,
+          });
     case "EnvironmentAuthorizationError":
       return new ConnectionBlockedError({
         reason: "permission",
@@ -444,7 +458,7 @@ function mapSessionRpcError(
   }
 }
 
-/** Over T3 Connect the relay already reached the host, so a socket that drops failed between this device and the tunnel. */
+/** Over LineCamp Connect the relay already reached the host, so a socket that drops failed between this device and the tunnel. */
 function socketFailureLocation(via: "relay" | "direct") {
   return { hop: via === "relay" ? "tunnel" : "server", via } as const;
 }

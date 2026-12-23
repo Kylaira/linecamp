@@ -17,9 +17,9 @@ import {
   type ProviderInstanceId,
   type ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+} from "@linecamp/contracts";
+import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
+import * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -588,14 +588,14 @@ export const ProviderEvents = {
   streamEnded: (threadId: ThreadId) =>
     builder(threadId, "event stream ended", () => Effect.succeed({ events: [], end: "eof" })),
 
-  /** The event stream fails; `raisedByT3` marks a release T3 started, not a dead process. */
+  /** The event stream fails; `raisedByLC` marks a release LineCamp started, not a dead process. */
   streamFailed: (
     threadId: ThreadId,
-    input: { readonly cause: string; readonly raisedByT3?: boolean },
+    input: { readonly cause: string; readonly raisedByLC?: boolean },
   ) =>
     builder(
       threadId,
-      `event stream failed (${input.raisedByT3 === true ? "released by T3" : input.cause})`,
+      `event stream failed (${input.raisedByLC === true ? "released by LineCamp" : input.cause})`,
       (turn) =>
         Effect.succeed({
           events: [],
@@ -603,7 +603,7 @@ export const ProviderEvents = {
             driver: turn.driver,
             providerSessionId: turn.providerSessionId,
             cause: input.cause,
-            ...(input.raisedByT3 === undefined ? {} : { raisedByT3: input.raisedByT3 }),
+            ...(input.raisedByLC === undefined ? {} : { raisedByLC: input.raisedByLC }),
           }),
         }),
     ),

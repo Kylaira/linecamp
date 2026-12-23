@@ -2,14 +2,14 @@ import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentConnectionPhase,
   EnvironmentServerConfig,
-} from "@t3tools/client-runtime/connection";
-import { buildProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
+} from "@linecamp/client-runtime/connection";
+import { buildProjectGroups } from "@linecamp/client-runtime/state/project-grouping";
 import {
   isSettingsConfigPending,
   isSettingsScopeConfigPending,
-} from "@t3tools/client-runtime/state/shared-settings";
-import { hasToolsSettings } from "@t3tools/client-runtime/tools-settings";
-import type { EnvironmentId } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/state/shared-settings";
+import { hasToolsSettings } from "@linecamp/client-runtime/tools-settings";
+import type { EnvironmentId } from "@linecamp/contracts";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { useMemo } from "react";

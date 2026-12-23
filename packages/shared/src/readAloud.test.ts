@@ -76,13 +76,13 @@ it("reads file chips as they show, and bare addresses as a person would say them
   expect(
     readAloudText(
       [
-        "https://github.com/pingdotgg/t3code/pull/35910",
-        "https://github.com/pingdotgg/t3code/commit/7ff4ccb5231f9e0a8d6c4b2e1f0a9b8c7d6e5f4a",
-        "https://github.com/pingdotgg/t3code/blob/main/apps/web/src/index.css#L4",
+        "https://github.com/kylaira/linecamp/pull/35910",
+        "https://github.com/kylaira/linecamp/commit/7ff4ccb5231f9e0a8d6c4b2e1f0a9b8c7d6e5f4a",
+        "https://github.com/kylaira/linecamp/blob/main/apps/web/src/index.css#L4",
         "https://github.com/o/docs/blob/main/Release%20Notes.md",
         "https://gitlab.com/o/r/-/blob/main/a%0Ab.md",
         "https://gitlab.com/group/sub/proj/-/merge_requests/7",
-        "<https://t3.codes/docs>",
+        "<https://linecamp.invalid/docs>",
         "https://example.com/api/v2/users?filter=active",
         "[labeled](https://example.com/a/b/c)",
         "<http://[::1]:5173/settings>",
@@ -91,7 +91,7 @@ it("reads file chips as they show, and bare addresses as a person would say them
       true,
     ),
   ).toBe(
-    "t3code pull request 35910, t3code commit 7ff4ccb, index.css in t3code, Release Notes.md in docs, a b.md in r, proj merge request 7, t3.codes/docs, example.com, labeled, [::1]/settings, example.com.",
+    "linecamp pull request 35910, linecamp commit 7ff4ccb, index.css in linecamp, Release Notes.md in docs, a b.md in r, proj merge request 7, linecamp.invalid/docs, example.com, labeled, [::1]/settings, example.com.",
   );
   const reply = "下载 https://example.com/api/v2。不要安装旧版。";
   expect(readAloudText(reply, true)).toBe(
@@ -605,7 +605,8 @@ it("keeps words separate across raw HTML line breaks", () => {
 });
 
 it("reads a bare file path in prose as the chip it shows as, cued where the path holds it", () => {
-  const markdown = "See /home/me/.t3/app.ts:42, then **/home/me/b.ts#L4-L9** and /api/users.json.";
+  const markdown =
+    "See /home/me/.linecamp/app.ts:42, then **/home/me/b.ts#L4-L9** and /api/users.json.";
   const speech = readAloudSpeech(markdown, false);
   expect(speech.text).toBe("See app.ts line 42, then b.ts lines 4 to 9 and /api/users.json.");
   const word = (text: string) => {
@@ -648,10 +649,10 @@ it("reads a path that is a link's label as written, since the label shows as the
 });
 
 it("reads a drive path in prose as a file only where the host shows it as one", () => {
-  const markdown = "Open C:\\Users\\me\\.t3\\shot.png and C:/work/a.ts:3 too";
+  const markdown = "Open C:\\Users\\me\\.linecamp\\shot.png and C:/work/a.ts:3 too";
   expect(readAloudText(markdown, false)).toBe("Open shot.png and a.ts line 3 too.");
   expect(readAloudText(markdown, false, { windowsDrivePaths: false })).toBe(
-    "Open C:\\Users\\me\\.t3\\shot.png and C:/work/a.ts:3 too.",
+    "Open C:\\Users\\me\\.linecamp\\shot.png and C:/work/a.ts:3 too.",
   );
 });
 

@@ -1,8 +1,12 @@
 {
-  "name": "@t3tools/client-runtime",
+  "name": "@linecamp/client-runtime",
   "private": true,
   "type": "module",
   "exports": {
+    "./coordinator-setup": "./src/coordinatorSetupController.ts",
+    "./room-controller": "./src/roomController.ts",
+    "./rooms": "./src/rooms.ts",
+    "./verified-tasks": "./src/verifiedTasks.ts",
     "./mobile-terminal-input": "./src/mobileTerminalInput.ts",
     "./mobile-thread-title": "./src/mobileThreadTitle.ts",
     "./list-format": "./src/listFormat.ts",
@@ -316,9 +320,9 @@
       "types": "./src/voice-input/index.ts",
       "default": "./src/voice-input/index.ts"
     },
-    "./t3ToolSummary": {
-      "types": "./src/t3ToolSummary.ts",
-      "default": "./src/t3ToolSummary.ts"
+    "./lcToolSummary": {
+      "types": "./src/lcToolSummary.ts",
+      "default": "./src/lcToolSummary.ts"
     },
     "./relay": {
       "types": "./src/relay/index.ts",
@@ -975,27 +979,30 @@
     "./composer-editor/markdown-math": {
       "types": "./src/composerEditor/markdownMath.ts",
       "default": "./src/composerEditor/markdownMath.ts"
-    }
+    },
+    "./agent-profiles": "./src/agentProfiles.ts",
+    "./state/owner-access": "./src/state/ownerAccess.ts",
+    "./state/agent-profile-editor": "./src/state/agentProfileEditor.ts"
   },
   "scripts": {
     "test": "vp test run"
   },
   "dependencies": {
+    "@linecamp/contracts": "workspace:*",
+    "@linecamp/issue-tracker-linear": "workspace:*",
+    "@linecamp/provider-acp-registry": "workspace:*",
+    "@linecamp/provider-core": "workspace:*",
+    "@linecamp/provider-cursor": "workspace:*",
+    "@linecamp/provider-fx": "workspace:*",
+    "@linecamp/provider-kiro": "workspace:*",
+    "@linecamp/provider-muse": "workspace:*",
+    "@linecamp/provider-opencode": "workspace:*",
+    "@linecamp/provider-pi": "workspace:*",
+    "@linecamp/secret-provider-definitions": "workspace:*",
+    "@linecamp/shared": "workspace:*",
+    "@linecamp/source-control-core": "workspace:*",
+    "@linecamp/source-control-definitions": "workspace:*",
     "@pierre/diffs": "catalog:",
-    "@t3tools/contracts": "workspace:*",
-    "@t3tools/issue-tracker-linear": "workspace:*",
-    "@t3tools/provider-acp-registry": "workspace:*",
-    "@t3tools/provider-core": "workspace:*",
-    "@t3tools/provider-cursor": "workspace:*",
-    "@t3tools/provider-fx": "workspace:*",
-    "@t3tools/provider-kiro": "workspace:*",
-    "@t3tools/provider-muse": "workspace:*",
-    "@t3tools/provider-opencode": "workspace:*",
-    "@t3tools/provider-pi": "workspace:*",
-    "@t3tools/secret-provider-definitions": "workspace:*",
-    "@t3tools/shared": "workspace:*",
-    "@t3tools/source-control-core": "workspace:*",
-    "@t3tools/source-control-definitions": "workspace:*",
     "@tiptap/core": "^3.31.3",
     "@tiptap/extension-blockquote": "^3.31.3",
     "@tiptap/extension-bold": "^3.31.3",

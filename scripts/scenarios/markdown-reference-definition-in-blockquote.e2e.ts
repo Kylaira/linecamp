@@ -1,11 +1,11 @@
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./lc.ts";
 
 test(
   "A Markdown link can use a reference definition in a later blockquote",
   WEB,
-  async ({ t3, app, screen }) => {
+  async ({ lc, app, screen }) => {
     const markdown = [
       "[Release notes][release]",
       "",
@@ -16,13 +16,13 @@ test(
       "> [release]: https://example.com/releases",
       "",
     ].join("\n");
-    const project = await t3.project("documentation", { "sources.md": markdown });
-    const thread = await t3.thread({
+    const project = await lc.project("documentation", { "sources.md": markdown });
+    const thread = await lc.thread({
       project,
       title: "Source notes",
       messages: ['See :codex-file-citation{path="sources.md"}'],
     });
-    await t3.open(thread);
+    await lc.open(thread);
 
     await screen.getByRole("button", /^Agent See/).tap();
     await screen.getByRole("link", /^sources\.md/).tap();

@@ -1,6 +1,6 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { isWebhookDedupeTemplate } from "@t3tools/contracts";
+import { isWebhookDedupeTemplate } from "@linecamp/contracts";
 import {
   EnvironmentId,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
@@ -15,7 +15,7 @@ import {
   type ModelSelection,
   type RuntimeMode,
   type ProviderInteractionMode,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   parseMaxDeliveryAge,
   parseWebhookFilterDrafts,
@@ -25,14 +25,14 @@ import {
   webhookFilterDraftsChanged,
   type WebhookDedupeDraft,
   type WebhookFilterDraft,
-} from "@t3tools/client-runtime/scheduled-task-webhook";
-import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
-import { weekdayShortLabel as sharedWeekdayShortLabel } from "@t3tools/client-runtime/weekday-label";
-import type { TimestampFormat } from "@t3tools/contracts/settings";
+} from "@linecamp/client-runtime/scheduled-task-webhook";
+import { scheduleTimeZoneLabel } from "@linecamp/client-runtime/scheduled-task-time-zone";
+import { weekdayShortLabel as sharedWeekdayShortLabel } from "@linecamp/client-runtime/weekday-label";
+import type { TimestampFormat } from "@linecamp/contracts/settings";
 import { type M, mSource, getLocale, msg, type Msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
-import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { formatRelativeTimeLabel } from "@linecamp/client-runtime/relative-time";
 import { formatDateTimeTimestamp, formatTimeOfDay } from "../../timestampFormat";
 
 import type { ResolvedSettingsScope } from "./settingsScope";

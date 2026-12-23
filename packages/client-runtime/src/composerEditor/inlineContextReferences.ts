@@ -1,10 +1,10 @@
-import type { ComposerContextId, ComposerContextKind } from "@t3tools/contracts";
+import type { ComposerContextId, ComposerContextKind } from "@linecamp/contracts";
 import {
   collectComposerContextReferences,
   formatComposerContextReference,
   isInsideMarkdownCode,
   replaceComposerContextReferences,
-} from "@t3tools/shared/composerContextReferences";
+} from "@linecamp/shared/composerContextReferences";
 import { flanksPunctuation, inlineMarkdownUnitMarks } from "./richText.ts";
 
 export interface ComposerContextReference {

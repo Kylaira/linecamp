@@ -1,5 +1,5 @@
-import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import { createRuntimeCommand } from "@t3tools/client-runtime/state/runtime";
+import type { PreparedConnection } from "@linecamp/client-runtime/connection";
+import { createRuntimeCommand } from "@linecamp/client-runtime/state/runtime";
 import {
   cancelEnvironmentSpeechModelDownload,
   getCloudSpeechKeys,
@@ -16,7 +16,7 @@ import {
   transcribeEnvironmentPcm,
   unloadEnvironmentSpeechModel,
   VoiceTranscriptionError,
-} from "@t3tools/client-runtime/voice-input";
+} from "@linecamp/client-runtime/voice-input";
 import {
   AuthOrchestrationOperateScope,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
@@ -25,9 +25,9 @@ import {
   type EnvironmentId,
   type SettingsSecretValue,
   type VoiceTranscriptionDestination,
-} from "@t3tools/contracts";
-import { voiceM4aMode, effectiveSpeechLanguage } from "@t3tools/shared/speech";
-import { T3Voice } from "app-t3voice";
+} from "@linecamp/contracts";
+import { voiceM4aMode, effectiveSpeechLanguage } from "@linecamp/shared/speech";
+import { LCVoice } from "app-lcvoice";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import * as Option from "effect/Option";
@@ -41,7 +41,7 @@ import {
   type VoiceGrant,
   writeVoiceGrant,
 } from "../features/voice/voiceGrantStorage.ts";
-import { translatableMessage } from "@t3tools/client-runtime/errors";
+import { translatableMessage } from "@linecamp/client-runtime/errors";
 import { onAppStateChange } from "../platform/deviceSignals.ts";
 import { platformFetch } from "../platform/globals.ts";
 import { randomUUID } from "../platform/native.ts";
@@ -50,8 +50,8 @@ import { preferencesAtom } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { environmentSession, sessionHasScope } from "./server.ts";
 
-let nativeVoice: T3Voice | undefined;
-export const getNativeVoice = (): T3Voice => (nativeVoice ??= new T3Voice());
+let nativeVoice: LCVoice | undefined;
+export const getNativeVoice = (): LCVoice => (nativeVoice ??= new LCVoice());
 
 const storedGrant = Atom.make(Effect.promise(readVoiceGrant)).pipe(
   Atom.keepAlive,

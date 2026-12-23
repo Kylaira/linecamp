@@ -1,9 +1,17 @@
+import { hasCloudPublicConfig } from "../cloud/hasCloudPublicConfig.ts";
+import * as CoordinatorSetup from "../auth/CoordinatorSetup.ts";
+import * as CoordinatorActivation from "../auth/CoordinatorActivation.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as HostLocalAdmin from "../auth/HostLocalAdmin.ts";
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import {
+  CoordinatorSetupStatus,
+  WorkspaceRole,
   AuthAccessWriteScope,
   AuthRevokePairingLinkInput,
   AuthSessionId,
   AuthStandardClientScopes,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -46,7 +54,8 @@ const runWithEnvironmentAuth = Effect.fn("auth.runWithEnvironmentAuth")(function
     return yield* run(environmentAuth);
   }).pipe(
     Effect.provide(
-      EnvironmentAuth.layerRuntime.pipe(
+      WorkspaceOwner.layer.pipe(
+        Layer.provideMerge(EnvironmentAuth.layerRuntime),
         Layer.provideMerge(ServerConfig.layer(config)),
         Layer.provide(Layer.succeed(References.MinimumLogLevel, minimumLogLevel)),
       ),
@@ -194,7 +203,7 @@ const connectDeviceListCommand = Command.make("list", {
   json: jsonFlag,
 }).pipe(
   Command.withDescription(
-    "List T3 Connect devices waiting for approval and those already trusted.",
+    "List LineCamp Connect devices waiting for approval and those already trusted.",
   ),
   Command.withHandler((flags) =>
     runWithEnvironmentAuth(
@@ -220,7 +229,7 @@ const connectDeviceApproveCommand = Command.make("approve", {
   ...authLocationFlags,
   code: verificationCodeArgument,
 }).pipe(
-  Command.withDescription("Approve the waiting T3 Connect device that shows this code."),
+  Command.withDescription("Approve the waiting LineCamp Connect device that shows this code."),
   Command.withHandler((flags) =>
     runWithEnvironmentAuth(flags, (environmentAuth) =>
       Effect.gen(function* () {
@@ -252,7 +261,7 @@ const connectDeviceRevokeCommand = Command.make("revoke", {
   ...authLocationFlags,
   code: verificationCodeArgument,
 }).pipe(
-  Command.withDescription("Stop trusting a T3 Connect device and end its sessions."),
+  Command.withDescription("Stop trusting a LineCamp Connect device and end its sessions."),
   Command.withHandler((flags) =>
     runWithEnvironmentAuth(flags, (environmentAuth) =>
       Effect.gen(function* () {
@@ -282,7 +291,9 @@ const connectDeviceRevokeCommand = Command.make("revoke", {
 );
 
 const connectDeviceCommand = Command.make("connect-device").pipe(
-  Command.withDescription("Approve and revoke devices that reach this host through T3 Connect."),
+  Command.withDescription(
+    "Approve and revoke devices that reach this host through LineCamp Connect.",
+  ),
   Command.withSubcommands([
     connectDeviceListCommand,
     connectDeviceApproveCommand,
@@ -353,7 +364,7 @@ const sessionRevokeCommand = Command.make("revoke", {
   ),
 }).pipe(
   Command.withDescription(
-    "Revoke an active session. A T3 Connect device's session takes the device's trust and other sessions with it; if approval for new devices is off, the device can connect again on its own.",
+    "Revoke an active session. A LineCamp Connect device's session takes the device's trust and other sessions with it; if approval for new devices is off, the device can connect again on its own.",
   ),
   Command.withHandler((flags) =>
     runWithEnvironmentAuth(flags, (environmentAuth) =>
@@ -380,7 +391,123 @@ const sessionCommand = Command.make("session").pipe(
   Command.withSubcommands([sessionIssueCommand, sessionListCommand, sessionRevokeCommand]),
 );
 
+const ownerRecoverCommand = Command.make("recover", {
+  ...authLocationFlags,
+  role: Flag.Literals("role", WorkspaceRole.literals).pipe(Flag.optional),
+  confirmLegacyClient: Flag.Boolean("confirm-legacy-client").pipe(
+    Flag.withDescription(
+      "Confirm this exact historical session belongs to a human client; adopt unknown provenance only.",
+    ),
+    Flag.withDefault(false),
+  ),
+  sessionId: Argument.String("session-id").pipe(Argument.withSchema(AuthSessionId)),
+}).pipe(
+  Command.withDescription(
+    "Recover paired workspace access with --role owner, controller or viewer (default: owner).",
+  ),
+  Command.withHandler((flags) =>
+    runWithEnvironmentAuth(flags, () =>
+      Effect.gen(function* () {
+        const owner = yield* WorkspaceOwner.WorkspaceOwner;
+        const scopes = ["access:write", "orchestration:operate"] as const;
+        yield* RunningServer.changeState({
+          scopes,
+          viaServer: (client) =>
+            client.auth.recoverOwner({
+              headers: {},
+              payload: {
+                sessionId: flags.sessionId,
+                confirmLegacyClient: flags.confirmLegacyClient,
+                ...(Option.isSome(flags.role) ? { role: flags.role.value } : {}),
+              },
+            }),
+          locally: Effect.gen(function* () {
+            const hostAdmin = yield* HostLocalAdmin.HostLocalAdmin;
+            const admin = yield* hostAdmin.scoped(scopes);
+            yield* owner.recoverSession(
+              admin,
+              flags.sessionId,
+              Option.getOrUndefined(flags.role),
+              flags.confirmLegacyClient,
+            );
+          }).pipe(Effect.scoped),
+        });
+        yield* Console.log(
+          `Workspace ${Option.getOrElse(flags.role, () => "owner")} access recovered for session ${flags.sessionId}.`,
+        );
+      }),
+    ),
+  ),
+);
+const encodeCoordinatorStatus = Schema.encodeEffect(Schema.fromJsonString(CoordinatorSetupStatus));
+const coordinatorStatusCommand = Command.make("status", { ...authLocationFlags }).pipe(
+  Command.withDescription(
+    "Inspect private coordinator setup through authenticated local recovery.",
+  ),
+  Command.withHandler((flags) =>
+    runWithEnvironmentAuth(flags, () =>
+      Effect.gen(function* () {
+        const result = yield* coordinatorRecovery(false);
+        yield* Console.log(yield* encodeCoordinatorStatus(result));
+      }),
+    ),
+  ),
+);
+const coordinatorReverseCommand = Command.make("reverse", {
+  ...authLocationFlags,
+  revision: Flag.Int("revision"),
+}).pipe(
+  Command.withDescription(
+    "Reverse coordinator enforcement at the inspected revision. A restart is required.",
+  ),
+  Command.withHandler((flags) =>
+    runWithEnvironmentAuth(flags, () =>
+      Effect.gen(function* () {
+        const result = yield* coordinatorRecovery(true, flags.revision);
+        yield* Console.log(yield* encodeCoordinatorStatus(result));
+      }),
+    ),
+  ),
+);
+const coordinatorRecovery = Effect.fn("auth.coordinatorRecovery")(function* (
+  reverse: boolean,
+  revision = 0,
+) {
+  const scopes = ["access:write", "orchestration:operate"] as const;
+  return yield* RunningServer.changeState({
+    scopes,
+    viaServer: (client) =>
+      reverse
+        ? client.auth.coordinatorReverse({ headers: {}, payload: { expectedRevision: revision } })
+        : client.auth.coordinatorStatus({ headers: {} }),
+    locally: Effect.gen(function* () {
+      const admin = yield* (yield* HostLocalAdmin.HostLocalAdmin).scoped(scopes);
+      const setup = yield* CoordinatorSetup.CoordinatorSetup;
+      return yield* reverse ? setup.reverse(admin, revision) : setup.status(admin);
+    }).pipe(
+      Effect.provide(
+        CoordinatorSetup.layer.pipe(
+          Layer.provide(CoordinatorActivation.layer),
+          Layer.provideMerge(CoordinatorPolicy.layer),
+        ),
+      ),
+      Effect.scoped,
+    ),
+  });
+});
+const coordinatorCommand = Command.make("coordinator").pipe(
+  Command.withSubcommands([coordinatorStatusCommand, coordinatorReverseCommand]),
+);
+const ownerCommand = Command.make("owner").pipe(Command.withSubcommands([ownerRecoverCommand]));
+
 export const authCommand = Command.make("auth").pipe(
   Command.withDescription("Manage the local auth control plane for headless deployments."),
-  Command.withSubcommands([pairingCommand, sessionCommand, connectDeviceCommand]),
+  Command.withSubcommands([
+    pairingCommand,
+    sessionCommand,
+    // Only LineCamp Connect adds these devices, so a build without it does not list the command.
+    hasCloudPublicConfig ? connectDeviceCommand : connectDeviceCommand.pipe(Command.unlisted),
+    ownerCommand,
+    coordinatorCommand,
+  ]),
 );

@@ -1,11 +1,11 @@
 import {
   pullRequestAuthorPriority,
   pullRequestMergeReadinessTier,
-} from "@t3tools/client-runtime/thread-pull-requests";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+} from "@linecamp/client-runtime/thread-pull-requests";
+import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { msg } from "gt-react";
 
-import { resolvePullRequestAuthorFilter } from "@t3tools/contracts";
+import { resolvePullRequestAuthorFilter } from "@linecamp/contracts";
 import type {
   EnvironmentId,
   PullRequestListEntry,
@@ -23,18 +23,18 @@ import type {
   PullRequestState,
   PullRequestSummary,
   ThreadPullRequestSnapshot,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 
-import { isStalePullRequestReply } from "@t3tools/client-runtime/pull-request-reply";
+import { isStalePullRequestReply } from "@linecamp/client-runtime/pull-request-reply";
 import {
   compareUpdateTimestamps,
   sortPullRequestsByRecency,
   type EnvironmentPullRequestEntry,
   type MergedPullRequestList,
-} from "@t3tools/client-runtime/pull-request-list-merge";
-import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
-import { resolveEventKeys, type ShortcutEventLike } from "@t3tools/shared/keybindingMatching";
-import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
+} from "@linecamp/client-runtime/pull-request-list-merge";
+import { toSortableTimestamp } from "@linecamp/client-runtime/state/thread-sort";
+import { resolveEventKeys, type ShortcutEventLike } from "@linecamp/shared/keybindingMatching";
+import { foldPullRequestCompletionSearch } from "@linecamp/shared/pullRequestComposerTrigger";
 import type { PullRequestListSort } from "./pullRequestListPreferences";
 
 export interface EnvironmentPullRequestStat extends PullRequestDiffStat {

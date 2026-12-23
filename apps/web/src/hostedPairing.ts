@@ -1,6 +1,6 @@
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+import { DEFAULT_HOSTED_APP_URL, DESKTOP_APP_URL } from "@linecamp/shared/connectAuth";
 
-import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";
+import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@linecamp/shared/remote";
 
 export interface HostedPairingRequest {
   readonly host: string;
@@ -10,9 +10,23 @@ export interface HostedPairingRequest {
 
 export type HostedAppChannel = "latest" | "nightly";
 
-export function configuredHostedAppUrl(): string {
-  return import.meta.env.VITE_HOSTED_APP_URL?.trim() || DEFAULT_HOSTED_APP_URL;
+function explicitHostedAppUrl(): string | undefined {
+  return import.meta.env.VITE_HOSTED_APP_URL?.trim() || undefined;
 }
+
+/** Where copied thread and prompt links point: a configured hosted app, else the page's own address. */
+export function configuredHostedAppUrl(): string {
+  const explicit = explicitHostedAppUrl();
+  if (explicit) return explicit;
+  const location = typeof window === "undefined" ? undefined : window.location;
+  if (location?.protocol === "linecamp:") return DESKTOP_APP_URL;
+  return location?.protocol === "http:" || location?.protocol === "https:"
+    ? location.origin
+    : DEFAULT_HOSTED_APP_URL;
+}
+
+/** Only a build configured with a hosted app may put a pairing code in a link to it. */
+export const hasHostedApp = (): boolean => explicitHostedAppUrl() !== undefined;
 
 function configuredBackendUrl(): string {
   return import.meta.env.VITE_HTTP_URL?.trim() || import.meta.env.VITE_WS_URL?.trim() || "";
@@ -44,7 +58,7 @@ export function isHostedStaticApp(url?: URL): boolean {
     return false;
   }
 
-  const hostedOrigin = originFromUrl(configuredHostedAppUrl());
+  const hostedOrigin = originFromUrl(explicitHostedAppUrl() ?? "");
   return hostedOrigin !== null && (url ?? new URL(window.location.href)).origin === hostedOrigin;
 }
 
@@ -87,7 +101,7 @@ export function buildHostedPairingUrl(input: {
 export function buildHostedChannelSelectionUrl(input: {
   readonly channel: HostedAppChannel;
 }): string {
-  const url = new URL("/__t3code/channel", configuredHostedAppUrl());
+  const url = new URL("/__linecamp/channel", configuredHostedAppUrl());
   url.searchParams.set("channel", input.channel);
   return url.toString();
 }

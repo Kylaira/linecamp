@@ -1,403 +1,234 @@
 #!/bin/sh
-# Installs the T3 Code CLI from a GitHub Release archive. Needs only sh, tar,
-# sha256sum or shasum, and curl or wget; no Node, npm, or compiler.
+# Installs or updates the LineCamp server on a 64-bit Intel or AMD Linux computer.
 #
-#   curl -fsSL https://t3.codes/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/kylaira/linecamp/main/scripts/install.sh | sh
+#
+# Options, after `| sh -s --`:
+#   VERSION       install this version instead of the newest one
+#   --lan         also accept connections from other devices on your network
+#   --uninstall   stop and remove the service and the command; keeps your data
+#   --help        show this text
+#
+# It runs as you, never asks for your password, and changes only these places:
+#   ~/.linecamp                              the program and your data
+#   ~/.local/bin/linecamp                    the command
+#   ~/.config/systemd/user/linecamp.service  what starts it when the computer starts
 #
 # Environment:
-#   T3CODE_CHANNEL           release train to follow: stable, nightly, or preview
-#                            (default: stable; preview is a maintainers' test train)
-#   T3CODE_VERSION           exact version to install (overrides T3CODE_CHANNEL)
-#   T3CODE_HOME              T3 home directory (default: ~/.t3)
-#   T3CODE_INSTALL_BIN_DIR   where the `t3` command goes (default: ~/.local/bin)
-#   T3CODE_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
-#
-# The archive is unpacked into $T3CODE_HOME/runtime/versions/<version>, the
-# same layout `t3 service install` uses, so the service reuses this download
-# instead of fetching the release again.
+#   LINECAMP_HOME          another data folder (default: ~/.linecamp)
+#   LINECAMP_RELEASE_URL   another place to download releases from
 set -eu
 
-repo="pingdotgg/t3code"
-base_url="${T3CODE_RELEASE_BASE_URL:-https://github.com/${repo}/releases/download}"
-t3_home="${T3CODE_HOME:-$HOME/.t3}"
-case "$t3_home" in
-  /*) ;;
-  *)
-    # Preserve cwd's trailing newlines; trim only pwd's newline and the sentinel.
-    t3_cwd="$(pwd -P && printf .)"
-    t3_home="${t3_cwd%??}/$t3_home"
-    ;;
-esac
-bin_dir="${T3CODE_INSTALL_BIN_DIR:-$HOME/.local/bin}"
-# Trailing slashes would put `//` in the paths the t3 command guard compares.
-while [ "${t3_home%/}" != "$t3_home" ] && [ "$t3_home" != / ]; do t3_home="${t3_home%/}"; done
-while [ "${bin_dir%/}" != "$bin_dir" ] && [ "$bin_dir" != / ]; do bin_dir="${bin_dir%/}"; done
-# Absolute, so the PATH hint never adds a folder that changes with the working directory.
-case "$bin_dir" in /*) ;; *) bin_dir="$PWD/$bin_dir" ;; esac
+repo="kylaira/linecamp"
+releases="${LINECAMP_RELEASE_URL:-https://github.com/${repo}/releases}"
+home="${LINECAMP_HOME:-$HOME/.linecamp}"
+unit="linecamp.service"
+unit_file="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/${unit}"
+bin_dir="$HOME/.local/bin"
+command_file="${bin_dir}/linecamp"
+# The first two lines of the command this script writes. Anything else there is somebody else's.
+command_mark="# Written by the LineCamp installer."
 
+say() { printf '%s\n' "$*"; }
 fail() {
-  printf '\nt3 install: %s\n' "$1" >&2
+  printf '\nLineCamp was not installed: %s\n' "$*" >&2
   exit 1
 }
+usage() {
+  cat <<'USAGE'
+Usage: install.sh [VERSION] [--lan] [--uninstall]
 
-# ANSI stays on stderr, so `curl ... | sh` still gets progress.
-interactive=false
-if [ -t 2 ] && [ "${TERM:-}" != dumb ]; then interactive=true; fi
-reset= bold= muted= accent= green=
-if "$interactive" && [ -z "${NO_COLOR:-}" ]; then
-  reset="$(printf '\033[0m')"; bold="$(printf '\033[1m')"
-  muted="$(printf '\033[2m')"; accent="$(printf '\033[94m')"; green="$(printf '\033[32m')"
-fi
-step() {
-  if "$interactive"; then printf '\r\033[2K  %s%s%s' "$muted" "$1" "$reset" >&2
-  else printf '  %s\n' "$1" >&2; fi
-}
-if "$interactive"; then
-  printf '\n%s' "$bold" >&2
-  printf '  %s\n' '██████████ ████████ ' >&2
-  printf '  %s\n' '    ███       ▄██▀       T3 Code' >&2
-  printf '  %s%s     %sCLI installer%s\n' '    ███       ████▄ ' "$reset" "$muted" "$reset$bold" >&2
-  printf '  %s\n' '    ███    ▄     ███' >&2
-  printf '  %s\n' '    ███    ███████▀ ' >&2
-  printf '%s\n' "$reset" >&2
-fi
-step "Finding your release..."
-
-# Sleeps 1, 2, then 4 s before retrying a 408, 429, 5xx, or network error. Not curl
-# --retry: older curl waits out any Retry-After, however long.
-backoff() {
-  case "$1" in 408 | 429) ;; 4??) return 1 ;; esac
-  [ "$2" -lt 4 ] && sleep "$((1 << ($2 - 1)))"
+  VERSION       install this version instead of the newest one
+  --lan         also accept connections from other devices on your network
+  --uninstall   stop and remove the service and the command; keeps your data
+USAGE
 }
 
-# Exit 44 on a 404 so callers can tell "no such asset" from a network failure.
+owns_command() {
+  [ -f "$command_file" ] && [ "$(sed -n 2p "$command_file")" = "$command_mark" ]
+}
+# The version the service runs now, or nothing.
+installed_version() {
+  [ -f "${home}/runtime/service-state.json" ] || return 0
+  tr -d ' \n' < "${home}/runtime/service-state.json" | sed -n 's/.*"activeVersion":"\([^"]*\)".*/\1/p'
+}
+
+fetch_once() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsS --max-time 5 "$1"
+  else
+    wget -q --tries=1 --timeout=5 "$1" -O -
+  fi
+}
 fetch() {
   if command -v curl >/dev/null 2>&1; then
-    attempt=1
-    while :; do
-      code=0; status="$(curl -sSL -H "Accept: ${3:-*/*}" -w '%{http_code}' "$1" -o "$2")" || code=$?
-      case "$code:$status" in 0:2??) break ;; esac
-      backoff "$status" "$attempt" || break
-      attempt=$((attempt + 1))
-    done
-    [ "$code" -eq 0 ] || return 1
-    case "$status" in
-      2??) return 0 ;;
-      404) return 44 ;;
-      *) printf 'GET %s returned HTTP %s\n' "$1" "$status" >&2; return 1 ;;
-    esac
+    # Starts over when nothing arrives for 30 seconds.
+    curl -fsSL --retry 3 --connect-timeout 20 --speed-limit 1 --speed-time 30 -H "Accept: ${3:-*/*}" "$1" -o "$2"
   elif command -v wget >/dev/null 2>&1; then
-    wget -q --server-response --header="Accept: ${3:-*/*}" "$1" -O "$2" 2>"$2.headers" && rm -f "$2.headers" && return 0
-    if grep -q ' 404 ' "$2.headers" 2>/dev/null; then rm -f "$2.headers"; return 44; fi
-    cat "$2.headers" >&2; rm -f "$2.headers"; return 1
+    wget -q --tries=3 --timeout=20 --header="Accept: ${3:-*/*}" "$1" -O "$2"
   else
-    fail "curl or wget is required"
+    fail "it needs curl or wget."
   fi
 }
 
-mb() {
-  tenths=$((($1 * 10 + 524288) / 1048576))
-  printf '%s.%s' "$((tenths / 10))" "$((tenths % 10))"
+# Whether the server answers, as this version.
+answers() {
+  origin="$(cat "${home}/userdata/server-runtime.json" 2>/dev/null | tr ',{' '\n\n' | sed -n 's/^ *"origin" *: *"\([^"]*\)".*/\1/p')"
+  [ -n "$origin" ] || return 1
+  fetch_once "${origin}/.well-known/linecamp/environment" 2>/dev/null | grep -q "\"serverVersion\":\"$1\""
 }
-download_start() {
-  if command -v curl >/dev/null 2>&1; then
-    curl -fsSL -w '%{http_code}' -D "$2.headers" "$1" -o "$2" >"$2.status" 2>"$2.errors" &
-  else
-    wget -q --server-response "$1" -O "$2" 2>"$2.headers" &
+
+uninstall() {
+  if [ -e "$unit_file" ]; then
+    systemctl --user disable --now "$unit" || fail "the service did not stop, so nothing was removed."
+    rm -f "$unit_file"
+    systemctl --user daemon-reload
   fi
-  download_pid=$!
-}
-# Reaps the finished download, then restarts it if curl hit a transient error.
-download_retry() {
-  result=0; wait "$download_pid" || result=$?
-  download_pid=
-  [ "$result" -ne 0 ] && [ -f "$2.status" ] && backoff "$(cat "$2.status")" "$attempt" || return 1
-  attempt=$((attempt + 1))
-  download_start "$1" "$2"
-}
-# Poll the file written by the downloader; no progress-output parsing or extra request.
-download() {
-  if ! "$interactive"; then fetch "$1" "$2"; return; fi
-  attempt=1
-  download_start "$1" "$2"
-  previous=-1
-  cr="$(printf '\r')"
-  while kill -0 "$download_pid" 2>/dev/null || download_retry "$1" "$2"; do
-    bytes=0; total=0
-    if [ -f "$2" ]; then bytes="$(wc -c < "$2")"; fi
-    if [ -f "$2.headers" ]; then
-      while read -r key value; do
-        case "$key" in
-          HTTP/*) total=0 ;;
-          [Cc]ontent-[Ll]ength:) total="${value%"$cr"}" ;;
-        esac
-      done < "$2.headers"
-    fi
-    case "$total" in ''|*[!0-9]*) total=0 ;; esac
-    if [ "$bytes" -ne "$previous" ]; then
-      if [ "$total" -gt 0 ]; then
-        percent=$((bytes * 100 / total)); [ "$percent" -le 100 ] || percent=100
-        filled=$((percent * 32 / 100)); bar=; rest=; n=0
-        while [ "$n" -lt 32 ]; do
-          if [ "$n" -lt "$filled" ]; then bar="${bar}■"; else rest="${rest}·"; fi
-          n=$((n + 1))
-        done
-        printf '\r\033[2K  %s%s%s%s%s %3d%%  %s%s / %s MB%s' "$accent" "$bar" "$reset$muted" "$rest" "$reset" "$percent" "$muted" "$(mb "$bytes")" "$(mb "$total")" "$reset" >&2
-      else
-        printf '\r\033[2K  %sDownloading%s  %s MB' "$muted" "$reset" "$(mb "$bytes")" >&2
-      fi
-      previous="$bytes"
-    fi
-    sleep 0.1
-  done
-  if [ "$result" -ne 0 ]; then
-    printf '\n' >&2
-    if [ -f "$2.errors" ]; then cat "$2.errors" >&2; else cat "$2.headers" >&2; fi
-    return "$result"
-  fi
-  size="$(mb "$(wc -c < "$2")")"
-  printf '\r\033[2K  %s■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■%s 100%%  %s%s / %s MB%s\n' "$accent" "$reset" "$muted" "$size" "$size" "$reset" >&2
-  rm -f "$2.headers" "$2.errors" "$2.status"
+  rm -f "${home}/runtime/service-state.json"
+  if owns_command; then rm -f "$command_file"; fi
+  say "LineCamp is removed. Your projects and chats are still in ${home}."
+  say "Delete that folder too if you do not want them any more."
 }
 
-case "$(uname -s)" in
-  Darwin) platform="darwin" ;;
-  Linux) platform="linux" ;;
-  *) fail "unsupported operating system $(uname -s); use the desktop app or npm" ;;
-esac
-case "$(uname -m)" in
-  arm64 | aarch64) arch="arm64" ;;
-  x86_64 | amd64) arch="x64" ;;
-  *) fail "unsupported architecture $(uname -m)" ;;
-esac
-if [ "${platform}-${arch}" = darwin-x64 ]; then
-  fail "there is no t3 CLI for Intel Macs. Install the desktop app from https://t3.codes/download, or run a server from source: https://github.com/${repo}/blob/main/docs/user/install.md#intel-macs"
-fi
-command -v tar >/dev/null 2>&1 || fail "tar is required"
-if command -v sha256sum >/dev/null 2>&1; then
-  checksum() { sha256sum < "$1" | cut -d' ' -f1; }
-elif command -v shasum >/dev/null 2>&1; then
-  checksum() { shasum -a 256 < "$1" | cut -d' ' -f1; }
-else
-  fail "sha256sum or shasum is required"
-fi
-
-channel="${T3CODE_CHANNEL:-stable}"
-version="${T3CODE_VERSION:-}"
-if [ -z "$version" ]; then
-  case "$channel" in
-    stable) tag_pattern='v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)' ;;
-    nightly | preview) tag_pattern="v\([0-9][^\"]*-${channel}\.[0-9]*\.[0-9]*\)" ;;
-    *) fail "T3CODE_CHANNEL must be stable, nightly, or preview" ;;
-  esac
-  tmp_index="$(mktemp)"
-  if [ "$channel" = stable ]; then
-    # release.yml marks only plain stable releases latest. This is a github.com
-    # page, so it is not cut off by a page of newer nightlies or the API quota.
-    fetch "https://github.com/${repo}/releases/latest" "$tmp_index" application/json
-    version="$(sed -n "s/.*\"tag_name\": *\"${tag_pattern}\".*/\1/p" "$tmp_index" | head -n 1)"
-  else
-    page=1
-    while [ -z "$version" ] && [ "$page" -le 10 ]; do
-      fetch "https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}" "$tmp_index"
-      version="$(sed -n "s/.*\"tag_name\": *\"${tag_pattern}\".*/\1/p" "$tmp_index" | head -n 1)"
-      grep -q '"tag_name"' "$tmp_index" || break
-      page=$((page + 1))
-    done
-  fi
-  rm -f "$tmp_index"
-  [ -n "$version" ] || fail "could not find a ${channel} release; set T3CODE_VERSION"
-fi
-case "$version" in
-  *-preview.*)
-    printf '%s\n' \
-      "t3 ${version} is a preview build." \
-      "  Preview builds are cut by maintainers from unreleased branches to exercise the release" \
-      "  pipeline. They can be broken, receive no fixes, and are never offered as updates." \
-      "  Set T3CODE_CHANNEL=stable (the default) for a supported build." >&2
-    if [ "$channel" != "preview" ] && [ -z "${T3CODE_VERSION:-}" ]; then
-      fail "refusing a preview build that was not explicitly requested"
-    fi
-    ;;
-esac
-
-stem="t3-${version}-${platform}-${arch}"
-archive="${stem}.tar.gz"
-versions_dir="${t3_home}/runtime/versions"
-target_dir="${versions_dir}/${version}"
-
-if [ -f "${target_dir}/t3" ] && [ -x "${target_dir}/t3" ] &&
-  [ -f "${target_dir}/.install-complete" ] && [ "$(cat "${target_dir}/.install-complete")" = "$version" ]; then
-  step "Version ${version} is already downloaded."
-else
-  mkdir -p "$versions_dir"
-  staging="$(mktemp -d "${versions_dir}/.staging-XXXXXX")"
-  download_pid=
-  trap '[ -z "$download_pid" ] || { kill "$download_pid" 2>/dev/null || true; wait "$download_pid" 2>/dev/null || true; }; rm -rf "$staging"' EXIT
-  trap 'printf "\n" >&2; exit 130' INT
-  trap 'printf "\n" >&2; exit 143' TERM
-
-  if "$interactive"; then printf '\r\033[2K' >&2; fi
-  printf '  %sInstalling%s T3 Code %s%s%s\n\n' "$muted" "$reset" "$bold" "$version" "$reset" >&2
-  step "Downloading..."
-  fetch_status=0
-  fetch "${base_url}/v${version}/SHA256SUMS" "${staging}/SHA256SUMS" || fetch_status=$?
-  if [ "$fetch_status" -eq 44 ]; then
-    fail "t3 ${version} has no release archive for ${platform}-${arch}; releases before the self-contained CLI can only be installed with \`npm install -g t3@${version}\`"
-  elif [ "$fetch_status" -ne 0 ]; then
-    fail "could not download the release checksums"
-  fi
-  expected="$(grep " \*\{0,1\}${archive}\$" "${staging}/SHA256SUMS" | cut -d' ' -f1)"
-  [ -n "$expected" ] || fail "t3 ${version} has no release archive for ${platform}-${arch}"
-  download "${base_url}/v${version}/${archive}" "${staging}/${archive}" || fail "could not download ${archive}"
-
-  step "Verifying the download..."
-  actual="$(checksum "${staging}/${archive}")"
-  [ "$actual" = "$expected" ] || fail "checksum mismatch for ${archive}"
-
-  step "Extracting T3 Code..."
-  tar -xzf "${staging}/${archive}" -C "$staging" --strip-components=1
-  rm -f "${staging}/${archive}" "${staging}/SHA256SUMS"
-  "${staging}/t3" --version >/dev/null || fail "the downloaded executable does not run"
-  printf '%s\n' "$version" > "${staging}/.install-complete"
-
-  rm -rf "$target_dir"
-  mv "$staging" "$target_dir"
-  # When a concurrent install published first, mv moved this copy inside it; keep only theirs.
-  rm -rf "${target_dir}/${staging##*/}"
-  trap - EXIT
-fi
-
-step "Setting up the t3 command..."
-mkdir -p "$bin_dir"
-# Exec by absolute path: through a symlink, argv0 is the link, and the Cursor SDK looks for its
-# helpers beside it. t3 update and t3 install write the same script.
-nl='
-'
-launcher_head="#!/bin/sh${nl}exec '"
-launcher_tail="' \"\$@\"${nl}"
-# The x keeps a trailing newline in the path through command substitution.
-launcher_script() {
-  quoted="$(printf '%sx' "$1" | sed "s/'/'\\\\''/g")"
-  printf '%s%s%s' "$launcher_head" "${quoted%x}" "$launcher_tail"
-}
-# The executable an unedited launcher script at $1 runs; a user's own wrapper prints nothing.
-script_t3() {
-  [ -f "$1" ] && [ ! -L "$1" ] && [ "$(wc -c < "$1")" -le 4096 ] || return 0
-  contents="$(cat "$1"; printf x)"
-  contents="${contents%x}"
-  case "$contents" in "$launcher_head"*"$launcher_tail") ;; *) return 0 ;; esac
-  quoted="${contents#"$launcher_head"}"
-  unquoted="$(printf '%sx' "${quoted%"$launcher_tail"}" | sed "s/'\\\\''/'/g")"
-  unquoted="${unquoted%x}"
-  [ -n "$unquoted" ] && [ "$(launcher_script "$unquoted"; printf x)" = "${contents}x" ] && printf '%s' "$unquoted"
-  return 0
-}
-# Replace only this home's own t3 launchers: into its versions, or the desktop app's launcher.
-# Anything else (a user's script, a copied binary) belongs to someone else.
-# Exactly <versions>/<version>/t3 ($1 under $2), never another program inside a version.
-version_t3() {
-  case "$1" in "$2"/*) ;; *) return 1 ;; esac
-  case "${1#"$2"/}" in */*/*) return 1 ;; */t3) return 0 ;; *) return 1 ;; esac
-}
-slot_empty=true
-if [ -e "${bin_dir}/t3" ] || [ -L "${bin_dir}/t3" ]; then
-  slot_empty=false
-  owned=false
-  real_versions_dir="$(CDPATH='' cd -P -- "$versions_dir" && pwd)"
-  if [ -L "${bin_dir}/t3" ]; then
-    existing="$(readlink "${bin_dir}/t3" 2>/dev/null || true)"
-    case "$existing" in /*) ;; *) existing="${bin_dir}/${existing}" ;; esac
-  else
-    existing="$(script_t3 "${bin_dir}/t3")"
-  fi
-  if [ -n "$existing" ]; then
-    # Through a symlinked T3 home the path names the alias; resolve its folder to compare.
-    existing_dir="$(CDPATH='' cd -P -- "$(dirname -- "$existing")" 2>/dev/null && pwd || true)"
-    # The text alone counts only without . or .. segments (a pruned version leaves a dangling path).
-    case "$existing" in
-      */./* | */../* | */. | */..) ;;
-      *)
-        if version_t3 "$existing" "$versions_dir" || version_t3 "$existing" "$real_versions_dir" ||
-          [ "$existing" = "${t3_home}/bin/t3" ]; then owned=true; fi
-        ;;
+main() {
+  version=""
+  lan=false
+  remove=false
+  for argument in "$@"; do
+    case "$argument" in
+      --lan) lan=true ;;
+      --uninstall) remove=true ;;
+      -h | --help) usage; exit 0 ;;
+      -*) usage >&2; exit 2 ;;
+      *) version="${argument#v}" ;;
     esac
-    if [ -n "$existing_dir" ] && version_t3 "${existing_dir}/${existing##*/}" "$real_versions_dir"; then
-      owned=true
+  done
+  case "$home" in /*) ;; *) fail "LINECAMP_HOME must be a full path, starting with /." ;; esac
+
+  if "$remove"; then uninstall; exit 0; fi
+
+  [ "$(uname -s)" = Linux ] || fail "this release runs on Linux only."
+  case "$(uname -m)" in x86_64 | amd64) ;; *) fail "this release runs on 64-bit Intel and AMD computers only, not $(uname -m)." ;; esac
+  for tool in tar sha256sum systemctl; do
+    command -v "$tool" >/dev/null 2>&1 || fail "it needs ${tool}."
+  done
+  # Agents run commands as this user, and the service has to outlive a sign-out. Check before downloading.
+  if [ ! -e "$unit_file" ]; then
+    user="$(id -un)"
+    if [ "$(id -u)" = 0 ]; then
+      fail "you are root, and agents would run every command as root.
+Make a normal user, sign in as that user over SSH (not with su), then install again:
+
+  adduser linecamp"
+    fi
+    if [ "$(loginctl show-user "$user" --property=Linger --value 2>/dev/null)" != yes ] &&
+      ! loginctl --no-ask-password enable-linger "$user" >/dev/null 2>&1; then
+      fail "this computer stops your programs when you sign out.
+Run this once to allow LineCamp to keep running, then install again:
+
+  sudo loginctl enable-linger ${user}"
     fi
   fi
-  "$owned" || fail "another t3 is already at ${bin_dir}/t3. Remove it and run this again, or run ${target_dir}/t3 directly."
-fi
-launcher_tmp="$(mktemp "${bin_dir}/.t3.XXXXXX")"
-trap 'rm -f "$launcher_tmp"' EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-launcher_script "${target_dir}/t3" > "$launcher_tmp"
-chmod 755 "$launcher_tmp"
-# An empty spot is hard-linked without -f, so a file that appears after the check above is kept.
-if "$slot_empty"; then
-  ln "$launcher_tmp" "${bin_dir}/t3" || fail "could not write ${bin_dir}/t3; something else was created there."
-else
-  # Known race, accepted: a file written here after the ownership check above is overwritten.
-  # mv replaces a legacy symlink rather than writing through it.
-  mv -f "$launcher_tmp" "${bin_dir}/t3"
-fi
-rm -f "$launcher_tmp"
-trap - EXIT
-# Pruning keeps what this launcher points at; a background service cannot see bin_dir otherwise.
-launcher="$(CDPATH='' cd -P -- "$bin_dir" && pwd)/t3"
-launchers="${t3_home}/runtime/launchers"
-grep -qxF "$launcher" "$launchers" 2>/dev/null || printf '%s\n' "$launcher" >> "$launchers"
-if "$interactive"; then printf '\r\033[2K' >&2; fi
-printf '  %sInstalled T3 Code %s%s\n\n' "$green" "$version" "$reset" >&2
-# The folder a shell reads its startup file from: $1 when set and safe to paste, else $2 when
-# unset. A set but unsafe folder prints nothing, since the default would never be read.
-read_from() {
-  case "$1" in
-    "") printf '%s' "$2" ;;
-    /*) case "$1" in *[!A-Za-z0-9_./-]*) ;; *) printf '%s' "$1" ;; esac ;;
+  if [ -e "$command_file" ] && ! owns_command; then
+    fail "${command_file} already exists and is not ours. Move it away, then run this again."
+  fi
+
+  # Not in /tmp: that is often in memory, and too small on a small computer.
+  cache="${XDG_CACHE_HOME:-$HOME/.cache}"
+  mkdir -p "$cache"
+  tmp="$(mktemp -d "${cache}/linecamp-install.XXXXXX")"
+  trap 'rm -rf "$tmp"' EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 141' PIPE
+  trap 'exit 143' TERM
+
+  if [ -z "$version" ]; then
+    fetch "${releases}/latest" "${tmp}/latest" application/json || fail "could not reach ${releases}."
+    version="$(tr ',{' '\n\n' < "${tmp}/latest" | sed -n 's/^ *"tag_name" *: *"v\([^"]*\)".*/\1/p' | head -n 1)"
+  fi
+  case "$version" in
+    "" | *[!0-9A-Za-z.+-]*) fail "there is no release to install at ${releases}." ;;
   esac
+
+  current=""
+  if [ -e "$unit_file" ]; then current="$(installed_version)"; fi
+  if [ "$current" = "$version" ]; then
+    say "LineCamp ${version} is already installed."
+  elif [ -n "$current" ] && [ "$(printf '%s\n%s\n' "$current" "$version" | sort -V | tail -n 1)" = "$current" ]; then
+    fail "you have ${current}, which is newer than ${version}. Going back could damage your data."
+  else
+    archive="lc-${version}-linux-x64.tar.gz"
+    say "Downloading LineCamp ${version}..."
+    for file in SHA256SUMS SOURCE_REVISION "$archive"; do
+      fetch "${releases}/download/v${version}/${file}" "${tmp}/${file}" ||
+        fail "could not download ${file} for version ${version}."
+    done
+    checksum="$(sed -n "s/^\([0-9a-f]\{64\}\) [ *]${archive}\$/\1/p" "${tmp}/SHA256SUMS")"
+    [ -n "$checksum" ] || fail "the release has no checksum for ${archive}."
+    [ "$(sha256sum < "${tmp}/${archive}" | cut -d' ' -f1)" = "$checksum" ] ||
+      fail "the download is damaged: its checksum does not match."
+    revision="$(cat "${tmp}/SOURCE_REVISION")"
+
+    mkdir "${tmp}/program"
+    tar -xzf "${tmp}/${archive}" -C "${tmp}/program" --strip-components=1
+    "${tmp}/program/linecamp" --version >/dev/null || fail "the program does not run on this computer."
+
+    if [ -n "$current" ]; then
+      say "Updating from ${current}. A running chat is paused for a moment."
+      set -- upgrade --yes
+    else
+      say "Setting up the service..."
+      set -- install
+    fi
+    LINECAMP_HOME="$home" "${tmp}/program/linecamp" service "$@" \
+      --local-archive "${tmp}/${archive}" --sha256 "$checksum" --source-revision "$revision" ||
+      fail "the service could not be set up. The message above says why."
+  fi
+
+  mkdir -p "$bin_dir"
+  quoted_home="$(printf '%s' "$home" | sed "s/'/'\\\\''/g")"
+  {
+    say '#!/bin/sh'
+    say "$command_mark"
+    say "LINECAMP_HOME='${quoted_home}' exec '${quoted_home}/runtime/versions/${version}/linecamp' \"\$@\""
+  } > "${tmp}/command"
+  chmod 755 "${tmp}/command"
+  mv -f "${tmp}/command" "$command_file"
+
+  if "$lan" && ! grep -qx 'LINECAMP_LAN=true' "${home}/service.env" 2>/dev/null; then
+    grep -v '^ *LINECAMP_LAN *=' "${home}/service.env" 2>/dev/null > "${tmp}/service.env" || true
+    say 'LINECAMP_LAN=true' >> "${tmp}/service.env"
+    cat "${tmp}/service.env" > "${home}/service.env"
+    systemctl --user restart "$unit" || fail "the service did not restart after turning on network access."
+  fi
+
+  # A big database can take a while to update, so only say what is known after a minute.
+  ready=false
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+    if answers "$version"; then ready=true; break; fi
+    sleep 2
+  done
+
+  shown=linecamp
+  case ":${PATH}:" in *":${bin_dir}:"*) ;; *) shown="$command_file" ;; esac
+  say ""
+  if "$ready"; then
+    say "LineCamp ${version} is running and starts with this computer."
+  else
+    say "LineCamp ${version} is installed but has not answered yet. See how it is doing with:"
+    say ""
+    say "  ${shown} service status"
+  fi
+  say ""
+  say "Open it in a browser with a one-time link:"
+  say ""
+  say "  ${shown} pair"
+  say ""
+  if [ "$shown" != linecamp ]; then
+    say "Add ${bin_dir} to your PATH to type just \"linecamp\"."
+  fi
 }
-# A command to paste for zsh, Linux bash, or fish, like `t3 install` prints. macOS bash reads only
-# one of several startup files, so no single file is safe to change there.
-path_command=
-path_rest="$bin_dir"
-path_prefix=
-case "$bin_dir" in "$HOME"/*) path_rest="${bin_dir#"$HOME"}" path_prefix='$HOME' ;; esac
-case "$path_rest" in *[!A-Za-z0-9_./-]*) path_rest= ;; esac
-if [ -n "$path_rest" ]; then
-  # Last on PATH, so it never shadows another t3.
-  path_line="export PATH=\"\$PATH:${path_prefix}${path_rest}\""
-  shell_name="${SHELL:-}"
-  case "${shell_name##*/}" in
-    zsh)
-      # zsh reads .zshrc from ZDOTDIR when it is set; ~/.zshrc would never be read then.
-      zsh_dir="$(read_from "${ZDOTDIR:-}" '~')"
-      [ -z "$zsh_dir" ] || path_command="printf '\\n%s\\n' '${path_line}' >> ${zsh_dir}/.zshrc" ;;
-    bash) [ "$platform" = darwin ] || path_command="printf '\\n%s\\n' '${path_line}' >> ~/.bashrc" ;;
-    fish)
-      # --path changes $PATH itself; fish_user_paths would go ahead of the system folders.
-      config_dir="$(read_from "${XDG_CONFIG_HOME:-}" '~/.config')"
-      fish_dir="${config_dir}/fish"
-      [ -z "$config_dir" ] || path_command="mkdir -p ${fish_dir} && printf '\\n%s\\n' 'fish_add_path --append --path ${path_prefix}${path_rest}' >> ${fish_dir}/config.fish" ;;
-  esac
-fi
-# A t3 earlier on PATH runs instead; the PATH command adds this folder last.
-# A PATH entry with a trailing slash gives `dir//t3`.
-first_t3="$(command -v t3 2>/dev/null | tr -s / || true)"
-case "$first_t3" in "" | "${bin_dir}/t3") first_t3= ;; esac
-if [ -n "$first_t3" ]; then
-  shown="$(printf '%sx' "${bin_dir}/t3" | sed "s/'/'\\\\''/g")"
-  printf "  Another t3 at %s runs first, so run %s'%s'%s to use this one.\\n\\n" "$first_t3" "$bold" "${shown%x}" "$reset"
-else
-  case ":${PATH}:" in
-    *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %st3%s to use T3 Code here, or %st3 up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;
-    *)
-      if [ -n "$path_command" ]; then
-        printf '  %s is not on your PATH yet. Add it with:\n\n    %s\n\n  Then open a new terminal and run %st3%s.\n\n' "$bin_dir" "$path_command" "$bold" "$reset"
-      else
-        printf '  Add %s to your PATH, then run %st3%s.\n\n' "$bin_dir" "$bold" "$reset"
-      fi
-      ;;
-  esac
-fi
+
+# Called last, so a download that stops halfway runs nothing.
+main "$@"

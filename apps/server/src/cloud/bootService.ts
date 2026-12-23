@@ -1,5 +1,9 @@
-import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { readPersistedServerRuntimeState, isProcessAlive } from "../serverRuntimeState.ts";
+import type { LocalRuntimeArtifact } from "./pinnedRuntime.ts";
+import { CLI_NAME, distribution } from "../distribution.ts";
+import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@linecamp/contracts";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -15,7 +19,7 @@ import { CliError } from "effect/cli";
 import { HttpClient } from "effect/http";
 import * as Schema from "effect/Schema";
 
-import { CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
+import { CLI_RELEASE_BASE_URL_ENV } from "@linecamp/shared/cliRelease";
 
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
@@ -23,6 +27,8 @@ import { runStagedServicePreflight } from "./servicePreflight.ts";
 import { acquireServiceSelectionLock } from "./serviceSelectionLock.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
 import {
+  databaseBackupBlocker,
+  writeServiceState,
   publishServiceLauncher,
   restoreMarkerPath,
   serviceLauncherDir,
@@ -52,6 +58,8 @@ import {
   serviceTaskIsDisabled,
   serviceUnitBaseDirOf as bootServiceBaseDirOf,
   serviceUnitEnvironmentValueOf,
+  serviceUnitProgramOf,
+  isExactServiceVersion,
   parseServiceState,
   serviceStateActiveVersion,
   serviceStateHasPendingUpdate,
@@ -64,11 +72,22 @@ export {
   serviceUnitProgramOf as bootServiceProgramOf,
 } from "./serviceProtocol.ts";
 
-const BOOT_SERVICE_NAME = "t3code";
-export const BOOT_SERVICE_UNIT_FILE = `${BOOT_SERVICE_NAME}.service`;
+const decodeInstalledPreflight = Schema.decodeEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      status: Schema.Literal("ready"),
+      version: Schema.String,
+      launcherProtocol: Schema.Number,
+      distribution: Schema.Literal("linecamp"),
+    }),
+  ),
+);
+
+const BOOT_SERVICE_NAME = "linecamp";
+export const BOOT_SERVICE_UNIT_FILE = distribution.unit;
 // `.service` suffix keeps the label distinct from the desktop app's bundle id
-// (com.t3tools.t3code), so launchd and TCC records never collide.
-export const BOOT_SERVICE_LAUNCHD_LABEL = "com.t3tools.t3code.service";
+// (com.kylaira.linecamp), so launchd and TCC records never collide.
+export const BOOT_SERVICE_LAUNCHD_LABEL = "com.kylaira.linecamp.service";
 export const BOOT_SERVICE_PLIST_FILE = `${BOOT_SERVICE_LAUNCHD_LABEL}.plist`;
 export const BOOT_SERVICE_LOG_FILE = "boot-service.log";
 /** `schtasks /Query /HRESULT` exits with this when the task is not registered. */
@@ -102,7 +121,7 @@ export interface BootServicePlan {
 }
 
 // systemd refuses an executable with a quote, backslash or control character even when
-// quoted. The executable lives under the T3 home, so this also catches a home with a newline.
+// quoted. The executable lives under the LineCamp home, so this also catches a home with a newline.
 const systemdUnsafeValue = (plan: BootServicePlan) =>
   /[\x00-\x1f\x7f"'\\]/.test(plan.program[0] ?? "");
 
@@ -114,17 +133,17 @@ export function renderBootServiceUnit(plan: BootServicePlan): string {
   // The user manager has no reliable network-online target; server networking retries itself.
   return [
     "[Unit]",
-    "Description=T3 Code server",
+    "Description=LineCamp server",
     "StartLimitIntervalSec=300",
     "StartLimitBurst=5",
     "",
     "[Service]",
     "Type=simple",
     "WorkingDirectory=%h",
-    `Environment=T3CODE_HOME=${quoteSystemdValue(plan.baseDir)}`,
+    `Environment=LINECAMP_HOME=${quoteSystemdValue(plan.baseDir)}`,
     ...(plan.installBinDir === undefined
       ? []
-      : [`Environment=T3CODE_INSTALL_BIN_DIR=${quoteSystemdValue(plan.installBinDir)}`]),
+      : [`Environment=LINECAMP_INSTALL_BIN_DIR=${quoteSystemdValue(plan.installBinDir)}`]),
     `Environment=${SERVICE_UNIT_ENV}=${BOOT_SERVICE_UNIT_FILE}`,
     `ExecStart=${plan.program.map(quoteSystemdValue).join(" ")}`,
     // Let the launcher mark an explicit stop before it signals the server.
@@ -141,7 +160,7 @@ export function renderBootServiceUnit(plan: BootServicePlan): string {
     // protection of user.slice and user@.service, which only root can grant.
     "MemoryLow=1536M",
     // A user manager's own score, the lowest it may set: below its other services (200) and agents (300).
-    // `t3 service protect` lowers it further through a drop-in.
+    // `linecamp service protect` lowers it further through a drop-in.
     "OOMScoreAdjust=100",
     `StandardOutput=append:${escapeSystemdSpecifiers(plan.logPath)}`,
     `StandardError=append:${escapeSystemdSpecifiers(plan.logPath)}`,
@@ -179,12 +198,12 @@ export function renderBootServicePlist(
     `  <dict>`,
     `    <key>PATH</key>`,
     `    <string>${escapeXmlText(options.environmentPath)}</string>`,
-    `    <key>T3CODE_HOME</key>`,
+    `    <key>LINECAMP_HOME</key>`,
     `    <string>${escapeXmlText(plan.baseDir)}</string>`,
     ...(plan.installBinDir === undefined
       ? []
       : [
-          `    <key>T3CODE_INSTALL_BIN_DIR</key>`,
+          `    <key>LINECAMP_INSTALL_BIN_DIR</key>`,
           `    <string>${escapeXmlText(plan.installBinDir)}</string>`,
         ]),
     `    <key>${SERVICE_UNIT_ENV}</key>`,
@@ -238,7 +257,7 @@ export function renderBootServiceTask(
   return [
     `<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">`,
     `  <RegistrationInfo>`,
-    `    <Description>T3 Code server</Description>`,
+    `    <Description>LineCamp server</Description>`,
     `  </RegistrationInfo>`,
     `  <Triggers>`,
     `    <LogonTrigger>`,
@@ -319,7 +338,7 @@ const defaultSystemdUnitDir = (path: Path.Path, homeDir: string, xdgConfigHome: 
   );
 
 const scheduledTaskPath = (path: Path.Path, localAppData: string) =>
-  path.join(localAppData, "t3code", BOOT_SERVICE_TASK_FILE);
+  path.join(localAppData, "linecamp", BOOT_SERVICE_TASK_FILE);
 
 const launchdPlistPath = (path: Path.Path, homeDir: string) =>
   path.join(homeDir, "Library", "LaunchAgents", BOOT_SERVICE_PLIST_FILE);
@@ -342,12 +361,16 @@ function systemdManager(input: {
       command: "systemctl",
       args: ["--user", "daemon-reload"],
     },
-    {
-      step: "restoring systemd-oomd's watch on the user manager",
-      optional: true,
-      command: "/bin/sh",
-      args: ["-c", RESTORE_OOMD_WATCH_SCRIPT],
-    },
+    ...(distribution.localOnly
+      ? []
+      : [
+          {
+            step: "restoring systemd-oomd's watch on the user manager",
+            optional: true,
+            command: "/bin/sh",
+            args: ["-c", RESTORE_OOMD_WATCH_SCRIPT],
+          },
+        ]),
   ];
   const prepareActivation = [
     ...reload,
@@ -705,7 +728,7 @@ export class BootServiceInstallError extends Schema.TaggedError<BootServiceInsta
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return "Could not set up the T3 Code background service.";
+    return "Could not set up the LineCamp background service.";
   }
 }
 
@@ -722,21 +745,21 @@ type BootServiceProblem = typeof BootServiceProblem.Type;
 export function formatBootServiceProblem(
   problem: BootServiceProblem,
   commands: { readonly install: string; readonly restart: string } = {
-    install: "t3 service install",
-    restart: "t3 service restart",
+    install: `${CLI_NAME} service install`,
+    restart: `${CLI_NAME} service restart`,
   },
 ): string {
   switch (problem) {
     case "user-manager-unavailable":
-      return "Cannot reach the systemd user manager. Run `systemctl --user status` in a login session for the service user. Install your distribution's systemd user-session support if it is missing; do not run T3 with sudo.";
+      return "Cannot reach the systemd user manager. Run `systemctl --user status` in a login session for the service user. Install your distribution's systemd user-session support if it is missing; do not run LineCamp with sudo.";
     case "linger-unavailable":
       return 'Cannot check whether this user can run services after logout. Run `loginctl show-user "$(id -un)" --property=Linger` and check that systemd-logind is available.';
     case "linger-disabled":
-      return 'Lingering is disabled. T3 Code will stop when your last login session ends and will not start at boot. Run `sudo loginctl enable-linger "$(id -un)"` on this machine, then retry the service command as your normal user.';
+      return 'Lingering is disabled. LineCamp will stop when your last login session ends and will not start at boot. Run `sudo loginctl enable-linger "$(id -un)"` on this machine, then retry the service command as your normal user.';
     case "service-disabled":
       return `The service is not enabled to start automatically. Run \`${commands.install}\` to repair it.`;
     case "service-stopped":
-      return `The service is not running. Check the service log (on Linux, also \`systemctl --user status t3code.service\`), then run \`${commands.install}\`.`;
+      return `The service is not running. Check the service log (on Linux, also \`systemctl --user status linecamp.service\`), then run \`${commands.install}\`.`;
     case "restart-pending":
       return `A newer version is installed but the service is still running the previous one. Run \`${commands.restart}\` to switch.`;
   }
@@ -771,7 +794,7 @@ export class BootServiceDowngradeRefusedError extends Schema.TaggedError<BootSer
   },
 ) {
   override get message(): string {
-    return `Refusing to replace t3@${this.installedVersion} with older t3@${this.targetVersion}. Run the command again with --allow-downgrade to continue.`;
+    return `Refusing to replace linecamp@${this.installedVersion} with older linecamp@${this.targetVersion}. Run the command again with --allow-downgrade to continue.`;
   }
 }
 
@@ -786,7 +809,7 @@ export class BootServiceOtherBaseDirError extends Schema.TaggedError<BootService
   },
 ) {
   override get message(): string {
-    return `The T3 Code service on this machine serves ${this.installedBaseDir}, not ${this.baseDir}. Pass ${formatBootServiceBaseDirOption(this.installedBaseDir)} to manage it, or run \`t3 service uninstall ${formatBootServiceBaseDirOption(this.installedBaseDir)}\` first to move it; both data directories are kept.`;
+    return `The LineCamp service on this machine serves ${this.installedBaseDir}, not ${this.baseDir}. Pass ${formatBootServiceBaseDirOption(this.installedBaseDir)} to manage it, or run \`${CLI_NAME} service uninstall ${formatBootServiceBaseDirOption(this.installedBaseDir)}\` first to move it; both data directories are kept.`;
   }
 
   // A refusal the user fixes by rerunning, so the CLI prints the message, not a stack trace.
@@ -800,7 +823,7 @@ export class BootServiceBaseDirUnsupportedError extends Schema.TaggedError<BootS
   { baseDir: Schema.String },
 ) {
   override get message(): string {
-    return `systemd cannot run T3 Code from ${JSON.stringify(this.baseDir)}: the path contains a quote, backslash or control character. Choose another T3 home with --base-dir.`;
+    return `systemd cannot run LineCamp from ${JSON.stringify(this.baseDir)}: the path contains a quote, backslash or control character. Choose another LineCamp home with --base-dir.`;
   }
 
   override get [CliError.userMessage]() {
@@ -825,7 +848,7 @@ export interface BootServiceStatus {
   readonly current: boolean;
   readonly installedVersion?: string;
   readonly installedBaseDir?: string;
-  /** Set when the installed unit serves a different T3 home than this CLI. */
+  /** Set when the installed unit serves a different LineCamp home than this CLI. */
   readonly otherBaseDir?: string;
   readonly problems?: ReadonlyArray<BootServiceProblem>;
   readonly unitPath: string;
@@ -835,7 +858,20 @@ export interface BootServiceStatus {
 export class BootService extends Context.Service<
   BootService,
   {
+    readonly upgradeLocal: (options: {
+      readonly localArtifact: LocalRuntimeArtifact;
+      readonly onProgress?: (progress: PinnedRuntimeProgress) => void;
+    }) => Effect.Effect<
+      {
+        readonly transactionId: string;
+        readonly oldVersion: string;
+        readonly targetVersion: string;
+        readonly outcome: "committed" | "pending" | "committed-readiness-unconfirmed";
+      },
+      BootServiceError
+    >;
     readonly install: (options?: {
+      readonly localArtifact?: LocalRuntimeArtifact | undefined;
       readonly allowDowngrade?: boolean;
       readonly start?: boolean;
       readonly onProgress?: (progress: PinnedRuntimeProgress) => void;
@@ -858,7 +894,7 @@ export class BootService extends Context.Service<
     readonly uninstall: Effect.Effect<boolean, BootServiceError>;
     readonly status: Effect.Effect<BootServiceStatus, BootServiceError>;
   }
->()("t3/cloud/bootService") {}
+>()("linecamp/cloud/bootService") {}
 
 export interface BootServiceHost {
   readonly execPath: string;
@@ -873,6 +909,8 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   const hostExecPath = yield* HostProcess.ExecutablePath;
   const platform = yield* HostProcess.Platform;
   const arch = yield* HostProcess.Architecture;
+  if (distribution.localOnly && (platform !== "linux" || arch !== "x64"))
+    return yield* new BootServiceCommandError({ step: "requiring Linux x64 for LineCamp" });
   const uid = yield* HostProcess.UserId;
   const httpClient = yield* HttpClient.HttpClient;
   const releaseBaseUrl = Option.getOrUndefined(
@@ -884,7 +922,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   const xdgConfigHome = yield* Config.String("XDG_CONFIG_HOME").pipe(Config.withDefault(""));
   const installerPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
   const installBinDir = Option.getOrUndefined(
-    yield* Config.String("T3CODE_INSTALL_BIN_DIR").pipe(Config.option),
+    yield* Config.String("LINECAMP_INSTALL_BIN_DIR").pipe(Config.option),
   );
   const xdgRuntimeDir = yield* Config.String("XDG_RUNTIME_DIR").pipe(Config.withDefault(""));
   // Root under sudo must not reach or start a separate root service.
@@ -893,6 +931,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   const runningInsideService = [BOOT_SERVICE_UNIT_FILE, BOOT_SERVICE_TASK_FILE].includes(
     yield* Config.String(SERVICE_UNIT_ENV).pipe(Config.withDefault("")),
   );
+  const random = yield* SecureRandom.SecureRandom.pipe(Effect.provide(SecureRandom.layerWebCrypto));
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const processRunner = yield* ProcessRunner.ProcessRunner;
@@ -911,7 +950,10 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
         };
   const host = input.host ?? { execPath: hostExecPath };
   const runtimePaths = pinnedRuntimePaths(path, input.baseDir, input.cliVersion, platform);
-  const { dbPath } = yield* ServerConfig.deriveServerPaths(input.baseDir, undefined);
+  const { dbPath, serverRuntimeStatePath } = yield* ServerConfig.deriveServerPaths(
+    input.baseDir,
+    undefined,
+  );
   const versionsDir = pinnedRuntimeVersionsDir(path, input.baseDir);
   const workingDirectory = yield* HostProcess.WorkingDirectory;
   const isInside = (parent: string, child: string) => {
@@ -952,7 +994,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       }),
   );
   // During an update, the running CLI and a PATH inherited from the service name the runtime
-  // being replaced, possibly through another spelling of a symlinked T3 home. The service and
+  // being replaced, possibly through another spelling of a symlinked LineCamp home. The service and
   // its agent shells should find the runtime it starts.
   const realVersionsDir = yield* canonicalPath(versionsDir);
   // The npm launcher runs its default home's runtime even when installing for another home.
@@ -1200,8 +1242,9 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       }),
     ).pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
   const planForUnit = (unit: string): BootServicePlan => {
-    const effectiveInstallBinDir =
-      installBinDir || serviceUnitEnvironmentValueOf(unit, "T3CODE_INSTALL_BIN_DIR");
+    const effectiveInstallBinDir = distribution.localOnly
+      ? undefined
+      : installBinDir || serviceUnitEnvironmentValueOf(unit, "LINECAMP_INSTALL_BIN_DIR");
     return effectiveInstallBinDir ? { ...plan, installBinDir: effectiveInstallBinDir } : plan;
   };
   // `__service-launcher` loads only Node built-ins, so the executable alone is the launcher.
@@ -1425,11 +1468,33 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     runSteps(handoff.prepare).pipe(Effect.andThen(stopForRestart(handoff.restart, true)));
 
   const install = Effect.fn("cloud.boot_service.install")(function* (options?: {
+    readonly localArtifact?: LocalRuntimeArtifact | undefined;
     readonly allowDowngrade?: boolean;
     readonly start?: boolean;
     readonly onProgress?: (progress: PinnedRuntimeProgress) => void;
   }) {
     let manager = yield* requireManager;
+    // A reinstall keeps the data of the last one; only a database that appears meanwhile is a race.
+    let databaseExisted = false;
+    if (distribution.localOnly) {
+      if (
+        manager.kind !== "systemd" ||
+        !options?.localArtifact ||
+        (yield* fs
+          .exists(unitPath)
+          .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })))) ||
+        (yield* fs
+          .exists(path.join(input.baseDir, "runtime", SERVICE_STATE_FILE))
+          .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause }))))
+      ) {
+        return yield* new BootServiceCommandError({
+          step: "requiring no installed LineCamp service and a local artifact; run the installer again to update",
+        });
+      }
+      databaseExisted = yield* fs
+        .exists(dbPath)
+        .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
+    }
     if (manager.kind === "systemd" && systemdUnsafeValue(plan)) {
       return yield* new BootServiceBaseDirUnsupportedError({ baseDir: input.baseDir });
     }
@@ -1448,28 +1513,8 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       }
     });
     yield* refuseOtherBaseDir;
-    yield* fs
-      .makeDirectory(input.logsDir, { recursive: true })
-      .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
-
-    if (manager.kind === "systemd") {
-      yield* requireSystemdPrerequisites.pipe(Effect.tapError(logFailure));
-      // Without a session the manager was unreachable at construction, and the one lingering
-      // started may use another config root than this shell's XDG_CONFIG_HOME.
-      if (systemdUnitDir === undefined) {
-        systemdUnitDir = yield* readSystemdUnitDirectory(runner);
-        ({
-          manager: detectedManager,
-          unitPath,
-          plan,
-          launcherPaths,
-        } = resolveTarget(systemdUnitDir));
-        manager = yield* requireManager;
-        yield* refuseOtherBaseDir;
-      }
-    }
-
-    yield* ensurePinnedRuntimeInstalled({
+    const stageRuntime = ensurePinnedRuntimeInstalled({
+      localArtifact: options?.localArtifact,
       ...(options?.onProgress === undefined ? {} : { onProgress: options.onProgress }),
       baseDir: input.baseDir,
       version: input.cliVersion,
@@ -1500,9 +1545,36 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
           : error,
       ),
     );
+    if (distribution.localOnly) yield* stageRuntime;
+    yield* fs
+      .makeDirectory(input.logsDir, { recursive: true })
+      .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
+
+    if (manager.kind === "systemd") {
+      yield* requireSystemdPrerequisites.pipe(Effect.tapError(logFailure));
+      // Without a session the manager was unreachable at construction, and the one lingering
+      // started may use another config root than this shell's XDG_CONFIG_HOME.
+      if (systemdUnitDir === undefined) {
+        systemdUnitDir = yield* readSystemdUnitDirectory(runner);
+        ({
+          manager: detectedManager,
+          unitPath,
+          plan,
+          launcherPaths,
+        } = resolveTarget(systemdUnitDir));
+        manager = yield* requireManager;
+        yield* refuseOtherBaseDir;
+      }
+    }
+
+    if (!distribution.localOnly) yield* stageRuntime;
     const installed = yield* fs
       .exists(unitPath)
       .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
+    if (distribution.localOnly && installed)
+      return yield* new BootServiceCommandError({
+        step: "refusing a concurrently installed LineCamp service",
+      });
     // Stop outside the selection lock: the launcher may be waiting to acquire it.
     const start = options?.start !== false;
     if (installed && start && runningInsideService && manager.kind === "systemd") {
@@ -1542,13 +1614,23 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
 
     // State first, then unit. The launcher acquires only one at a time, and a
     // failure to lock the unit must never prevent its durable update commit.
-    const installedPlan = yield* withSelectionLock(
+    const publish = withSelectionLock(
       statePath,
       withSelectionLock(
         unitPath,
         Effect.gen(function* () {
           const currentlyInstalled = yield* fs.exists(unitPath);
           const previousStateText = yield* fs.readFileString(statePath).pipe(Effect.option);
+          if (
+            distribution.localOnly &&
+            (currentlyInstalled ||
+              Option.isSome(previousStateText) ||
+              (!databaseExisted && (yield* fs.exists(dbPath))))
+          ) {
+            return yield* new BootServiceCommandError({
+              step: "refusing a concurrent LineCamp install",
+            });
+          }
           if (Option.isSome(previousStateText)) {
             const installedVersion = serviceStateActiveVersion(previousStateText.value);
             // Uninstall keeps the state file, so without a unit nothing can finish the update and
@@ -1573,7 +1655,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
                       // PowerShell has no inline variable assignment; the launcher takes a flag.
                       recoveryCommand: windows
                         ? `& ${launcher(installedVersion)} __service-launcher --base-dir ${quote(input.baseDir)}`
-                        : `T3CODE_HOME=${quote(input.baseDir)} ${launcher(installedVersion)} __service-launcher`,
+                        : `LINECAMP_HOME=${quote(input.baseDir)} ${launcher(installedVersion)} __service-launcher`,
                     }
                   : {},
               );
@@ -1629,6 +1711,30 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
           return plan;
         }),
       ),
+    );
+    // Share the server/auth ownership lock through the final freshness check and publication.
+    // Release it before activation so the service child can claim the home.
+    const installedPlan = yield* (
+      distribution.localOnly
+        ? Effect.scoped(
+            Effect.gen(function* () {
+              // Ownership imports service discovery; defer loading to avoid a static module cycle.
+              const { holdServerOwnershipLock } = yield* Effect.promise(
+                () => import("../serverOwnership.ts"),
+              );
+              yield* holdServerOwnershipLock(serverRuntimeStatePath).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new BootServiceCommandError({
+                      step: "locking the LineCamp home; stop the server that uses it first",
+                      cause,
+                    }),
+                ),
+              );
+              return yield* publish;
+            }),
+          )
+        : publish
     ).pipe(
       Effect.tap(
         Effect.gen(function* () {
@@ -1739,7 +1845,285 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     );
   });
 
+  const upgradeLocal: BootService["Service"]["upgradeLocal"] = Effect.fn(
+    "cloud.boot_service.upgrade_local",
+  )(
+    function* (options) {
+      if (!distribution.localOnly || platform !== "linux" || arch !== "x64" || runningInsideService)
+        return yield* new BootServiceCommandError({
+          step: "requiring an external Linux x64 LineCamp upgrade",
+        });
+      const manager = yield* requireManager;
+      if (manager.kind !== "systemd")
+        return yield* new BootServiceCommandError({
+          step: "requiring the owned LineCamp systemd unit",
+        });
+      const recoveryCommand = "systemctl --user start linecamp.service";
+      const validateLoadedUnit = Effect.gen(function* () {
+        const loaded = yield* runner.run({
+          command: "systemctl",
+          args: [
+            "--user",
+            "show",
+            BOOT_SERVICE_UNIT_FILE,
+            "--property=FragmentPath",
+            "--property=DropInPaths",
+          ],
+          timeout: Duration.seconds(5),
+        });
+        const fragment = /^FragmentPath=(.+)$/m.exec(loaded.stdout)?.[1];
+        if (
+          loaded.code !== 0 ||
+          fragment === undefined ||
+          (yield* canonicalPath(fragment)) !== (yield* canonicalPath(unitPath)) ||
+          !/^DropInPaths=$/m.test(loaded.stdout)
+        )
+          return yield* new BootServiceCommandError({
+            step: "requiring the owned loaded unit without overrides",
+          });
+      });
+      const validateSelection = Effect.gen(function* () {
+        const unit = yield* readUnit();
+        const installedHome = bootServiceBaseDirOf(unit);
+        if (installedHome === undefined || !(yield* isThisHome(installedHome)))
+          return yield* new BootServiceCommandError({
+            step: "requiring the matching installed LineCamp home",
+          });
+        yield* validateLoadedUnit;
+        const state = parseServiceState(yield* fs.readFileString(statePath));
+        if (state === undefined || !isExactServiceVersion(input.cliVersion))
+          return yield* new BootServiceCommandError({ step: "requiring valid service selection" });
+        if (
+          state.update?.status === "pending" ||
+          (yield* fs.exists(restartPendingPath)) ||
+          (state.update !== undefined &&
+            (yield* fs.exists(restoreMarkerPath(input.baseDir, state.update.id))))
+        )
+          return yield* new BootServiceUpdatePendingError({ recoveryCommand });
+        if (compareExactServiceVersions(input.cliVersion, state.activeVersion) <= 0)
+          return yield* new BootServiceDowngradeRefusedError({
+            installedVersion: state.activeVersion,
+            targetVersion: input.cliVersion,
+          });
+        const current = pinnedRuntimePaths(path, input.baseDir, state.activeVersion, platform);
+        const normalizedUnit = unit.replaceAll(installedHome, () => input.baseDir);
+        const program = serviceUnitProgramOf(normalizedUnit);
+        const expectedUnit = manager.render({
+          ...planForUnit(unit),
+          program: [current.entryPath, "__service-launcher"],
+          baseDir: input.baseDir,
+        });
+        if (
+          program !== current.entryPath ||
+          normalizedUnit !== expectedUnit ||
+          !(yield* fs.exists(current.entryPath)) ||
+          (yield* fs.readFileString(current.sentinelPath)).trim() !== state.activeVersion
+        )
+          return yield* new BootServiceCommandError({
+            step: "requiring the complete owned installed runtime and unmodified unit",
+          });
+        return { state, unit, current };
+      });
+      return yield* withSelectionLock(
+        `${statePath}.upgrade`,
+        Effect.gen(function* () {
+          const initial = yield* validateSelection;
+          // The installed binary must accept the durable launcher's protocol before any stop.
+          const protocolCheck = yield* runner.run({
+            command: initial.current.entryPath,
+            args: [
+              "__service-preflight",
+              "--database-path",
+              dbPath,
+              "--launcher-protocol",
+              String(initial.state.protocol),
+            ],
+            timeout: Duration.minutes(3),
+          });
+          const checked = yield* decodeInstalledPreflight(protocolCheck.stdout.trim());
+          if (
+            protocolCheck.code !== 0 ||
+            checked.version !== initial.state.activeVersion ||
+            checked.launcherProtocol !== initial.state.protocol
+          )
+            return yield* new BootServiceCommandError({
+              step: "validating the installed launcher protocol",
+            });
+          const preflight = (runtime: PinnedRuntimePaths) =>
+            runStagedServicePreflight({
+              runner,
+              runtime,
+              targetVersion: input.cliVersion,
+              databasePath: dbPath,
+              launcherProtocol: initial.state.protocol,
+            });
+          yield* ensurePinnedRuntimeInstalled({
+            localArtifact: options.localArtifact,
+            ...(options.onProgress === undefined ? {} : { onProgress: options.onProgress }),
+            baseDir: input.baseDir,
+            version: input.cliVersion,
+            fs,
+            path,
+            runner,
+            httpClient,
+            platform,
+            arch,
+            validate: preflight,
+          });
+          const backupCheck = Effect.tryPromise({
+            try: () => databaseBackupBlocker(input.baseDir, dbPath),
+            catch: (cause) => new BootServiceInstallError({ cause }),
+          }).pipe(
+            Effect.flatMap((reason) =>
+              reason === undefined
+                ? Effect.void
+                : Effect.fail(
+                    new BootServiceCommandError({ step: "requiring space for database backup" }),
+                  ),
+            ),
+          );
+          yield* backupCheck;
+          const transactionId = yield* random.uuidV4();
+          const result = {
+            transactionId,
+            oldVersion: initial.state.activeVersion,
+            targetVersion: input.cliVersion,
+          };
+          // Serialize the whole local operation, but never hold selection locks while stopping or starting the launcher.
+          yield* validateSelection;
+          yield* Effect.acquireUseRelease(
+            stopForRestart(manager.stop).pipe(Effect.exit),
+            (stopped) =>
+              Effect.gen(function* () {
+                if (Exit.isFailure(stopped)) return yield* Effect.failCause(stopped.cause);
+                yield* Effect.tryPromise({
+                  try: (signal) =>
+                    waitForServiceLauncherExit(serviceLauncherLockPath(input.baseDir), signal),
+                  catch: (cause) => new BootServiceInstallError({ cause }),
+                }).pipe(Effect.timeout("90 seconds"));
+                yield* Effect.scoped(
+                  Effect.gen(function* () {
+                    const { holdServerOwnershipLock } = yield* Effect.promise(
+                      () => import("../serverOwnership.ts"),
+                    );
+                    yield* holdServerOwnershipLock(serverRuntimeStatePath);
+                    yield* withSelectionLock(
+                      statePath,
+                      withSelectionLock(
+                        unitPath,
+                        Effect.gen(function* () {
+                          const current = yield* validateSelection;
+                          if (
+                            current.unit !== initial.unit ||
+                            current.state.activeVersion !== initial.state.activeVersion
+                          )
+                            return yield* new BootServiceCommandError({
+                              step: "refusing a changed service selection",
+                            });
+                          yield* preflight(runtimePaths);
+                          yield* backupCheck;
+                          yield* Effect.tryPromise({
+                            try: () =>
+                              writeServiceState(statePath, {
+                                ...current.state,
+                                update: {
+                                  id: transactionId,
+                                  fromVersion: initial.state.activeVersion,
+                                  targetVersion: input.cliVersion,
+                                  dbPath,
+                                  status: "pending",
+                                },
+                              }),
+                            catch: (cause) => new BootServiceInstallError({ cause }),
+                          }).pipe(Effect.uninterruptible);
+                        }),
+                      ),
+                    );
+                  }),
+                );
+              }),
+            () =>
+              Effect.gen(function* () {
+                if ((yield* readUnit()) !== initial.unit)
+                  return yield* new BootServiceCommandError({
+                    step: "refusing to start a replaced service unit",
+                  });
+                yield* validateLoadedUnit;
+                yield* runStep(
+                  `starting the owned service; recover with: ${recoveryCommand}`,
+                  "systemctl",
+                  ["--user", "start", BOOT_SERVICE_UNIT_FILE],
+                );
+              }),
+          );
+          const observe = Effect.gen(function* () {
+            const state = parseServiceState(yield* fs.readFileString(statePath));
+            if (state?.update?.id !== transactionId) return false;
+            if (state.update.status === "rolled-back" || state.update.status === "failed")
+              return yield* new BootServiceCommandError({
+                step: `local upgrade ${transactionId} ${state.update.status}`,
+              });
+            if (state.update.status !== "committed" || state.activeVersion !== input.cliVersion)
+              return false;
+            const running = yield* readPersistedServerRuntimeState(serverRuntimeStatePath).pipe(
+              Effect.provideService(FileSystem.FileSystem, fs),
+            );
+            return (
+              Option.isSome(running) &&
+              running.value.serviceManaged === true &&
+              running.value.serverVersion === input.cliVersion &&
+              isProcessAlive(running.value.pid)
+            );
+          });
+          const verified = yield* observe.pipe(
+            Effect.repeat({ until: (ready) => ready, schedule: Schedule.spaced("1 second") }),
+            Effect.timeoutOption("5 minutes"),
+          );
+          if (Option.isSome(verified)) return { ...result, outcome: "committed" as const };
+          const finalText = yield* fs.readFileString(statePath).pipe(Effect.option);
+          const finalState = Option.isSome(finalText)
+            ? parseServiceState(finalText.value)
+            : undefined;
+          const update = finalState?.update;
+          if (
+            update?.id !== transactionId ||
+            update.fromVersion !== result.oldVersion ||
+            update.targetVersion !== result.targetVersion
+          )
+            return yield* new BootServiceCommandError({
+              step: `confirming local upgrade ${transactionId}: durable transaction missing or replaced`,
+            });
+          if (update.status === "rolled-back" || update.status === "failed")
+            return yield* new BootServiceCommandError({
+              step: `local upgrade ${transactionId} ${update.status}`,
+            });
+          if (update.status === "pending" && finalState?.activeVersion === result.oldVersion)
+            return { ...result, outcome: "pending" as const };
+          if (update.status === "committed" && finalState?.activeVersion === result.targetVersion)
+            return { ...result, outcome: "committed-readiness-unconfirmed" as const };
+          return yield* new BootServiceCommandError({
+            step: `confirming local upgrade ${transactionId}: durable selection does not match transaction`,
+          });
+        }),
+      );
+    },
+    Effect.mapError((cause): BootServiceError =>
+      cause._tag === "BootServiceCommandError" ||
+      cause._tag === "BootServiceInstallError" ||
+      cause._tag === "BootServiceUpdatePendingError" ||
+      cause._tag === "BootServiceUnsupportedError" ||
+      cause._tag === "BootServiceDowngradeRefusedError" ||
+      cause._tag === "PinnedRuntimePreflightBlockedError"
+        ? cause
+        : new BootServiceInstallError({ cause }),
+    ),
+  );
+
   const uninstall: BootService["Service"]["uninstall"] = Effect.gen(function* () {
+    if (distribution.localOnly)
+      return yield* new BootServiceCommandError({
+        step: "refusing unsupported LineCamp uninstall",
+      });
     const manager = yield* requireManager;
     if (
       !(yield* fs
@@ -1765,7 +2149,11 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     if (manager === undefined) {
       return { supported: false, installed: false, current: false, unitPath, logPath };
     }
-    if (!(yield* fs.exists(unitPath))) {
+    if (
+      !(yield* fs
+        .exists(unitPath)
+        .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause }))))
+    ) {
       return { supported: true, installed: false, current: false, unitPath, logPath };
     }
     const runtimeCurrent = (paths: PinnedRuntimePaths) =>
@@ -1829,7 +2217,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     Effect.withSpan("cloud.boot_service.status"),
   );
 
-  return BootService.of({ install, restart, withStopped, uninstall, status });
+  return BootService.of({ install, upgradeLocal, restart, withStopped, uninstall, status });
 });
 
 export const layer = (input: {

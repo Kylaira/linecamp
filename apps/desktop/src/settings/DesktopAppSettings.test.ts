@@ -56,7 +56,7 @@ function layerEnvironment(baseDir: string, appVersion = "0.0.17") {
       Layer.mergeAll(
         NodeServices.layer,
         NodeCrypto.layer,
-        DesktopConfig.layerTest({ T3CODE_HOME: baseDir }),
+        DesktopConfig.layerTest({ LINECAMP_HOME: baseDir }),
       ),
     ),
   );
@@ -73,7 +73,7 @@ const withSettings = <A, E, R>(
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const baseDir = yield* fileSystem.makeTempDirectoryScoped({
-      prefix: "t3-desktop-settings-test-",
+      prefix: "lc-desktop-settings-test-",
     });
     return yield* effect.pipe(
       Effect.provide(
@@ -96,6 +96,19 @@ function writeSettingsPatch(patch: typeof DesktopSettingsPatch.Type) {
 }
 
 describe("DesktopSettings", () => {
+  it.effect("starts remote-only for a fresh profile and sparse existing settings", () =>
+    withSettings(
+      Effect.gen(function* () {
+        const settings = yield* DesktopAppSettings.DesktopAppSettings;
+        assert.isFalse((yield* settings.load).localEnvironmentEnabled);
+        yield* writeSettingsPatch({ mainWindowMaximized: true });
+        assert.isFalse((yield* settings.load).localEnvironmentEnabled);
+        yield* settings.setLocalEnvironmentEnabled(true);
+        assert.isTrue((yield* settings.load).localEnvironmentEnabled);
+      }),
+    ),
+  );
+
   it.effect(
     "persists disabling and re-enabling local execution without clearing backend settings",
     () =>
@@ -105,6 +118,7 @@ describe("DesktopSettings", () => {
           yield* settings.setWslBackendEnabled(true);
           yield* settings.setWslDistro("Ubuntu");
           yield* settings.setServerExposureMode("network-accessible");
+          yield* settings.setLocalEnvironmentEnabled(true);
           const before = yield* settings.get;
           assert.isTrue((yield* settings.setLocalEnvironmentEnabled(false)).changed);
           assert.deepEqual(yield* settings.load, { ...before, localEnvironmentEnabled: false });
@@ -203,9 +217,9 @@ describe("DesktopSettings", () => {
 
         assert.isFalse((yield* settings.load).localEnvironmentEnabled);
         yield* settings.setMainWindowBounds({ x: 10, y: 20, width: 800, height: 600 }, false);
-        assert.include(
+        assert.notInclude(
           yield* fileSystem.readFileString(environment.desktopSettingsPath),
-          `"localEnvironmentEnabled":false`,
+          `"localEnvironmentEnabled":true`,
         );
       }),
     ),
@@ -252,7 +266,7 @@ describe("DesktopSettings", () => {
         assert.deepEqual(yield* settings.load, {
           customFrontend: null,
           linuxPasswordStore: "auto",
-          localEnvironmentEnabled: true,
+          localEnvironmentEnabled: false,
           mainWindowBounds: null,
           mainWindowMaximized: false,
           serverExposureMode: "local-only",
@@ -282,7 +296,7 @@ describe("DesktopSettings", () => {
         assert.deepEqual(yield* settings.load, {
           customFrontend: null,
           linuxPasswordStore: "auto",
-          localEnvironmentEnabled: true,
+          localEnvironmentEnabled: false,
           mainWindowBounds: null,
           mainWindowMaximized: false,
           serverExposureMode: "local-only",

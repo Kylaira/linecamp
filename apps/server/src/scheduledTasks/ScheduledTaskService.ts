@@ -1,3 +1,4 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import {
   CommandId,
   MessageId,
@@ -28,7 +29,7 @@ import {
   scheduledTaskEffectiveSendMode,
   scheduledTaskThreadMode,
   managedRuntimeModeDenial,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -37,10 +38,10 @@ import * as Mac from "effect/crypto/Mac";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import { isSlashCommand } from "@t3tools/shared/composerTrigger";
-import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { isSlashCommand } from "@linecamp/shared/composerTrigger";
+import { splitsSurrogatePair } from "@linecamp/shared/assistantCitations";
+import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Exit from "effect/Exit";
 import * as FiberMap from "effect/FiberMap";
 import * as Duration from "effect/Duration";
@@ -69,8 +70,8 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
+import { backgroundWorkHoldsCompletion } from "@linecamp/shared/orchestrationV2PendingBackgroundWork";
+import { latestRootProviderFailure } from "@linecamp/shared/orchestrationV2ThreadError";
 import {
   currentFixedTimeSlot,
   isMissedFixedTimeRun,
@@ -94,8 +95,8 @@ import {
 } from "./webhookDedupe.ts";
 import { describeFailedWebhookFilter, findFailedWebhookFilter } from "./webhookFilter.ts";
 import { constantTimeEquals, verifyWebhookSignature } from "./webhookVerification.ts";
-import { withLocalTracing } from "@t3tools/shared/relayTracing";
-import { routineSpan } from "@t3tools/shared/observability";
+import { withLocalTracing } from "@linecamp/shared/relayTracing";
+import { routineSpan } from "@linecamp/shared/observability";
 
 export const WEBHOOK_ROUTE_PREFIX = "/api/hooks";
 
@@ -159,7 +160,7 @@ export function relayHookBaseUrl(input: {
 }
 
 export class ScheduledTaskWebhookOrigin extends Context.Reference<Effect.Effect<WebhookOrigin>>(
-  "t3/scheduledTasks/ScheduledTaskWebhookOrigin",
+  "linecamp/scheduledTasks/ScheduledTaskWebhookOrigin",
   {
     defaultValue: () => Effect.succeed({ relayHookBaseUrl: null }),
   },
@@ -346,7 +347,7 @@ export class ScheduledTaskService extends Context.Service<
       request: WebhookTriggerRequest,
     ) => Effect.Effect<WebhookTriggerResult, ScheduledTaskError>;
   }
->()("t3/scheduledTasks/ScheduledTaskService") {}
+>()("linecamp/scheduledTasks/ScheduledTaskService") {}
 
 function taskError(message: string, input?: { taskId?: ScheduledTaskId; cause?: unknown }) {
   return new ScheduledTaskError({
@@ -556,6 +557,7 @@ export const layer = Layer.effect(
     const random = yield* SecureRandom.SecureRandom;
     const digest = yield* Digest.Digest;
     const mac = yield* Mac.Mac;
+    const coordinatorPolicy = yield* CoordinatorPolicy.CoordinatorPolicy;
     const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const serviceScope = yield* Effect.scope;
@@ -1385,6 +1387,10 @@ export const layer = Layer.effect(
       // Read before reserving: nothing between the reservation and its release may fail.
       const startedAt = yield* localNow;
       const startedAtIso = iso(startedAt);
+      const guardAutomatic =
+        trigger === "manual"
+          ? coordinatorPolicy.requireNewWorkAllowed
+          : coordinatorPolicy.requireAutomaticRootsAllowed;
       let persistedWebhook = false;
       const run = Effect.gen(function* () {
         // Re-read stale poll snapshots so deleted, paused or postponed tasks cannot fire.
@@ -1496,6 +1502,7 @@ export const layer = Layer.effect(
             return { task: active, threadId: null, dispatchFailed: false };
           }
         }
+        yield* guardAutomatic;
         // Run now and webhook deliveries are explicit requests, so only timed runs check first.
         if (trigger === "scheduled" && active.gateScript !== undefined) {
           const gate = yield* checkGate(active, active.gateScript);
@@ -1572,36 +1579,42 @@ export const layer = Layer.effect(
           threadId: ThreadId,
           projectId: ProjectId,
           retries: number,
-        ): ReturnType<typeof threadManagement.sendToThread> =>
-          threadManagement
-            .sendToThread({
-              projectId,
-              commandId,
-              threadId,
-              messageId,
-              scheduledTaskId: active.id,
-              text: prompt,
-              attachments: [],
-              mode: boundMode,
-              ...(threadMode === "fresh_session" ? { freshContext: true } : {}),
-              createdBy: active.createdBy,
-              creationSource: active.creationSource,
-            })
-            .pipe(
-              Effect.catchTags({
-                ThreadManagementThreadNotFoundError: (error) =>
-                  retries === 0
-                    ? Effect.fail(error)
-                    : threadManagement.getThreadShell(threadId).pipe(
-                        Effect.orElseSucceed(() => null),
-                        Effect.flatMap((shell) =>
-                          shell === null || shell.projectId === projectId
-                            ? Effect.fail(error)
-                            : sendBound(threadId, shell.projectId, retries - 1),
-                        ),
-                      ),
+        ): Effect.Effect<
+          Effect.Success<ReturnType<typeof threadManagement.sendToThread>>,
+          | Effect.Error<ReturnType<typeof threadManagement.sendToThread>>
+          | CoordinatorPolicy.AutomaticRootDisabled
+          | CoordinatorPolicy.CoordinatorPolicyUnavailable
+        > =>
+          guardAutomatic.pipe(
+            Effect.andThen(
+              threadManagement.sendToThread({
+                projectId,
+                commandId,
+                threadId,
+                messageId,
+                scheduledTaskId: active.id,
+                text: prompt,
+                attachments: [],
+                mode: boundMode,
+                ...(threadMode === "fresh_session" ? { freshContext: true } : {}),
+                createdBy: active.createdBy,
+                creationSource: active.creationSource,
               }),
-            );
+            ),
+            Effect.catchTags({
+              ThreadManagementThreadNotFoundError: (error) =>
+                retries === 0
+                  ? Effect.fail(error)
+                  : threadManagement.getThreadShell(threadId).pipe(
+                      Effect.orElseSucceed(() => null),
+                      Effect.flatMap((shell) =>
+                        shell === null || shell.projectId === projectId
+                          ? Effect.fail(error)
+                          : sendBound(threadId, shell.projectId, retries - 1),
+                      ),
+                    ),
+            }),
+          );
 
         // Capture defects and interrupts too so dispatch failures still reach markCompleted.
         const dispatch =
@@ -1609,24 +1622,28 @@ export const layer = Layer.effect(
             ? yield* Effect.exit(
                 resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
                   Effect.flatMap((workspaceStrategy) =>
-                    threadLaunch.launch({
-                      commandId,
-                      projectId: active.projectId,
-                      title: active.title,
-                      titleRenamed: true,
-                      modelSelection: active.modelSelection,
-                      runtimeMode: active.runtimeMode,
-                      interactionMode: active.interactionMode,
-                      workspaceStrategy,
-                      initialMessage: {
-                        messageId,
-                        scheduledTaskId: active.id,
-                        text: prompt,
-                        attachments: [],
-                      },
-                      createdBy: active.createdBy,
-                      creationSource: active.creationSource,
-                    }),
+                    guardAutomatic.pipe(
+                      Effect.andThen(
+                        threadLaunch.launch({
+                          commandId,
+                          projectId: active.projectId,
+                          title: active.title,
+                          titleRenamed: true,
+                          modelSelection: active.modelSelection,
+                          runtimeMode: active.runtimeMode,
+                          interactionMode: active.interactionMode,
+                          workspaceStrategy,
+                          initialMessage: {
+                            messageId,
+                            scheduledTaskId: active.id,
+                            text: prompt,
+                            attachments: [],
+                          },
+                          createdBy: active.createdBy,
+                          creationSource: active.creationSource,
+                        }),
+                      ),
+                    ),
                   ),
                   Effect.map((launched) => launched.threadId),
                   Effect.tap((threadId) =>
@@ -1844,6 +1861,8 @@ export const layer = Layer.effect(
 
     const runDueTasks = Effect.fn("ScheduledTaskService.runDueTasks", { attributes: routineSpan })(
       function* () {
+        // Keep due slots parked; the next tick sees an authoritative policy reload.
+        if ((yield* coordinatorPolicy.status).enabled) return;
         const nowMs = yield* Clock.currentTimeMillis;
         if (yield* dueTasks.isIdle(nowMs)) return;
         const now = DateTime.setZone(DateTime.makeUnsafe(nowMs), DateTime.zoneMakeLocal());
@@ -2102,6 +2121,11 @@ export const layer = Layer.effect(
     const upsert: ScheduledTaskService["Service"]["upsert"] = Effect.fn(
       "ScheduledTaskService.upsert",
     )(function* (input) {
+      yield* coordinatorPolicy.requireNewWorkAllowed.pipe(
+        Effect.mapError((cause) =>
+          taskError("Coordinator activation requires a restart before changing tasks.", { cause }),
+        ),
+      );
       // A webhook task the policy blocks can still be edited while it is off.
       if (input.enabled && input.schedule.type === "webhook" && webhookPolicyBlock !== undefined) {
         return yield* taskError(
@@ -2362,6 +2386,14 @@ export const layer = Layer.effect(
     const setEnabled: ScheduledTaskService["Service"]["setEnabled"] = Effect.fn(
       "ScheduledTaskService.setEnabled",
     )(function* (input) {
+      if (input.enabled)
+        yield* coordinatorPolicy.requireNewWorkAllowed.pipe(
+          Effect.mapError((cause) =>
+            taskError("Coordinator activation requires a restart before enabling tasks.", {
+              cause,
+            }),
+          ),
+        );
       const origin = yield* readWebhookOrigin;
       const existing = yield* findTask(input.id, origin);
       if (existing !== null && existing.enabled === input.enabled) return { task: existing };

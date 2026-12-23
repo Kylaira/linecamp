@@ -1,3 +1,12 @@
+import * as RemoteAssignment from "../agents/RemoteAssignment.ts";
+import { ROOM_CONVERSATION_WORKFLOW } from "@linecamp/contracts";
+import { RoomConversationAdmission } from "../rooms/RoomConversationAdmission.ts";
+import * as WorkflowPoolChanges from "./WorkflowPoolChanges.ts";
+import { AGENT_ASSIGNMENT_WORKFLOW } from "@linecamp/contracts";
+import { AgentAssignmentAdmission } from "../agents/AgentAssignmentAdmission.ts";
+import { forkParked, ServerActivation } from "../serverActivation.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import { VERIFIED_TASK_WORKFLOW, VerifiedTaskInput } from "@linecamp/contracts";
 // The workflow service on Effect's workflow engine. Loaded only when workflows are enabled: the
 // engine's modules are not worth their load time on a server that registers none.
 import * as Cause from "effect/Cause";
@@ -35,7 +44,7 @@ import {
   type WorkflowRunProgress,
   type WorkflowRunsUpdate,
   workflowQuestionKey,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 
 import { checkOutput, rejectionText } from "../orchestration-v2/runOutput.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -85,8 +94,10 @@ import {
   Workflows,
 } from "./Workflows.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
-import { routineSpan, withoutRoutineSpans } from "@t3tools/shared/observability";
+import { routineSpan, withoutRoutineSpans } from "@linecamp/shared/observability";
 
+const decodeVerifiedTask = Schema.decodeUnknownEffect(VerifiedTaskInput);
+const encodeVerifiedTask = Schema.encodeEffect(Schema.fromJsonString(VerifiedTaskInput));
 const SWEEP_EVERY = Duration.seconds(15);
 const STOP_RETRY_EVERY = Duration.seconds(30);
 // A remote peer may need time both to answer its probe and to start an MCP session.
@@ -131,7 +142,18 @@ const localNow = DateTime.withCurrentZoneLocal(DateTime.nowInCurrentZone);
 const make = Effect.fn("WorkflowEngine.make")(function* (
   registered: ReadonlyArray<readonly [WorkflowDefinition, EngineWorkflow]>,
 ) {
+  const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+  const requireNewWork = policy.requireNewWorkAllowed.pipe(
+    Effect.mapError(
+      (cause) =>
+        new WorkflowInputError({
+          problem: "Coordinator activation requires a restart before new work.",
+          cause,
+        }),
+    ),
+  );
   const store = yield* WorkflowStore.WorkflowStore;
+  const remoteAssignments = yield* RemoteAssignment.RemoteAssignment;
   const keyValues = yield* KeyValues;
   const link = yield* EngineLink;
   const forge = plainForge(
@@ -332,6 +354,20 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
 
   const start: Workflows["Service"]["start"] = Effect.fn("Workflows.start")(
     function* (name, input, options) {
+      yield* requireNewWork;
+      const admission =
+        name === ROOM_CONVERSATION_WORKFLOW
+          ? yield* RoomConversationAdmission
+          : yield* AgentAssignmentAdmission;
+      const protectedRun =
+        name === AGENT_ASSIGNMENT_WORKFLOW || name === ROOM_CONVERSATION_WORKFLOW;
+      if (protectedRun && (admission === undefined || options.parent !== undefined))
+        return yield* new WorkflowInputError({
+          problem:
+            name === ROOM_CONVERSATION_WORKFLOW
+              ? "Room conversations must be accepted through Rooms."
+              : "Named assignments must be accepted through AgentAssignments.",
+        });
       // A parent written against one version of a child must not get another one's payload.
       const found =
         options.version === undefined
@@ -361,7 +397,26 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         if (earlier.ended_at === null) yield* handOver(earlier.run_id, dispatch(earlier));
         return { runId: earlier.run_id };
       });
+      const checkAccepted = Effect.fnUntraced(function* (row: WorkflowStore.RunRow) {
+        if (name !== VERIFIED_TASK_WORKFLOW) return;
+        const accepted = yield* decodeVerifiedTask(input).pipe(
+          Effect.mapError((error) => new WorkflowInputError({ problem: text(error) })),
+        );
+        if (
+          (yield* encodeVerifiedTask(accepted).pipe(
+            Effect.mapError((error) => new WorkflowInputError({ problem: text(error) })),
+          )) !== row.input_json
+        ) {
+          return yield* new WorkflowInputError({
+            problem: "This task key already has different accepted input. Use a new task key.",
+          });
+        }
+      });
       const earlier = yield* store.runByKey(name, options.idempotencyKey);
+      if (earlier !== undefined) {
+        if (protectedRun) yield* admission!.commit(earlier.run_id, Effect.void);
+        yield* checkAccepted(earlier);
+      }
       // An ended run's journal may be pruned, so executing it again would start the work over.
       if (
         earlier !== undefined &&
@@ -390,7 +445,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       // The row is written first, with who waits for it: the run's own first step writes the same
       // row without that, and whichever write lands first is the one that stays.
       const runId = yield* engine.executionId(payload);
-      yield* store.runStarted({
+      const createRun = store.runStarted({
         runId,
         workflow: definition.name,
         version: definition.version,
@@ -399,13 +454,32 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         input: payload.input,
         parent: options.parent,
       });
+      if (protectedRun) yield* admission!.commit(runId, createRun);
+      else yield* createRun;
       // The key is unique, so the row holding it is the run, even one another version started.
       const holder = yield* store.runByKey(name, options.idempotencyKey);
+      if (holder !== undefined) yield* checkAccepted(holder);
       if (holder !== undefined && holder.run_id !== runId) return yield* other(holder);
+      if (protectedRun && holder !== undefined) {
+        yield* handOver(
+          holder.run_id,
+          dispatch(holder).pipe(
+            Effect.provideService(AgentAssignmentAdmission, undefined),
+            Effect.provideService(RoomConversationAdmission, undefined),
+          ),
+        );
+        return { runId: holder.run_id };
+      }
       if (earlier === undefined && options.subject !== undefined) {
         yield* subjectSet(store, runId, options.subject);
       }
-      yield* handOver(runId, withEngine(engine.execute(payload, { discard: true })));
+      yield* handOver(
+        runId,
+        withEngine(engine.execute(payload, { discard: true })).pipe(
+          Effect.provideService(AgentAssignmentAdmission, undefined),
+          Effect.provideService(RoomConversationAdmission, undefined),
+        ),
+      );
       if (options.parent !== undefined) {
         // The key named a run that someone else started: it would never tell this parent.
         const row = yield* store.run(runId);
@@ -421,6 +495,13 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       return { runId };
     },
   );
+
+  const startAutomatic = Effect.fn("Workflows.startAutomatic")(function* (
+    ...args: Parameters<typeof start>
+  ) {
+    yield* policy.requireAutomaticRootsAllowed;
+    return yield* start(...args);
+  });
 
   const latestDefinitions = [...new Set(registered.map(([definition]) => definition.name))].map(
     (name) => latest(name)![0],
@@ -470,7 +551,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           if (slot !== null) {
             const scheduledAt = missed ? DateTime.formatIso(slot) : due;
             // The key is the time it was due, so a crash before the next line starts no second run.
-            const started = yield* start(
+            const started = yield* startAutomatic(
               definition.name,
               { scheduledAt },
               { idempotencyKey: `trigger:${id}:${scheduledAt}` },
@@ -614,7 +695,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
                 // workflow turns down is passed over, so it does not hold back the ones after it.
                 const key = `trigger:${id}:${entry.url}`;
                 if (!turnedDown.has(key) && !(yield* store.runSeen(definition.name, key))) {
-                  yield* start(definition.name, entry, { idempotencyKey: key }).pipe(
+                  yield* startAutomatic(definition.name, entry, { idempotencyKey: key }).pipe(
                     // What started the run is the first thing it touched.
                     Effect.flatMap(({ runId }) =>
                       noteFor(
@@ -751,7 +832,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         }
         hookStarts.set(hook.hookId, [...recent, now]);
       }
-      return Option.some(yield* start(hook.workflow, delivery.request, { idempotencyKey }));
+      return Option.some(
+        yield* startAutomatic(hook.workflow, delivery.request, { idempotencyKey }),
+      );
     },
   );
 
@@ -846,7 +929,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       yield* send(wait, WorkflowStore.jsonValue(wait.woke_json ?? "null") as typeof Woke.Type);
     }
   });
-  const resume: Workflows["Service"]["resume"] = (runId) => resumeRun(runId);
+  const resume: Workflows["Service"]["resume"] = (runId) =>
+    requireNewWork.pipe(Effect.andThen(resumeRun(runId)));
 
   /** A run the engine holds as failed while its row says it goes on: paused, after all. */
   const reconcile = Effect.fn("WorkflowEngine.reconcile")(function* (row: WorkflowStore.RunRow) {
@@ -889,6 +973,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     row: WorkflowStore.RunRow,
     first = false,
   ) {
+    yield* (yield* ServerActivation) ?? Effect.void;
     const definition = definitionByTag.get(row.engine_tag);
     if (definition?.onEnd === undefined || ending.has(row.run_id)) return;
     const onEnd = definition.onEnd;
@@ -991,7 +1076,11 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     yield* placesTaken(unwoken.filter((place) => !resuming.has(place.run_id)));
     // A cancel that was cut short before it reached what the run had invoked.
     for (const child of yield* store.orphans) {
-      yield* cancelRun(child, "the run that invoked it was cancelled", false);
+      yield* cancelRun(child, "the run that invoked it was cancelled", false).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("Workflow cancellation remains unresolved", error),
+        ),
+      );
     }
     // A run that ended without its parent hearing of it. Telling twice is harmless.
     for (const child of yield* store.untold) yield* ended(child.run_id);
@@ -1473,6 +1562,16 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     const engine = byTag.get(row.engine_tag);
     cancelling.add(runId);
     const cleanup = yield* Effect.gen(function* () {
+      if (row.workflow === AGENT_ASSIGNMENT_WORKFLOW && remoteAssignments !== undefined)
+        yield* remoteAssignments.cancel(runId, store).pipe(
+          Effect.mapError(
+            (cause) =>
+              new WorkflowInputError({
+                problem: `Cancellation incomplete: ${text(cause)}`,
+                cause,
+              }),
+          ),
+        );
       const handedOver = handingOver.get(runId);
       if (handedOver !== undefined) yield* Deferred.await(handedOver);
       // Ended first, so nothing the run still does can be recorded as its outcome. A run that
@@ -1480,7 +1579,19 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       // midway: the engine would go on with a cancelled run, or its parent wait forever.
       const endedNow = yield* Effect.uninterruptible(
         Effect.gen(function* () {
-          if (!(yield* store.runEnded(runId, "cancelled", reason ?? null, null))) return false;
+          const recorded = yield* sql
+            .withTransaction(
+              Effect.gen(function* () {
+                if (yield* store.remoteLaunchPending(runId))
+                  return yield* new WorkflowInputError({
+                    problem:
+                      "Cancellation incomplete: a remote launch is unresolved. Wait for its response, or resume the paused workflow to recover its remote turn, then cancel again.",
+                  });
+                return yield* store.runEnded(runId, "cancelled", reason ?? null, null);
+              }),
+            )
+            .pipe(Effect.catchTags({ SqlError: Effect.die }));
+          if (!recorded) return false;
           if (engine !== undefined) yield* withEngine(engine.interrupt(runId));
           yield* ended(runId);
           yield* placesFreed;
@@ -1508,7 +1619,35 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   });
   const cancel: Workflows["Service"]["cancel"] = Effect.fn("Workflows.cancel")(
     function* (runId, reason) {
-      yield* cancelRun(yield* requireRun(runId), reason, true);
+      const row = yield* requireRun(runId);
+      if (yield* policy.executionParked) {
+        if (row.workflow === AGENT_ASSIGNMENT_WORKFLOW && remoteAssignments !== undefined)
+          yield* remoteAssignments.cancel(runId, store).pipe(
+            Effect.mapError(
+              (cause) =>
+                new WorkflowInputError({
+                  problem: `Cancellation incomplete: ${text(cause)}`,
+                  cause,
+                }),
+            ),
+          );
+        yield* sql
+          .withTransaction(
+            Effect.gen(function* () {
+              if (yield* store.remoteLaunchPending(runId))
+                return yield* new WorkflowInputError({
+                  problem:
+                    "Cancellation incomplete: a remote launch is unresolved. Wait for its response, or resume the paused workflow to recover its remote turn, then cancel again.",
+                });
+              yield* store.runEnded(runId, "cancelled", reason ?? null, null);
+            }),
+          )
+          .pipe(Effect.catchTags({ SqlError: Effect.die }));
+        for (const child of yield* store.children(runId, "unfinished"))
+          yield* cancel(child.run_id, reason);
+        return;
+      }
+      yield* cancelRun(row, reason, true);
     },
   );
 
@@ -1517,8 +1656,31 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       Effect.catchCause((cause) => Effect.logWarning("Workflow sweep failed", cause)),
       Effect.andThen(Effect.sleep(interval)),
       Effect.forever,
-      Effect.forkScoped,
+      forkParked,
     );
+  const sql = yield* SqlClient.SqlClient;
+  const suppliedPoolChanges = yield* Effect.serviceOption(WorkflowPoolChanges.WorkflowPoolChanges);
+  const poolChanges = Option.isSome(suppliedPoolChanges)
+    ? suppliedPoolChanges.value
+    : yield* PubSub.unbounded<void>();
+  const poolSubscription = yield* PubSub.subscribe(poolChanges);
+  yield* PubSub.take(poolSubscription).pipe(
+    Effect.andThen(placesFreed),
+    Effect.forever,
+    forkParked,
+  );
+  yield* policy.registerStartupBlocker(
+    "workflow_cleanup",
+    Effect.gen(function* () {
+      if ((yield* store.runsToEnd(END_STEP, END_TRIES, endTags)).length > 0) return true;
+      const unknown = yield* sql`SELECT 1 FROM workflow_runs r WHERE r.status = 'cancelled'
+      AND NOT ${sql.in("r.engine_tag", [...definitionByTag.keys()])}
+      AND NOT EXISTS (SELECT 1 FROM workflow_steps s WHERE s.run_id = r.run_id AND s.name = ${END_STEP} AND (s.status = 'completed' OR s.attempts >= ${END_TRIES})) LIMIT 1`.pipe(
+        Effect.orDie,
+      );
+      return unknown.length > 0;
+    }),
+  );
   // Definition-dependent work needs loaded workflows. Pending stops only need the store.
   if (registered.length > 0) yield* repeatSweep(sweep, SWEEP_EVERY);
   yield* repeatSweep(recoverCancels, STOP_RETRY_EVERY);
@@ -1615,7 +1777,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
             problem: `No run ${filter.before} to list after.`,
           });
         }
-        // One ordered list, so a page ends where the next begins. As in `t3 workflow list`, a
+        // One ordered list, so a page ends where the next begins. As in `linecamp workflow list`, a
         // skipped run no other run invoked is listed only when asked for by status.
         const rows = yield* store.runsWhere({
           status: filter.status,

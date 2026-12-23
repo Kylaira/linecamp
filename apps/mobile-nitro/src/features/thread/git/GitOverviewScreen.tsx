@@ -1,10 +1,10 @@
-import { resolveCheckoutBranch } from "@t3tools/client-runtime/checkout-branch";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { resolveCheckoutBranch } from "@linecamp/client-runtime/checkout-branch";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts";
 import {
   buildMenuItems,
   type GitActionMenuItem,
   getGitActionDisabledReason,
-} from "@t3tools/client-runtime/state/vcs";
+} from "@linecamp/client-runtime/state/vcs";
 import { msg, plural, part, select } from "gt-i18n";
 import { useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";

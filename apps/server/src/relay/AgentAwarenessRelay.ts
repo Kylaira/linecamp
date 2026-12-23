@@ -1,3 +1,4 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import { makeForegroundWorkTracker } from "../orchestration-v2/foregroundWork.ts";
 import type { AgentAwarenessThread } from "../orchestration-v2/ProjectionStore.ts";
 import {
@@ -6,24 +7,24 @@ import {
   type EnvironmentId,
   type OrchestrationV2DomainEvent,
   type Project,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   RelayApi,
   RelayAgentActivityPublishRateLimitedError,
   RelayAuthInvalidError,
   type RelayAgentActivityPublishProofPayload,
   type RelayAgentActivityState,
-} from "@t3tools/contracts/relay";
+} from "@linecamp/contracts/relay";
 import {
   type SubagentRequestAwareness,
   projectThreadAwarenessV2,
   subagentUserWait,
   turnItemCanChangeUserWait,
-} from "@t3tools/shared/agentAwareness";
-import { turnItemUpdateCanEndBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
-import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
-import { normalizeRelayIssuer, RELAY_ACTIVITY_PUBLISH_TYP } from "@t3tools/shared/relayJwt";
+} from "@linecamp/shared/agentAwareness";
+import { turnItemUpdateCanEndBackgroundWork } from "@linecamp/shared/orchestrationV2PendingBackgroundWork";
+import { makeDrainableWorker } from "@linecamp/shared/DrainableWorker";
+import { withRelayClientTracing } from "@linecamp/shared/relayTracing";
+import { normalizeRelayIssuer, RELAY_ACTIVITY_PUBLISH_TYP } from "@linecamp/shared/relayJwt";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -69,7 +70,7 @@ export class AgentAwarenessRelay extends Context.Service<
     readonly forgetLink: Effect.Effect<void>;
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
   }
->()("t3/relay/AgentAwarenessRelay") {}
+>()("linecamp/relay/AgentAwarenessRelay") {}
 
 function eventThreadId(event: OrchestrationV2DomainEvent): ThreadId {
   return event.threadId;
@@ -293,7 +294,7 @@ const makePublishProof = Effect.fn("makePublishProof")(function* (input: {
   const now = yield* DateTime.now;
   const expiresAt = DateTime.add(now, { minutes: 5 });
   const payload = {
-    iss: `t3-env:${input.environmentId}`,
+    iss: `lc-env:${input.environmentId}`,
     aud: normalizeRelayIssuer(input.relayIssuer),
     sub: input.environmentId,
     jti: input.jti,
@@ -459,6 +460,11 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
   threads,
   projects,
 }: AgentAwarenessSource) {
+  const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+  const admission = CoordinatorPolicy.externalAdmission.pipe(
+    Effect.provideService(CoordinatorPolicy.CoordinatorPolicy, policy),
+  );
+  const publicationAdmissions = new Map<ThreadId, Effect.Success<typeof admission>>();
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const serverEnvironment = yield* ServerEnvironment.ServerEnvironmentIdentity;
   const random = yield* SecureRandom.SecureRandom;
@@ -572,7 +578,11 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
   let schedulePublishRetry: (threadId: ThreadId) => Effect.Effect<void> = () => Effect.void;
   // A not_authorized rejection is permanent for this credential; relinking stores a new one.
   let rejectedEnvironmentCredential: string | undefined;
-  let enqueueTopLevelPublish: (threadId: ThreadId) => Effect.Effect<void> = () => Effect.void;
+  let enqueueTopLevelPublish: (
+    threadId: ThreadId,
+    allowed: Effect.Success<typeof admission>,
+  ) => Effect.Effect<void> = () => Effect.void;
+  let enqueueDeferredPublish: (threadId: ThreadId) => Effect.Effect<void> = () => Effect.void;
   // The relay limits publishes per environment, so a 429 pauses every thread. Threads that change
   // during the pause publish their latest state once when it ends.
   let publishPausedUntilMs = 0;
@@ -586,15 +596,18 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
     const now = yield* Clock.currentTimeMillis;
     if (now < publishPausedUntilMs) return;
     publishPausedUntilMs = now + retryAfterSeconds * 1_000;
-    yield* Effect.logWarning("T3 Connect is rate limiting agent activity; pausing publishes", {
-      retryAfterSeconds,
-    });
+    yield* Effect.logWarning(
+      "LineCamp Connect is rate limiting agent activity; pausing publishes",
+      {
+        retryAfterSeconds,
+      },
+    );
     yield* Effect.sleep(retryAfterSeconds * 1_000).pipe(
       Effect.andThen(
         Effect.suspend(() => {
           const threads = [...pausedThreads];
           pausedThreads.clear();
-          return Effect.forEach(threads, (id) => enqueueTopLevelPublish(id), { discard: true });
+          return Effect.forEach(threads, enqueueDeferredPublish, { discard: true });
         }),
       ),
       Effect.forkIn(scope),
@@ -633,7 +646,10 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
     );
   }).pipe(Effect.uninterruptible, Effect.withSpan("AgentAwarenessRelay.forgetLink"));
 
-  const publishThreadUnsafe = Effect.fn("publishThreadUnsafe")(function* (threadId: ThreadId) {
+  const publishThreadUnsafe = Effect.fn("publishThreadUnsafe")(function* (
+    threadId: ThreadId,
+    allowed: Effect.Success<typeof admission>,
+  ) {
     const publishAgentActivity = yield* readPublishAgentActivityEnabled;
     if (!publishAgentActivity) {
       yield* cancelPublishRetries;
@@ -695,6 +711,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
         reason: input.reason,
       });
 
+      yield* allowed.check;
       const response = yield* relayClient.server
         .publishAgentActivity({
           params: {
@@ -718,7 +735,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
 
     // Read only this thread; full shell reads would make each activity event scale with all threads.
     const threadShell = yield* readAwarenessThread(threadId);
-    yield* trackSubagentRequest(threadId, threadShell);
+    yield* trackSubagentRequest(threadId, threadShell, allowed);
     const publishedStateByThread = yield* Ref.get(publishedStateByThreadRef);
     const relayMayHoldRow =
       hasLivePublishedState(publishedStateByThread, threadId) || pendingRemovals.has(threadId);
@@ -931,6 +948,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
   const trackSubagentRequest = Effect.fnUntraced(function* (
     threadId: ThreadId,
     threadShell: AgentAwarenessThread | null,
+    allowed: Effect.Success<typeof admission>,
   ) {
     const requestId = waitingUser(threadShell)?.id;
     const previous = subagentRequests.get(threadId);
@@ -938,14 +956,14 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
     if (threadShell === null || requestId === undefined) {
       if (previous === undefined) return;
       subagentRequests.delete(threadId);
-      yield* enqueueTopLevelPublish(previous.topLevelThreadId);
+      yield* enqueueTopLevelPublish(previous.topLevelThreadId, allowed);
       return;
     }
     const topLevelThreadId =
       previous?.topLevelThreadId ?? (yield* findTopLevelThreadId(threadShell));
     if (topLevelThreadId === null) return;
     if (previous === undefined) subagentRequests.set(threadId, { topLevelThreadId });
-    yield* enqueueTopLevelPublish(topLevelThreadId);
+    yield* enqueueTopLevelPublish(topLevelThreadId, allowed);
   });
 
   // The map can miss a child's update while publishing is off or the relay is
@@ -985,7 +1003,13 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
       pausedThreads.add(threadId);
       return yield* cancelPublishRetry(threadId);
     }
-    yield* publishThreadUnsafe(threadId).pipe(
+    const allowed = publicationAdmissions.get(threadId);
+    if (allowed === undefined) return;
+    yield* allowed.run(publishThreadUnsafe(threadId, allowed)).pipe(
+      Effect.catchTags({
+        AutomaticRootDisabled: () => cancelPublishRetries,
+        CoordinatorPolicyUnavailable: () => cancelPublishRetries,
+      }),
       Effect.tap(() => cancelPublishRetry(threadId)),
       Effect.catchCause((cause) => {
         if (Cause.hasInterruptsOnly(cause) || generation !== linkGeneration) return Effect.void;
@@ -999,7 +1023,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
         ) {
           rejectedEnvironmentCredential = rejectedCredential;
           return Effect.logWarning(
-            "T3 Connect rejected this environment's link; agent activity publishing stops until it is linked again",
+            "LineCamp Connect rejected this environment's link; agent activity publishing stops until it is linked again",
           ).pipe(Effect.andThen(cancelPublishRetries));
         }
         if (Option.isSome(error) && isRelayPublishRateLimitedError(error.value)) {
@@ -1017,9 +1041,23 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
   });
 
   const worker = yield* makeAgentAwarenessPublishWorker(processThreadPublish);
-  const enqueueThreadPublish = (threadId: ThreadId) =>
-    cancelPublishRetry(threadId).pipe(Effect.andThen(worker.enqueue(threadId)));
-  enqueueTopLevelPublish = enqueueThreadPublish;
+  // Deferred sends keep the admission already stored for that thread.
+  enqueueDeferredPublish = worker.enqueue;
+  const enqueueAdmitted = Effect.fnUntraced(function* (
+    threadId: ThreadId,
+    allowed: Effect.Success<typeof admission>,
+  ) {
+    if (!(yield* allowed.check.pipe(Effect.isSuccess))) return;
+    publicationAdmissions.set(threadId, allowed);
+    yield* cancelPublishRetry(threadId);
+    yield* worker.enqueue(threadId);
+  });
+  const enqueueThreadPublish = Effect.fnUntraced(function* (threadId: ThreadId) {
+    const allowed = yield* admission.pipe(Effect.option);
+    if (Option.isNone(allowed)) return yield* cancelPublishRetry(threadId);
+    yield* enqueueAdmitted(threadId, allowed.value);
+  });
+  enqueueTopLevelPublish = enqueueAdmitted;
   const publishThread: AgentAwarenessRelay["Service"]["publishThread"] = (threadId) =>
     enqueueThreadPublish(threadId).pipe(Effect.andThen(worker.drain));
 
@@ -1057,7 +1095,9 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
     }
   });
 
-  const publishActiveThreadsUnsafe = Effect.gen(function* () {
+  const publishActiveThreadsUnsafe = Effect.fnUntraced(function* (
+    allowed: Effect.Success<typeof admission>,
+  ) {
     const relayUrl = yield* readSecretString(RELAY_URL_SECRET).pipe(
       Effect.orElseSucceed(() => null),
     );
@@ -1098,13 +1138,13 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
     yield* Effect.logInfo("publishing active agent activity snapshot", {
       count: activeThreadIds.size,
     });
-    yield* Effect.forEach(activeThreadIds, enqueueThreadPublish, { discard: true });
+    yield* Effect.forEach(activeThreadIds, (id) => enqueueAdmitted(id, allowed), { discard: true });
     yield* worker.drain;
     return "published" as const;
   });
 
   // Many environments never link, so while unlinked the retry backs off from 5
-  // s to 60 s. A linked environment keeps the 5 s retry, because `t3 connect
+  // s to 60 s. A linked environment keeps the 5 s retry, because `linecamp connect
   // publish` can turn publishing on from another process. Keep this untraced:
   // an unlinked environment can retry for the lifetime of the process.
   const publishActiveThreadsWhenConfigured = Effect.fnUntraced(function* (
@@ -1113,18 +1153,15 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
     let unlinkedRetryDelayMs = 5_000;
     while (true) {
       const result = yield* catchUpIdle.close.pipe(
-        Effect.andThen(publishActiveThreadsUnsafe),
+        Effect.andThen(
+          admission.pipe(
+            Effect.flatMap((allowed) => allowed.run(publishActiveThreadsUnsafe(allowed))),
+          ),
+        ),
         Effect.orElseSucceed(() => "failed" as const),
         Effect.tap((outcome) => {
           if (outcome !== "published" || !logEnabledWhenReady) return Effect.void;
-          return readRelayConfig.pipe(
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap((relayConfig) =>
-              Effect.logInfo("agent activity publishing enabled after link reconciliation", {
-                relayUrl: relayConfig?.url,
-              }),
-            ),
-          );
+          return Effect.logInfo("agent activity publishing enabled after link reconciliation");
         }),
         Effect.ensuring(catchUpIdle.open),
       );
@@ -1164,10 +1201,17 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
 
   const start: AgentAwarenessRelay["Service"]["start"] = Effect.fn("AgentAwarenessRelay.start")(
     function* () {
-      const [relayConfig, publishEnabled] = yield* Effect.all([
-        readRelayConfig.pipe(Effect.orElseSucceed(() => null)),
-        readPublishAgentActivityEnabled.pipe(Effect.orElseSucceed(() => false)),
-      ]);
+      const [relayConfig, publishEnabled] = yield* admission.pipe(
+        Effect.flatMap((allowed) =>
+          allowed.run(
+            Effect.all([
+              readRelayConfig.pipe(Effect.orElseSucceed(() => null)),
+              readPublishAgentActivityEnabled.pipe(Effect.orElseSucceed(() => false)),
+            ]),
+          ),
+        ),
+        Effect.orElseSucceed(() => [null, false] as const),
+      );
       const startupState = resolveAgentActivityPublishingStartupState({
         relayConfigured: relayConfig !== null,
         publishEnabled,
@@ -1175,11 +1219,13 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
       switch (startupState) {
         case "waiting-for-link":
           yield* Effect.logInfo(
-            "agent activity publishing standby; waiting for T3 Connect link reconciliation",
+            "agent activity publishing standby; waiting for LineCamp Connect link reconciliation",
           );
           break;
         case "disabled":
-          yield* Effect.logInfo("agent activity publishing disabled by T3 Connect configuration");
+          yield* Effect.logInfo(
+            "agent activity publishing disabled by LineCamp Connect configuration",
+          );
           break;
         case "enabled":
           yield* Effect.logInfo("agent activity publishing enabled", {
@@ -1200,12 +1246,17 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
                 // Marked before any enqueue yields, so a thread that finishes meanwhile stays gone.
                 const threadIds = [...heartbeatDueByWorkingThread.keys()];
                 for (const threadId of threadIds) heartbeatDueByWorkingThread.set(threadId, true);
-                return Effect.forEach(
-                  [...threadIds, ...publishedWaitByThread.keys()],
-                  enqueueThreadPublish,
-                  {
-                    discard: true,
-                  },
+                return admission.pipe(
+                  Effect.flatMap((allowed) =>
+                    allowed.run(
+                      Effect.forEach(
+                        [...threadIds, ...publishedWaitByThread.keys()],
+                        (id) => enqueueAdmitted(id, allowed),
+                        { discard: true },
+                      ),
+                    ),
+                  ),
+                  Effect.ignore,
                 );
               }),
             ),

@@ -1,3 +1,5 @@
+import type { EnvironmentId } from "@linecamp/contracts";
+import { CoordinatorAccessGate } from "../connection/CoordinatorAccessGate";
 import {
   createContext,
   useContext,
@@ -119,25 +121,35 @@ function ThreadScreenOutlet() {
   const fallback = "fallback" in content ? content.fallback : null;
   return (
     <>
-      {content.header}
-      <ScreenContent surface="canvas">
-        {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
-      </ScreenContent>
+      <CoordinatorAccessGate environmentId={screenProps?.selectedThread.environmentId ?? null}>
+        {content.header}
+        <ScreenContent surface="canvas">
+          {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
+        </ScreenContent>
+      </CoordinatorAccessGate>
     </>
   );
 }
 
 // Controllers can change from draft to live without replacing the native screen,
 // the keyboard host, or the editor. Publish before paint to avoid an intermediate frame.
-export function ThreadScreenHost({ children }: { readonly children: ReactNode }) {
+export function ThreadScreenHost({
+  children,
+  environmentId = null,
+}: {
+  readonly children: ReactNode;
+  readonly environmentId?: EnvironmentId | null;
+}) {
   const [store] = useState(createThreadScreenStore);
   return (
-    <ThreadScreenContext.Provider value={store}>
-      {children}
-      <View className="flex-1 bg-screen android:bg-header">
-        <ThreadScreenOutlet />
-      </View>
-    </ThreadScreenContext.Provider>
+    <CoordinatorAccessGate environmentId={environmentId}>
+      <ThreadScreenContext.Provider value={store}>
+        {children}
+        <View className="flex-1 bg-screen android:bg-header">
+          <ThreadScreenOutlet />
+        </View>
+      </ThreadScreenContext.Provider>
+    </CoordinatorAccessGate>
   );
 }
 
@@ -147,7 +159,7 @@ export function ThreadScreenBinding({
   ...props
 }: ThreadDetailScreenProps & { readonly header?: ReactNode }) {
   const store = useContext(ThreadScreenContext)!;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the route's thread screen props to the external store the outlet reads
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- publishes the route's thread screen props to the external store the outlet reads
   useLayoutEffect(() => {
     store.publish({ props, header });
   });
@@ -162,7 +174,7 @@ export function ThreadScreenFallback({
   readonly header?: ReactNode;
 }) {
   const store = useContext(ThreadScreenContext)!;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the fallback content and header to the external store the outlet reads
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- publishes the fallback content and header to the external store the outlet reads
   useLayoutEffect(() => {
     store.publish({ fallback: children, header });
   });

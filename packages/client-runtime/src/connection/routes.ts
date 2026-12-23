@@ -4,8 +4,8 @@ import {
   isSharedAddressSpaceHost,
   isTailnetHost,
   normalizeHostname,
-} from "@t3tools/shared/hostClassification";
-import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts";
+} from "@linecamp/shared/hostClassification";
+import type { DesktopSshEnvironmentTarget } from "@linecamp/contracts";
 import * as Option from "effect/Option";
 
 import {
@@ -182,14 +182,14 @@ export function isDirectUploadConnection(
 }
 
 /** The kind of route that holds uploads to the usual size cap; null when direct or not connected. */
-export type IndirectUploadRoute = "t3-connect" | "other";
+export type IndirectUploadRoute = "lc-connect" | "other";
 
 export function indirectUploadRoute(
   connection: Pick<PreparedConnection, "target" | "httpBaseUrl"> | null,
   tailscalePeer = false,
 ): IndirectUploadRoute | null {
   if (connection === null || isDirectUploadConnection(connection, tailscalePeer)) return null;
-  return connection.target._tag === "RelayConnectionTarget" ? "t3-connect" : "other";
+  return connection.target._tag === "RelayConnectionTarget" ? "lc-connect" : "other";
 }
 
 /** A loopback or LAN host answers within a few seconds or is not there. */
@@ -260,13 +260,13 @@ function routeAddressKey(route: ConnectionRoute): string | null {
   }
 }
 
-const T3_CONNECT_NAME = "T3 Connect";
+const LINECAMP_CONNECT_NAME = "LineCamp Connect";
 
 /** @public */
 export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mSource): string {
   switch (connectionRouteKind(route)) {
     case "relay":
-      return T3_CONNECT_NAME;
+      return LINECAMP_CONNECT_NAME;
     case "loopback":
       return resolve(msg("This device"));
     case "lan":
@@ -327,8 +327,8 @@ export function mergeLearnedRoutes(input: {
   const authorization =
     active._tag === "RelayConnectionTarget" ||
     (activeProfile?._tag === "BearerConnectionProfile" &&
-      activeProfile.authorization === "t3-connect")
-      ? ("t3-connect" as const)
+      activeProfile.authorization === "lc-connect")
+      ? ("lc-connect" as const)
       : undefined;
   const sharedCredential =
     authorization === undefined && active._tag === "BearerConnectionTarget"
@@ -445,7 +445,7 @@ export function sendsTokenInClear(
   tailscale?: boolean,
 ): boolean {
   const profile = Option.getOrNull(route.profile);
-  if (profile?._tag !== "BearerConnectionProfile" || profile.authorization === "t3-connect") {
+  if (profile?._tag !== "BearerConnectionProfile" || profile.authorization === "lc-connect") {
     return false;
   }
   if ((tailscale ?? profile.network === "tailscale") || !profile.httpBaseUrl.startsWith("http:")) {
@@ -517,11 +517,11 @@ export function isRelayLearnedRoute(route: ConnectionRoute): boolean {
   return (
     profile?._tag === "BearerConnectionProfile" &&
     profile.learned === true &&
-    profile.authorization === "t3-connect"
+    profile.authorization === "lc-connect"
   );
 }
 
-/** A route that signs in through T3 Connect, so a code minted over it belongs to that account. */
+/** A route that signs in through LineCamp Connect, so a code minted over it belongs to that account. */
 export function signsInThroughConnect(route: ConnectionRoute | undefined): boolean {
   return (
     route !== undefined &&
@@ -531,11 +531,11 @@ export function signsInThroughConnect(route: ConnectionRoute | undefined): boole
 
 export function isPairedOverConnect(route: ConnectionRoute): boolean {
   const profile = Option.getOrNull(route.profile);
-  return profile?._tag === "BearerConnectionProfile" && profile.pairedOver === "t3-connect";
+  return profile?._tag === "BearerConnectionProfile" && profile.pairedOver === "lc-connect";
 }
 
 /**
- * What a T3 Connect sign-out leaves: no Connect route, nothing learned through it, and no
+ * What a LineCamp Connect sign-out leaves: no Connect route, nothing learned through it, and no
  * address paired with a code minted over it, so the next account inherits none of them.
  */
 export function routesAfterSignOut(
@@ -551,7 +551,7 @@ export function routesAfterSignOut(
 
 /**
  * A learned route borrows the credential of the route it was learned over, so
- * it cannot outlive that route: removing T3 Connect also removes routes learned
+ * it cannot outlive that route: removing LineCamp Connect also removes routes learned
  * through it, and removing a paired address removes routes that borrow its
  * token.
  */
@@ -601,7 +601,7 @@ export function pendingRouteOrder(
   return pending.some((id, index) => id !== savedIds[index]) ? pending : null;
 }
 
-/** Whether a T3 Connect sign-out removes the whole environment. */
+/** Whether a LineCamp Connect sign-out removes the whole environment. */
 export function removedWithRelay(entry: ConnectionCatalogEntry): boolean {
   return routesAfterSignOut(connectionRoutes(entry)).length === 0;
 }

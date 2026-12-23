@@ -1,10 +1,11 @@
+import { RuntimeMode as RuntimeModeSchema } from "@linecamp/contracts";
 import type {
   ModelSelection,
   OrchestrationV2ThreadLaunchWorkspaceStrategy,
   ProviderInteractionMode,
   RuntimeMode,
-} from "@t3tools/contracts";
-import { isWindowsDrivePath } from "@t3tools/shared/path";
+} from "@linecamp/contracts";
+import { isWindowsDrivePath } from "@linecamp/shared/path";
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
@@ -14,7 +15,11 @@ import type { IssueAddress } from "./WorkflowForge.ts";
 
 export class WorkflowAgentError extends Schema.TaggedError<WorkflowAgentError>()(
   "WorkflowAgentError",
-  { reason: Schema.String, final: Schema.optional(Schema.Boolean) },
+  {
+    reason: Schema.String,
+    final: Schema.optional(Schema.Boolean),
+    cause: Schema.optional(Schema.Defect()),
+  },
 ) {
   override get message(): string {
     return this.reason;
@@ -28,8 +33,10 @@ export interface AgentModel {
   readonly options?: ModelSelection["options"];
 }
 
-/** How a new thread starts, as `t3_thread_launch` takes it. Unset fields follow the project. */
+/** How a new thread starts, as `lc_thread_launch` takes it. Unset fields follow the project. */
 export interface AgentLaunch {
+  /** Select the linked host's managed scratch project. Local steps use an explicit project. */
+  readonly scratch?: boolean | undefined;
   /** Where its files are: the project's checkout by default, or a worktree of its own. */
   readonly workspace?: OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined;
   readonly runtimeMode?: RuntimeMode | undefined;
@@ -37,6 +44,7 @@ export interface AgentLaunch {
 }
 
 export const AgentTurn = Schema.Struct({
+  runtimeModeCeiling: Schema.optional(RuntimeModeSchema),
   threadId: Schema.String,
   turnId: Schema.String,
   /** The linked environment the thread is in. Absent for this one. */
@@ -55,6 +63,7 @@ export const AgentResult = Schema.Struct({
    */
   ending: Schema.Literals(["completed", "failed", "stopped"]),
   detail: Schema.String,
+  recoverable: Schema.optional(Schema.Boolean),
   reply: Schema.String,
   /** What the agent submitted against the output schema, when it did. */
   output: Schema.optional(Schema.Json),
@@ -115,8 +124,9 @@ export class WorkflowAgents extends Context.Service<
         readonly environment?: string | undefined;
         /** The step's own turn. With it, a turn of someone else's on the same thread is left alone. */
         readonly turnId?: string | undefined;
+        readonly runtimeModeCeiling?: RuntimeMode | undefined;
       },
       options?: { readonly once?: boolean },
     ) => Effect.Effect<"stopped" | "ended", WorkflowAgentError>;
   }
->()("t3/workflows/WorkflowAgents") {}
+>()("linecamp/workflows/WorkflowAgents") {}

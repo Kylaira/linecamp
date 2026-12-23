@@ -1,61 +1,58 @@
-# Updating T3 Code
+# Updating LineCamp
 
-T3 Code clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the sidebar update button and **Settings → Environments** handle updates.
+LineCamp never updates itself. You choose when.
 
-## Update everything at once
+## Update the server
 
-The desktop app and servers running as a T3 Code background service download updates for their current track in advance. Preparing an update leaves the app and server running. Choose when to install it, since restarting can interrupt work. Nightly builds can download several times a day.
+Run the install command again on the computer that runs LineCamp:
 
-Click the **Update** button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step.
+```sh
+curl -fsSL https://raw.githubusercontent.com/kylaira/linecamp/main/scripts/install.sh | sh
+```
 
-- Hover to preview what will update; click while running to view per-machine progress or retry failures.
-- Confirmation dialogs show which machines are skipped (offline or manual-only) and how many active threads will pause/resume.
-- Choose **Later** on the desktop restart countdown to restart when ready.
+It installs the newest release, backs up the database and restarts the service. If the new version does not start, the old one comes back. Refresh open browser tabs afterwards. The [changelog](../../CHANGELOG.md) says what changed.
 
-## Switch between Stable and Nightly
+The restart pauses running agents for a moment, so update between tasks if you can.
 
-In the desktop app, change **Settings → About → Update track** to switch connected machines together.
+To install a certain version, add it at the end: `sh -s -- 0.1.1`. Going back to an older version is not supported, because an older version may not understand the newer database.
 
-- Moving a background service to an older Stable release requires running `t3 update --channel stable --allow-downgrade` on that host.
-- A switch is blocked if the machine's database has schema changes the target track doesn't support yet. macOS desktop apps must switch on that Mac.
+## Back up and move
+
+Everything except your project folders is in `~/.linecamp`. Stop the server while you copy it:
+
+```sh
+systemctl --user stop linecamp
+tar -czf ~/linecamp-backup.tgz -C ~/.linecamp --exclude=./runtime .
+systemctl --user start linecamp
+```
+
+`runtime` is the program itself, which the installer downloads again. Keep the backup private: it holds your chats, and the sign-ins of your paired devices.
+
+To restore it, or to move to another computer, unpack it before you install:
+
+```sh
+mkdir -p ~/.linecamp
+tar -xzf ~/linecamp-backup.tgz -C ~/.linecamp
+curl -fsSL https://raw.githubusercontent.com/kylaira/linecamp/main/scripts/install.sh | sh
+```
+
+Copy your project folders to the same paths too, and sign in to your agents again on the new computer.
 
 ## Continue threads after restarts
 
-**Settings → Maintenance → Continue threads after restarts** is enabled by default. After an update, crash, or reboot (once T3 Code starts again), supported active threads automatically resume—and threads waiting on subagents or monitors are woken and notified that background work stopped.
+**Settings → Maintenance → Continue threads after restarts** is on by default. After an update, crash or reboot, active threads pick up where they were. Threads waiting for subagents or monitors wake up and learn that the background work stopped.
 
-- Threads waiting for your approval/answer/secret—or archived, snoozed, or settled—are not auto-resumed.
-- After 3 consecutive crash recoveries of an unfinished turn, the thread waits for your next message.
-- Updating from V1? Read [Threads from older T3 Code versions](./thread-migration.md).
+- Threads that wait for your approval or answer stay as they are. So do archived, snoozed and settled threads.
+- After three crashes in a row during the same turn, the thread waits for your next message.
 
-## Update a connected server manually
+## Update your agents
 
-| Situation                           | Action                                                                                                |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Background service / desktop server | Click **Update server** in **Settings → Environments** (desktop hosts relaunch automatically).        |
-| Installed `t3` CLI                  | Run `t3 update <version>` on the host (then `t3 service restart` if you declined the restart prompt). |
-| `npx` server                        | Stop the server and relaunch with `npx t3@<version>` and your usual flags.                            |
-| Package manager (Nix, AUR)          | Update via your package manager.                                                                      |
+Your agents, such as Claude Code and Codex, update separately. Open **Settings → Providers** and choose **Update now** or **Update all**. Running chats keep the version they started with.
 
-Each server checks npm/Homebrew/pnpm using its own local registry and proxy settings.
+Turn on **Automatically update provider CLIs** in **Settings → Providers → Advanced** to install agent updates when nothing is running. A new release is installed once it has been out for a day.
 
-## Update providers
+## If an update fails
 
-Open **Settings → Providers** and click **Update now** on individual providers or **Update all** across connected environments. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. (Provider update checks in **Settings → Maintenance** must be enabled to fetch model catalog updates.)
-
-Turn on **Automatically update provider CLIs** in **Settings → Providers → Advanced** to install compatible updates per environment when no agent is working or waiting for your approval. A new release is installed once it has been out for a day, and a failed update is retried once a day later (requires provider update checks).
-
-## Mobile updates
-
-- Update connected environments and providers from **Settings → Environments** on mobile.
-- Update the mobile app via the App Store or Google Play (background over-the-air updates apply on next app switch and preserve drafts/queued messages).
-
-## Troubleshooting
-
-- **Version mismatch**: Update whichever side (app or server) the connection notice names.
-- **Failed update**: Retry once; confirm you updated the host machine (not just the client) and that only one server owns the T3 home directory.
-- **Update refused: run the command from the refusal on the server machine**: A background service last started by an older version may roll an update back when its database upgrade takes long. After an earlier timeout, or with a large database, the server refuses the update from the app and keeps running. Update on the host once instead, in a terminal outside T3 Code, since stopping the service closes T3 Code's terminals. It has no time limit but makes no backup, and the server is down until the upgrade ends. On Linux:
-  1. Stop the service: `systemctl --user stop t3code`.
-  2. Copy the database file that the message names, with any `-wal` and `-shm` files beside it. For the default T3 home: `mkdir -m 700 ~/t3-backup && cp ~/.t3/userdata/statev2.sqlite* ~/t3-backup/`. Versions before 0.1.0 use `state.sqlite` instead of `statev2.sqlite`.
-  3. Run the command from the message (`t3 update --yes --base-dir <T3 home>`). It returns right away and the service finishes the upgrade; follow "Upgrading database (N of M)" in `userdata/logs/boot-service.log` in that T3 home. If the upgrade is interrupted, finished steps are kept and only the interrupted one starts over. Later updates can run from the app again, however long the database upgrade takes.
-- **macOS Alpha → Beta**: Open `/Applications/T3 Code (Beta).app` manually and re-pin it to the Dock.
-- **Desktop won't start?** If the recovery window reports an incompatible migration history, use the build that last wrote to the database or install a compatible update. Select **Update** if available or **Copy details** for a bug report.
+- Run `linecamp service status`. It shows the running version and where the log is.
+- Make sure you ran the installer as the same user who installed it, on the computer that runs the server.
+- Still stuck? [Open an issue](https://github.com/kylaira/linecamp/issues) and include the last lines of the log. Remove anything private first.

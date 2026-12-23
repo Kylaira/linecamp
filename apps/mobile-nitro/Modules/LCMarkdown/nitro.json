@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "lcmarkdown"],
+  "apple": {
+    "moduleName": "LCMarkdown"
+  },
+  "android": {
+    "namespace": ["app", "lcmarkdown"],
+    "cxxLibName": "LCMarkdown"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm", "**/vendor"]
+}

@@ -1,14 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/models";
 import {
   isListedSettledThread,
+  olderSettledHasVisibleTail,
   settledShelfFrontier,
   sortOlderSettledScopes,
   unloadedOlderSettledCount,
   wantedOlderSettledPages,
   type OlderSettledScope,
-} from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/state/threads";
+import type { EnvironmentId } from "@linecamp/contracts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { appAtomRegistry } from "./registry.ts";
@@ -27,6 +28,7 @@ export function useOlderSettledShelf(input: {
   readonly expanded: boolean;
   /** Rows the shelf shows; pages are read until it lists that many. */
   readonly visibleCount: number;
+  readonly settledClearBefore?: number | null;
 }) {
   const scopes = useMemo(() => sortOlderSettledScopes(input.scopes), [input.scopes]);
   const scopeKey = JSON.stringify(scopes);
@@ -67,11 +69,14 @@ export function useOlderSettledShelf(input: {
   const unloadedCount = useCallback(
     (threads: ReadonlyArray<EnvironmentThreadShell>) =>
       unloadedOlderSettledCount({
-        olderSettled: (environmentId) => shelf.get(environmentId)?.older ?? null,
+        olderSettled: (environmentId) =>
+          olderSettledHasVisibleTail(shelf.get(environmentId), input.settledClearBefore)
+            ? (shelf.get(environmentId)?.older ?? null)
+            : null,
         scopes,
         threads,
       }),
-    [shelf, scopes],
+    [shelf, scopes, input.settledClearBefore],
   );
   const grow = useCallback(
     (next: ReadonlyMap<EnvironmentId, number>) => setRequested({ scopeKey, pages: next }),
@@ -84,6 +89,7 @@ export function useOlderSettledShelf(input: {
   }, [shelfKey]);
   return {
     environments: shelf,
+    settledClearBefore: input.settledClearBefore,
     visibleCount: input.expanded ? input.visibleCount : 0,
     pages,
     grow,
@@ -122,6 +128,7 @@ export function useOlderSettledShelfGrowth(
     environments: shelf.environments,
     listedCount: listedSettledThreads.length,
     visibleCount: shelf.visibleCount,
+    settledClearBefore: shelf.settledClearBefore,
   });
   const { grow, pages } = shelf;
   // Requests more shelf pages when the loaded rows list fewer threads than the shelf shows.

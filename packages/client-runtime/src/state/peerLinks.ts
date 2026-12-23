@@ -1,3 +1,4 @@
+import { environmentConnectionAtom } from "./runtime.ts";
 import {
   type EnvironmentId,
   isMovedThreadId,
@@ -8,7 +9,7 @@ import {
   type ScopedThreadRef,
   type ServerConfig,
   WS_METHODS,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -113,11 +114,33 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
         if (AsyncResult.isSuccess(live)) {
           get.set(kept, keepLinkedThreadView(get.once(kept), live.value));
         }
-        return live;
+        const connection = AsyncResult.getOrElse(
+          get(environmentConnectionAtom(runtime, environmentId)),
+          () => null,
+        );
+        return connection === null ||
+          (connection[0].coordinatorAccess !== undefined &&
+            connection[0].coordinatorAccess.status !== "allowed")
+          ? AsyncResult.initial()
+          : live;
       },
       (refresh) => refresh(stream),
     ).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-data:peer-links:thread-view:${key}`));
   });
+  const visibleLastThreadView = Atom.family((key: string) =>
+    Atom.make((get) => {
+      const { environmentId } = JSON.parse(key) as LinkedThreadViewTarget;
+      const connection = AsyncResult.getOrElse(
+        get(environmentConnectionAtom(runtime, environmentId)),
+        () => null,
+      );
+      return connection === null ||
+        (connection[0].coordinatorAccess !== undefined &&
+          connection[0].coordinatorAccess.status !== "allowed")
+        ? null
+        : get(lastThreadView(key));
+    }),
+  );
   return {
     list,
     names,
@@ -154,7 +177,8 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
       onSuccess: ({ environmentId }, registry) => refreshLinks(registry, environmentId),
     }),
     threadView: (target: LinkedThreadViewTarget) => threadView(threadViewKey(target)),
-    lastThreadView: (target: LinkedThreadViewTarget) => lastThreadView(threadViewKey(target)),
+    lastThreadView: (target: LinkedThreadViewTarget) =>
+      visibleLastThreadView(threadViewKey(target)),
     /** One item of a linked environment's thread in full, for a row the reader opened. */
     threadItem: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:peer-links:thread-item",

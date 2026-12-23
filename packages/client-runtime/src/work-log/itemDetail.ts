@@ -2,24 +2,24 @@ import type {
   AssetResource,
   OrchestrationV2FileSearchResult,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { commandItemOutput } from "@t3tools/shared/commandOutput";
-import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
-import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
+} from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import { commandItemOutput } from "@linecamp/shared/commandOutput";
+import { MCP_APP_OUTPUT_KEY } from "@linecamp/shared/mcpApp";
+import { viewedImagePreviewPath } from "@linecamp/shared/mediaPreview";
 import {
   collectToolFilePaths,
   isJavaScriptReplTool,
   truncatedCommandNotificationPrefix,
-} from "@t3tools/shared/toolActivity";
+} from "@linecamp/shared/toolActivity";
 import {
   compactDynamicToolOutput,
   mcpToolResultOutput,
   toolOutputImageBlocks,
   toolOutputImages,
-} from "@t3tools/shared/toolOutput";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
-import { replaceThreadLinks, threadLinkCandidates } from "@t3tools/shared/threadLinks";
+} from "@linecamp/shared/toolOutput";
+import { resolveLCMcpToolId } from "@linecamp/shared/lcMcpToolPresentation";
+import { replaceThreadLinks, threadLinkCandidates } from "@linecamp/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 
 const MAX_TEXT_BLOCK_DEPTH = 4;
@@ -28,7 +28,7 @@ export function threadReadTarget(
   item: OrchestrationV2TurnItem | undefined,
   sourceEnvironmentId: EnvironmentId,
 ) {
-  if (item?.type !== "dynamic_tool" || resolveT3McpToolId(item.toolName) !== "t3_thread_read") {
+  if (item?.type !== "dynamic_tool" || resolveLCMcpToolId(item.toolName) !== "lc_thread_read") {
     return null;
   }
   const input = isRecord(item.input) ? item.input : undefined;

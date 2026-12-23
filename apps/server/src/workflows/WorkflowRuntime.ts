@@ -1,3 +1,11 @@
+import * as RemoteAssignment from "../agents/RemoteAssignment.ts";
+import * as RoomConversationWorkflow from "../rooms/RoomConversationWorkflow.ts";
+import * as WorkflowPoolChanges from "./WorkflowPoolChanges.ts";
+import * as AgentAssignmentWorkflow from "../agents/AgentAssignmentWorkflow.ts";
+import * as Result from "effect/Result";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as TaskVerifier from "../verifiedTasks/TaskVerifier.ts";
+import * as VerifiedTask from "../verifiedTasks/VerifiedTask.ts";
 // Workflows in the running server: every file in one folder defines some, and the folder can
 // change while the server runs. A file that loads replaces what it defined before; one that does
 // not keeps its last good version running. With no definitions there is no engine, unless runs
@@ -12,7 +20,7 @@ import type {
   WorkflowDefinitionChangeResult,
   WorkflowDefinitionFiles,
   WorkflowDefinitionProblem,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -40,8 +48,8 @@ import * as WorkflowAgentThreads from "./WorkflowAgentThreads.ts";
 import * as WorkflowForge from "./WorkflowForge.ts";
 import * as Workflows from "./Workflows.ts";
 
-/** A folder of definition files, or one file, in place of the folder in the T3 home. */
-const definitionsOverride = Config.String("T3CODE_WORKFLOWS").pipe(Config.option);
+/** A folder of definition files, or one file, in place of the folder in the LineCamp home. */
+const definitionsOverride = Config.String("LINECAMP_WORKFLOWS").pipe(Config.option);
 
 // An editor saves in several writes, and a save from here is followed by its own file event.
 const RELOAD_SETTLE = "300 millis";
@@ -79,7 +87,7 @@ export class WorkflowDefinitions extends Context.Service<
     /** Take a file away, unless runs still need what it defines. */
     readonly remove: (name: string) => Effect.Effect<WorkflowDefinitionChangeResult>;
   }
->()("t3/workflows/WorkflowRuntime/WorkflowDefinitions") {}
+>()("linecamp/workflows/WorkflowRuntime/WorkflowDefinitions") {}
 
 const isDefinition = (value: unknown): value is WorkflowDefinition =>
   typeof value === "object" &&
@@ -94,7 +102,7 @@ const isDefinition = (value: unknown): value is WorkflowDefinition =>
   (value as WorkflowDefinition).asks !== null;
 
 // The API is handed to a file as globals, which the whole process shares, so files load one at
-// a time. A load that was given up on still runs, so `T3.workflow` registers with the load whose
+// a time. A load that was given up on still runs, so `LineCamp.workflow` registers with the load whose
 // code calls it, and with none once that load is over.
 const loading = Semaphore.makeUnsafe(1);
 // A file whose top-level code never settles would otherwise hold every later load. Real time,
@@ -166,12 +174,12 @@ const within = <A>(work: Promise<A>, ms: number): Promise<A | undefined> => {
 
 const evaluate = async (url: string, evaluation: Evaluation): Promise<ReadonlyArray<unknown>> => {
   const api = await import("./api.ts");
-  const { Duration, Effect: effect, Option: option, Schedule, Schema: schema, ...t3 } = api;
+  const { Duration, Effect: effect, Option: option, Schedule, Schema: schema, ...linecamp } = api;
   const workflow = ((...input: Parameters<typeof api.workflow>) => {
     const current = evaluating.getStore();
     if (current === undefined || !current.open) {
       throw new Error(
-        "T3.workflow was called after its file finished loading. Call it at the top of the file.",
+        "LineCamp.workflow was called after its file finished loading. Call it at the top of the file.",
       );
     }
     const definition = api.workflow(...input);
@@ -179,7 +187,7 @@ const evaluate = async (url: string, evaluation: Evaluation): Promise<ReadonlyAr
     return definition;
   }) as typeof api.workflow;
   Object.assign(globalThis, {
-    T3: { ...t3, workflow },
+    LineCamp: { ...linecamp, workflow },
     Effect: effect,
     Schema: schema,
     Option: option,
@@ -212,14 +220,14 @@ const evaluate = async (url: string, evaluation: Evaluation): Promise<ReadonlyAr
           : undefined;
   if (listed === undefined) {
     throw new Error(
-      "The default export is not a workflow or a list of them. Call T3.workflow(…), or export what it returned.",
+      "The default export is not a workflow or a list of them. Call LineCamp.workflow(…), or export what it returned.",
     );
   }
   return [...new Set([...evaluation.registered, ...listed])];
 };
 
 /**
- * The workflows a file defines: every `T3.workflow(…)` it calls, and any list it exports.
+ * The workflows a file defines: every `LineCamp.workflow(…)` it calls, and any list it exports.
  * `load` tells one loading of a file from the next: Node keeps a module by its address, so the
  * same address would give back the file as it was the first time. `imports` collects the local
  * files it imported, including ones it could not find.
@@ -256,7 +264,8 @@ export const loadDefinitions = Effect.fn("WorkflowRuntime.loadDefinitions")(func
   if (!definitions.every(isDefinition)) {
     return yield* new WorkflowDefinitionsLoadError({
       module,
-      cause: "Something it exports is not a workflow. Export only what `T3.workflow` returned.",
+      cause:
+        "Something it exports is not a workflow. Export only what `LineCamp.workflow` returned.",
     });
   }
   return definitions;
@@ -340,7 +349,9 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   >,
   where: string,
   kept: Effect.Effect<boolean>,
+  builtins: ReadonlyArray<WorkflowDefinition> = [],
 ) {
+  const coordinatorPolicy = yield* CoordinatorPolicy.CoordinatorPolicy;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const target = path.resolve(where);
@@ -490,6 +501,16 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     if (definitions._tag === "Failure") {
       return { problem: loadProblem(definitions.failure, from, name), helpers } as const;
     }
+    if (
+      definitions.success.some((definition) =>
+        builtins.some((builtin) => builtin.name === definition.name),
+      )
+    ) {
+      return {
+        problem: { message: "Built-in workflow names are reserved.", file: name },
+        helpers,
+      } as const;
+    }
     // Alone and with no runs to keep, a file can only be wrong by defining a version twice.
     const twice = definitionProblems([{ name, definitions: definitions.success }], [])[0];
     return twice === undefined
@@ -497,10 +518,12 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       : ({ problem: { ...twice.problem, file: name }, helpers } as const);
   });
   /** What would run with these files, in the folder's order. */
-  const gathered = (files: ReadonlyMap<string, ReadonlyArray<WorkflowDefinition>>) =>
-    [...files]
+  const gathered = (files: ReadonlyMap<string, ReadonlyArray<WorkflowDefinition>>) => [
+    { name: "<built-in>", definitions: builtins },
+    ...[...files]
       .toSorted(([left], [right]) => left.localeCompare(right))
-      .map(([name, definitions]) => ({ name, definitions }));
+      .map(([name, definitions]) => ({ name, definitions })),
+  ];
 
   // Set once `reload` exists, which it schedules again; the indirection keeps its type inferred.
   let retryLater: Effect.Effect<void> = Effect.void;
@@ -638,7 +661,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
 
   yield* lock.withPermits(1)(reload());
   // No file defines anything yet, though runs kept from before may still be read.
-  if (!(yield* Deferred.isDone(ready))) yield* boot([]);
+  if (!(yield* Deferred.isDone(ready))) yield* boot(builtins);
 
   // The folder, not a file: an editor that saves by renaming replaces the file it was watching.
   // Its subfolders too, where shared helpers live, so a helper edit alone reaches the rescan.
@@ -804,6 +827,14 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   });
 
   const save = Effect.fn("WorkflowRuntime.save")(function* (name: string, source: string) {
+    const allowed = yield* coordinatorPolicy.requireNewWorkAllowed.pipe(Effect.result);
+    if (Result.isFailure(allowed))
+      return refusal([
+        {
+          message:
+            "Coordinator activation requires a restart before changing workflow definitions.",
+        },
+      ]);
     const no = refused(name);
     if (no !== undefined) return refusal([no]);
     const file = path.join(directory, name);
@@ -1058,11 +1089,14 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
 
 /**
  * The workflow service for this server, and its definition files: those in the `workflows`
- * folder of the T3 home, or wherever `T3CODE_WORKFLOWS` points instead. A file that does not
+ * folder of the LineCamp home, or wherever `LINECAMP_WORKFLOWS` points instead. A file that does not
  * load is reported and never stops the server. Nothing runs until `workflowsEnabled` is on.
  */
 export const layer = Layer.effectContext(
   Effect.gen(function* () {
+    const verifier = yield* TaskVerifier.TaskVerifier;
+    const remoteAssignments = yield* RemoteAssignment.make;
+    const poolChanges = yield* WorkflowPoolChanges.WorkflowPoolChanges;
     const override = yield* definitionsOverride;
     const config = yield* ServerConfig.ServerConfig;
     const forge = Layer.succeed(WorkflowForge.WorkflowForge, yield* WorkflowForge.WorkflowForge);
@@ -1077,13 +1111,23 @@ export const layer = Layer.effectContext(
           (engine) => (definitions) =>
             engine
               .layer(definitions)
-              .pipe(Layer.provide(WorkflowAgentThreads.layer), Layer.provide(forge)),
+              .pipe(
+                Layer.provide(WorkflowAgentThreads.layer),
+                Layer.provide(Layer.succeed(RemoteAssignment.RemoteAssignment, remoteAssignments)),
+                Layer.provide(forge),
+                Layer.provide(Layer.succeed(WorkflowPoolChanges.WorkflowPoolChanges, poolChanges)),
+              ),
         ),
         where,
         sql`SELECT 1 FROM workflow_runs LIMIT 1`.pipe(
           Effect.map((rows) => rows.length > 0),
           Effect.orElseSucceed(() => true),
         ),
+        [
+          VerifiedTask.definition(verifier),
+          yield* AgentAssignmentWorkflow.definition(verifier, remoteAssignments),
+          yield* RoomConversationWorkflow.definition,
+        ],
       ),
       where,
     );

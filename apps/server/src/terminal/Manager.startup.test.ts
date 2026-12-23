@@ -1,10 +1,10 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { DEFAULT_TERMINAL_ID, type TerminalSessionSnapshot } from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { type PtyExitEvent, type PtyProcess } from "@t3tools/shared/PtyAdapter";
-import { SpawnExecutableResolution } from "@t3tools/shared/shell";
+import { DEFAULT_TERMINAL_ID, type TerminalSessionSnapshot } from "@linecamp/contracts";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import { type PtyExitEvent, type PtyProcess } from "@linecamp/shared/PtyAdapter";
+import { SpawnExecutableResolution } from "@linecamp/shared/shell";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -13,11 +13,17 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 import { expect } from "vite-plus/test";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { makeWithOptions } from "./Manager.ts";
 
 const node = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
-const services = Layer.mergeAll(node, ProcessRunner.layer.pipe(Layer.provide(node)));
+const policy = CoordinatorPolicy.layer.pipe(
+  Layer.provide(SqlitePersistence.layerMemory),
+  Layer.provide(node),
+);
+const services = Layer.mergeAll(node, policy, ProcessRunner.layer.pipe(Layer.provide(node)));
 
 function fakePtyProcess(): PtyProcess {
   const exitListeners = new Set<(event: PtyExitEvent) => void>();
@@ -49,7 +55,7 @@ it.layer(services, { excludeTestServices: true })("terminal startup deadlines", 
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-terminal-startup-" });
+      const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "lc-terminal-startup-" });
       const cacheDir = path.join(cwd, "cache");
       const receiptsDir = path.join(cacheDir, "acp-registry", "package-installs");
       const waiting = yield* Deferred.make<void>();
@@ -91,7 +97,7 @@ it.layer(services, { excludeTestServices: true })("terminal startup deadlines", 
         cwd,
         threadId: "thread",
         terminalId: DEFAULT_TERMINAL_ID,
-        ...(stalled === "lookup" ? { env: { T3CODE_TERMINAL_SHELL: "stalled-shell" } } : {}),
+        ...(stalled === "lookup" ? { env: { LINECAMP_TERMINAL_SHELL: "stalled-shell" } } : {}),
       };
       const opening = yield* manager.open(input).pipe(Effect.forkChild({ startImmediately: true }));
       yield* Deferred.await(waiting);

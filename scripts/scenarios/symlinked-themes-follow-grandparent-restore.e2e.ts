@@ -2,16 +2,16 @@ import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import { T3_HOME } from "../e2e.config.ts";
-import { runPromise, test, WEB } from "./t3.ts";
+import { LINECAMP_HOME } from "../e2e.config.ts";
+import { runPromise, test, WEB } from "./lc.ts";
 
 test(
   "Appearance follows edits after restoring a symlinked theme tree",
   WEB,
-  async ({ t3, app, screen }) => {
-    await t3.project("symlinked-theme-tree");
-    const fixture = `${T3_HOME}/symlinked-theme-tree`;
-    const themes = `${T3_HOME}/userdata/themes`;
+  async ({ lc, app, screen }) => {
+    await lc.project("symlinked-theme-tree");
+    const fixture = `${LINECAMP_HOME}/symlinked-theme-tree`;
+    const themes = `${LINECAMP_HOME}/userdata/themes`;
     const file = "restore-theme-tree.json";
     const active = `${fixture}/active`;
     const restored = `${fixture}/restored`;
@@ -41,7 +41,7 @@ test(
     );
 
     try {
-      await t3.open("/settings/appearance");
+      await lc.open("/settings/appearance");
       await theme("Original Tree Palette").waitFor();
       await runPromise(
         Effect.gen(function* () {

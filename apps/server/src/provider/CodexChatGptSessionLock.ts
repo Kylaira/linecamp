@@ -2,7 +2,7 @@
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 import { lock } from "proper-lockfile";
-import { ProviderSetupError, type ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderSetupError, type ProviderInstanceId } from "@linecamp/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";

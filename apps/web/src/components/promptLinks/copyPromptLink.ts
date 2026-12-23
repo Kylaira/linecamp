@@ -1,23 +1,23 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { promptLinkSourceControl } from "@t3tools/client-runtime/prompt-links";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
+import { promptLinkSourceControl } from "@linecamp/client-runtime/prompt-links";
+import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
+import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
 import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
-} from "@t3tools/shared/composerContextReferences";
+} from "@linecamp/shared/composerContextReferences";
 import {
   type ModelSelection,
   repositoryGroupingKeyOf,
   type ServerProvider,
-} from "@t3tools/contracts";
-import { trimMessageText } from "@t3tools/shared/model";
+} from "@linecamp/contracts";
+import { trimMessageText } from "@linecamp/shared/model";
 import {
   buildNewThreadLink,
   PROMPT_LINK_MAX_PROMPT_LENGTH,
   type PromptLinkRepository,
   sanitizeLinkedPrompt,
-} from "@t3tools/shared/promptLinks";
+} from "@linecamp/shared/promptLinks";
 
 import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";

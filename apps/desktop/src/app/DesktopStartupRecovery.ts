@@ -1,5 +1,5 @@
-import type { DesktopUpdateState } from "@t3tools/contracts";
-import { compareSemverVersions } from "@t3tools/shared/semver";
+import type { DesktopUpdateState } from "@linecamp/contracts";
+import { compareSemverVersions } from "@linecamp/shared/semver";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -22,7 +22,6 @@ import * as DesktopState from "./DesktopState.ts";
 import { escapeHtml, renderHtml } from "../DesktopHtml.ts";
 import recoveryTemplate from "./startupRecovery.html?raw";
 
-const RELEASES_URL = "https://github.com/pingdotgg/t3code/releases";
 // Buttons are plain links to this host; will-navigate cancels them and runs the action.
 const ACTION_ORIGIN = "https://startup-recovery.invalid";
 
@@ -37,7 +36,7 @@ export type StartupRecoveryOffer =
   | { readonly _tag: "Releases" }
   | { readonly _tag: "ManagedPolicy" };
 
-const STARTUP_RECOVERY_ACTIONS = ["update", "releases", "copy", "quit"] as const;
+const STARTUP_RECOVERY_ACTIONS = ["update", "copy", "quit"] as const;
 type StartupRecoveryAction = (typeof STARTUP_RECOVERY_ACTIONS)[number];
 
 // Even a build that failed before readiness may have migrated the database past the last good version.
@@ -100,14 +99,14 @@ function describeOffer(offer: StartupRecoveryOffer): { text: string; action: str
       };
     case "Releases":
       return {
-        text: m(msg("Check the releases page for updates.")),
-        action: actionLink("releases", m(msg("Open releases")), true),
+        text: m(msg("Ask your administrator for a newer LineCamp build.")),
+        action: "",
       };
     case "ManagedPolicy":
       return {
         text: m(
           msg(
-            "Your organization's managed policy stopped T3 Code from starting. Send the details below to your IT administrator.",
+            "Your organization's managed policy stopped LineCamp from starting. Send the details below to your IT administrator.",
           ),
         ),
         action: "",
@@ -127,9 +126,9 @@ function buildStartupRecoveryHtml(input: {
     input.failure.kind === "incompatible-database"
       ? m(msg`Version ${{ version: input.appVersion }}. Logs: ${{ logDir: input.logDir }}`)
       : m(
-          msg`Version ${{ version: input.appVersion }}. T3 Code tries again in the background. Logs: ${{ logDir: input.logDir }}`,
+          msg`Version ${{ version: input.appVersion }}. LineCamp tries again in the background. Logs: ${{ logDir: input.logDir }}`,
         );
-  const title = escapeHtml(m(msg("T3 Code could not start")));
+  const title = escapeHtml(m(msg("LineCamp could not start")));
   return renderHtml(recoveryTemplate, {
     title,
     reason: escapeHtml(input.failure.reason),
@@ -212,14 +211,11 @@ export const listen: Effect.Effect<
         }
         return;
       }
-      case "releases":
-        yield* electronShell.openExternal(RELEASES_URL);
-        return;
       case "copy": {
         const failure = yield* Ref.get(failureRef);
         if (Option.isNone(failure)) return;
         yield* electronShell.copyText(
-          `T3 Code ${environment.appVersion} (${environment.platform} ${environment.processArch}) could not start.\n${failure.value.reason}\n\n${failure.value.output}`,
+          `LineCamp ${environment.appVersion} (${environment.platform} ${environment.processArch}) could not start.\n${failure.value.reason}\n\n${failure.value.output}`,
         );
         return;
       }
@@ -259,7 +255,7 @@ export const listen: Effect.Effect<
           minWidth: 420,
           minHeight: 320,
           show: false,
-          title: m(msg("T3 Code could not start")),
+          title: m(msg("LineCamp could not start")),
           autoHideMenuBar: true,
           backgroundColor: shouldUseDarkColors ? "#000000" : "#ffffff",
           webPreferences: {

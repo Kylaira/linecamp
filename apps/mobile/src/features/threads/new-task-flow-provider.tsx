@@ -1,9 +1,9 @@
 import { ActiveNewTaskContext, ActiveNewTaskEnvironmentContext } from "../../state/active-new-task";
-import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { orderPinnedEnvironmentsFirst } from "@linecamp/client-runtime/state/presentation";
+import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import { mSource, msg, useMessages } from "gt-react-native";
-import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
-import { normalizeSelectionOptions, trimMessageText } from "@t3tools/shared/model";
+import { resolveNewThreadModelSelection } from "@linecamp/shared/usageLimits";
+import { normalizeSelectionOptions, trimMessageText } from "@linecamp/shared/model";
 import { subscribeAppActive } from "../../lib/appState";
 import { useNowMinuteMs } from "../../lib/clock";
 import type { MessageResolver } from "../../i18n/messages";
@@ -16,16 +16,16 @@ import type {
   ProviderOptionSelection,
   RuntimeMode,
   ServerProvider,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   MessageId,
   repositoryGroupingKeyOf,
   ThreadId,
-} from "@t3tools/contracts";
-import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
-import { isTriagePrompt, replaceTriagePlaybookLink } from "@t3tools/shared/triagePrompt";
+} from "@linecamp/contracts";
+import { threadContextsOutsideEnvironment } from "@linecamp/shared/composerContextReferences";
+import { isTriagePrompt, replaceTriagePlaybookLink } from "@linecamp/shared/triagePrompt";
 import * as Arr from "effect/Array";
 import { pipe } from "effect/Function";
 
@@ -78,13 +78,13 @@ import {
   useRemoteConnectionStatus,
   useSavedRemoteConnections,
 } from "../../state/use-remote-environment-registry";
-import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
+import { availableScratchWorkspaceRoot } from "@linecamp/client-runtime/operations/projects";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { readRefExists, type VcsRef } from "@t3tools/client-runtime/state/vcs";
+} from "@linecamp/client-runtime/state/runtime";
+import { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
+import { readRefExists, type VcsRef } from "@linecamp/client-runtime/state/vcs";
 import {
   buildHomeProjectScopes,
   sortHomeProjectScopes,
@@ -121,7 +121,7 @@ import {
   resolveWorktreeRepositorySelection,
   type WorktreeRepositoryChoice,
   type WorktreeRepositorySelection,
-} from "@t3tools/client-runtime/state/thread-repositories";
+} from "@linecamp/client-runtime/state/thread-repositories";
 import { useConnectionsReady, useWorkspaceEnvironments } from "../../state/workspace";
 
 type WorkspaceMode = "local" | "worktree";
@@ -379,7 +379,7 @@ export function NewTaskFlowProvider(
     props.active !== false && selectedProject !== null
       ? `${flowKey}:${scopedProjectKey(selectedProject.environmentId, selectedProject.id)}`
       : null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- this provider keeps the t3.json query mounted between drafts, so a failed read is retried when navigation opens a draft or its project changes
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- this provider keeps the linecamp.json query mounted between drafts, so a failed read is retried when navigation opens a draft or its project changes
   useEffect(() => {
     if (openFlowProject !== null) retryFailedProjectFile();
   }, [openFlowProject]);
@@ -983,11 +983,11 @@ export function NewTaskFlowProvider(
   const offersNoRepositoryChoice =
     workspaceMode === "worktree" && worktreeRepositoryChoices?.length === 0;
   const refreshRepositoryChoices = useEffectEvent(refreshWorktreeRepositoryChoices);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a hidden repository picker has nothing to press; re-read the folders when it is offered, as a repository may have had its first commit since
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- a hidden repository picker has nothing to press; re-read the folders when it is offered, as a repository may have had its first commit since
   useEffect(() => {
     if (offersNoRepositoryChoice) refreshRepositoryChoices();
   }, [offersNoRepositoryChoice]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the app's return to re-read folders changed outside the app, whatever workspace mode the draft holds
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- subscribes to the app's return to re-read folders changed outside the app, whatever workspace mode the draft holds
   useEffect(() => {
     if (!awaitsRepositoryChoice) return;
     return subscribeAppActive(() => refreshRepositoryChoices());

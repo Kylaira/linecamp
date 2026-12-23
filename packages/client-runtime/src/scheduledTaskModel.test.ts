@@ -5,7 +5,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   type ServerConfig,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 
 import { scheduledTaskDefaultModel } from "./scheduledTaskModel.ts";
 

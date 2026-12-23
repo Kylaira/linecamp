@@ -67,7 +67,7 @@ function listenForLinks() {
       window.parent.postMessage(
         {
           jsonrpc: "2.0",
-          id: "t3-link-" + ++nextId,
+          id: "lc-link-" + ++nextId,
           method: OPEN_LINK_METHOD,
           params: { url: url.href, metaKey: event.metaKey, ctrlKey: event.ctrlKey },
         },
@@ -105,7 +105,7 @@ function reportHeight() {
   window.addEventListener("load", measure);
 }
 
-const sheet = document.getElementById("t3-theme");
+const sheet = document.getElementById("lc-theme");
 if (sheet) {
   const containScroll = new RegExp(`[#&]${CONTAIN_SCROLL_FRAGMENT_KEY}(?:&|$)`).test(location.hash);
   installTheme(sheet);

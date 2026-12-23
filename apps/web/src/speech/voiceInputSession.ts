@@ -8,8 +8,8 @@ import {
   type VoiceRecordingHandler,
   type VoiceInputFailure,
   type VoiceInputState,
-} from "@t3tools/client-runtime/voice-input";
-import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+} from "@linecamp/client-runtime/voice-input";
+import type { PreparedConnection } from "@linecamp/client-runtime/connection";
 import type {
   CloudSpeechModelId,
   CloudSpeechProvider,
@@ -20,9 +20,9 @@ import type {
   SpeechPostProcessingOptions,
   SpeechStreamText,
   SpeechTranscriptionOptions,
-} from "@t3tools/contracts";
-import { DEFAULT_CLIENT_SETTINGS, EnvironmentInternalError } from "@t3tools/contracts";
-import { resolveSpeechVocabulary } from "@t3tools/shared/speech";
+} from "@linecamp/contracts";
+import { DEFAULT_CLIENT_SETTINGS, EnvironmentInternalError } from "@linecamp/contracts";
+import { resolveSpeechVocabulary } from "@linecamp/shared/speech";
 import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";
 
@@ -40,7 +40,7 @@ import {
   useRawAudioChoice,
 } from "./voiceConsent";
 import { getMessages, msg, useMessages } from "gt-react";
-import { translatableError } from "@t3tools/client-runtime/errors";
+import { translatableError } from "@linecamp/client-runtime/errors";
 
 const isEnvironmentInternalError = Schema.is(EnvironmentInternalError);
 
@@ -532,13 +532,13 @@ export function useRetainedVoiceInputSession(input: {
 }) {
   const [rawAudio] = useRawAudioChoice();
   const recording = useSyncExternalStore(subscribeRegistry, activeRecording);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retain raw capture independently of changes to the transcription destination
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- retain raw capture independently of changes to the transcription destination
   useEffect(() => (recording ? retainVoiceInputSession(recording.key) : undefined), [recording]);
   const { cloudProvider, cloudModel } = input;
   const prepared = input.onDevice ? null : input.prepared;
   const grantId = input.onDevice || prepared ? input.grantId : null;
   const ready = grantId !== null || rawAudio === true;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retains the shared recording session for this destination while mounted
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- retains the shared recording session for this destination while mounted
   useEffect(() => {
     if (!ready || typeof navigator === "undefined") return;
     return retainVoiceInputSession({ prepared, grantId, cloudProvider, cloudModel });

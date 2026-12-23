@@ -2,23 +2,24 @@ import { mSource, msg, type M } from "gt-i18n";
 import { errorDisplayMessage, translatableMessage } from "../errors/translatable.ts";
 import type { QueryPersistence } from "./queryPersistence.ts";
 import { createCommandPermissions } from "./commandPermissions.ts";
+import { environmentConnectionAtoms } from "./environmentConnection.ts";
 import { followStreamInEnvironment } from "./environmentStreams.ts";
 import * as EnvironmentSessions from "./environmentSessions.ts";
 import {
-  connectionChanges,
   type EnvironmentConnection,
   INITIAL_SESSION_GENERATION,
   nextSessionGeneration,
   type SessionGeneration,
 } from "./environmentSessions.ts";
 import { reuseUnchanged } from "./serverConfigProjection.ts";
+export { environmentConnectionAtom } from "./environmentConnection.ts";
 export { runStreamInEnvironment, followStreamInEnvironment } from "./environmentStreams.ts";
 import {
   type ClientGuardedRpcTag,
   EnvironmentId,
   type EnvironmentId as EnvironmentIdType,
   OrchestrationV2DispatchCommandError,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -110,6 +111,7 @@ interface EnvironmentQueryAtomOptions<Input, A, E, R> extends Omit<
     previous: Option.Option<A>,
   ) => Effect.Effect<A, E, R>;
   readonly persistence?: QueryPersistence<A>;
+  readonly accessLossError?: () => E;
   readonly staleTimeMs?: number;
   readonly idleTtlMs?: number;
   readonly refreshIntervalMs?: number;
@@ -691,31 +693,6 @@ export const revalidateOnMount =
 export const selectEnvironmentQueryData = <A, E>(result: AsyncResult.AsyncResult<A, E>): A | null =>
   AsyncResult.getOrElse(result, () => null);
 
-const connectionAtomsByRuntime = new WeakMap<
-  object,
-  (
-    environmentId: EnvironmentIdType,
-  ) => Atom.Atom<AsyncResult.AsyncResult<EnvironmentConnection | null>>
->();
-
-/**
- * One connection atom per environment for every query on a runtime, so a reader of the session
- * generation and a query it re-runs see the same connection change at once.
- */
-function environmentConnectionAtoms<R, ER>(
-  runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | R, ER>,
-) {
-  const existing = connectionAtomsByRuntime.get(runtime);
-  if (existing !== undefined) return existing;
-  const family = Atom.family((environmentId: EnvironmentIdType) =>
-    runtime.atom(connectionChanges(environmentId), { initialValue: null }),
-  ) as (
-    environmentId: EnvironmentIdType,
-  ) => Atom.Atom<AsyncResult.AsyncResult<EnvironmentConnection | null>>;
-  connectionAtomsByRuntime.set(runtime, family);
-  return family;
-}
-
 const queryConnectionAtomsByRuntime = new WeakMap<
   object,
   (environmentId: EnvironmentIdType) => Atom.Atom<EnvironmentConnection | null>
@@ -748,13 +725,6 @@ function queryConnectionAtoms<R, ER>(
   );
   queryConnectionAtomsByRuntime.set(runtime, family);
   return family;
-}
-
-export function environmentConnectionAtom<R, ER>(
-  runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | R, ER>,
-  environmentId: EnvironmentIdType,
-) {
-  return environmentConnectionAtoms(runtime)(environmentId);
 }
 
 const sessionGenerationAtomsByRuntime = new WeakMap<
@@ -821,6 +791,14 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
         | EnvironmentRpcUnavailableError
       >((get) => {
         const connection = get(connectionAtom(target.environmentId));
+        if (
+          connection?.[0].coordinatorAccess !== undefined &&
+          connection[0].coordinatorAccess.status !== "allowed"
+        ) {
+          if (options.accessLossError && connection[0].coordinatorAccess.status === "blocked")
+            get.setSelf(AsyncResult.failure<A, E>(Cause.fail(options.accessLossError())));
+          return Effect.never;
+        }
         // A refetch that returns equal content keeps the previous value's
         // references, so readers of the data skip re-rendering on idle polls.
         const share = (value: A): A =>
@@ -967,10 +945,24 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
     }
     const existing = entry.members.get(mountScope);
     if (existing !== undefined) return existing;
-    const member = entry.active.pipe(
+    const unmasked = entry.active.pipe(
       revalidateOnMount(options.staleTimeMs ?? 30_000),
       Atom.withLabel(`${options.label}:${key}${mountScope === undefined ? "" : `:${mountScope}`}`),
     );
+    const member = Atom.transform(unmasked, (get) => {
+      // Read first, so hiding the result never drops the query and mounts it again.
+      const result = get(unmasked);
+      const connection = get(connectionAtom(target.environmentId));
+      if (options.accessLossError && connection?.[0].coordinatorAccess?.status === "blocked")
+        return AsyncResult.failure<A, E>(Cause.fail(options.accessLossError()));
+      if (
+        connection === null ||
+        (connection[0].coordinatorAccess !== undefined &&
+          connection[0].coordinatorAccess.status !== "allowed")
+      )
+        return AsyncResult.initial();
+      return result;
+    });
     entry.members.set(mountScope, member);
     return member;
   };
@@ -1003,10 +995,25 @@ export function createEnvironmentSubscriptionAtomFamily<R, ER, Input, A, E>(
       )
       .pipe(Atom.setIdleTTL(idleTtlMs), Atom.withLabel(label(key)));
   });
+  const mask = (source: typeof live) =>
+    Atom.family((key: string) =>
+      Atom.transform(source(key), (get) => {
+        const target = parseEnvironmentRpcKey<Input>(key);
+        const connection = get(queryConnectionAtoms(runtime)(target.environmentId));
+        if (
+          connection === null ||
+          (connection[0].coordinatorAccess !== undefined &&
+            connection[0].coordinatorAccess.status !== "allowed")
+        )
+          return AsyncResult.initial();
+        return get(source(key));
+      }),
+    );
   const { completeWhen, completedTtlMs } = options;
   if (completeWhen === undefined || completedTtlMs === undefined) {
+    const masked = mask(live);
     return (target: { readonly environmentId: EnvironmentIdType; readonly input: Input }) =>
-      live(environmentRpcKey(target));
+      masked(environmentRpcKey(target));
   }
   const completed = Atom.family((key: string) =>
     Atom.make(Option.none<A>()).pipe(
@@ -1026,8 +1033,9 @@ export function createEnvironmentSubscriptionAtomFamily<R, ER, Input, A, E>(
       return result;
     }).pipe(Atom.setIdleTTL(idleTtlMs), Atom.withLabel(label(key))),
   );
+  const masked = mask(family);
   return (target: { readonly environmentId: EnvironmentIdType; readonly input: Input }) =>
-    family(environmentRpcKey(target));
+    masked(environmentRpcKey(target));
 }
 
 export function createEnvironmentCommand<R, ER, Input, A, E>(

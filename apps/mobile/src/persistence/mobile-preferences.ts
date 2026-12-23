@@ -1,5 +1,5 @@
-import { ThreadSwipePreferences } from "@t3tools/client-runtime/state/thread-list";
-import { ReadAloudSettings } from "@t3tools/contracts";
+import { ThreadSwipePreferences } from "@linecamp/client-runtime/state/thread-list";
+import { ReadAloudSettings } from "@linecamp/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -7,16 +7,16 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { SavedViewIdentity } from "@t3tools/client-runtime/saved-views";
-import { readSearchQueryHistory } from "@t3tools/client-runtime/search-query-history";
+import { SavedViewIdentity } from "@linecamp/client-runtime/saved-views";
+import { readSearchQueryHistory } from "@linecamp/client-runtime/search-query-history";
 import {
   PullRequestListControls,
   PullRequestSavedView,
-} from "@t3tools/client-runtime/pull-request-list";
+} from "@linecamp/client-runtime/pull-request-list";
 import {
   HostPressureDismissal,
   type HostPressureDismissals,
-} from "@t3tools/client-runtime/host-pressure-dismissals";
+} from "@linecamp/client-runtime/host-pressure-dismissals";
 import {
   EnvironmentId,
   IssueInvolvement,
@@ -26,8 +26,8 @@ import {
   type ProviderInstanceId,
   PullRequestMergeMethod,
   type SidebarProjectGroupingMode,
-} from "@t3tools/contracts";
-import { ToolCallVisibility } from "@t3tools/contracts/settings";
+} from "@linecamp/contracts";
+import { ToolCallVisibility } from "@linecamp/contracts/settings";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
 import type { MobileFontId, MobileMonoFontId } from "../lib/fontFamilies";
 import type { ComposerEnterBehavior } from "../lib/composerEnterBehavior";
@@ -39,8 +39,8 @@ import * as MobileDatabase from "./mobile-database";
 import * as MobileSecureStorage from "./mobile-secure-storage";
 import { MobileStorageDecodeError, MobileStorageEncodeError } from "./mobile-storage";
 
-const PREFERENCES_KEY = "t3code.preferences";
-const PREFERENCES_FALLBACK_KEY = "t3code.preferences.fallback";
+const PREFERENCES_KEY = "linecamp.preferences";
+const PREFERENCES_FALLBACK_KEY = "linecamp.preferences.fallback";
 const encodeJson = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
 export { PullRequestListControls, PullRequestSavedView };
@@ -167,7 +167,7 @@ export interface Preferences {
   readonly connectOnboardingOptOutAccounts?: ReadonlyArray<string>;
   readonly collapsedProjectGroups?: readonly string[];
   readonly dismissedDatabaseStorageNotices?: readonly string[];
-  /** Per host, when the newest T3 Connect device this phone has announced first signed in. */
+  /** Per host, when the newest LineCamp Connect device this phone has announced first signed in. */
   readonly connectDevicesSeenThrough?: Readonly<Record<string, number>>;
   readonly hostPressureDismissals?: HostPressureDismissals;
   /** Hardware-keyboard Return behavior in the composer. */
@@ -194,6 +194,8 @@ export interface Preferences {
   /** When `threadRowLayout` was last set here or by an agent; only newer agent sets apply. */
   readonly threadRowLayoutSetAt?: string;
   readonly sidebarThreadGroupTint?: boolean;
+  readonly sidebarSettledAutoClearDays?: 7 | 30 | null;
+  readonly sidebarSettledClearedThrough?: string | null;
   readonly workingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
   /** Set once the Labs page's unstable-features warning is accepted. */
@@ -257,7 +259,7 @@ export class MobilePreferencesStore extends Context.Service<
       transform: (current: Preferences) => Partial<Preferences>,
     ) => Effect.Effect<Preferences, MobilePreferencesSaveError>;
   }
->()("@t3tools/mobile/persistence/mobile-preferences/MobilePreferencesStore") {}
+>()("@linecamp/mobile/persistence/mobile-preferences/MobilePreferencesStore") {}
 
 const isReadAloudSettings = Schema.is(ReadAloudSettings);
 const isToolCallVisibility = Schema.is(ToolCallVisibility);
@@ -313,6 +315,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     threadRowLayoutSetAt?: string;
     sidebarThreadGroupTint?: boolean;
+    sidebarSettledAutoClearDays?: 7 | 30 | null;
+    sidebarSettledClearedThrough?: string | null;
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
     labsWarningAccepted?: boolean;
@@ -521,6 +525,19 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.sidebarThreadGroupTint === "boolean") {
     preferences.sidebarThreadGroupTint = parsed.sidebarThreadGroupTint;
+  }
+  if (
+    parsed.sidebarSettledAutoClearDays === null ||
+    parsed.sidebarSettledAutoClearDays === 7 ||
+    parsed.sidebarSettledAutoClearDays === 30
+  ) {
+    preferences.sidebarSettledAutoClearDays = parsed.sidebarSettledAutoClearDays;
+  }
+  if (
+    parsed.sidebarSettledClearedThrough === null ||
+    typeof parsed.sidebarSettledClearedThrough === "string"
+  ) {
+    preferences.sidebarSettledClearedThrough = parsed.sidebarSettledClearedThrough;
   }
   if (typeof parsed.workingShelfEnabled === "boolean") {
     preferences.workingShelfEnabled = parsed.workingShelfEnabled;

@@ -1,4 +1,4 @@
-import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@linecamp/contracts";
 import { describe, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";
@@ -142,7 +142,7 @@ describe("Spec: Onboarding, Pairing, SSH, and Direct Pairing", () => {
       });
 
       return Story.make({
-        name: "pair-directly-over-t3-connect",
+        name: "pair-directly-over-lc-connect",
         initialCloudAccount: { accountId: "account-1" },
         hosts: [relayHost],
       })(
@@ -381,7 +381,7 @@ describe("Spec: Onboarding, Pairing, SSH, and Direct Pairing", () => {
   );
 
   it.effect(
-    "preserves manual routes on hybrid sign-out, removes t3-connect paired env, and rejects stale directPairing generations",
+    "preserves manual routes on hybrid sign-out, removes lc-connect paired env, and rejects stale directPairing generations",
     () => {
       const hybridHost = Story.Host.define("env-hybrid", {
         label: "Hybrid Box",

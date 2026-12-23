@@ -1,6 +1,6 @@
-import { SpeechSynthesisError } from "@t3tools/contracts";
-import { hasM4aHeader } from "@t3tools/shared/m4a";
-import { decodeSpeechUpload } from "@t3tools/shared/speech";
+import { SpeechSynthesisError } from "@linecamp/contracts";
+import { hasM4aHeader } from "@linecamp/shared/m4a";
+import { decodeSpeechUpload } from "@linecamp/shared/speech";
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
@@ -13,7 +13,7 @@ import {
   EnvironmentVoiceBodyLimit,
   requiredScopesForServerSettingsPatch,
   TextGenerationError,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -341,7 +341,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
           if (callbackUrl !== null && !isOpenRouterCallback(callbackUrl))
             return yield* failEnvironmentInvalidRequest("invalid_command");
           const { label } = yield* environment.getDescriptor;
-          return yield* openRouter.start({ callbackUrl, label: `T3 Code (${label})` });
+          return yield* openRouter.start({ callbackUrl, label: `LineCamp (${label})` });
         }),
       )
       .handle(
@@ -371,10 +371,10 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
             signInPage(
               signedIn ? "Signed in to OpenRouter" : "OpenRouter sign-in didn’t finish",
               signedIn
-                ? "Return to T3 Code. You can close this tab."
+                ? "Return to LineCamp. You can close this tab."
                 : outcome?._tag === "Failure"
                   ? outcome.failure.message
-                  : "OpenRouter didn’t send a sign-in. Return to T3 Code and sign in again.",
+                  : "OpenRouter didn’t send a sign-in. Return to LineCamp and sign in again.",
             ),
             {
               status: signedIn ? 200 : 400,

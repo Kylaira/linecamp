@@ -8,13 +8,13 @@ import type {
   ScopedProjectRef,
   ScopedThreadRef,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   isListedThreadLineage,
   isProviderNativeSubagentThread,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
-import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@linecamp/contracts";
+import { backgroundWorkNeedsUserAction } from "@linecamp/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";

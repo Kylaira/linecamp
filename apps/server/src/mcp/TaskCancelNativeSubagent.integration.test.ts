@@ -13,9 +13,9 @@ import {
   TurnItemId,
   type OrchestrationV2DomainEvent,
   type ServerProvider,
-} from "@t3tools/contracts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
+} from "@linecamp/contracts";
+import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
+import { checkpointWorkspace } from "@linecamp/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -92,7 +92,7 @@ const cancelBackgroundOnlyTask = (
       const layerAdapters = ProviderAdapterRegistry.layerSingle(adapter);
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-task-cancel-" });
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "lc-task-cancel-" });
       const databaseLayer = SqlitePersistence.layerFromPath(
         path.join(directory, "state.sqlite"),
       ).pipe(Layer.provide(NodeServices.layer));
@@ -103,7 +103,7 @@ const cancelBackgroundOnlyTask = (
         OrchestratorMcpService.layer.pipe(
           Layer.provideMerge(
             McpToolkitSupport.makeMcpTestBaseLayer({
-              prefix: "t3-task-cancel-native-",
+              prefix: "lc-task-cancel-native-",
               name: "task-cancel-native-subagent",
               databaseLayer,
               adapterRegistry: layerAdapters,

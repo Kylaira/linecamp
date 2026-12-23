@@ -1,3 +1,7 @@
+import * as Context from "effect/Context";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as Sqlite from "../persistence/Sqlite.ts";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -15,8 +19,8 @@ import {
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
-import { RelayAgentActivityState } from "@t3tools/contracts/relay";
+} from "@linecamp/contracts";
+import { RelayAgentActivityState } from "@linecamp/contracts/relay";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -166,6 +170,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
   options: {
     readonly respond?: (attempt: number) => Response | Promise<Response>;
     readonly linked?: boolean;
+    readonly beforeProjectSnapshot?: Effect.Effect<void>;
     readonly readShell?: (threadId: ThreadId) => Effect.Effect<OrchestrationV2ThreadShell | null>;
     readonly domainEvents?: Stream.Stream<OrchestrationV2DomainEvent>;
     readonly catchUpThreads?: ReadonlyArray<OrchestrationV2ThreadShell>;
@@ -175,7 +180,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
   const layerPlatform = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
   const configContext = yield* Layer.build(
     ServerConfig.layerTest(process.cwd(), {
-      prefix: "t3code-agent-awareness-relay-test-",
+      prefix: "linecamp-agent-awareness-relay-test-",
     }).pipe(Layer.provide(NodeServices.layer)),
   );
   const layerConfig = Layer.succeedContext(configContext);
@@ -268,15 +273,29 @@ const makeTestRelay = Effect.fnUntraced(function* (
     deletedAt: null,
   });
   const projects: AgentAwarenessRelay.AgentAwarenessSource["projects"] = {
-    snapshot: Ref.get(currentProject).pipe(
+    snapshot: (options.beforeProjectSnapshot ?? Effect.void).pipe(
+      Effect.andThen(Ref.get(currentProject)),
       Effect.map((project) => ({ projects: [project], updatedAt: NOW })),
     ),
     getById: () => Ref.get(currentProject).pipe(Effect.asSome),
   };
   const layerSecrets = Layer.succeed(ServerSecretStore.ServerSecretStore, secrets);
+  const policyContext = yield* Layer.build(
+    CoordinatorPolicy.layer.pipe(
+      Layer.provideMerge(Sqlite.layerMemory),
+      Layer.provide(NodeServices.layer),
+    ),
+  );
+  const policy = Context.get(policyContext, CoordinatorPolicy.CoordinatorPolicy);
+  const sql = Context.get(policyContext, SqlClient.SqlClient);
+  const setCoordinator = Effect.fnUntraced(function* (enabled: boolean) {
+    yield* sql`UPDATE coordinator_policy SET enabled = ${enabled ? 1 : 0}, revision = revision + 1`;
+    yield* policy.reload;
+  });
   const relay = yield* AgentAwarenessRelay.makeWithSource({ threads, projects }).pipe(
     Effect.provide(
       Layer.mergeAll(
+        Layer.succeedContext(policyContext),
         EnvironmentKeys.layer,
         ServerEnvironment.layerIdentity,
         FetchHttpClient.layer,
@@ -291,6 +310,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
   );
   return {
     relay,
+    setCoordinator,
     secrets,
     secretReads,
     currentShell,
@@ -974,7 +994,7 @@ it.effect("sends a deleted thread's failed removal after a restart", () =>
         : new Response("unavailable", { status: 503 });
     const sharedConfigContext = yield* Layer.build(
       ServerConfig.layerTest(process.cwd(), {
-        prefix: "t3code-agent-awareness-restart-test-",
+        prefix: "linecamp-agent-awareness-restart-test-",
       }).pipe(Layer.provide(NodeServices.layer)),
     );
     const sharedSecrets = yield* ServerSecretStore.ServerSecretStore.pipe(
@@ -1155,7 +1175,7 @@ const runTerminalRestartCase = (phase: "completed" | "failed") =>
         : new Response("unavailable", { status: 503 });
     const sharedConfigContext = yield* Layer.build(
       ServerConfig.layerTest(process.cwd(), {
-        prefix: `t3code-agent-awareness-${phase}-restart-test-`,
+        prefix: `linecamp-agent-awareness-${phase}-restart-test-`,
       }).pipe(Layer.provide(NodeServices.layer)),
     );
     const sharedSecrets = yield* ServerSecretStore.ServerSecretStore.pipe(
@@ -1278,4 +1298,129 @@ it.effect("catches up after startup without polling after success", () =>
     assert.equal(publications.length, 2);
     assert.equal(publications[1]?.state?.threadId, THREAD_ID);
   }),
+);
+
+it.effect(
+  "coordinator suppresses retries and cancels delayed activity setup without changing the link",
+  () =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<OrchestrationV2ThreadShell | null>();
+      const test = yield* makeTestRelay({
+        readShell: () =>
+          Deferred.succeed(entered, undefined).pipe(Effect.andThen(Deferred.await(release))),
+      });
+      const pending = yield* test.relay.publishThread(THREAD_ID).pipe(Effect.forkScoped);
+      yield* Deferred.await(entered);
+      yield* test.setCoordinator(true);
+      yield* Fiber.join(pending);
+      yield* Deferred.succeed(release, shell());
+      yield* test.relay.publishThread(THREAD_ID);
+      yield* TestClock.adjust("10 minutes");
+      assert.equal(test.publications.length, 0);
+      assert.isNotNull(yield* test.secrets.get(RELAY_ENVIRONMENT_CREDENTIAL_SECRET));
+      yield* test.setCoordinator(false);
+      yield* test.relay.publishThread(THREAD_ID);
+      assert.equal(test.publications.length, 1);
+    }).pipe(Effect.scoped),
+);
+
+it.effect("coordinator invalidates a scheduled activity retry across off/on/off", () =>
+  Effect.gen(function* () {
+    const test = yield* makeTestRelay({ respond: () => new Response("", { status: 503 }) });
+    yield* test.relay.publishThread(THREAD_ID);
+    const attempts = test.publications.length;
+    assert.equal(attempts, 1);
+    yield* test.setCoordinator(true);
+    yield* test.setCoordinator(false);
+    yield* TestClock.adjust("10 minutes");
+    assert.equal(test.publications.length, attempts);
+  }).pipe(Effect.scoped),
+);
+
+it.effect.each([false, true])(
+  "retains admissions for rate-limited and coalesced publications across policy toggles with fresh paused event=%s",
+  (fresh) =>
+    Effect.gen(function* () {
+      const test = yield* makeTestRelay({
+        respond: (attempt) =>
+          attempt === 1
+            ? Response.json(
+                {
+                  _tag: "RelayAgentActivityPublishRateLimitedError",
+                  code: "agent_activity_publish_rate_limited",
+                  retryAfterSeconds: 60,
+                  traceId: "trace",
+                },
+                { status: 429 },
+              )
+            : Response.json({ ok: true, deliveries: [] }),
+      });
+      yield* test.relay.publishThread(THREAD_ID);
+      yield* test.relay.publishThread(ThreadId.make("coalesced"));
+      yield* test.setCoordinator(true);
+      yield* test.setCoordinator(false);
+      if (fresh) yield* test.relay.publishThread(ThreadId.make("fresh"));
+      yield* TestClock.adjust("60 seconds");
+      yield* test.relay.drain;
+      assert.equal(test.publications.length, fresh ? 2 : 1);
+      yield* TestClock.adjust("60 seconds");
+      yield* test.relay.drain;
+      assert.equal(test.publications.length, fresh ? 2 : 1);
+      yield* test.relay.publishThread(THREAD_ID);
+      assert.equal(test.publications.length, fresh ? 3 : 2);
+    }).pipe(Effect.scoped),
+);
+
+it.effect("cancels held reconciliation setup without admitting its stale snapshot", () =>
+  Effect.gen(function* () {
+    const entered = yield* Deferred.make<void>();
+    const cancelled = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
+    let first = true;
+    const test = yield* makeTestRelay({
+      catchUpThreads: [shell()],
+      beforeProjectSnapshot: Effect.suspend(() => {
+        if (!first) return Effect.void;
+        first = false;
+        return Deferred.succeed(entered, undefined).pipe(
+          Effect.andThen(Deferred.await(release)),
+          Effect.onInterrupt(() => Deferred.succeed(cancelled, undefined)),
+        );
+      }),
+    });
+    yield* test.relay.start();
+    yield* TestClock.adjust("1 second");
+    yield* Deferred.await(entered);
+    yield* test.setCoordinator(true);
+    yield* test.setCoordinator(false);
+    yield* Deferred.succeed(release, undefined);
+    yield* test.relay.drain;
+    assert.equal(test.publications.length, 0);
+    assert.equal(test.catchUp.activitySnapshotReads, 0);
+    yield* Deferred.await(cancelled);
+    yield* test.relay.requestCatchUp();
+    yield* TestClock.adjust("1 second");
+    yield* test.relay.drain;
+    assert.equal(test.publications.length, 1);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("active policy prevents startup and reconciliation configuration reads", () =>
+  Effect.gen(function* () {
+    const test = yield* makeTestRelay({ catchUpThreads: [shell()] });
+    yield* test.setCoordinator(true);
+    test.secretReads.length = 0;
+    yield* test.relay.start();
+    yield* TestClock.adjust("10 seconds");
+    yield* test.relay.drain;
+    assert.deepEqual(test.secretReads, []);
+    assert.equal(test.catchUp.activitySnapshotReads, 0);
+    assert.equal(test.publications.length, 0);
+    yield* test.setCoordinator(false);
+    yield* test.relay.requestCatchUp();
+    yield* TestClock.adjust("1 second");
+    yield* test.relay.drain;
+    assert.equal(test.publications.length, 1);
+  }).pipe(Effect.scoped),
 );

@@ -1,4 +1,4 @@
-import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
+import { threadSearchMatchKey } from "@linecamp/client-runtime/state/thread-search";
 import {
   areAllVisibleThreadsSelected,
   beginThreadSelectionDelete,
@@ -12,11 +12,11 @@ import {
   threadSelectionKey,
   toggleSelectAllThreads,
   toggleThreadSelection,
-} from "@t3tools/client-runtime/state/thread-selection";
-import { presentThreadShell } from "@t3tools/client-runtime/state/models";
+} from "@linecamp/client-runtime/state/thread-selection";
+import { presentThreadShell } from "@linecamp/client-runtime/state/models";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
-import { planPinnedReorder } from "@t3tools/client-runtime/state/thread-sort";
+import { planPinnedReorder } from "@linecamp/client-runtime/state/thread-sort";
 import {
   createPendingThreadOrder,
   createThreadMovePlanner,
@@ -25,7 +25,7 @@ import {
   reconcilePendingThreadOrder,
   type PendingThreadOrder,
 } from "./threadOrder";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
 import {
   CommandId,
   EnvironmentId,
@@ -35,7 +35,7 @@ import {
   ProviderInstanceId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
 import { mSource } from "gt-react-native";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -1409,7 +1409,7 @@ describe("thread list search filtering and multi-environment metadata", () => {
       environmentId: null,
       searchQuery: "beebox compaction",
       now: NOW,
-      projectTitleByKey: new Map([[`${envBee}:${listed.projectId}`, "t3code"]]),
+      projectTitleByKey: new Map([[`${envBee}:${listed.projectId}`, "linecamp"]]),
       environmentLabelById: new Map([
         [environmentId, "MacBook"],
         [envBee, "BeeBox"],
@@ -1634,5 +1634,44 @@ describe("thread multi-select state and bulk action planning", () => {
       "queued",
       "legacy",
     ]);
+  });
+});
+
+describe("settled sidebar clearing", () => {
+  const oldAt = "2026-05-01T00:00:00.000Z";
+  const cutoff = Date.parse("2026-05-26T00:00:00.000Z");
+  const old = makeThread({
+    id: ThreadId.make("cleared"),
+    title: "Cleared history",
+    settledAt: oldAt,
+    settledOverride: "settled",
+    latestUserMessageAt: oldAt,
+  });
+  const input = {
+    threads: [old],
+    environmentId,
+    now: NOW,
+    searchQuery: "",
+    settledShelfExpanded: true,
+    settledClearBefore: cutoff,
+  };
+  it("hides old settlements in native layout while retaining search and restore", () => {
+    expect(buildThreadListItems(input).items).toEqual([]);
+    expect(buildThreadListItems({ ...input, searchQuery: "Cleared" }).items[0]?.thread.id).toBe(
+      old.id,
+    );
+    expect(buildThreadListItems({ ...input, settledClearBefore: null }).items[0]?.thread.id).toBe(
+      old.id,
+    );
+  });
+  it("keeps queued work visible with a compressed layout clock", () => {
+    expect(
+      buildThreadListItems({
+        ...input,
+        threads: [{ ...old, latestUserMessageAt: NOW }],
+        now: "1970-01-01T00:00:00.000Z",
+        settledVisibilityNow: NOW,
+      }).items[0]?.thread.id,
+    ).toBe(old.id);
   });
 });

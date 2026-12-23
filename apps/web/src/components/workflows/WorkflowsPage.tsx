@@ -1,6 +1,7 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { workflowReferenceThreadId } from "@t3tools/client-runtime/workflows";
-import { EnvironmentId, type WorkflowRunSubject } from "@t3tools/contracts";
+import { VerifiedTaskForm } from "./VerifiedTaskForm";
+import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
+import { workflowReferenceThreadId } from "@linecamp/client-runtime/workflows";
+import { EnvironmentId, type WorkflowRunSubject } from "@linecamp/contracts";
 import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { FileCode2Icon } from "lucide-react";
@@ -135,7 +136,7 @@ export function WorkflowsPage() {
   };
   const sidebar = useSidebar();
   // Workflows wants the width the threads sidebar takes, in either view; leaving gives it back.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- collapses the app sidebar while Workflows is open and restores it after
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- collapses the app sidebar while Workflows is open and restores it after
   useEffect(() => {
     const wasOpen = sidebar.open && !sidebar.isMobile;
     if (wasOpen) sidebar.setOpen(false);
@@ -305,7 +306,7 @@ export function WorkflowsPage() {
                 <SelectTrigger
                   size="sm"
                   className="w-auto max-w-72"
-                  aria-label={gt({ context: "a T3 Code server to pick" })`Environment`}
+                  aria-label={gt({ context: "a LineCamp server to pick" })`Environment`}
                 >
                   <SelectValue>{serverLabel}</SelectValue>
                 </SelectTrigger>
@@ -357,6 +358,13 @@ export function WorkflowsPage() {
               </Button>
             )}
           </WorkspacePageHeader>
+          {environmentId !== null && !editing ? (
+            <VerifiedTaskForm
+              key={environmentId}
+              environmentId={environmentId}
+              onCreated={(runId) => go({ ...env, run: runId, detail: "run" })}
+            />
+          ) : null}
           {editing && fileEnvironmentId !== null ? (
             <Suspense
               fallback={

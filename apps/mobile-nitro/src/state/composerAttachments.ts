@@ -1,11 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import { ConnectionTransientError } from "@t3tools/client-runtime/connection";
-import { IMAGE_ATTACHMENT_MAX_EDGE } from "@t3tools/client-runtime/image-attachment-size";
+import { ConnectionTransientError } from "@linecamp/client-runtime/connection";
+import { IMAGE_ATTACHMENT_MAX_EDGE } from "@linecamp/client-runtime/image-attachment-size";
 import {
   attachmentUploadError,
   type AttachmentUploadStatus,
   createAttachmentUploadRegistry,
-} from "@t3tools/client-runtime/state/attachment-uploads";
+} from "@linecamp/client-runtime/state/attachment-uploads";
 import {
   clampFileAttachmentUploadBytes,
   createAttachmentEnvironmentAtoms,
@@ -13,17 +13,17 @@ import {
   fileAttachmentTooLargeMessage,
   runAttachmentUploadCycle,
   verifyPersistedAttachmentUpload,
-} from "@t3tools/client-runtime/state/attachments";
-import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { nextPastedTextFileName } from "@t3tools/client-runtime/text-paste";
-import { VoiceTranscriptionError } from "@t3tools/client-runtime/voice-input";
+} from "@linecamp/client-runtime/state/attachments";
+import { resolveAssetUrl } from "@linecamp/client-runtime/state/assets";
+import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
+import { nextPastedTextFileName } from "@linecamp/client-runtime/text-paste";
+import { VoiceTranscriptionError } from "@linecamp/client-runtime/voice-input";
 import {
   encodeSpeechWav,
   m4aRecordingName,
   type SelectableAudioModel,
   voiceMessageDuration,
-} from "@t3tools/shared/speech";
+} from "@linecamp/shared/speech";
 import {
   AuthOrchestrationOperateScope,
   type ChatFileAttachment,
@@ -35,8 +35,8 @@ import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
   type ServerConfig,
-} from "@t3tools/contracts";
-import { T3UIKit, type PickedAttachment } from "app-t3uikit";
+} from "@linecamp/contracts";
+import { LCUIKit, type PickedAttachment } from "app-lcuikit";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -46,7 +46,7 @@ import { msg } from "gt-i18n";
 import { connectionAtomRuntime } from "../connection/runtime.ts";
 import { clearWhenEnvironmentRemoved } from "../connection/environmentOwnedData.ts";
 import { type MessageResolver, m as mNow } from "../i18n/messages.ts";
-import { randomUUID, t3Platform } from "../platform/native.ts";
+import { randomUUID, lcPlatform } from "../platform/native.ts";
 import { showAlert, showCameraError } from "../ui/uikit.ts";
 import { discardAttachmentFiles } from "./attachmentCache.ts";
 import { assetEnvironment } from "./assets.ts";
@@ -198,7 +198,7 @@ async function transfer(
   onTransportFailure: () => void,
 ): Promise<void> {
   const id = randomUUID();
-  const cancel = () => t3Platform().cancelUpload(id);
+  const cancel = () => lcPlatform().cancelUpload(id);
   signal.addEventListener("abort", cancel);
   // Native uploads to an origin that stopped accepting connections can hang without rejecting.
   let stallTimer: ReturnType<typeof setTimeout> | undefined;
@@ -212,7 +212,7 @@ async function transfer(
   armStallCheck();
   let status: number;
   try {
-    status = await t3Platform().uploadCacheFile(
+    status = await lcPlatform().uploadCacheFile(
       id,
       url,
       attachment.path,
@@ -545,9 +545,9 @@ export async function uploadAttachmentsForSend(
   );
 }
 
-let picker: T3UIKit | undefined;
+let picker: LCUIKit | undefined;
 
-// Native T3UIKit treats non-positive maxImageEdge as 0 on iOS and falls back to 2048 on Android;
+// Native LCUIKit treats non-positive maxImageEdge as 0 on iOS and falls back to 2048 on Android;
 // 1,000,000 preserves original dimensions on both without changing the native bridge.
 const UNBOUNDED_IMAGE_ATTACHMENT_MAX_EDGE = 1_000_000;
 
@@ -604,7 +604,7 @@ export async function addVoiceRecording(input: {
     input.signal.aborted ||
     existing.length + input.existingCount >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS
   ) {
-    await t3Platform().removeCacheFiles(attachment.path);
+    await lcPlatform().removeCacheFiles(attachment.path);
     if (input.signal.aborted) return;
     throw new VoiceTranscriptionError({
       code: "transcription-failed",
@@ -619,7 +619,7 @@ async function copyM4aRecording(
   name: string,
   limit: number,
 ): Promise<DraftAttachment> {
-  picker ??= new T3UIKit();
+  picker ??= new LCUIKit();
   const [file] = (
     await picker.importAttachmentFiles([`file://${encodeURI(path)}`], pickerOptions(1))
   ).attachments;
@@ -630,7 +630,7 @@ async function copyM4aRecording(
     });
   }
   if (file.sizeBytes > limit) {
-    await t3Platform().removeCacheFiles(file.path);
+    await lcPlatform().removeCacheFiles(file.path);
     throw new VoiceTranscriptionError({
       code: "transcription-failed",
       message: fileAttachmentTooLargeMessage(mNow(msg("Audio")), limit, mNow),
@@ -657,7 +657,7 @@ async function saveWavRecording(buffer: ArrayBuffer, limit: number): Promise<Dra
   }
   const id = randomUUID();
   const path = `composer-attachments/${id}-${name}`;
-  await t3Platform().writeCacheFileBytes(path, wav.buffer);
+  await lcPlatform().writeCacheFileBytes(path, wav.buffer);
   return {
     id,
     kind: "file",
@@ -697,9 +697,9 @@ async function importPastedImages(
   const remaining = draftLimit - readDraftAttachments(input.key).length;
   if (remaining <= 0) return fail(mNow(ATTACHMENT_LIMIT_MESSAGE));
   const files = input.fileURLs.slice(0, remaining);
-  let result: Awaited<ReturnType<T3UIKit["importAttachmentFiles"]>>;
+  let result: Awaited<ReturnType<LCUIKit["importAttachmentFiles"]>>;
   try {
-    picker ??= new T3UIKit();
+    picker ??= new LCUIKit();
     result = await picker.importAttachmentFiles(files, pickerOptions(remaining));
   } catch {
     if (isCurrent()) fail(mNow(msg("Try again.")));
@@ -786,14 +786,14 @@ async function importPastedText(
   const id = randomUUID();
   const path = `composer-attachments/${id}-${name}`;
   try {
-    await t3Platform().writeCacheFile(path, input.text);
+    await lcPlatform().writeCacheFile(path, input.text);
   } catch {
     if (isCurrent()) void showAlert(title, mNow(msg("Try again.")));
     return true;
   }
   const current = readDraftAttachments(input.key);
   if (!isCurrent() || current.length >= draftLimit) {
-    void t3Platform()
+    void lcPlatform()
       .removeCacheFiles(path)
       .catch(() => undefined);
     if (isCurrent()) void showAlert(title, mNow(ATTACHMENT_LIMIT_MESSAGE));
@@ -822,7 +822,7 @@ export function previewDraftAttachments(
   attachments: ReadonlyArray<DraftAttachment>,
   id: string,
 ): void {
-  picker ??= new T3UIKit();
+  picker ??= new LCUIKit();
   picker.previewCacheFiles(
     attachments.map((attachment) => attachment.path),
     attachments.map((attachment) =>
@@ -867,14 +867,14 @@ async function importPickedAttachments(
     void showAlert(title, mNow(ATTACHMENT_LIMIT_MESSAGE));
     return;
   }
-  picker ??= new T3UIKit();
+  picker ??= new LCUIKit();
   // Android truncates document URIs before size validation. Keep the draft's import limit so
   // an oversized file doesn't hide a later valid pick.
   const options = pickerOptions(
     source === "files" ? draftSlots : remaining,
     clampFileAttachmentUploadBytes(maxUploadBytes ?? 0),
   );
-  let result: Awaited<ReturnType<T3UIKit["pickMedia"]>>;
+  let result: Awaited<ReturnType<LCUIKit["pickMedia"]>>;
   try {
     result =
       source === "media"
@@ -956,8 +956,8 @@ async function importSharedAttachments(
   if (input.fileURLs.length > remaining) {
     warnings.push(mNow(ATTACHMENT_LIMIT_MESSAGE));
   }
-  picker ??= new T3UIKit();
-  let result: Awaited<ReturnType<T3UIKit["importAttachmentFiles"]>>;
+  picker ??= new LCUIKit();
+  let result: Awaited<ReturnType<LCUIKit["importAttachmentFiles"]>>;
   try {
     result = await picker.importAttachmentFiles(
       input.fileURLs.slice(0, remaining),

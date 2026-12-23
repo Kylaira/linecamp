@@ -6,7 +6,7 @@ import {
   type KeybindingWhenNode,
   type ResolvedKeybindingRule,
   type ResolvedKeybindingsConfig,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
   createKeybindingShortcutMatcher,
@@ -15,8 +15,8 @@ import {
   parseKeybindingShortcut,
   parseKeybindingWhenExpression,
   US_SHIFTED_TO_UNSHIFTED_KEYS,
-} from "@t3tools/shared/keybindings";
-import { foldSearchText } from "@t3tools/shared/path";
+} from "@linecamp/shared/keybindings";
+import { foldSearchText } from "@linecamp/shared/path";
 import { mSource, msg, type Msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -27,7 +27,7 @@ import {
   shortcutForContext,
   shortcutKeyFromEvent,
 } from "../../keybindings";
-import { getKeyboardLayoutMap } from "@t3tools/shared/keyboardLayout";
+import { getKeyboardLayoutMap } from "@linecamp/shared/keyboardLayout";
 import { isMacPlatform } from "../../lib/utils";
 import { METRIC_OPTIONS, WINDOW_OPTIONS } from "../usage/usageShortcuts";
 

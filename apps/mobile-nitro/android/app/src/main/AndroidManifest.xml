@@ -28,14 +28,14 @@
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="t3nitro" />
-        <data android:scheme="t3nitro-dev" />
+        <data android:scheme="lcnitro" />
+        <data android:scheme="lcnitro-dev" />
       </intent-filter>
       <intent-filter android:autoVerify="true">
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="https" android:host="app.t3.codes" />
+        <data android:scheme="https" android:host="app.linecamp.invalid" />
       </intent-filter>
       <intent-filter>
         <action android:name="android.intent.action.SEND" />
@@ -60,7 +60,7 @@
     </provider>
 
     <service
-      android:name="com.margelo.nitro.app.t3platform.T3FirebaseMessagingService"
+      android:name="com.margelo.nitro.app.lcplatform.LCFirebaseMessagingService"
       android:exported="false">
       <intent-filter>
         <action android:name="com.google.firebase.MESSAGING_EVENT" />
@@ -130,7 +130,7 @@
     </activity>
 
     <receiver
-      android:name=".T3WidgetExpiryReceiver"
+      android:name=".LCWidgetExpiryReceiver"
       android:exported="false">
       <intent-filter>
         <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -138,11 +138,11 @@
     </receiver>
 
     <receiver
-      android:name="com.margelo.nitro.app.t3platform.T3AgentActivityDismissReceiver"
+      android:name="com.margelo.nitro.app.lcplatform.LCAgentActivityDismissReceiver"
       android:exported="false" />
 
     <receiver
-      android:name="com.margelo.nitro.app.t3platform.T3AgentActivityExpiryReceiver"
+      android:name="com.margelo.nitro.app.lcplatform.LCAgentActivityExpiryReceiver"
       android:exported="false" />
   </application>
 </manifest>

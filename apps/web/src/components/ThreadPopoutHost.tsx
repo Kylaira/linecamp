@@ -1,8 +1,9 @@
+import { CoordinatorAccessGate } from "./CoordinatorAccessGate";
 import { APP_DISPLAY_NAME } from "~/branding";
 import { useBroadcastMode } from "~/hooks/useBroadcastMode";
 import { useAtomValue } from "@effect/atom-react";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
-import type { KeybindingCommand, ScopedThreadRef } from "@t3tools/contracts";
+import { threadKey } from "@linecamp/client-runtime/state/entities";
+import type { KeybindingCommand, ScopedThreadRef } from "@linecamp/contracts";
 import { type NavigateOptions, RouterContextProvider, useRouter } from "@tanstack/react-router";
 import { T } from "gt-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
@@ -140,11 +141,11 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
       unlistedThreadDetail: unlistedDetail,
       draftThreadExists: false,
     }) === "missing";
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the native window once its thread is deleted, archived or hidden by a tag filter
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- closes the native window once its thread is deleted, archived or hidden by a tag filter
   useEffect(() => {
     if (gone) closeThreadPopout(threadRef);
   }, [gone, threadRef]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the pop-out window's key scopes and area focus, and stops them when it closes
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- starts the pop-out window's key scopes and area focus, and stops them when it closes
   useEffect(() => startPopoutWindow(popout.window), [popout.window]);
   const panelAnimations = usePanelAnimationSettings();
   const broadcasting = useBroadcastMode(popout.window);
@@ -165,11 +166,13 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
             <ConfirmDialogHost />
             <SharedTooltipProvider>
               <ComposerHandleContext value={composerRef}>
-                <ChatView
-                  environmentId={threadRef.environmentId}
-                  threadId={threadRef.threadId}
-                  routeKind="server"
-                />
+                <CoordinatorAccessGate environmentId={threadRef.environmentId}>
+                  <ChatView
+                    environmentId={threadRef.environmentId}
+                    threadId={threadRef.threadId}
+                    routeKind="server"
+                  />
+                </CoordinatorAccessGate>
               </ComposerHandleContext>
             </SharedTooltipProvider>
           </PortalContainerContext>
@@ -184,7 +187,7 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
 /** Draws each popped-out thread into its window. */
 export function ThreadPopoutHost() {
   const popouts = useThreadPopoutStore((state) => state.popouts);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the native windows when a route without the app shell, such as /connect, unmounts this host
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- closes the native windows when a route without the app shell, such as /connect, unmounts this host
   useEffect(() => closeAllThreadPopouts, []);
   return popouts.map((popout) => <ThreadPopoutWindow key={popout.key} popout={popout} />);
 }

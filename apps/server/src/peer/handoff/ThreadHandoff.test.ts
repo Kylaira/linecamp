@@ -16,7 +16,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -31,6 +31,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { FetchHttpClient } from "effect/http";
 
+import * as McpSessionRegistryTestkit from "../../mcp/McpSessionRegistry.testkit.ts";
+import * as CoordinatorPolicy from "../../auth/CoordinatorPolicy.ts";
 import { ATTACHMENT_UPLOAD_ROUTE_PREFIX } from "../../assets/AttachmentUpload.ts";
 import * as AssetSigner from "../../assets/AssetSigner.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
@@ -100,7 +102,7 @@ const git = (cwd: string, args: ReadonlyArray<string>) =>
 const makeRepos = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-thread-handoff-" });
+  const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-thread-handoff-" });
   const origin = path.join(root, "origin.git");
   const seed = path.join(root, "seed");
   yield* fileSystem.makeDirectory(seed);
@@ -213,6 +215,7 @@ const layerOrchestration = (
     Layer.provideMerge(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
     Layer.provideMerge(Layer.merge(layerOrchestrator, ServerSettings.layerTest())),
     Layer.provideMerge(EventSink.layer.pipe(Layer.provide(layerStores))),
+    Layer.provideMerge(CoordinatorPolicy.layer),
     Layer.provideMerge(layerStores),
   );
 };
@@ -282,7 +285,7 @@ const serveBox = (
       Layer.provide(NodeCrypto.layer),
     );
     const served = yield* servePeer(descriptor, tools, ServerHttp.layerAttachmentUploadRoute).pipe(
-      Effect.provide(Layer.merge(layerCore, layerUploads)),
+      Effect.provide(Layer.mergeAll(layerCore, layerUploads, McpSessionRegistryTestkit.layer)),
     );
     return {
       ...served,
@@ -331,7 +334,7 @@ const makeLaptop = (
                 call: (scope, tool, environmentId, input) =>
                   peer.call(scope, tool, environmentId, input).pipe(
                     Effect.tap(() =>
-                      tool.name === "t3_thread_import"
+                      tool.name === "lc_thread_import"
                         ? Ref.getAndUpdate(lostImportReplies, (count) =>
                             Math.max(0, count - 1),
                           ).pipe(
@@ -781,7 +784,7 @@ it.live("a thread whose subagents were stopped moves with their task and their w
       );
       expect(reports?.role).toBe("assistant");
       expect(reports?.text).toContain("(interrupted)");
-      const branch = `t3code/moved/${moved.handoffId.slice(0, 8)}/1-sub-bisect`;
+      const branch = `linecamp/moved/${moved.handoffId.slice(0, 8)}/1-sub-bisect`;
       expect(there.thread.movedSubagentBranches).toEqual([branch]);
       const first = (yield* Ref.get(turns)).find((turn) => turn.threadId === moved.threadId);
       expect(first?.text).toContain(`${branch} (Git LFS pointers)`);
@@ -810,7 +813,7 @@ it.live("moves only this No project folder and resumes once after a lost reply",
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-scratch-handoff-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "lc-scratch-handoff-" });
       const scratch = path.join(root, "laptop-state", "scratch");
       const folder = path.join(scratch, "login");
       yield* fs.makeDirectory(path.join(folder, "results"), { recursive: true });
@@ -879,7 +882,7 @@ it.live("a thread outside git does not arrive without its files", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-thread-handoff-" });
+      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-thread-handoff-" });
       const laptopFolder = path.join(root, "laptop-scratch");
       const boxFolder = path.join(root, "box-scratch");
       yield* fileSystem.makeDirectory(laptopFolder);
@@ -1004,8 +1007,8 @@ it.live("a worktree thread is held to its own task folder's repositories", () =>
       const taskRoot = path.join(root, "task");
       const taskApp = path.join(taskRoot, "app");
       const taskLib = path.join(taskRoot, "lib");
-      yield* git(laptopRepo, ["worktree", "add", "--quiet", "-b", "t3/task", taskApp]);
-      yield* git(laptopLib, ["worktree", "add", "--quiet", "-b", "t3/task", taskLib]);
+      yield* git(laptopRepo, ["worktree", "add", "--quiet", "-b", "linecamp/task", taskApp]);
+      yield* git(laptopLib, ["worktree", "add", "--quiet", "-b", "linecamp/task", taskLib]);
       const taskFolder: TaskFolder = {
         root: taskRoot,
         projectId: ProjectId.make("project:laptop"),
@@ -1757,7 +1760,7 @@ it.live("an agent's accepted move that then fails does not read as accepted", ()
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-thread-handoff-" });
+      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-thread-handoff-" });
       // A folder with no commit: the move is refused only once it departs.
       const laptopFolder = path.join(root, "laptop-scratch");
       const boxFolder = path.join(root, "box-scratch");

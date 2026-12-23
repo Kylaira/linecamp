@@ -1,9 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { enrichProviderSnapshotWithVersionAdvisory } from "@t3tools/provider-core/server/maintenanceResolver";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
+import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@linecamp/contracts";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import { enrichProviderSnapshotWithVersionAdvisory } from "@linecamp/provider-core/server/maintenanceResolver";
+import * as ProviderLatestVersions from "@linecamp/provider-core/server/ProviderLatestVersions";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";

@@ -7,10 +7,10 @@ import {
   isAssetUrlRefused,
   retainShownAssetUrl,
   type ShownAssetUrl,
-} from "@t3tools/client-runtime/state/assets";
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/state/assets";
+import type { EnvironmentConnectionPhase } from "@linecamp/client-runtime/connection";
+import { executeAtomQuery } from "@linecamp/client-runtime/state/runtime";
+import type { AssetResource, EnvironmentId } from "@linecamp/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useState } from "react";

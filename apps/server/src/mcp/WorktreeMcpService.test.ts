@@ -1,3 +1,6 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as TaskFolders from "../workspace/TaskFolders.ts";
 import { describe, expect, it, vi } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -13,8 +16,8 @@ import {
   RunId,
   ThreadId,
   WorktreeMcpHandoffInput,
-} from "@t3tools/contracts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+} from "@linecamp/contracts";
+import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -88,6 +91,7 @@ interface ThreadFixture {
 
 interface HarnessOptions {
   readonly realRefs?: boolean;
+  readonly taskFolderCreation?: boolean;
   readonly git?: Partial<GitWorkflowService.GitWorkflowService["Service"]>;
   readonly thread?: ThreadFixture;
   readonly currentBranch?: string | null;
@@ -102,6 +106,8 @@ interface HarnessOptions {
 
 const makeHarness = (options: HarnessOptions = {}) => {
   const thread = options.thread ?? {};
+  let acceptedRollbacks = 0;
+  let releasedRollbacks = 0;
   const dispatch = vi.fn(
     (
       command: Parameters<
@@ -174,7 +180,7 @@ const makeHarness = (options: HarnessOptions = {}) => {
 
   const layerDatabase = SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
   const layerConfig = ServerConfig.layerTest(process.cwd(), {
-    prefix: "t3-worktree-mcp-test-",
+    prefix: "lc-worktree-mcp-test-",
   }).pipe(Layer.provide(NodeServices.layer));
   const layerSettings = ServerSettings.layerTest({
     newWorktreesStartFromOrigin: false,
@@ -355,7 +361,62 @@ const makeHarness = (options: HarnessOptions = {}) => {
     ),
   );
 
+  const layerTaskFolders = Layer.effect(
+    TaskFolders.TaskFolders,
+    Effect.gen(function* () {
+      const real = yield* TaskFolders.TaskFolders;
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      const sql = yield* SqlClient.SqlClient;
+      if (!options.taskFolderCreation) return real;
+      const plan: TaskFolders.TaskFolderPlan = {
+        projectId,
+        projectRoot: workspaceRoot,
+        projectIsRepository: true,
+        anchor: workspaceRoot,
+        repositories: [],
+        trackedRepositories: [],
+        laysOutFolder: false,
+      };
+      return TaskFolders.TaskFolders.of({
+        ...real,
+        plan: () => Effect.succeed(plan),
+        create: (input) =>
+          Effect.gen(function* () {
+            yield* (
+              input.onRollbackReady?.(
+                Effect.gen(function* () {
+                  expect((yield* policy.status).pending).toBe(true);
+                  acceptedRollbacks++;
+                }).pipe(Effect.orDie),
+                Effect.sync(() => {
+                  releasedRollbacks++;
+                }),
+              ) ?? Effect.void
+            );
+            yield* sql`INSERT INTO coordinator_activation (singleton, proposed_epoch, requested_pid) VALUES (1, 'pending-after-create', 1)`;
+            yield* policy.reload;
+            return {
+              taskFolder: {
+                root: "/synthetic-created",
+                projectId,
+                projectRoot: workspaceRoot,
+                projectPath: "/synthetic-created",
+                projectIsWorktree: true,
+                anchor: workspaceRoot,
+                repositories: [],
+              },
+              branch: input.branch,
+              laidOutByProject: false,
+              repositoriesStartedFromOrigin: false,
+              skippedRepositories: [],
+            };
+          }).pipe(Effect.orDie),
+        remove: () => Effect.die("MCP must use its captured rollback, not a fresh remove request"),
+      });
+    }),
+  );
   const layer = WorktreeMcpService.layer.pipe(
+    Layer.provide(layerTaskFolders),
     Layer.provide(layerSeed),
     Layer.provide(layerWrappedThreads),
     Layer.provide(layerWrappedGit),
@@ -367,6 +428,8 @@ const makeHarness = (options: HarnessOptions = {}) => {
   return {
     layer,
     scope,
+    acceptedRollbacks: () => acceptedRollbacks,
+    releasedRollbacks: () => releasedRollbacks,
     dispatch,
     refreshAfterCheckout,
     fetchWorktreeBaseCommit,
@@ -399,7 +462,7 @@ const runHandoff = (
 
 const decodeHandoffInput = Schema.decodeUnknownEffect(WorktreeMcpHandoffInput);
 
-describe("t3_worktree_handoff", () => {
+describe("lc_worktree_handoff", () => {
   it.effect("rolls back a late handoff when another run has taken over the thread", () => {
     const harness = makeHarness();
     return Effect.gen(function* () {
@@ -499,6 +562,25 @@ describe("t3_worktree_handoff", () => {
     });
   });
 
+  it.effect(
+    "uses the captured task-folder rollback when activation becomes pending before binding fails",
+    () => {
+      const harness = makeHarness({ dispatchDies: true, taskFolderCreation: true });
+      return Effect.gen(function* () {
+        const exit = yield* Effect.exit(runHandoff(harness, { branch: "feature/pending-bind" }));
+        expectTypedFailure(exit, {
+          _tag: "WorktreeMcpFailure",
+          code: "operation_failed",
+          message:
+            "Unable to re-point the thread at the worktree: The operation could not be completed.",
+        });
+        expect(harness.acceptedRollbacks()).toBe(1);
+        expect(harness.releasedRollbacks()).toBe(1);
+        expect(harness.removeWorktree).not.toHaveBeenCalled();
+      });
+    },
+  );
+
   it.effect("removes the created worktree when the thread update dies with a defect", () => {
     const harness = makeHarness({ dispatchDies: true });
     return Effect.gen(function* () {
@@ -597,7 +679,7 @@ describe("t3_worktree_handoff", () => {
   });
 });
 
-describe("t3_worktree_status", () => {
+describe("lc_worktree_status", () => {
   // regression: #51676 status returned the recorded branch after the agent switched it in the shell
   it.effect("reports the branch Git has checked out in the thread's worktree", () => {
     const harness = makeHarness({

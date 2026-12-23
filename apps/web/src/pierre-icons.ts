@@ -3,8 +3,8 @@ import {
   getBuiltInSpriteSheet,
   type FileTreeIcons,
 } from "@pierre/trees";
-import { T3_FILE_ICON_SPRITE, T3_PIERRE_ICONS } from "@t3tools/shared/fileTreeIcons";
-import { fileIconPathForMimeType } from "@t3tools/shared/mediaPreview";
+import { LINECAMP_FILE_ICON_SPRITE, LINECAMP_PIERRE_ICONS } from "@linecamp/shared/fileTreeIcons";
+import { fileIconPathForMimeType } from "@linecamp/shared/mediaPreview";
 
 import type { ContextChipAccentKind } from "~/lib/contextChipAccents";
 
@@ -13,11 +13,11 @@ export interface PierreIconResolution {
   token?: string;
 }
 
-const PIERRE_ICON_SPRITE_ID = "t3code-pierre-file-icon-sprite";
+const PIERRE_ICON_SPRITE_ID = "linecamp-pierre-file-icon-sprite";
 
-export { T3_PIERRE_ICONS };
+export { LINECAMP_PIERRE_ICONS };
 
-const icons: FileTreeIcons = T3_PIERRE_ICONS;
+const icons: FileTreeIcons = LINECAMP_PIERRE_ICONS;
 
 const completeIconResolver = createFileTreeIconResolver(icons);
 
@@ -84,11 +84,11 @@ function resolveFileIcon(pathValue: string) {
 }
 
 const DOCUMENT_CHIP_KINDS: Readonly<Record<string, ContextChipAccentKind>> = {
-  "t3-file-icon-pdf": "doc-pdf",
-  "t3-file-icon-word": "doc-word",
-  "t3-file-icon-spreadsheet": "doc-spreadsheet",
-  "t3-file-icon-slides": "doc-slides",
-  "t3-file-icon-epub": "doc-epub",
+  "lc-file-icon-pdf": "doc-pdf",
+  "lc-file-icon-word": "doc-word",
+  "lc-file-icon-spreadsheet": "doc-spreadsheet",
+  "lc-file-icon-slides": "doc-slides",
+  "lc-file-icon-epub": "doc-epub",
 };
 
 export function documentChipKindForFileName(fileName: string) {
@@ -113,6 +113,6 @@ export function ensurePierreIconSprite(
   container.style.height = "0";
   container.style.overflow = "hidden";
   container.style.pointerEvents = "none";
-  container.innerHTML = `${getBuiltInSpriteSheet("complete")}${T3_FILE_ICON_SPRITE}`;
+  container.innerHTML = `${getBuiltInSpriteSheet("complete")}${LINECAMP_FILE_ICON_SPRITE}`;
   target.body.append(container);
 }

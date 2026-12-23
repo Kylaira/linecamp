@@ -3,10 +3,10 @@ import {
   ORCHESTRATION_PROTOCOL_VERSION,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts";
-import { findVoiceDecoder } from "@t3tools/shared/m4a";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { MAX_SOCKET_ACK_WINDOW } from "@t3tools/shared/socketFrameParts";
+} from "@linecamp/contracts";
+import { findVoiceDecoder } from "@linecamp/shared/m4a";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import { MAX_SOCKET_ACK_WINDOW } from "@linecamp/shared/socketFrameParts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
@@ -56,14 +56,14 @@ export class ServerEnvironment extends Context.Service<
     readonly getEnvironmentId: Effect.Effect<EnvironmentId>;
     readonly getDescriptor: Effect.Effect<ExecutionEnvironmentDescriptor>;
   }
->()("t3/environment/ServerEnvironment") {}
+>()("linecamp/environment/ServerEnvironment") {}
 
 export class ServerEnvironmentIdentity extends Context.Service<
   ServerEnvironmentIdentity,
   {
     readonly getEnvironmentId: Effect.Effect<EnvironmentId>;
   }
->()("t3/environment/ServerEnvironment/ServerEnvironmentIdentity") {}
+>()("linecamp/environment/ServerEnvironment/ServerEnvironmentIdentity") {}
 
 function platformOs(platform: NodeJS.Platform): ExecutionEnvironmentDescriptor["platform"]["os"] {
   switch (platform) {
@@ -226,6 +226,14 @@ export const make = Effect.gen(function* () {
     orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
     ...(databaseMigration === undefined ? {} : { databaseMigration }),
     capabilities: {
+      coordinatorSetup: true,
+      coordinatorBootstrap: true,
+      verifiedTasks: true,
+      workspaceOwner: true,
+      agentProfiles: true,
+      agentAssignments: true,
+      rooms: true,
+      roomMentions: true,
       repositoryIdentity: true,
       connectionProbe: true,
       attachmentUploads: true,
@@ -331,12 +339,11 @@ export const make = Effect.gen(function* () {
       shellThreadFamilies: true,
       shellOlderSettled: true,
       htmlPreviewTheme: true,
-      agentFeedback: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
     },
   };
 
-  // Publishing opt-in, relay links and uptime change at runtime (also from the `t3 connect` CLI),
+  // Publishing opt-in, relay links and uptime change at runtime (also from the `linecamp connect` CLI),
   // so they are read per request. The descriptor is the clients' liveness probe: when file I/O
   // stalls, answer with the last values read and keep one shared read in flight instead of hanging.
   const scope = yield* Effect.scope;

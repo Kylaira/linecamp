@@ -5,8 +5,8 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ScheduledTaskId,
-} from "@t3tools/contracts";
-import { projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
+} from "@linecamp/contracts";
+import { projectThreadAwarenessV2 } from "@linecamp/shared/agentAwareness";
 import * as DateTime from "effect/DateTime";
 
 import { threadShellFromProjection } from "../src/orchestration-v2/ProjectionStore.ts";
@@ -281,7 +281,7 @@ describe("Spec: Thread Lifecycle (Settle and Archive)", () => {
       Story.shell(t1, (shell) => {
         assert.deepEqual(shell.pendingBackgroundTasks, [
           {
-            taskId: "pull-request-watch:github.com/pingdotgg/t3code#7",
+            taskId: "pull-request-watch:github.com/kylaira/linecamp#7",
             description: "Watching pull request #7",
             kind: "monitor",
             awaited: true,

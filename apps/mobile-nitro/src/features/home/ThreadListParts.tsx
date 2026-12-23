@@ -1,15 +1,14 @@
-import type { HomeProjectScope } from "@t3tools/client-runtime/state/home-project-scopes";
-import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
+import type { HomeProjectScope } from "@linecamp/client-runtime/state/home-project-scopes";
+import { groupIconFallbacks } from "@linecamp/client-runtime/state/project-grouping";
 import {
-  THREAD_LIST_SETTLED_PAGE_COUNT,
   resolveThreadListSnoozeMenuSelection,
   resolveThreadListSnoozePresets,
   type ProjectFolderDot,
   type ThreadListGroupHeading,
-} from "@t3tools/client-runtime/state/thread-list";
-import { threadGroupPinnable } from "@t3tools/client-runtime/state/thread-groups";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
-import { flattenThemeColor, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
+} from "@linecamp/client-runtime/state/thread-list";
+import { threadGroupPinnable } from "@linecamp/client-runtime/state/thread-groups";
+import type { SnoozePresetSetting } from "@linecamp/contracts/settings";
+import { flattenThemeColor, themeColorWithAlpha } from "@linecamp/shared/mobileTheme";
 import { msg, plural, part } from "gt-i18n";
 import { useNavigation, type StackNavigationProp } from "nitro-ui-navigation";
 import type { DetailRoutes } from "../../routes.ts";
@@ -76,9 +75,11 @@ export function ShelfHeader(props: {
       >
         {m(SHELF_LABELS[props.kind])}
       </Text>
-      <Text fontSize={13} color={color}>
-        {String(props.count)}
-      </Text>
+      {props.kind !== "settled" ? (
+        <Text fontSize={13} color={color}>
+          {String(props.count)}
+        </Text>
+      ) : null}
       <Icon name={props.expanded ? "chevron.down" : "chevron.right"} size={12} color={color} />
     </Pressable>
   );
@@ -503,7 +504,6 @@ export function ShowMoreRow(props: {
   const theme = useTheme();
   const m = useMessages();
   const color = props.sidebarPane === true ? theme.drawerForegroundMuted : theme.muted;
-  const count = Math.min(props.hiddenCount, THREAD_LIST_SETTLED_PAGE_COUNT);
   return (
     <Pressable
       onPress={() => {
@@ -524,9 +524,7 @@ export function ShowMoreRow(props: {
           ? m(msg({ context: "older threads are loading" })`Loading`)
           : props.state === "failed"
             ? m(msg`Could not load older threads. Retry`)
-            : m(
-                msg`${plural({ count }, { one: part`Show ${{ count }} more`, other: part`Show ${{ count }} more` })}`,
-              )}
+            : m(msg`Show more`)}
       </Text>
     </Pressable>
   );

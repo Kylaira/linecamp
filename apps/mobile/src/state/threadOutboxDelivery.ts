@@ -1,21 +1,21 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { trimMessageText } from "@t3tools/shared/model";
+import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
+import { trimMessageText } from "@linecamp/shared/model";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import * as Dialog from "../components/ui/Dialog";
 import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@linecamp/client-runtime/state/shell";
 import {
   type AtomCommand,
   type AtomCommandResult,
   awaitAtomResult,
   reportAtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
-import { threadFamilyRead, type ThreadFamilyRead } from "@t3tools/client-runtime/state/threads";
-import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
-import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
+} from "@linecamp/client-runtime/state/runtime";
+import { threadFamilyRead, type ThreadFamilyRead } from "@linecamp/client-runtime/state/threads";
+import { deriveThreadTitleSeed } from "@linecamp/client-runtime/operations";
+import { managedRuntimeModeDenial } from "@linecamp/client-runtime/contract-labels";
 import {
   AuthOrchestrationOperateScope,
   CommandId,
@@ -24,7 +24,7 @@ import {
   MessageId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";

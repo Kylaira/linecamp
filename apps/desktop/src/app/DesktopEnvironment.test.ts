@@ -13,9 +13,9 @@ const defaultInput = {
   platform: "darwin",
   processArch: "arm64",
   appVersion: "0.0.22",
-  appPath: "/Applications/T3 Code.app/Contents/Resources/app.asar",
+  appPath: "/Applications/LineCamp.app/Contents/Resources/app.asar",
   isPackaged: false,
-  resourcesPath: "/Applications/T3 Code.app/Contents/Resources",
+  resourcesPath: "/Applications/LineCamp.app/Contents/Resources",
   runningUnderArm64Translation: false,
 } satisfies DesktopEnvironment.MakeDesktopEnvironmentInput;
 
@@ -60,6 +60,15 @@ describe("DesktopEnvironment", () => {
     }),
   );
 
+  it.effect("uses the default home unless another one is set", () =>
+    Effect.gen(function* () {
+      const isolated = yield* makeEnvironment({}, {});
+      const configured = yield* makeEnvironment({}, { LINECAMP_HOME: "/isolated/fork" });
+      assert.equal(isolated.baseDir, "/Users/alice/.linecamp");
+      assert.equal(configured.baseDir, "/isolated/fork");
+    }),
+  );
+
   it.effect("keeps implicit development state separate from production state", () =>
     Effect.gen(function* () {
       const development = yield* makeEnvironment(
@@ -68,8 +77,8 @@ describe("DesktopEnvironment", () => {
       );
       const production = yield* makeEnvironment();
 
-      assert.equal(development.stateDir, "/Users/alice/.t3/dev");
-      assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
+      assert.equal(development.stateDir, "/Users/alice/.linecamp/dev");
+      assert.equal(production.stateDir, "/Users/alice/.linecamp/userdata");
     }),
   );
 });

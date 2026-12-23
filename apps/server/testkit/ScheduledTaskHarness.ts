@@ -1,3 +1,4 @@
+import * as CoordinatorPolicy from "../src/auth/CoordinatorPolicy.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -5,12 +6,12 @@ import {
   ProviderInstanceId,
   ThreadId,
   type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
-import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
+} from "@linecamp/contracts";
+import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
+import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
+import * as TextGenerationOperations from "@linecamp/provider-core/server/textGenerationOperations";
+import * as SecretResolver from "@linecamp/secret-provider-core/server/SecretResolver";
+import * as TestSourceControlHost from "@linecamp/source-control-testing/TestSourceControlHost";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -43,7 +44,7 @@ import * as ProjectFaviconResolver from "../src/project/ProjectFaviconResolver.t
 import * as ProjectService from "../src/project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../src/project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../src/project/RepositoryIdentityResolver.ts";
-import * as T3ProjectFileLoader from "../src/project/T3ProjectFileLoader.ts";
+import * as LCProjectFileLoader from "../src/project/LCProjectFileLoader.ts";
 import * as WorktreeSetupTracker from "../src/project/WorktreeSetupTracker.ts";
 import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../src/scheduledTasks/ScheduledTaskService.ts";
@@ -74,6 +75,7 @@ const defaultCodexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
 export interface ScheduledTaskDepsOptions {
   /** Supply an existing `SqlClient` to share one SQLite database across service restarts. */
   readonly sql?: SqlClient.SqlClient;
+  readonly coordinatorPolicy?: CoordinatorPolicy.CoordinatorPolicy["Service"];
   readonly policy?: Parameters<typeof ManagedPolicy.layerTest>[0];
   readonly adapters?: ReadonlyArray<ProviderAdapter.ProviderAdapter["Service"]>;
   readonly scheduler?: Scheduler.Scheduler["Service"];
@@ -101,7 +103,7 @@ export interface ScheduledTaskDepsOptions {
 function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
   const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
   const layerConfig = ServerConfig.layerTest("/repo", {
-    prefix: "t3-sched-test-",
+    prefix: "lc-sched-test-",
   }).pipe(Layer.provide(layerNode));
   const layerServerSettings = ServerSettings.layerTest();
   const layerWorkspacePaths = WorkspacePaths.layer.pipe(Layer.provide(NodeServices.layer));
@@ -159,7 +161,7 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
           Layer.provide(
             Layer.mergeAll(
               layerWorkspacePaths,
-              T3ProjectFileLoader.layer.pipe(Layer.provide(NodeServices.layer)),
+              LCProjectFileLoader.layer.pipe(Layer.provide(NodeServices.layer)),
               NodeServices.layer,
             ),
           ),
@@ -382,6 +384,10 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
       ? Scheduler.layer
       : Layer.succeed(Scheduler.Scheduler, Scheduler.Scheduler.of(options.scheduler));
 
+  const layerCoordinatorPolicy =
+    options.coordinatorPolicy === undefined
+      ? CoordinatorPolicy.layer.pipe(Layer.provide(layerDatabase))
+      : Layer.succeed(CoordinatorPolicy.CoordinatorPolicy, options.coordinatorPolicy);
   const base = Layer.mergeAll(
     layerDatabase,
     layerScheduler,
@@ -393,6 +399,7 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
     layerProjectService,
   ).pipe(
     Layer.provideMerge(layerOrchestrator),
+    Layer.provideMerge(layerCoordinatorPolicy),
     Layer.provideMerge(layerManagedPolicy),
     Layer.provideMerge(NodeCrypto.layer),
   );

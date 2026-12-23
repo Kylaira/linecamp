@@ -1,6 +1,6 @@
 # Connection runtime
 
-Web, desktop, and mobile share one connection owner per environment in `packages/client-runtime`.
+Web and desktop share one connection owner per environment in `packages/client-runtime`.
 Platform code supplies storage, credentials, network signals, and lifecycle events; React views
 consume the runtime. Keeping retry and session ownership here prevents competing reconnect loops.
 
@@ -13,21 +13,18 @@ consume the runtime. Keeping retry and session ownership here prevents competing
 - Foregrounding, network changes, explicit retries, offline reports, and a request the socket
   leaves unanswered probe the established session rather than blindly reconnecting (OS offline
   reports are often wrong, especially for loopback). Only a failed probe replaces the socket, with
-  one exception: a socket that died during suspension can give no close event. On mobile resume
-  or desktop system wake, a slow probe races a replacement connection. A successful probe keeps
+  one exception: a socket that died during suspension can give no close event. On desktop
+  system wake, a slow probe races a replacement connection. A successful probe keeps
   the existing subscriptions because the socket has delivered all earlier updates. Desktop uses
   Electron's resume event because the window can stay visible across sleep. Ordinary visibility
   changes still give a busy host time to answer.
-- Android stops JS timers while the app is in the background (iOS runs them only during its short
-  background grace). Pings, debounces, and periodic checks go quiet there, so anything that must
-  reach a host as the app backgrounds is sent from the AppState event, not behind a timer.
 - The [registry](../../packages/client-runtime/src/connection/registry.ts) scopes connections by
   environment. An involuntary disconnect keeps the registration and cached projections; explicit
   removal closes the scope and clears credentials, caches, and drafts. Cloud-account changes apply
   only to relay registrations and must never discard directly paired environments.
 - The [connection layer](../../packages/client-runtime/src/connection/layer.ts) saves every
-  compatible environment the T3 Connect account lists, so clients connect to all of them without
-  a manual step. It never adds a T3 Connect route to an environment saved over another route. The
+  compatible environment the LineCamp Connect account lists, so clients connect to all of them without
+  a manual step. It never adds a LineCamp Connect route to an environment saved over another route. The
   catalog records each removal so a removed environment is not saved again; registering it by hand
   or the sign-out cleanup forgets the record.
 
@@ -46,7 +43,9 @@ active connections stay manageable without extending the credential's lifetime.
   configuration, and shell and thread subscriptions maintain their own sync state. Never label a
   failed subscription "reconnecting" when the transport is healthy.
 - Cached projections stay readable offline, but must never imply a live connection or overwrite
-  newer live data on reconnect.
+  newer live data on reconnect. Known coordinator-protected environments are the exception: their
+  projections stay masked until an authenticated session preflight permits access. Keep that marker
+  across retries and restarts; a transient connection error is not an authorization decision.
 - **Shell snapshots are intentionally partial.** Servers omit idle subagent children and older
   settled threads on demand; left-out rows load via thread-family, shelf, and search queries. A
   missing shell row therefore never proves a thread is deleted—code that deletes data or worktrees

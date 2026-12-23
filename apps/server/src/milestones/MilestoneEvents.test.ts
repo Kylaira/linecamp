@@ -1,3 +1,5 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as SqlClient from "effect/sql/SqlClient";
 import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -10,7 +12,7 @@ import {
   ProviderInstanceId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Mac from "effect/crypto/Mac";
 import * as Base64 from "effect/encoding/Base64";
@@ -44,9 +46,9 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as MilestoneHub from "./MilestoneHub.ts";
 
 const environmentId = EnvironmentId.make("environment-milestone-events-test");
-const clientToken = "clientTokenWithoutDots";
+const clientToken = "client.Token";
 const threadToken = "threadTokenWithoutDots";
-const hostToken = "hostTokenWithoutDots";
+const hostToken = "host.Token";
 const threadScope: McpInvocationContext.McpThreadInvocationScope = {
   environmentId,
   requestNamespace: "provider-session",
@@ -126,6 +128,8 @@ type JsonRpcResponse = {
 
 const serve = Effect.gen(function* () {
   const sessions = yield* SessionStore.SessionStore;
+  const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+  const admissionEnded = yield* Deferred.make<void>();
   const clientSession = yield* sessions.issue({
     subject: "milestone-events-bot",
     client: { label: "Bot", deviceType: "bot" },
@@ -165,6 +169,7 @@ const serve = Effect.gen(function* () {
   );
   yield* HttpRouter.serve(
     Layer.merge(McpHttpServer.layerMcpTransport(McpHttpServer.layerMilestoneEvents), receiver).pipe(
+      Layer.provide(Layer.succeed(CoordinatorPolicy.CoordinatorPolicy, policy)),
       Layer.provide(
         ConfigProvider.layer(
           ConfigProvider.fromEnv({
@@ -202,6 +207,28 @@ const serve = Effect.gen(function* () {
                   browserToolsAvailable: false,
                 },
               }),
+            admit: (presented) =>
+              presented === threadToken
+                ? Effect.succeed({
+                    scope: threadScope,
+                    assertCurrent: Effect.void,
+                    awaitInvalidation: Effect.never,
+                  })
+                : Effect.fail(new McpSessionRegistry.McpAdmissionDenied({})),
+            admitIdentity: () => Effect.fail(new McpSessionRegistry.McpAdmissionDenied({})),
+            admitExternal: CoordinatorPolicy.externalAdmission.pipe(
+              Effect.provideService(CoordinatorPolicy.CoordinatorPolicy, policy),
+              Effect.mapError((cause) => new McpSessionRegistry.McpAdmissionDenied({ cause })),
+              Effect.map((admission) => ({
+                assertCurrent: admission.check.pipe(
+                  Effect.mapError((cause) => new McpSessionRegistry.McpAdmissionDenied({ cause })),
+                ),
+                awaitInvalidation: Effect.raceFirst(
+                  Deferred.await(admissionEnded),
+                  admission.invalidated.pipe(Effect.ignore),
+                ),
+              })),
+            ),
             resolve: (presented) =>
               Effect.succeed(presented === threadToken ? threadScope : undefined),
             touch: () => Effect.void,
@@ -310,6 +337,7 @@ const serve = Effect.gen(function* () {
     call,
     poll,
     stream,
+    invalidateAdmission: Deferred.succeed(admissionEnded, undefined),
     revoke: sessions.revoke(clientSession.sessionId).pipe(Effect.asVoid),
     deliveries,
     answer,
@@ -326,11 +354,15 @@ const layerSessionStore = SessionStore.layer.pipe(
       getEnvironmentId: Effect.succeed(environmentId),
     }),
   ),
-  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-milestone-events-test-" })),
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "lc-milestone-events-test-" })),
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
 
 const layerTest = Layer.mergeAll(
+  CoordinatorPolicy.layer.pipe(
+    Layer.provideMerge(SqlitePersistence.layerMemory),
+    Layer.provide(NodeServices.layer),
+  ),
   MilestoneHub.layer,
   layerSessionStore,
   NodeHttpServer.layerTest,
@@ -483,22 +515,24 @@ it.effect("streams live milestones after active, replays from a cursor and sends
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 
-it.effect("ends an open stream when the client's session is revoked", () =>
-  Effect.gen(function* () {
-    const { stream, revoke } = yield* serve;
-    const live = yield* stream({ cursor: null });
-    expect(yield* Queue.take(live)).toMatchObject({ method: "notifications/events/active" });
+it.effect.each(["session", "admission"] as const)(
+  "ends an open stream when its %s is revoked",
+  (kind) =>
+    Effect.gen(function* () {
+      const { stream, revoke, invalidateAdmission } = yield* serve;
+      const live = yield* stream({ cursor: null });
+      expect(yield* Queue.take(live)).toMatchObject({ method: "notifications/events/active" });
 
-    yield* revoke;
-    // It says why, then closes.
-    expect(yield* Queue.take(live)).toMatchObject({
-      method: "notifications/events/terminated",
-      params: { error: { code: -32024 } },
-    });
-    while ((yield* Effect.exit(Queue.take(live)))._tag === "Success") {
-      // The request's own response follows the notice.
-    }
-  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+      yield* kind === "session" ? revoke : invalidateAdmission;
+      // It says why, then closes.
+      expect(yield* Queue.take(live)).toMatchObject({
+        method: "notifications/events/terminated",
+        params: { error: { code: -32024 } },
+      });
+      while ((yield* Effect.exit(Queue.take(live)))._tag === "Success") {
+        // The request's own response follows the notice.
+      }
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 
 it.effect("verifies a webhook endpoint and refuses one that does not echo the challenge", () =>
@@ -620,14 +654,38 @@ it.effect("delivers one signed event at a time and advances the cursor once each
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 
-it.effect("ends a webhook subscription with terminated when the client's session is revoked", () =>
-  Effect.gen(function* () {
-    const { deliveries, answer, subscribe, revoke } = yield* serve;
-    yield* subscribe();
-    yield* revoke;
-    const terminated = yield* Queue.take(deliveries);
-    expect(terminated.headers["webhook-id"]).toMatch(/^msg_terminated_/);
-    expect(terminated.body).toMatchObject({ type: "terminated", error: { code: -32024 } });
-    yield* answer(terminated, 200);
-  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+it.effect.each(["session", "admission"] as const)(
+  "ends a webhook subscription with terminated when its %s is revoked",
+  (kind) =>
+    Effect.gen(function* () {
+      const { deliveries, answer, subscribe, revoke, invalidateAdmission } = yield* serve;
+      yield* subscribe();
+      yield* kind === "session" ? revoke : invalidateAdmission;
+      const terminated = yield* Queue.take(deliveries);
+      expect(terminated.headers["webhook-id"]).toMatch(/^msg_terminated_/);
+      expect(terminated.body).toMatchObject({ type: "terminated", error: { code: -32024 } });
+      yield* answer(terminated, 200);
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect(
+  "coordinator stops queued and retrying webhook payloads at the actual HTTP delivery boundary",
+  () =>
+    Effect.gen(function* () {
+      const hub = yield* MilestoneHub.MilestoneHub;
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      const sql = yield* SqlClient.SqlClient;
+      const { call, deliveries, answer, subscribe, subscribeParams } = yield* serve;
+      yield* subscribe();
+      yield* hub.publish(settled("before"));
+      yield* hub.publish(settled("queued"));
+      const sent = yield* Queue.take(deliveries);
+      expect(sent.body.data.id).toBe("before");
+      yield* answer(sent, 500);
+      yield* call("events/subscribe", subscribeParams());
+      yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+      yield* policy.reload;
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* Queue.size(deliveries)).toBe(0);
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );

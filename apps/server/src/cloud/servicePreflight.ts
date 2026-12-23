@@ -1,3 +1,5 @@
+import { PROJECT_INSTALL_COMMAND } from "@linecamp/contracts/homepage";
+import { CLI_NAME, distribution, sourceRevision } from "../distribution.ts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -52,9 +54,9 @@ export type ServicePreflightResult =
     };
 
 /** What a trial risks under a launcher that may have a fixed deadline. Absent for a local
-    `t3 update` and under a launcher that says it waits for migrations. */
+    `linecamp update` and under a launcher that says it waits for migrations. */
 export interface ServicePreflightTrial {
-  /** Updates the same T3 home from a shell on the host. */
+  /** Updates the same LineCamp home from a shell on the host. */
   readonly updateCommand: string;
   /** The runtime a protocol-3 launcher was installed from. */
   readonly launcherVersion?: string | undefined;
@@ -84,14 +86,7 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      // A stale `t3` earlier on PATH (an old npm/nvm global) makes `t3 service install`
-      // reinstall itself and report success, so name the exact install and the path check.
-      reason: [
-        `The installed service launcher speaks protocol ${launcherProtocol}, but t3@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
-        `On the server machine, install this exact CLI: \`curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION=${version} sh\`.`,
-        `Check that \`t3 --version\` prints ${version} and that \`which -a t3\` lists no older t3 (such as an npm or nvm install) first, then run \`~/.local/bin/t3 service install\` (the installer's default path).`,
-        "Updating the desktop app does not update this CLI, and `t3 service update` only repairs the service with whichever CLI runs it.",
-      ].join(" "),
+      reason: `The installed service launcher speaks protocol ${launcherProtocol}, but ${CLI_NAME}@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}. On the server machine, run the installer for this version: \`${PROJECT_INSTALL_COMMAND} -s -- ${version}\`.`,
     };
   }
 
@@ -100,7 +95,7 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      reason: `Could not read this database to confirm t3@${version} supports it.`,
+      reason: `Could not read this database to confirm linecamp@${version} supports it.`,
     };
   }
   if ("message" in recorded) return { status: "blocked", version, reason: recorded.message };
@@ -114,7 +109,7 @@ export function runServicePreflight(input: {
   const { launcherVersion, lastUpdate, liveBytes } = trial;
   const runLocally = [
     "Nothing was stopped or changed.",
-    `On the server machine, in a terminal outside T3 Code, stop the service, copy ${input.databasePath} and any -wal and -shm files beside it (this way makes no backup), then run \`${trial.updateCommand}\`.`,
+    `On the server machine, in a terminal outside LineCamp, stop the service, copy ${input.databasePath} and any -wal and -shm files beside it (this way makes no backup), then run \`${trial.updateCommand}\`.`,
     "It has no time limit, and the server is down until the upgrade ends.",
     "It also starts a current launcher, which waits while the database upgrades, so later updates can run from the app.",
   ];
@@ -128,8 +123,8 @@ export function runServicePreflight(input: {
       status: "blocked",
       version,
       reason: [
-        `The background service still runs the service launcher from t3@${launcherVersion}, which rolls an update back if it is not ready within 2 minutes.`,
-        `t3@${version} has database migrations to run, and they can take longer than that.`,
+        `The background service still runs the service launcher from linecamp@${launcherVersion}, which rolls an update back if it is not ready within 2 minutes.`,
+        `linecamp@${version} has database migrations to run, and they can take longer than that.`,
         ...runLocally,
       ].join(" "),
     };
@@ -140,7 +135,7 @@ export function runServicePreflight(input: {
       version,
       reason: [
         "The last update from the app was rolled back because the server was not ready in time.",
-        `The background service's launcher does not confirm that it waits for a long database upgrade, so t3@${version} could be rolled back the same way.`,
+        `The background service's launcher does not confirm that it waits for a long database upgrade, so linecamp@${version} could be rolled back the same way.`,
         ...runLocally,
       ].join(" "),
     };
@@ -155,7 +150,7 @@ export function runServicePreflight(input: {
       status: "blocked",
       version,
       reason: [
-        `Upgrading this ${Math.round(liveBytes / 1024 ** 3)} GiB database to t3@${version} is likely to take more than 30 minutes.`,
+        `Upgrading this ${Math.round(liveBytes / 1024 ** 3)} GiB database to linecamp@${version} is likely to take more than 30 minutes.`,
         "The background service's launcher does not confirm that it waits that long, so the update could be rolled back.",
         ...runLocally,
       ].join(" "),
@@ -257,6 +252,19 @@ export const runStagedServicePreflight = Effect.fn("cloud.service_preflight.run_
           new PinnedRuntimeInstallError({ step: "decoding the staged service preflight", cause }),
       ),
     );
+    if (
+      distribution.localOnly &&
+      (typeof parsed !== "object" ||
+        parsed === null ||
+        !("distribution" in parsed) ||
+        parsed.distribution !== distribution.id ||
+        !("sourceRevision" in parsed) ||
+        parsed.sourceRevision !== sourceRevision)
+    ) {
+      return yield* new PinnedRuntimeInstallError({
+        step: "verifying the compiled distribution identity",
+      });
+    }
     const preflight = decodeServicePreflightResult(parsed, launcherProtocol);
     if (preflight === undefined || preflight.version !== input.targetVersion) {
       return yield* new PinnedRuntimeInstallError({

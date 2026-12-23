@@ -3,22 +3,22 @@ import {
   scopeProjectRef,
   scopedThreadKey,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
+} from "@linecamp/client-runtime/environment";
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { readRightPanelSheetLayout } from "~/hooks/useRightPanelSheetLayout";
 
-import { pullRequestDetailToVcsStatus } from "@t3tools/client-runtime/state/pull-requests";
+import { pullRequestDetailToVcsStatus } from "@linecamp/client-runtime/state/pull-requests";
 import {
   findNamedThreadPullRequest,
   foldSearchQuery,
   referencesNameLink,
-} from "@t3tools/shared/paletteSearch";
+} from "@linecamp/shared/paletteSearch";
 import {
   threadSearchPullRequests,
   visibleThreadPullRequests,
-} from "@t3tools/shared/threadPullRequests";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+} from "@linecamp/shared/threadPullRequests";
+import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
 import {
   type EnvironmentId,
   type ProjectId,
@@ -27,7 +27,7 @@ import {
   type ThreadLinkedPullRequest,
   type ThreadPullRequestLink,
   type VcsStatusResult,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { mSource, msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
 import { FolderGit2Icon, TerminalIcon } from "lucide-react";
 import type { MessageResolver } from "../i18n/messages";
@@ -44,7 +44,7 @@ import {
   type PullRequestListLine,
   resolveThreadCurrentPullRequestLink,
   type ThreadPullRequestBadge,
-} from "@t3tools/client-runtime/thread-pull-requests";
+} from "@linecamp/client-runtime/thread-pull-requests";
 import { useRender } from "@base-ui/react/use-render";
 import {
   type ComponentType,
@@ -75,7 +75,7 @@ import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useBranchPullRequestLinkedElsewhere } from "../state/threads";
 import { vcsEnvironment } from "../state/vcs";
 import { useUiStateStore } from "../uiStateStore";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import {
   pullRequestMatchesSearchQuery,
   resolveThreadLastVisitedAt,
@@ -97,7 +97,7 @@ import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
 import { ThreadDetailsIssueRows } from "./chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "./issue/issuePresentation";
 import { useSidebarLinkedIssueState } from "../state/issues";
-import type { ThreadIssueLink } from "@t3tools/contracts";
+import type { ThreadIssueLink } from "@linecamp/contracts";
 
 export interface PrStatusIndicator {
   label: string;

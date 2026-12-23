@@ -19,8 +19,8 @@ import { useNavigationState } from "@react-navigation/native";
 import { use, type ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
-import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
-import { hasToolsSettings } from "@t3tools/client-runtime/tools-settings";
+import { deriveProjectGroupLabel } from "@linecamp/client-runtime/state/project-grouping";
+import { hasToolsSettings } from "@linecamp/client-runtime/tools-settings";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
@@ -129,7 +129,7 @@ function ConfiguredSettingsRouteScreen() {
         {
           id: "account",
           icon: "person.crop.circle",
-          label: gt`T3 Account`,
+          label: gt`LineCamp Account`,
           value: accountLabel,
           disabled: !isLoaded,
           onPress: openAccount,
@@ -267,6 +267,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
     {
       title: gt`Agents`,
       rows: [
+        serverPage("SettingsAgents", "person.2", gt`Agents and rooms`),
         serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
         serverPage("SettingsThreads", "text.bubble", gt`Threads`),
         page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),

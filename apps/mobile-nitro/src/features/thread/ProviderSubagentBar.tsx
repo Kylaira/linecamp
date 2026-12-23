@@ -1,8 +1,12 @@
 import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
-} from "@t3tools/client-runtime/state/thread-execution";
-import { isOrchestrationV2WorkActive, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/state/thread-execution";
+import {
+  isOrchestrationV2WorkActive,
+  type EnvironmentId,
+  type ThreadId,
+} from "@linecamp/contracts";
 import { msg } from "gt-i18n";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { MaskedView, Text, View } from "nitro-ui-renderer";
@@ -25,7 +29,7 @@ export function ProviderSubagentBar(props: {
   readonly effortLabel: string | null;
   readonly status: ProviderSubagentStatus | null;
   readonly onOpenParent: (() => void) | null;
-  /** Set for providers whose children T3 reads on demand instead of streaming. */
+  /** Set for providers whose children LineCamp reads on demand instead of streaming. */
   readonly inspect: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId } | null;
 }) {
   const theme = useTheme();

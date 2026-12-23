@@ -3,8 +3,8 @@ import {
   askedAgo,
   formatRelativeTimeSentence,
   workflowStartedAgo,
-} from "@t3tools/client-runtime/relative-time";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+} from "@linecamp/client-runtime/relative-time";
+import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
@@ -12,13 +12,16 @@ import {
   workflowAnswer,
   workflowPausedBeat,
   workflowResultLines,
+  workflowDisplayName,
+  verifiedTaskNeedsNewRun,
+  verifiedTaskBlockerGuidance,
   workflowRunState,
   type WorkflowBeat,
   type WorkflowQuestionChoice,
   type WorkflowRunNode,
   withWorkflowRun,
-} from "@t3tools/client-runtime/workflows";
-import type { EnvironmentId, WorkflowQuestion } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/workflows";
+import type { EnvironmentId, WorkflowQuestion } from "@linecamp/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";
@@ -283,6 +286,7 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     );
   };
   const pausedAt = feed === null ? null : workflowPausedBeat(feed, run.status);
+  const needsNewRun = verifiedTaskNeedsNewRun(run);
   const pause = (
     <Card key="pause" tone="failed">
       <Text fontSize={14} fontWeight="medium" color={theme.danger}>
@@ -292,23 +296,27 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
         {run.detail ?? m(msg("A step failed."))}
       </Text>
       <Text fontSize={12} color={theme.muted}>
-        {run.retired
-          ? m(msg("It cannot go on until its workflow version is registered again."))
-          : run.resumesAt === null
-            ? m(msg("It waits for you to resume it."))
-            : m(msg("It tries again by itself, or resume it now."))}
+        {needsNewRun
+          ? verifiedTaskBlockerGuidance(m)
+          : run.retired
+            ? m(msg("It cannot go on until its workflow version is registered again."))
+            : run.resumesAt === null
+              ? m(msg("It waits for you to resume it."))
+              : m(msg("It tries again by itself, or resume it now."))}
       </Text>
-      <Button
-        label={m(msg("Resume now"))}
-        tone="primary"
-        disabled={busy || !canOperate || run.retired}
-        onPress={() => void resumeRun()}
-      />
+      {needsNewRun ? null : (
+        <Button
+          label={m(msg("Resume now"))}
+          tone="primary"
+          disabled={busy || !canOperate || run.retired}
+          onPress={() => void resumeRun()}
+        />
+      )}
     </Card>
   );
   const ended = run.endedAt !== null;
   // A list sends a large result cut short; the run itself has all of it.
-  const resultLines = workflowResultLines(detail?.run.result ?? run.result);
+  const resultLines = workflowResultLines(detail?.run.result ?? run.result, m, run.workflow);
   // A result worth showing says more than the last answer it may only repeat.
   const lastAnswer = beats.findLast((beat) => beat.kind === "ask" && beat.status === "completed");
   const answered = lastAnswer === undefined ? null : workflowAnswer(lastAnswer.result);
@@ -336,7 +344,11 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
             iosRenderer="label"
             layout={{ flexShrink: 1 }}
           >
-            {formatRelativeTimeSentence(run.startedAt, workflowStartedAgo(run.workflow), m)}
+            {formatRelativeTimeSentence(
+              run.startedAt,
+              workflowStartedAgo(workflowDisplayName(run.workflow, m)),
+              m,
+            )}
           </Text>
         </View>
         {run.subject === undefined ? null : (

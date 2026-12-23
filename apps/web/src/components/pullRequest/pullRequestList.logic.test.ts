@@ -1,17 +1,17 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@linecamp/contracts";
 import {
   comparePullRequestsByRecency,
   mergePullRequestLists,
   type EnvironmentPullRequestEntry,
-} from "@t3tools/client-runtime/pull-request-list-merge";
-import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
-import { pullRequestMergeReadinessTier } from "@t3tools/client-runtime/thread-pull-requests";
+} from "@linecamp/client-runtime/pull-request-list-merge";
+import { toSortableTimestamp } from "@linecamp/client-runtime/state/thread-sort";
+import { pullRequestMergeReadinessTier } from "@linecamp/client-runtime/thread-pull-requests";
 import type {
   EnvironmentId,
   ProjectId,
   PullRequestAction,
   PullRequestListEntry,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -49,10 +49,10 @@ function entry(
     provider: SourceControlProviderKind.make("github"),
     host: "github.com",
     projectId: "project-1",
-    projectTitle: "t3code",
-    repository: "pingdotgg/t3code",
+    projectTitle: "linecamp",
+    repository: "kylaira/linecamp",
     title: "Add the pull requests page",
-    url: `https://github.com/pingdotgg/t3code/pull/${overrides.number}`,
+    url: `https://github.com/kylaira/linecamp/pull/${overrides.number}`,
     author: { login: "octocat", name: null, avatarUrl: null },
     headBranch: `feat/branch-${overrides.number}`,
     baseBranch: "main",
@@ -82,7 +82,7 @@ describe("visible pull request line-count targets", () => {
       {
         environmentId: ENV_1,
         projectId: "project-1",
-        repository: "pingdotgg/t3code",
+        repository: "kylaira/linecamp",
         number: 1,
         additions: 1,
         deletions: 1,
@@ -97,7 +97,7 @@ describe("visible pull request line-count targets", () => {
     );
     expect([...keys]).toEqual([secondKey]);
     expect(pullRequestStatsBatches(entriesByKey, keys)[0]?.input.refs).toEqual([
-      { projectId: "project-1", host: "github.com", repository: "pingdotgg/t3code", number: 2 },
+      { projectId: "project-1", host: "github.com", repository: "kylaira/linecamp", number: 2 },
     ]);
   });
 });
@@ -561,7 +561,7 @@ describe("pull request list overrides", () => {
   const entry = (number: number, state: "open" | "closed" | "merged") =>
     ({
       host: "github.com",
-      repository: "pingdotgg/t3code",
+      repository: "kylaira/linecamp",
       number,
       state,
       isDraft: false,

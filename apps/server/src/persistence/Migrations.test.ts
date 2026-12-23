@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -10,11 +10,11 @@ import * as Ref from "effect/Ref";
 import * as Logger from "effect/Logger";
 import * as Console from "effect/Console";
 import * as NodeUtil from "node:util";
-import type { DatabaseMigrationProgress as Progress } from "@t3tools/contracts";
+import type { DatabaseMigrationProgress as Progress } from "@linecamp/contracts";
 import {
   databaseMigrationProgress,
   DATABASE_MIGRATION_PROGRESS_MESSAGE,
-} from "@t3tools/shared/databaseMigrationLog";
+} from "@linecamp/shared/databaseMigrationLog";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
 import { BUILD_MIGRATION_HEAD, migrationManifest, runMigrations } from "./Migrations.ts";
@@ -39,6 +39,42 @@ const v2TableCount = Effect.gen(function* () {
 });
 
 describe("runMigrations", () => {
+  it.effect("preserves existing bindings as owners when adding device roles", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 182 });
+      yield* sql`INSERT INTO workspace_owner(singleton, principal_id, created_at) VALUES(1, 'owner', '2026-01-01T00:00:00.000Z')`;
+      yield* sql`INSERT INTO auth_sessions(session_id, subject, scopes, method, issued_at, expires_at, audience) VALUES ('legacy-owner', 'client', '["access:write"]', 'browser-session-cookie', '2026-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z', 'client')`;
+      yield* sql`INSERT INTO workspace_owner_sessions(session_id, principal_id, bound_at, bound_by_session_id) VALUES('legacy-owner', 'owner', '2026-01-01T00:00:00.000Z', 'legacy-owner')`;
+      yield* runMigrations();
+      assert.deepStrictEqual(
+        yield* sql`SELECT role, revision, revoked_at FROM workspace_owner_sessions`,
+        [{ role: "owner", revision: 1, revoked_at: null }],
+      );
+      assert.deepStrictEqual(
+        yield* sql`SELECT audience FROM auth_sessions WHERE session_id = 'legacy-owner'`,
+        [{ audience: "client" }],
+      );
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("preserves old auth credentials without inventing client provenance", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 173 });
+      yield* sql`INSERT INTO auth_sessions (session_id, subject, scopes, method, client_label, issued_at, expires_at)
+        VALUES ('legacy', 'desktop-bootstrap', '["access:write"]', 'browser-session-cookie', 'Owner', '2026-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z')`;
+      yield* sql`INSERT INTO auth_pairing_links (id, credential, method, scopes, subject, created_at, expires_at)
+        VALUES ('legacy-grant', 'test-credential', 'one-time-token', '["access:write"]', 'one-time-token', '2026-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z')`;
+      yield* runMigrations({ toMigrationInclusive: 174 });
+      assert.deepStrictEqual(yield* sql`SELECT audience, scopes, revoked_at FROM auth_sessions`, [
+        { audience: "unknown", scopes: '["access:write"]', revoked_at: null },
+      ]);
+      assert.deepStrictEqual(yield* sql`SELECT audience, consumed_at FROM auth_pairing_links`, [
+        { audience: "unknown", consumed_at: null },
+      ]);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
   it.effect("refuses to start when another migration took a V2 id", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

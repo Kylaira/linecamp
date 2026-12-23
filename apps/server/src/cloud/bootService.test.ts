@@ -1,10 +1,12 @@
-import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts";
+import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@linecamp/contracts";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { expect, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { expect, it, vi } from "@effect/vitest";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as ConfigProvider from "effect/ConfigProvider";
+import * as Deferred from "effect/Deferred";
+import * as TestClock from "effect/testing/TestClock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -43,7 +45,7 @@ const windowsTaskOptions = {
 };
 
 it.each([
-  ["a unit", "/home/theo/T3 Data/100%$x", BootService.renderBootServiceUnit],
+  ["a unit", "/home/theo/LineCamp Data/100%$x", BootService.renderBootServiceUnit],
   [
     "a plist",
     "/Users/theo/a&b <c>",
@@ -52,12 +54,12 @@ it.each([
   ],
   [
     "a task",
-    "C:\\Users\\theo\\T3 a&b <c>",
+    "C:\\Users\\theo\\LineCamp a&b <c>",
     (plan: BootService.BootServicePlan) =>
       BootService.renderBootServiceTask(plan, windowsTaskOptions),
   ],
 ] as const)("reads the launcher back out of %s", (_, baseDir, render) => {
-  const program = `${baseDir}/runtime/versions/1.2.3/t3`;
+  const program = `${baseDir}/runtime/versions/1.2.3/linecamp`;
   expect(
     BootService.bootServiceProgramOf(
       render({ program: [program, "__service-launcher"], baseDir, logPath: "/log", unitPath: "" }),
@@ -74,10 +76,11 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   xdgConfigHome?: string,
   managerXdgConfigHome = xdgConfigHome,
   installerPwd?: string,
+  make: typeof BootService.make = BootService.make,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-boot-service-test-" });
+  const home = yield* fs.makeTempDirectoryScoped({ prefix: "lc-boot-service-test-" });
   const managerUnitDir = path.join(
     managerXdgConfigHome !== undefined && path.isAbsolute(managerXdgConfigHome)
       ? managerXdgConfigHome
@@ -85,7 +88,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
     "systemd",
     "user",
   );
-  const baseDir = path.join(home, ".t3");
+  const baseDir = path.join(home, ".linecamp");
   const statePath = path.join(baseDir, "runtime", "service-state.json");
   const runtime = pinnedRuntimePaths(path, baseDir, "1.2.3", platform);
   yield* fs.makeDirectory(path.dirname(runtime.entryPath), { recursive: true });
@@ -98,6 +101,10 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   const invocations: ProcessRunner.ProcessRunInput[] = [];
   const timeouts = new Map<string, unknown>();
   const control: {
+    onStart?: Effect.Effect<void>;
+    unitOverrides?: boolean;
+    unitOverridesAfterStop?: boolean;
+    preflightIdentity?: { distribution: string; sourceRevision: string };
     failCommand: string | undefined;
     interruptCommand?: string;
     stateAfterStop?: string;
@@ -129,9 +136,9 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
       commands.push(command);
       const marker = path.join(baseDir, "runtime", DESKTOP_UPDATE_RESTART_MARKER_FILE);
       if (
-        command === "systemctl --user stop t3code.service" ||
-        command === "systemctl --user disable --now t3code.service" ||
-        command === "systemctl --user restart --no-block t3code.service" ||
+        command === "systemctl --user stop linecamp.service" ||
+        command === "systemctl --user disable --now linecamp.service" ||
+        command === "systemctl --user restart --no-block linecamp.service" ||
         command.startsWith("launchctl bootout --wait ") ||
         (input.command === SCHTASKS && input.args[0] === "/End")
       ) {
@@ -147,13 +154,19 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
       invocations.push(input);
       timeouts.set(command, input.timeout);
       const failed = command === control.failCommand;
+      if (
+        !failed &&
+        command === "systemctl --user start linecamp.service" &&
+        control.onStart !== undefined
+      )
+        yield* control.onStart;
       if (!failed && command.startsWith("loginctl enable-linger --no-ask-password ")) {
         control.linger = "yes";
         control.managerReachable ||= control.lingerStartsManager;
       }
       if (
         !failed &&
-        (command === "systemctl --user enable t3code.service" ||
+        (command === "systemctl --user enable linecamp.service" ||
           command.startsWith("launchctl enable "))
       ) {
         control.enabled = true;
@@ -182,25 +195,28 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
       }
       // The manager loads units only from its own unit directory.
       const unitOutsideManager =
-        command === "systemctl --user enable t3code.service" &&
-        !(yield* fs.exists(path.join(managerUnitDir, "t3code.service")));
+        command === "systemctl --user enable linecamp.service" &&
+        !(yield* fs.exists(path.join(managerUnitDir, "linecamp.service")));
       // A timed-out stop may still stop the service.
       if (
-        command === "systemctl --user stop t3code.service" ||
+        command === "systemctl --user stop linecamp.service" ||
         command.startsWith("launchctl bootout --wait ")
       ) {
         control.active = false;
       }
       if (
         control.stateAfterStop !== undefined &&
-        (command === "systemctl --user stop t3code.service" ||
+        (command === "systemctl --user stop linecamp.service" ||
           command.startsWith("launchctl bootout --wait "))
       ) {
         yield* fs.writeFileString(statePath, control.stateAfterStop);
       }
+      if (command === "systemctl --user stop linecamp.service" && control.unitOverridesAfterStop)
+        control.unitOverrides = true;
       return {
-        stdout:
-          input.command === POWERSHELL
+        stdout: input.args.includes("--property=FragmentPath")
+          ? `FragmentPath=${path.join(managerUnitDir, "linecamp.service")}\nDropInPaths=${control.unitOverrides ? "/override.conf" : ""}\n`
+          : input.command === POWERSHELL
             ? JSON.stringify(control.processes ?? [])
             : input.command === "busctl"
               ? JSON.stringify({
@@ -214,13 +230,14 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                   ],
                 })
               : input.args[0] === "__service-preflight"
-                ? JSON.stringify(
-                    runServicePreflight({
+                ? JSON.stringify({
+                    ...runServicePreflight({
                       version: /versions[\\/]([^\\/]+)[\\/]/.exec(input.command)?.[1] ?? "1.2.3",
                       databasePath: input.args[2]!,
                       launcherProtocol: Number(input.args[4]),
                     }),
-                  )
+                    ...control.preflightIdentity,
+                  })
                 : input.command === SCHTASKS && input.args.includes("/XML")
                   ? control.task?.enabled === false
                     ? disabledServiceTask(control.task.xml)
@@ -265,7 +282,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
     cliVersion = "1.2.3",
     serviceBaseDir = baseDir,
     insideService = false,
-    hostExecPath = "/usr/bin/t3",
+    hostExecPath = "/usr/bin/linecamp",
     underSudo = false,
   ) =>
     Effect.gen(function* () {
@@ -273,7 +290,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
       yield* fs.makeDirectory(path.dirname(paths.entryPath), { recursive: true });
       yield* fs.writeFileString(paths.entryPath, "#!/bin/sh\n", { mode: 0o755 });
       yield* fs.writeFileString(paths.sentinelPath, `${cliVersion}\n`);
-      return yield* BootService.make({
+      return yield* make({
         baseDir: serviceBaseDir,
         logsDir: path.join(serviceBaseDir, "userdata", "logs"),
         cliVersion,
@@ -306,8 +323,8 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                   : { PATH: environmentPath }),
                 ...(insideService
                   ? {
-                      T3_BOOT_SERVICE_UNIT:
-                        platform === "win32" ? "t3code-task.xml" : "t3code.service",
+                      LINECAMP_BOOT_SERVICE_UNIT:
+                        platform === "win32" ? "linecamp-task.xml" : "linecamp.service",
                     }
                   : {}),
                 ...(underSudo ? { SUDO_USER: "julius" } : {}),
@@ -492,7 +509,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     Effect.gen(function* () {
       const path = yield* Path.Path;
       const fs = yield* FileSystem.FileSystem;
-      const configRoot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-xdg-config-" });
+      const configRoot = yield* fs.makeTempDirectoryScoped({ prefix: "lc-xdg-config-" });
       const xdgConfigHome = {
         unset: undefined,
         empty: "",
@@ -516,7 +533,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
           : path.join(home, ".config"),
         "systemd",
         "user",
-        "t3code.service",
+        "linecamp.service",
       );
       expect(yield* service.status).toMatchObject({ installed: false, unitPath });
       const plan = yield* service.install();
@@ -533,7 +550,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       });
       expect(plan.program).toEqual([runtime.entryPath, "__service-launcher"]);
       const unit = yield* fs.readFileString(plan.unitPath);
-      expect(unit).not.toContain("T3CODE_INSTALL_BIN_DIR");
+      expect(unit).not.toContain("LINECAMP_INSTALL_BIN_DIR");
       expect(unit).toContain(`ExecStart=${runtime.entryPath} __service-launcher`);
       expect(unit).not.toContain("ManagedOOMPreference=");
       expect(yield* service.status).toMatchObject({
@@ -563,7 +580,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       expect(yield* fs.exists(unitPath)).toBe(false);
       expect((yield* discoveredService.status).installed).toBe(false);
       // systemd can take 90s to stop, exceeding the runner's 60s default.
-      expect(timeouts.get("systemctl --user disable --now t3code.service")).toEqual(
+      expect(timeouts.get("systemctl --user disable --now linecamp.service")).toEqual(
         Duration.seconds(120),
       );
     }),
@@ -672,7 +689,9 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
 
       expect(error).toMatchObject({
         _tag: "BootServiceUpdatePendingError",
-        recoveryCommand: expect.stringContaining("/runtime/versions/1.2.3/t3' __service-launcher"),
+        recoveryCommand: expect.stringContaining(
+          "/runtime/versions/1.2.3/linecamp' __service-launcher",
+        ),
       });
       expect(yield* fs.readFileString(statePath)).toBe(pendingState);
     }),
@@ -700,9 +719,9 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
           (command) => command.startsWith("systemctl ") && !command.includes("show-environment"),
         ),
       ).toEqual([
-        "systemctl --user stop t3code.service",
-        "systemctl --user reset-failed t3code.service",
-        "systemctl --user restart t3code.service",
+        "systemctl --user stop linecamp.service",
+        "systemctl --user reset-failed linecamp.service",
+        "systemctl --user restart linecamp.service",
       ]);
     }),
   );
@@ -715,7 +734,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         const path = yield* Path.Path;
         const envPath = path.join(baseDir, SERVICE_ENV_FILE);
         const envBytes = new TextEncoder().encode(
-          '# user configuration\r\nT3CODE_TOKEN="literal $HOME # token"',
+          '# user configuration\r\nLINECAMP_TOKEN="literal $HOME # token"',
         );
         yield* fs.writeFile(envPath, envBytes);
         yield* service.install();
@@ -732,7 +751,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
           protocol: SERVICE_LAUNCHER_PROTOCOL,
           activeVersion: "1.2.4",
         });
-        expect(yield* fs.readFileString(plan.unitPath)).toContain("versions/1.2.4/t3");
+        expect(yield* fs.readFileString(plan.unitPath)).toContain("versions/1.2.4/linecamp");
         expect(
           commands.filter(
             (command) => command.startsWith("systemctl ") && !command.includes("show-environment"),
@@ -753,7 +772,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
           protocol: SERVICE_LAUNCHER_PROTOCOL,
           activeVersion: "1.2.5",
         });
-        expect(yield* fs.readFileString(plan.unitPath)).toContain("versions/1.2.5/t3");
+        expect(yield* fs.readFileString(plan.unitPath)).toContain("versions/1.2.5/linecamp");
         expect((yield* latest.status).current).toBe(true);
         expect(
           yield* fs.exists(path.join(path.dirname(statePath), SERVICE_RESTART_PENDING_FILE)),
@@ -772,7 +791,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       expect(markersAtStop).toEqual([false]);
       expect(control.active).toBe(true);
 
-      control.failCommand = "systemctl --user stop t3code.service";
+      control.failCommand = "systemctl --user stop linecamp.service";
       let ran = false;
       const stopFailure = yield* service
         .withStopped(
@@ -793,12 +812,12 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       commands.length = 0;
       yield* service.withStopped(Effect.sync(() => commands.push("repair")));
       expect(commands).toEqual([
-        "systemctl --user is-enabled t3code.service",
-        "systemctl --user is-active t3code.service",
-        "systemctl --user stop t3code.service",
+        "systemctl --user is-enabled linecamp.service",
+        "systemctl --user is-active linecamp.service",
+        "systemctl --user stop linecamp.service",
         "repair",
-        "systemctl --user reset-failed t3code.service",
-        "systemctl --user restart t3code.service",
+        "systemctl --user reset-failed linecamp.service",
+        "systemctl --user restart linecamp.service",
       ]);
       expect(control.active).toBe(true);
       control.enabled = false;
@@ -808,14 +827,14 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       control.enabled = false;
       commands.length = 0;
       yield* service.withStopped(Effect.sync(() => commands.push("repair")));
-      expect(commands).toContain("systemctl --user stop t3code.service");
-      expect(commands).not.toContain("systemctl --user restart t3code.service");
+      expect(commands).toContain("systemctl --user stop linecamp.service");
+      expect(commands).not.toContain("systemctl --user restart linecamp.service");
       expect(control.active).toBe(false);
       control.enabled = true;
       control.active = true;
 
       const fs = yield* FileSystem.FileSystem;
-      const otherHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-doctor-other-" });
+      const otherHome = yield* fs.makeTempDirectoryScoped({ prefix: "lc-doctor-other-" });
       const other = yield* makeService(undefined, "1.2.3", otherHome);
       commands.length = 0;
       expect(yield* other.withStopped(Effect.sync(() => control.active))).toBe(true);
@@ -823,15 +842,15 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
-  it.effect("restart and install leave a service that serves another T3 home alone", () =>
+  it.effect("restart and install leave a service that serves another LineCamp home alone", () =>
     Effect.gen(function* () {
       const { service, fs, baseDir, commands, makeService } = yield* makeHarness();
       const plan = yield* service.install();
       const unit = yield* fs.readFileString(plan.unitPath);
       const path = yield* Path.Path;
-      const otherHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-other-home-" });
+      const otherHome = yield* fs.makeTempDirectoryScoped({ prefix: "lc-other-home-" });
 
-      const other = yield* makeService(undefined, "1.2.3", path.join(otherHome, ".t3"));
+      const other = yield* makeService(undefined, "1.2.3", path.join(otherHome, ".linecamp"));
       commands.length = 0;
       expect(yield* other.restart).toBe("skipped");
       const refused = yield* other.install().pipe(Effect.flip);
@@ -842,7 +861,11 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       expect(commands).toEqual([]);
       expect((yield* other.status).otherBaseDir).toBe(baseDir);
 
-      const quoted = yield* makeService(undefined, "1.2.3", path.join(otherHome, 'T3 "Data"'));
+      const quoted = yield* makeService(
+        undefined,
+        "1.2.3",
+        path.join(otherHome, 'LineCamp "Data"'),
+      );
       commands.length = 0;
       const unloadable = yield* quoted.install().pipe(Effect.flip);
       expect(unloadable._tag).toBe("BootServiceBaseDirUnsupportedError");
@@ -856,8 +879,8 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     Effect.gen(function* () {
       const { fs, commands, invocations, control, makeService } = yield* makeHarness();
       const path = yield* Path.Path;
-      const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-handoff-" });
-      const baseDir = path.join(home, "T3 Data 100%", "${UNSET}", "$literal");
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "lc-handoff-" });
+      const baseDir = path.join(home, "LineCamp Data 100%", "${UNSET}", "$literal");
       const outside = yield* makeService(undefined, "1.2.3", baseDir);
       const plan = yield* outside.install();
       const statePath = path.join(baseDir, "runtime", "service-state.json");
@@ -871,7 +894,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
 
       expect(yield* fs.readFileString(statePath)).toBe(state);
       expect(yield* fs.readFileString(plan.unitPath)).toBe(unit);
-      expect(commands).not.toContain("systemctl --user stop t3code.service");
+      expect(commands).not.toContain("systemctl --user stop linecamp.service");
       expect(result).toMatchObject({ handedOff: true, logPath: plan.logPath });
       const handoffs = invocations.filter(({ command }) => command === "systemd-run");
       expect(handoffs).toHaveLength(1);
@@ -881,12 +904,12 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         "--quiet",
         `--property=StandardOutput=append:${plan.logPath}`,
         `--property=StandardError=append:${plan.logPath}`,
-        "--setenv=T3_BOOT_SERVICE_UNIT=",
+        "--setenv=LINECAMP_BOOT_SERVICE_UNIT=",
         pinnedRuntimePaths(path, baseDir, "1.2.4", "linux").entryPath,
         "service",
         "install",
         "--base-dir",
-        path.join(home, "T3 Data 100%", "$${UNSET}", "$$literal"),
+        path.join(home, "LineCamp Data 100%", "$${UNSET}", "$$literal"),
         "--allow-downgrade",
       ]);
 
@@ -897,7 +920,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       expect(yield* fs.readFileString(statePath)).toBe(state);
       expect(yield* fs.readFileString(plan.unitPath)).toBe(unit);
       expect(control.active).toBe(true);
-      expect(commands).not.toContain("systemctl --user stop t3code.service");
+      expect(commands).not.toContain("systemctl --user stop linecamp.service");
     }),
   );
 
@@ -932,7 +955,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         expect(markersAtPreparation.at(-1)).toBe(false);
         expect(markersAtStop).toEqual([]);
 
-        const queueCommand = "systemctl --user restart --no-block t3code.service";
+        const queueCommand = "systemctl --user restart --no-block linecamp.service";
         control.failCommand = queueCommand;
         expect((yield* inside.restart.pipe(Effect.flip))._tag).toBe("BootServiceCommandError");
         expect(markersAtStop).toEqual([true]);
@@ -952,9 +975,9 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         expect(commands).toEqual([
           "systemctl --user daemon-reload",
           `/bin/sh -c ${RESTORE_OOMD_WATCH_SCRIPT}`,
-          "systemctl --user enable t3code.service",
-          "systemctl --user reset-failed t3code.service",
-          "systemctl --user restart --no-block t3code.service",
+          "systemctl --user enable linecamp.service",
+          "systemctl --user reset-failed linecamp.service",
+          "systemctl --user restart --no-block linecamp.service",
         ]);
         expect(outcome).toBe("queued");
         expect(markersAtStop).toEqual([true, true, true]);
@@ -992,9 +1015,9 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
             (command) => command.startsWith("systemctl ") && !command.includes("show-environment"),
           ),
         ).toEqual([
-          "systemctl --user stop t3code.service",
-          "systemctl --user reset-failed t3code.service",
-          "systemctl --user restart t3code.service",
+          "systemctl --user stop linecamp.service",
+          "systemctl --user reset-failed linecamp.service",
+          "systemctl --user restart linecamp.service",
         ]);
       }
     }),
@@ -1010,7 +1033,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
 
       expect(
         plan.unitPath.endsWith(
-          path.join("Library", "LaunchAgents", "com.t3tools.t3code.service.plist"),
+          path.join("Library", "LaunchAgents", "com.kylaira.linecamp.service.plist"),
         ),
       ).toBe(true);
       expect(yield* fs.readFileString(plan.unitPath)).toContain(
@@ -1021,7 +1044,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         activeVersion: "1.2.3",
       });
       expect(yield* fs.readFileString(plan.unitPath)).toContain(
-        `    <string>${path.join(launcherDir, "t3")}</string>\n    <string>__service-launcher</string>`,
+        `    <string>${path.join(launcherDir, "linecamp")}</string>\n    <string>__service-launcher</string>`,
       );
       expect(yield* service.status).toMatchObject({
         current: true,
@@ -1049,7 +1072,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       expect((yield* service.status).installed).toBe(false);
       expect(commands.some((command) => command.startsWith("systemctl "))).toBe(false);
       // launchd can take 90s to bootout; the runner's 60s default could let bootstrap race it.
-      expect(timeouts.get("launchctl bootout --wait gui/501/com.t3tools.t3code.service")).toEqual(
+      expect(timeouts.get("launchctl bootout --wait gui/501/com.kylaira.linecamp.service")).toEqual(
         Duration.seconds(120),
       );
     }),
@@ -1065,7 +1088,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       const running = yield* fs.open(program ?? "", { flag: "r" });
 
       const newer = yield* makeService(undefined, "1.2.4");
-      const newerEntry = path.join(plan.baseDir, "runtime", "versions", "1.2.4", "t3");
+      const newerEntry = path.join(plan.baseDir, "runtime", "versions", "1.2.4", "linecamp");
       yield* fs.writeFileString(newerEntry, "#!/bin/sh\n# 1.2.4\n");
       yield* newer.install();
 
@@ -1090,7 +1113,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       const task = decodeServiceUnit(yield* fs.readFile(plan.unitPath));
 
       expect(plan.unitPath).toBe(
-        path.join(path.dirname(plan.baseDir), "AppData", "Local", "t3code", "t3code-task.xml"),
+        path.join(path.dirname(plan.baseDir), "AppData", "Local", "linecamp", "linecamp-task.xml"),
       );
       expect(BootService.bootServiceProgramOf(task)).toBe(runtime.entryPath);
       expect(BootService.bootServiceBaseDirOf(task)).toBe(plan.baseDir);
@@ -1103,8 +1126,8 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         activeVersion: "1.2.3",
       });
       expect(commands.filter((command) => command.startsWith(`${SCHTASKS} `))).toEqual([
-        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN t3code-PC-theo /F`,
-        `${SCHTASKS} /Run /TN t3code-PC-theo`,
+        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN linecamp-PC-theo /F`,
+        `${SCHTASKS} /Run /TN linecamp-PC-theo`,
       ]);
       // No launcher holds the lock here.
       expect(yield* service.status).toMatchObject({
@@ -1114,7 +1137,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       });
 
       // A task that Task Scheduler refuses to delete stays installed, so a retry finds it.
-      control.failCommand = `${SCHTASKS} /Delete /TN t3code-PC-theo /F`;
+      control.failCommand = `${SCHTASKS} /Delete /TN linecamp-PC-theo /F`;
       expect((yield* service.uninstall.pipe(Effect.flip))._tag).toBe("BootServiceCommandError");
       expect((yield* service.status).installed).toBe(true);
       control.failCommand = undefined;
@@ -1122,9 +1145,9 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       commands.length = 0;
       expect(yield* service.uninstall).toBe(true);
       expect(commands).toEqual([
-        `${SCHTASKS} /Change /TN t3code-PC-theo /DISABLE`,
-        `${SCHTASKS} /End /TN t3code-PC-theo`,
-        `${SCHTASKS} /Delete /TN t3code-PC-theo /F`,
+        `${SCHTASKS} /Change /TN linecamp-PC-theo /DISABLE`,
+        `${SCHTASKS} /End /TN linecamp-PC-theo`,
+        `${SCHTASKS} /Delete /TN linecamp-PC-theo /F`,
       ]);
       expect(control.task).toBeUndefined();
       expect((yield* service.status).installed).toBe(false);
@@ -1164,11 +1187,11 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       commands.length = 0;
       yield* service.withStopped(Effect.sync(() => commands.push("repair")));
       expect(commands.filter((command) => !command.includes("/Query"))).toEqual([
-        `${SCHTASKS} /Change /TN t3code-PC-theo /DISABLE`,
-        `${SCHTASKS} /End /TN t3code-PC-theo`,
+        `${SCHTASKS} /Change /TN linecamp-PC-theo /DISABLE`,
+        `${SCHTASKS} /End /TN linecamp-PC-theo`,
         "repair",
-        `${SCHTASKS} /Change /TN t3code-PC-theo /ENABLE`,
-        `${SCHTASKS} /Run /TN t3code-PC-theo`,
+        `${SCHTASKS} /Change /TN linecamp-PC-theo /ENABLE`,
+        `${SCHTASKS} /Run /TN linecamp-PC-theo`,
       ]);
     }),
   );
@@ -1182,9 +1205,9 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       control.launcher = launcher;
       // As Win32_Process reports them: conhost quotes only the launcher arguments that need it.
       const host = (baseDir: string) =>
-        `C:\\Windows\\System32\\conhost.exe --headless "C:\\t3\\t3.exe" "__service-launcher" "--base-dir" "${baseDir}" "--log-file" "C:\\t3\\x.log"`;
+        `C:\\Windows\\System32\\conhost.exe --headless "C:\\linecamp\\linecamp.exe" "__service-launcher" "--base-dir" "${baseDir}" "--log-file" "C:\\linecamp\\x.log"`;
       const launcherOf = (baseDir: string) =>
-        `C:\\t3\\t3.exe __service-launcher --base-dir ${baseDir} --log-file C:\\t3\\x.log`;
+        `C:\\linecamp\\linecamp.exe __service-launcher --base-dir ${baseDir} --log-file C:\\linecamp\\x.log`;
       control.processes = [
         {
           ProcessId: 4242,
@@ -1195,7 +1218,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         {
           ProcessId: 4243,
           ParentProcessId: 4242,
-          Name: "t3.exe",
+          Name: "linecamp.exe",
           CommandLine: launcherOf(plan.baseDir),
         },
         // Another home's launcher keeps running.
@@ -1208,7 +1231,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         {
           ProcessId: 5253,
           ParentProcessId: 5252,
-          Name: "t3.exe",
+          Name: "linecamp.exe",
           CommandLine: launcherOf(`${plan.baseDir}2`),
         },
       ];
@@ -1236,9 +1259,9 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
           ProcessId: 4242,
           ParentProcessId: 8,
           Name: "conhost.exe",
-          CommandLine: `C:\\Windows\\System32\\conhost.exe --headless "C:\\t3\\t3.exe" "__service-launcher" "--base-dir" "${plan.baseDir}"`,
+          CommandLine: `C:\\Windows\\System32\\conhost.exe --headless "C:\\linecamp\\linecamp.exe" "__service-launcher" "--base-dir" "${plan.baseDir}"`,
         },
-        { ProcessId: 4243, ParentProcessId: 4242, Name: "t3.exe", CommandLine: null },
+        { ProcessId: 4243, ParentProcessId: 4242, Name: "linecamp.exe", CommandLine: null },
       ];
       delete control.task;
       commands.length = 0;
@@ -1249,7 +1272,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       expect(repaired).toMatchObject({ _tag: "Success", value: "repaired" });
       expect(commands).toContain(`${TASKKILL} /PID 4242 /F`);
       expect(control.task).toMatchObject({ enabled: true });
-      expect(commands.at(-1)).toBe(`${SCHTASKS} /Run /TN t3code-PC-theo`);
+      expect(commands.at(-1)).toBe(`${SCHTASKS} /Run /TN linecamp-PC-theo`);
     }),
   );
 
@@ -1269,9 +1292,9 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       const inside = yield* makeService(undefined, "1.2.4", undefined, true);
       const relayMarker = `${plan.baseDir}/runtime/${DESKTOP_UPDATE_RESTART_MARKER_FILE}`;
       const handoff = [
-        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN t3code-PC-theo /F`,
-        `${SCHTASKS} /End /TN t3code-PC-theo`,
-        `${SCHTASKS} /Run /TN t3code-PC-theo`,
+        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN linecamp-PC-theo /F`,
+        `${SCHTASKS} /End /TN linecamp-PC-theo`,
+        `${SCHTASKS} /Run /TN linecamp-PC-theo`,
       ];
       commands.length = 0;
 
@@ -1335,11 +1358,11 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
-  it.effect("puts the runtime an update installs on PATH through a symlinked T3 home", () =>
+  it.effect("puts the runtime an update installs on PATH through a symlinked LineCamp home", () =>
     Effect.gen(function* () {
       const { makeService, fs, home, baseDir, runtime } = yield* makeHarness("darwin");
       const path = yield* Path.Path;
-      const linkedBaseDir = path.join(home, "t3-link");
+      const linkedBaseDir = path.join(home, "lc-link");
       yield* fs.symlink(baseDir, linkedBaseDir);
       const installed = pinnedRuntimePaths(path, linkedBaseDir, "1.2.4", "darwin").versionDir;
       // The update runs through the link while PATH still names 1.2.3 by its physical path.
@@ -1407,7 +1430,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-boot-service-project-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "lc-boot-service-project-" });
       const project = path.join(root, "project");
       const linked = path.join(root, "linked");
       yield* fs.makeDirectory(path.join(project, ".git"), { recursive: true });
@@ -1441,10 +1464,426 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     Effect.gen(function* () {
       const { service, control } = yield* makeHarness("darwin");
       yield* service.install();
-      control.failCommand = "launchctl bootout --wait gui/501/com.t3tools.t3code.service";
+      control.failCommand = "launchctl bootout --wait gui/501/com.kylaira.linecamp.service";
 
       yield* service.install();
       expect((yield* service.status).current).toBe(true);
     }),
+  );
+});
+
+it.layer(NodeServices.layer)("LineCamp service identity", (it) => {
+  it.effect("leaves other units and another home's service untouched", () =>
+    Effect.gen(function* () {
+      vi.stubGlobal("__LINECAMP_DISTRIBUTION__", "linecamp");
+      vi.resetModules();
+      const local = yield* Effect.promise(() => import("./bootService.ts"));
+      const { distributionProfile } = yield* Effect.promise(() => import("../distribution.ts"));
+      expect(local.BOOT_SERVICE_UNIT_FILE).toBe("linecamp.service");
+      expect(distributionProfile("hosted").home).toBe(".linecamp");
+      expect(distributionProfile("linecamp").home).toBe(".linecamp");
+      expect(() => distributionProfile("unknown")).toThrow();
+      const harness = yield* makeHarness(
+        "linux",
+        "/usr/bin",
+        undefined,
+        undefined,
+        undefined,
+        local.make,
+      ).pipe(Effect.provideService(HostProcess.Architecture, "x64"));
+      const status = yield* harness.service.status;
+      expect(status.unitPath).toContain("linecamp.service");
+      const unit = local.renderBootServiceUnit({
+        program: [harness.runtime.entryPath, "__service-launcher"],
+        baseDir: harness.baseDir,
+        logPath: "/log",
+        unitPath: status.unitPath,
+      });
+      const path = yield* Path.Path;
+      yield* harness.fs.makeDirectory(path.dirname(status.unitPath), { recursive: true });
+      yield* harness.fs.writeFileString(status.unitPath, unit);
+      yield* harness.fs.writeFileString(
+        path.join(path.dirname(status.unitPath), "another.service"),
+        "another unit",
+      );
+      yield* harness.service.restart;
+      expect(harness.commands).toContain("systemctl --user restart linecamp.service");
+      expect(harness.commands.some((command) => command.includes("another.service"))).toBe(false);
+      yield* harness.fs.writeFileString(
+        status.unitPath,
+        unit.replaceAll(harness.baseDir, "/another-home"),
+      );
+      expect((yield* harness.service.status).otherBaseDir).toBe("/another-home");
+      expect(yield* harness.service.restart).toBe("skipped");
+      expect(
+        yield* harness.fs.readFileString(
+          path.join(path.dirname(status.unitPath), "another.service"),
+        ),
+      ).toBe("another unit");
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          vi.unstubAllGlobals();
+          vi.resetModules();
+        }),
+      ),
+    ),
+  );
+});
+
+it.layer(NodeServices.layer)("LineCamp fresh install ownership", (it) => {
+  it.effect.each(["created during validation", "kept from an earlier install"] as const)(
+    "installs over a kept database but refuses one that appears meanwhile (%s)",
+    (scenario) =>
+      Effect.gen(function* () {
+        vi.stubGlobal("__LINECAMP_DISTRIBUTION__", "linecamp");
+        vi.stubGlobal("__LINECAMP_SOURCE_REVISION__", "a".repeat(40));
+        vi.resetModules();
+        const local = yield* Effect.promise(() => import("./bootService.ts"));
+        const { isServerOwnershipHeld } = yield* Effect.promise(
+          () => import("../serverOwnership.ts"),
+        );
+        const harness = yield* makeHarness(
+          "linux",
+          "/usr/bin",
+          undefined,
+          undefined,
+          undefined,
+          local.make,
+        ).pipe(Effect.provideService(HostProcess.Architecture, "x64"));
+        const { fs, baseDir, runtime, service, control, statePath } = harness;
+        const path = yield* Path.Path;
+        const databasePath = path.join(baseDir, "userdata", "statev2.sqlite");
+        const ownershipPath = path.join(baseDir, "userdata", "server-runtime.json");
+        const archivePath = path.join(baseDir, "artifact.tar.gz");
+        const archive = new TextEncoder().encode("validated cached artifact");
+        yield* fs.writeFile(archivePath, archive);
+        const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", archive));
+        const sha256 = Array.from(new Uint8Array(digest), (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("");
+        const sourceRevision = "a".repeat(40);
+        yield* fs.writeFileString(
+          path.join(runtime.versionDir, "build-provenance.json"),
+          JSON.stringify({
+            distribution: "linecamp",
+            version: "1.2.3",
+            sha256,
+            sourceRevision,
+            platform: "linux",
+            arch: "x64",
+          }),
+        );
+        yield* fs.makeDirectory(path.dirname(databasePath), { recursive: true });
+        control.preflightIdentity = { distribution: "linecamp", sourceRevision };
+        const status = yield* service.status;
+        const createDatabase = () => {
+          const db = new NodeSqlite.DatabaseSync(databasePath);
+          db.exec("CREATE TABLE concurrent_writer (id INTEGER)");
+          db.close();
+        };
+        const localArtifact = { archivePath, sha256, sourceRevision };
+        if (scenario === "kept from an earlier install") {
+          createDatabase();
+          yield* service.install({ localArtifact });
+          expect(yield* fs.exists(databasePath)).toBe(true);
+          expect(yield* fs.exists(status.unitPath)).toBe(true);
+          expect(yield* fs.exists(statePath)).toBe(true);
+          return;
+        }
+        let createdDuringValidation = false;
+        const failure = yield* service
+          .install({
+            localArtifact,
+            onProgress: (progress) => {
+              if (progress.stage === "cached") {
+                createDatabase();
+                createdDuringValidation = true;
+              }
+            },
+          })
+          .pipe(Effect.flip);
+        expect(createdDuringValidation).toBe(true);
+        expect(failure.message).toContain("refusing a concurrent LineCamp install");
+        expect(yield* fs.exists(databasePath)).toBe(true);
+        expect(yield* fs.exists(status.unitPath)).toBe(false);
+        expect(yield* fs.exists(statePath)).toBe(false);
+        expect(harness.commands.some((command) => command.includes("__service-preflight"))).toBe(
+          true,
+        );
+        expect(
+          harness.commands.some((command) => command.includes("restart linecamp.service")),
+        ).toBe(false);
+        expect(isServerOwnershipHeld(ownershipPath)).toBe(false);
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            vi.unstubAllGlobals();
+            vi.resetModules();
+          }),
+        ),
+      ),
+  );
+});
+
+it.layer(NodeServices.layer)("LineCamp local upgrade", (it) => {
+  it.effect.each([
+    "commit",
+    "modified unit",
+    "rollback",
+    "failed start",
+    "failed stop",
+    "other home",
+    "pending",
+    "schema",
+    "identity",
+    "changed selection",
+    "interrupted staging",
+    "interrupted after pending",
+    "competing owner",
+    "observation timeout",
+    "committed without readiness",
+    "replaced transaction",
+    "missing transaction",
+    "unit override",
+    "unit override after stop",
+  ] as const)("%s", (scenario) =>
+    Effect.gen(function* () {
+      vi.stubGlobal("__LINECAMP_DISTRIBUTION__", "linecamp");
+      vi.stubGlobal("__LINECAMP_SOURCE_REVISION__", "a".repeat(40));
+      vi.resetModules();
+      const local = yield* Effect.promise(() => import("./bootService.ts"));
+      const harness = yield* makeHarness(
+        "linux",
+        "/usr/bin",
+        undefined,
+        undefined,
+        undefined,
+        local.make,
+      ).pipe(Effect.provideService(HostProcess.Architecture, "x64"));
+      const { fs, baseDir, runtime, service, control, statePath, commands } = harness;
+      const path = yield* Path.Path;
+      const old = pinnedRuntimePaths(path, baseDir, "1.2.2", "linux");
+      yield* fs.makeDirectory(old.versionDir, { recursive: true });
+      yield* fs.writeFileString(old.entryPath, "old executable");
+      yield* fs.writeFileString(old.sentinelPath, "1.2.2");
+      const selected = { protocol: SERVICE_LAUNCHER_PROTOCOL, activeVersion: "1.2.2" };
+      yield* fs.writeFileString(
+        statePath,
+        JSON.stringify(
+          scenario === "pending"
+            ? {
+                ...selected,
+                update: {
+                  id: "existing",
+                  fromVersion: "1.2.2",
+                  targetVersion: "1.2.3",
+                  dbPath: "/db",
+                  status: "pending",
+                },
+              }
+            : selected,
+        ),
+      );
+      const status = yield* service.status;
+      yield* fs.makeDirectory(path.dirname(status.unitPath), { recursive: true });
+      yield* fs.writeFileString(
+        status.unitPath,
+        local
+          .renderBootServiceUnit({
+            program: [old.entryPath, "__service-launcher"],
+            baseDir: scenario === "other home" ? "/other-home" : baseDir,
+            logPath: status.logPath,
+            unitPath: status.unitPath,
+          })
+          .replace(
+            "Description=LineCamp server\n",
+            scenario === "modified unit"
+              ? "Description=LineCamp server\nAfter=untrusted.service\n"
+              : "Description=LineCamp server\n",
+          ),
+      );
+      const dbPath = path.join(baseDir, "userdata", "statev2.sqlite");
+      yield* fs.makeDirectory(path.dirname(dbPath), { recursive: true });
+      if (scenario === "schema") yield* fs.writeFileString(dbPath, "not a database");
+      else {
+        const db = new NodeSqlite.DatabaseSync(dbPath);
+        db.exec("CREATE TABLE test_data (id INTEGER)");
+        db.close();
+      }
+      const archivePath = path.join(baseDir, "artifact.tar.gz");
+      const archive = new TextEncoder().encode("validated cached artifact");
+      yield* fs.writeFile(archivePath, archive);
+      const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", archive));
+      const sha256 = Array.from(new Uint8Array(digest), (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
+      const sourceRevision = "a".repeat(40);
+      yield* fs.writeFileString(
+        path.join(runtime.versionDir, "build-provenance.json"),
+        JSON.stringify({
+          distribution: "linecamp",
+          version: "1.2.3",
+          sha256,
+          sourceRevision,
+          platform: "linux",
+          arch: "x64",
+        }),
+      );
+      control.preflightIdentity = {
+        distribution: "linecamp",
+        sourceRevision: scenario === "identity" ? "b".repeat(40) : sourceRevision,
+      };
+      control.enabled = false;
+      control.unitOverrides = scenario === "unit override";
+      control.unitOverridesAfterStop = scenario === "unit override after stop";
+      if (scenario === "failed start")
+        control.failCommand = "systemctl --user start linecamp.service";
+      if (scenario === "failed stop")
+        control.failCommand = "systemctl --user stop linecamp.service";
+      if (scenario === "interrupted staging")
+        control.interruptCommand = `${runtime.entryPath} __service-preflight --database-path ${dbPath} --launcher-protocol ${SERVICE_LAUNCHER_PROTOCOL}`;
+      if (scenario === "changed selection")
+        control.stateAfterStop = JSON.stringify({ ...selected, activeVersion: "1.2.1" });
+      if (scenario === "competing owner") {
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            const db = new NodeSqlite.DatabaseSync(
+              path.join(baseDir, "userdata", "server-owner.sqlite"),
+            );
+            db.exec("BEGIN EXCLUSIVE");
+            return db;
+          }),
+          (db) => Effect.sync(() => db.close()),
+        );
+      }
+      const started = yield* Deferred.make<void>();
+      control.onStart = Effect.gen(function* () {
+        const pending = parseServiceState(yield* fs.readFileString(statePath));
+        if (pending?.update?.status !== "pending") return;
+        expect(pending.activeVersion).toBe("1.2.2");
+        if (scenario === "interrupted after pending") return yield* Effect.interrupt;
+        if (scenario === "missing transaction") {
+          yield* fs.writeFileString(statePath, JSON.stringify(selected));
+          return;
+        }
+        if (scenario === "replaced transaction") {
+          yield* fs.writeFileString(
+            statePath,
+            JSON.stringify({
+              ...pending,
+              update: { ...pending.update, id: "another-transaction" },
+            }),
+          );
+          return;
+        }
+        if (
+          scenario !== "commit" &&
+          scenario !== "rollback" &&
+          scenario !== "committed without readiness"
+        )
+          return;
+        yield* fs.writeFileString(
+          statePath,
+          JSON.stringify({
+            ...pending,
+            activeVersion: scenario === "rollback" ? "1.2.2" : "1.2.3",
+            update: {
+              ...pending.update,
+              status: scenario === "rollback" ? "rolled-back" : "committed",
+            },
+          }),
+        );
+        if (scenario === "committed without readiness") return;
+        yield* fs.writeFileString(
+          path.join(baseDir, "userdata", "server-runtime.json"),
+          JSON.stringify({
+            version: 1,
+            pid: process.pid,
+            port: 1234,
+            origin: "http://127.0.0.1:1234",
+            startedAt: "now",
+            serviceManaged: true,
+            serverVersion: "1.2.3",
+          }),
+        );
+      }).pipe(Effect.ensuring(Deferred.succeed(started, undefined)), Effect.orDie);
+      const upgrading = service.upgradeLocal({
+        localArtifact: { archivePath, sha256, sourceRevision },
+      });
+      const result = yield* [
+        "observation timeout",
+        "committed without readiness",
+        "missing transaction",
+        "replaced transaction",
+      ].includes(scenario)
+        ? Effect.gen(function* () {
+            const fiber = yield* upgrading.pipe(Effect.exit, Effect.forkChild);
+            yield* Deferred.await(started);
+            yield* TestClock.adjust("5 minutes");
+            return yield* Fiber.join(fiber);
+          })
+        : upgrading.pipe(Effect.exit);
+      if (scenario === "commit") {
+        expect(result).toMatchObject({ _tag: "Success" });
+        if (result._tag === "Success") expect(result.value.outcome).toBe("committed");
+      } else if (scenario === "observation timeout")
+        expect(result).toMatchObject({ _tag: "Success", value: { outcome: "pending" } });
+      else if (scenario === "committed without readiness")
+        expect(result).toMatchObject({
+          _tag: "Success",
+          value: { outcome: "committed-readiness-unconfirmed" },
+        });
+      else expect(result._tag).toBe("Failure");
+      if (scenario === "missing transaction" || scenario === "replaced transaction")
+        expect(result).toMatchObject({
+          _tag: "Failure",
+          cause: {
+            reasons: [
+              {
+                _tag: "Fail",
+                error: {
+                  _tag: "BootServiceCommandError",
+                  step: expect.stringContaining("durable transaction missing or replaced"),
+                },
+              },
+            ],
+          },
+        });
+      const after = parseServiceState(yield* fs.readFileString(statePath));
+      if (scenario === "failed start" || scenario === "interrupted after pending")
+        expect(after?.update?.status).toBe("pending");
+      if (scenario === "competing owner") expect(after).toEqual(selected);
+      if (scenario === "unit override after stop") {
+        expect(commands).toContain("systemctl --user stop linecamp.service");
+        expect(commands).not.toContain("systemctl --user start linecamp.service");
+        expect(after).toEqual(selected);
+      }
+      if (scenario === "committed without readiness") {
+        expect(after?.activeVersion).toBe("1.2.3");
+        expect(after?.update?.status).toBe("committed");
+        expect(yield* fs.exists(path.join(baseDir, "userdata", "server-runtime.json"))).toBe(false);
+      }
+      if (
+        [
+          "other home",
+          "pending",
+          "schema",
+          "identity",
+          "interrupted staging",
+          "unit override",
+          "modified unit",
+        ].includes(scenario)
+      )
+        expect(commands).not.toContain("systemctl --user stop linecamp.service");
+      expect(commands.some((command) => command.includes("--user enable"))).toBe(false);
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          vi.unstubAllGlobals();
+          vi.resetModules();
+        }),
+      ),
+    ),
   );
 });

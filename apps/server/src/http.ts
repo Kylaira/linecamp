@@ -7,29 +7,29 @@ import {
   AuthOrchestrationReadScope,
   EnvironmentHttpApi,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-} from "@t3tools/contracts";
-import { isDevProxiedPath } from "@t3tools/shared/devProxy";
+} from "@linecamp/contracts";
+import { isDevProxiedPath } from "@linecamp/shared/devProxy";
 import {
   injectMcpAppCookieBootstrap,
   injectMcpAppDocumentBootstrap,
   injectMcpAppThemeBootstrap,
   MCP_APP_MAX_HTML_BYTES,
-} from "@t3tools/shared/mcpApp";
+} from "@linecamp/shared/mcpApp";
 import {
   FILE_PREVIEW_SCROLL_SCRIPT,
   HTML_RENDER_ESCAPE_SCRIPT,
   HTML_RENDER_FULLSCREEN_PARAM,
-} from "@t3tools/shared/htmlRender";
-import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
-import { mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
+} from "@linecamp/shared/htmlRender";
+import { hostPreviewMimeTypeFromExtension } from "@linecamp/shared/filePreview";
+import { mediaMimeTypeFromExtension } from "@linecamp/shared/mediaPreview";
 import {
   DESKTOP_READINESS_CHALLENGE_MAX_LENGTH,
   DESKTOP_READINESS_CHALLENGE_PARAM,
   DESKTOP_READINESS_PROOF_PATH,
   desktopReadinessProof,
-} from "@t3tools/shared/desktopReadinessProof";
-import { decodeOtlpTraceRecords } from "@t3tools/shared/observability";
-import * as HttpObservability from "@t3tools/shared/httpObservability";
+} from "@linecamp/shared/desktopReadinessProof";
+import { decodeOtlpTraceRecords } from "@linecamp/shared/observability";
+import * as HttpObservability from "@linecamp/shared/httpObservability";
 import * as ByteSize from "effect/ByteSize";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -61,7 +61,12 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import { OtlpTracer, OtlpSerialization } from "effect/observability";
 
 import * as ServerConfig from "./config.ts";
-import { ASSET_ROUTE_PREFIX, readMcpAppHtml, resolveAsset } from "./assets/AssetAccess.ts";
+import {
+  ASSET_ROUTE_PREFIX,
+  readMcpAppHtml,
+  resolveAsset,
+  authorizeAsset,
+} from "./assets/AssetAccess.ts";
 import { sourceControlMediaResponse } from "./assets/sourceControlMediaResponse.ts";
 import { statMediaFile, streamMediaFile, type OpenMediaFile } from "./assets/MediaFile.ts";
 import {
@@ -839,6 +844,8 @@ export const withRootRequestSpans = <A, E, R>(layer: Layer.Layer<A, E, R>) =>
     ),
   );
 
+import * as GrantAuthority from "./assets/GrantAuthority.ts";
+
 export const layerAssetRoute = HttpRouter.add(
   "GET",
   `${ASSET_ROUTE_PREFIX}/*`,
@@ -855,67 +862,123 @@ export const layerAssetRoute = HttpRouter.add(
       return HttpServerResponse.text("Not Found", { status: 404 });
     }
 
-    const asset = yield* resolveAsset(
-      suffix.slice(0, separatorIndex),
-      suffix.slice(separatorIndex + 1),
-    );
-    if (!asset) {
-      return HttpServerResponse.text("Not Found", { status: 404 });
-    }
-    if (asset.kind === "bytes") {
-      const digest = yield* Digest.Digest;
-      const hash = yield* digest.digestHex(Digest.sha256, asset.bytes);
-      const etag = `W/"b-${hash.slice(0, 32)}"`;
-      const headers = {
-        "cache-control": "private, max-age=3600",
-        "x-content-type-options": "nosniff",
-        etag,
-      };
-      if (matchesIfNoneMatch(request.headers["if-none-match"], etag)) {
-        return HttpServerResponse.empty({
-          status: 304,
-          headers: { ...headers, vary: "Accept-Encoding" },
-        });
-      }
-      return bytesOrHeadResponse(
-        asset.bytes,
-        headers,
-        request.method === "HEAD" ? "HEAD" : "GET",
-        asset.mimeType,
-      );
-    }
-    if (asset.kind === "source-control-media") {
-      return yield* sourceControlMediaResponse(asset, request.headers).pipe(
-        Effect.tapError((cause) =>
-          // The URL can carry a token in its query string, and the error keeps the request it
-          // failed on; the host and the failure kind are enough to diagnose.
-          Effect.logWarning("Failed to fetch source control media.", {
-            host: URL.canParse(asset.url) ? new URL(asset.url).host : undefined,
-            reason: cause.reason._tag,
-          }),
-        ),
-        Effect.orElseSucceed(() =>
-          HttpServerResponse.empty({
-            status: 502,
-            headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff" },
-          }),
-        ),
-      );
-    }
-    return yield* assetFileResponse(
-      { ...asset, forwardHtmlEscape: url.value.searchParams.has(HTML_RENDER_FULLSCREEN_PARAM) },
-      request.method === "GET" ? request.headers.range : undefined,
-      request.headers["if-range"],
-      request.method === "HEAD" ? "HEAD" : "GET",
-      request.headers.origin === undefined &&
-        (request.headers["sec-fetch-mode"] ?? "navigate") === "navigate" &&
-        (request.headers["sec-fetch-dest"] ?? "iframe") === "iframe",
-      {
-        ifNoneMatch: request.headers["if-none-match"],
-        ifModifiedSince: request.headers["if-modified-since"],
-      },
+    const grant = yield* authorizeAsset(suffix.slice(0, separatorIndex)).pipe(Effect.option);
+    if (Option.isNone(grant)) return HttpServerResponse.empty({ status: 404 });
+    const { authority, expiresAt } = grant.value;
+    const authorityContext =
+      yield* Effect.context<Effect.Services<ReturnType<typeof GrantAuthority.assertCurrent>>>();
+    return yield* GrantAuthority.protect(
+      authority,
+      expiresAt,
+      Effect.gen(function* () {
+        const asset = yield* resolveAsset(
+          suffix.slice(0, separatorIndex),
+          suffix.slice(separatorIndex + 1),
+        );
+        if (!asset) {
+          return HttpServerResponse.text("Not Found", { status: 404 });
+        }
+        if (asset.kind === "bytes") {
+          const digest = yield* Digest.Digest;
+          const hash = yield* digest.digestHex(Digest.sha256, asset.bytes);
+          const etag = `W/"b-${hash.slice(0, 32)}"`;
+          const headers = {
+            "cache-control": "private, max-age=3600",
+            "x-content-type-options": "nosniff",
+            etag,
+          };
+          if (matchesIfNoneMatch(request.headers["if-none-match"], etag)) {
+            return HttpServerResponse.empty({
+              status: 304,
+              headers: { ...headers, vary: "Accept-Encoding" },
+            });
+          }
+          return bytesOrHeadResponse(
+            asset.bytes,
+            headers,
+            request.method === "HEAD" ? "HEAD" : "GET",
+            asset.mimeType,
+          );
+        }
+        if (asset.kind === "source-control-media") {
+          return yield* sourceControlMediaResponse(asset, request.headers).pipe(
+            Effect.tapError((cause) =>
+              // The URL can carry a token in its query string, and the error keeps the request it
+              // failed on; the host and the failure kind are enough to diagnose.
+              Effect.logWarning("Failed to fetch source control media.", {
+                host: URL.canParse(asset.url) ? new URL(asset.url).host : undefined,
+                reason: cause.reason._tag,
+              }),
+            ),
+            Effect.orElseSucceed(() =>
+              HttpServerResponse.empty({
+                status: 502,
+                headers: {
+                  "cache-control": "private, no-store",
+                  "x-content-type-options": "nosniff",
+                },
+              }),
+            ),
+          );
+        }
+        return yield* assetFileResponse(
+          { ...asset, forwardHtmlEscape: url.value.searchParams.has(HTML_RENDER_FULLSCREEN_PARAM) },
+          request.method === "GET" ? request.headers.range : undefined,
+          request.headers["if-range"],
+          request.method === "HEAD" ? "HEAD" : "GET",
+          request.headers.origin === undefined &&
+            (request.headers["sec-fetch-mode"] ?? "navigate") === "navigate" &&
+            (request.headers["sec-fetch-dest"] ?? "iframe") === "iframe",
+          {
+            ifNoneMatch: request.headers["if-none-match"],
+            ifModifiedSince: request.headers["if-modified-since"],
+          },
+        ).pipe(
+          Effect.orElseSucceed(() =>
+            HttpServerResponse.text("Internal Server Error", { status: 500 }),
+          ),
+        );
+      }),
     ).pipe(
-      Effect.orElseSucceed(() => HttpServerResponse.text("Internal Server Error", { status: 500 })),
+      Effect.map((response) => {
+        if (!authority) return response;
+        const body = response.body;
+        const protectedResponse = HttpServerResponse.setHeader(
+          response,
+          "cache-control",
+          "private, no-store",
+        );
+        const stream =
+          body._tag === "Stream"
+            ? body.stream
+            : body._tag === "Uint8Array"
+              ? Stream.make(body.body)
+              : undefined;
+        return stream !== undefined
+          ? HttpServerResponse.setBody(
+              protectedResponse,
+              HttpBody.stream(
+                stream.pipe(
+                  Stream.mapEffect((chunk) =>
+                    GrantAuthority.protect(authority, expiresAt, Effect.succeed(chunk)),
+                  ),
+                  Stream.interruptWhen(GrantAuthority.awaitInvalidation(authority, expiresAt)),
+                  Stream.provideContext(authorityContext),
+                ),
+                response.headers["content-type"],
+                body._tag === "Stream" || body._tag === "Uint8Array"
+                  ? body.contentLength
+                  : undefined,
+              ),
+            )
+          : protectedResponse;
+      }),
+      Effect.orElseSucceed(() =>
+        HttpServerResponse.empty({
+          status: 404,
+          headers: { "cache-control": "private, no-store" },
+        }),
+      ),
     );
   }),
   SIGNED_URL_ROUTE_OPTIONS,
@@ -971,11 +1034,15 @@ export const layerAttachmentUploadRoute = HttpRouter.add(
           return Stream.toPull(request.stream);
         }).pipe(Effect.provideService(Scope.Scope, scope)),
       ),
-    );
+    ).pipe(Effect.orElseSucceed(() => ({ ok: false as const, status: 404, detail: "Not Found" })));
     return stored.ok
       ? HttpServerResponse.empty({ status: 204 })
       : HttpServerResponse.text(stored.detail, { status: stored.status });
-  }),
+  }).pipe(
+    Effect.map((response) =>
+      HttpServerResponse.setHeader(response, "cache-control", "private, no-store"),
+    ),
+  ),
   SIGNED_URL_ROUTE_OPTIONS,
 );
 

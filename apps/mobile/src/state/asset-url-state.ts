@@ -1,7 +1,11 @@
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import type { AssetUrlState as SharedAssetUrlState } from "@t3tools/client-runtime/state/assets";
+import type { EnvironmentConnectionPhase } from "@linecamp/client-runtime/connection";
+import type { AssetUrlState as SharedAssetUrlState } from "@linecamp/client-runtime/state/assets";
 
-export type AssetUrlFailureReason = "disconnected" | "failed" | "missing-file-access";
+export type AssetUrlFailureReason =
+  | "disconnected"
+  | "failed"
+  | "missing-file-access"
+  | "access-lost";
 
 export type AssetUrlState =
   | { readonly _tag: "Loading" }
@@ -17,6 +21,8 @@ export function deriveAssetUrlState(input: {
    */
   readonly requiresConnection?: boolean;
 }): AssetUrlState {
+  if (input.shared._tag === "Failure" && input.shared.reason === "access-lost")
+    return { _tag: "Failure", reason: "access-lost" };
   if (input.shared._tag === "Success" && input.requiresConnection !== true) {
     return input.shared;
   }

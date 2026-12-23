@@ -1,11 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   atomCommandFailureMessage,
-} from "@t3tools/client-runtime/state/runtime";
-import { AuthOrchestrationOperateScope, type HomeWidget } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/state/runtime";
+import { AuthOrchestrationOperateScope, type HomeWidget } from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
@@ -33,7 +33,7 @@ export function HomeWidgetsScreen() {
       <Note>
         {m(
           msg(
-            "Ask an agent for a widget, such as “a widget with my open PRs”. Then add the T3 Code widget to your Home Screen and pick it.",
+            "Ask an agent for a widget, such as “a widget with my open PRs”. Then add the LineCamp widget to your Home Screen and pick it.",
           ),
         )}
       </Note>

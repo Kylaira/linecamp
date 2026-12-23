@@ -15,10 +15,10 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { AgentScope } from "@t3tools/shared/AgentScope";
+} from "@linecamp/contracts";
+import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
+import * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
+import { AgentScope } from "@linecamp/shared/AgentScope";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -255,7 +255,7 @@ it.effect.each([
         Effect.fail(
           new WorktreeRecreateError({
             worktreePath: "/worktrees/gone",
-            branch: "t3/gone",
+            branch: "linecamp/gone",
             cause: new Error("branch_checked_out_in_worktree"),
           }),
         ),
@@ -276,7 +276,7 @@ it.effect.each([
       modelSelection,
       runtimeMode: "full-access",
       interactionMode: "default",
-      branch: "t3/gone",
+      branch: "linecamp/gone",
       worktreePath: "/worktrees/gone",
       createdBy: "user",
       creationSource: "web",

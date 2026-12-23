@@ -1,4 +1,4 @@
-import { type PullRequestRef, PullRequestReviewCommentDraft } from "@t3tools/contracts";
+import { type PullRequestRef, PullRequestReviewCommentDraft } from "@linecamp/contracts";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";
@@ -217,7 +217,7 @@ export const usePullRequestReviewStore = create<PullRequestReviewStoreState>()(
         }),
     }),
     {
-      name: "t3code:pull-request-review-drafts:v1",
+      name: "linecamp:pull-request-review-drafts:v1",
       storage: reviewDraftStorage,
       partialize: ({ drafts, summaries, commentBodies }) => ({ drafts, summaries, commentBodies }),
       merge: (persisted, current) => ({ ...current, ...restoreReviewDrafts(persisted).restored }),

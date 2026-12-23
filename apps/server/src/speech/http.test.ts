@@ -1,4 +1,4 @@
-import { encodeSpeechPcmRequest } from "@t3tools/shared/speech";
+import { encodeSpeechPcmRequest } from "@linecamp/shared/speech";
 // oxlint-disable effecttsgo/global-fetch-in-effect -- real HTTP streaming boundary test.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -22,7 +22,7 @@ import {
   EnvironmentAuthenticatedPrincipal,
   type EnvironmentSpeechModel,
   EnvironmentVoiceHttpApi,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
@@ -37,7 +37,9 @@ import * as HttpServer from "effect/http/HttpServer";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import type * as NetAddress from "effect/net/NetAddress";
-import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
+import * as TestSourceControlHost from "@linecamp/source-control-testing/TestSourceControlHost";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as SpeechCleanupTagger from "./cleanup/CleanupTagger.ts";
@@ -148,7 +150,7 @@ const makeSpeechService = (overrides: Partial<SpeechService.SpeechService["Servi
     }),
   );
 
-const serverConfigLayer = ServerConfig.layerTest(process.cwd(), { prefix: "t3-speech-http-" });
+const serverConfigLayer = ServerConfig.layerTest(process.cwd(), { prefix: "lc-speech-http-" });
 const serverSettingsLayer = ServerSettings.ServerSettingsService.layerTest();
 const nodeLayer = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 const sourceControlRegistryLayer = Layer.effect(
@@ -177,6 +179,7 @@ const baseDependencies = Layer.mergeAll(
     Layer.provide(ProviderInstallationGate.layer),
     Layer.provide(FetchHttpClient.layer),
     Layer.provide(serverSettingsLayer),
+    Layer.provide(CoordinatorPolicy.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))),
     Layer.provide(nodeLayer),
   ),
 );

@@ -4,9 +4,10 @@ import {
   EnvironmentId,
   ProviderInstanceId,
   ThreadId,
+  VERIFIED_TASK_WORKFLOW,
   type WorkflowHook,
   type WorkflowRun,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Schema from "effect/Schema";
@@ -21,7 +22,11 @@ import * as McpToolAccessTestkit from "../../McpToolAccess.testkit.ts";
 import * as WorkflowHandlers from "./handlers.ts";
 import { WorkflowToolkit } from "./tools.ts";
 
-const fullAccess = { sessionId: "session-1", label: "t3 CLI", access: "full-access" } as const;
+const fullAccess = {
+  sessionId: "session-1",
+  label: "linecamp CLI",
+  access: "full-access",
+} as const;
 const supervised = { sessionId: "session-2", label: "Bot", access: "approval-required" } as const;
 
 const handlersWith = (
@@ -74,7 +79,7 @@ const emptyRun = { run: makeRun("run-1"), steps: [], references: [], questions: 
 const call = (input: WorkflowCallInput) =>
   Effect.gen(function* () {
     const toolkit = yield* WorkflowToolkit;
-    return yield* toolkit.handle("t3_workflow", input).pipe(
+    return yield* toolkit.handle("lc_workflow", input).pipe(
       Stream.unwrap,
       Stream.runCollect,
       Effect.map((parts) => parts.at(-1)?.result),
@@ -83,6 +88,7 @@ const call = (input: WorkflowCallInput) =>
 
 const changes: ReadonlyArray<WorkflowCallInput> = [
   { action: "start", workflow: "release", idempotencyKey: "trial" },
+  { action: "assignment_accept" },
   { action: "signal", runId: "run-1", wait: "review", value: { choice: "yes" } },
   { action: "resume", runId: "run-1" },
   { action: "cancel", runId: "run-1" },
@@ -90,6 +96,67 @@ const changes: ReadonlyArray<WorkflowCallInput> = [
   { action: "store_set", key: "switch", value: true },
   { action: "store_delete", key: "switch" },
 ];
+
+it.effect("a narrowed owner cannot configure a host verifier through workflow start", () =>
+  Effect.gen(function* () {
+    const reached: Array<string> = [];
+    const scenarios = [
+      { client: supervised, runtimeModeCeiling: "approval-required" as const },
+      { client: fullAccess, runtimeModeCeiling: "auto" as const },
+      {
+        client: {
+          ...fullAccess,
+          narrowedTo: {
+            runtimeMode: "approval-required" as const,
+            interactionMode: "default" as const,
+          },
+        },
+        runtimeModeCeiling: "approval-required" as const,
+      },
+    ];
+    for (const scope of scenarios) {
+      const result = yield* call({
+        action: "start",
+        workflow: VERIFIED_TASK_WORKFLOW,
+        idempotencyKey: "verifier-test",
+      }).pipe(
+        Effect.provide(
+          handlersWith(
+            {
+              start: (name) =>
+                Effect.sync(() => {
+                  reached.push(name);
+                  return { runId: "run-1" };
+                }),
+              get: () => Effect.succeed(emptyRun),
+            },
+            scope,
+          ),
+        ),
+      );
+      expect(result).toMatchObject({ code: "capability_denied" });
+    }
+    expect(reached).toEqual([]);
+    const result = yield* call({
+      action: "start",
+      workflow: VERIFIED_TASK_WORKFLOW,
+      idempotencyKey: "verifier-test",
+    }).pipe(
+      Effect.provide(
+        handlersWith({
+          start: (name) =>
+            Effect.sync(() => {
+              reached.push(name);
+              return { runId: "run-1" };
+            }),
+          get: () => Effect.succeed(emptyRun),
+        }),
+      ),
+    );
+    expect(result).toEqual(emptyRun);
+    expect(reached).toEqual([VERIFIED_TASK_WORKFLOW]);
+  }),
+);
 
 it.effect("a caller below the broadest mode reads runs but does not start or change them", () =>
   Effect.gen(function* () {
@@ -192,7 +259,7 @@ it.effect(
         const answer = (invocation: McpInvocationContext.McpInvocationScope) =>
           server
             .callTool({
-              name: "t3_workflow",
+              name: "lc_workflow",
               arguments: {
                 action: "signal",
                 runId: "run-1",
@@ -248,11 +315,11 @@ it.effect(
         ),
       );
       expect(result.refusals).toEqual([
-        "Tool 't3_workflow' not found",
-        "Tool 't3_workflow' not found",
+        "Tool 'lc_workflow' not found",
+        "Tool 'lc_workflow' not found",
       ]);
       expect(result.sent).toBe(false);
-      expect(named).toEqual(["t3 CLI"]);
+      expect(named).toEqual(["linecamp CLI"]);
     }),
 );
 
@@ -270,5 +337,24 @@ it.effect("a paged list asks for one run more than its limit to say whether more
     expect(yield* listed({ limit: 3, before: "r0" })).toEqual({ runs, more: false });
     expect(yield* listed({})).toEqual({ runs });
     expect(asked).toEqual([{ limit: 3 }, { limit: 4, before: "r0" }, {}]);
+  }),
+);
+
+it.effect("MCP assignment acceptance requires owner UI approval and creates no workflow", () =>
+  Effect.gen(function* () {
+    const reached: string[] = [];
+    const result = yield* call({ action: "assignment_accept" }).pipe(
+      Effect.provide(
+        handlersWith({
+          start: (name) =>
+            Effect.sync(() => {
+              reached.push(name);
+              return { runId: "unexpected" };
+            }),
+        }),
+      ),
+    );
+    expect(result).toMatchObject({ code: "capability_denied" });
+    expect(reached).toEqual([]);
   }),
 );

@@ -1,14 +1,14 @@
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./lc.ts";
 
 test(
   "Composer arrow keys recall prompts across timeline pages",
   WEB,
-  async ({ t3, app, screen }) => {
-    const project = await t3.project("prompt-history");
-    const thread = await t3.thread({ project, title: "Prompt history", messages: ["Start"] });
-    await t3.open(thread);
+  async ({ lc, app, screen }) => {
+    const project = await lc.project("prompt-history");
+    const thread = await lc.thread({ project, title: "Prompt history", messages: ["Start"] });
+    await lc.open(thread);
 
     const composer = screen.getByTestId("composer-editor");
     const submit = screen.getByRole("button", { name: "Submit message", exact: true });
@@ -20,7 +20,7 @@ test(
       await expect(submit).toBeDisabled();
     }
 
-    await t3.open(thread);
+    await lc.open(thread);
     try {
       for (const prompt of prompts.toReversed()) {
         await composer.press("ArrowUp");

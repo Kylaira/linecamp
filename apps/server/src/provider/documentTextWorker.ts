@@ -10,7 +10,7 @@ import {
   notebookOutputGroups,
   notebookStripEscStrings,
   notebookStreamText,
-} from "@t3tools/shared/notebookOutput";
+} from "@linecamp/shared/notebookOutput";
 import {
   RTF_CHARACTERS,
   RTF_LIST_BULLETS,
@@ -22,10 +22,10 @@ import {
   symbolText,
   type RtfCharacterStyle,
   type RtfDecoder,
-} from "@t3tools/shared/rtf";
-import { rtfDropDownChoices } from "@t3tools/shared/rtfFormField";
-import { scriptNumber } from "@t3tools/shared/scriptNumber";
-import { terminalOutputPlainText } from "@t3tools/shared/terminalOutput";
+} from "@linecamp/shared/rtf";
+import { rtfDropDownChoices } from "@linecamp/shared/rtfFormField";
+import { scriptNumber } from "@linecamp/shared/scriptNumber";
+import { terminalOutputPlainText } from "@linecamp/shared/terminalOutput";
 
 const MAX_INPUT = 16 * 1024 * 1024;
 const MAX_EXPANDED = 32 * 1024 * 1024;

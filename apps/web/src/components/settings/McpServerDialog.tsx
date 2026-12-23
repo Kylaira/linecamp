@@ -1,4 +1,4 @@
-import type { AgentMcpServer, EnvironmentId, McpServerConfig } from "@t3tools/contracts";
+import type { AgentMcpServer, EnvironmentId, McpServerConfig } from "@linecamp/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -144,7 +144,7 @@ function McpServerForm({
     );
     setSaving(true);
     setFailure(null);
-    // T3's sign-in belongs to the server's address: a new one would strand the old grant, out of
+    // LineCamp's sign-in belongs to the server's address: a new one would strand the old grant, out of
     // reach of Sign out and Remove, and moving back would revive it. So it goes first.
     const previous = mode.kind === "edit" ? mode.config.transport : undefined;
     const moved =
@@ -180,11 +180,11 @@ function McpServerForm({
             ? gt`Add an MCP server`
             : mode.kind === "edit"
               ? gt`Edit ${{ server: mode.name }}`
-              : gt`Add ${{ server: mode.name }} to T3 Code`}
+              : gt`Add ${{ server: mode.name }} to LineCamp`}
         </DialogTitle>
         <DialogDescription>
           {mode.kind === "import" ? (
-            <T>Every agent gets it from T3 Code. The agent's own config stays as it is.</T>
+            <T>Every agent gets it from LineCamp. The agent's own config stays as it is.</T>
           ) : (
             <T>Every agent in this environment gets it.</T>
           )}
@@ -212,7 +212,7 @@ function McpServerForm({
           </Field>
           {mode.kind === "add" ? (
             <ToggleGroup
-              aria-label={gt`How T3 Code reaches it`}
+              aria-label={gt`How LineCamp reaches it`}
               value={[draft.kind]}
               onValueChange={(values) => {
                 const kind = values[0];
@@ -328,12 +328,12 @@ function McpServerForm({
                 {draft.oauth.manual ? (
                   <T>
                     Use a client you registered with the server, for servers such as Google's that
-                    don't let T3 Code register one.
+                    don't let LineCamp register one.
                   </T>
                 ) : (
                   <T>
-                    T3 Code registers a client itself when the server signs in with OAuth and allows
-                    it.
+                    LineCamp registers a client itself when the server signs in with OAuth and
+                    allows it.
                   </T>
                 )}
               </p>
@@ -407,7 +407,7 @@ function McpServerForm({
           ) : null}
           {mode.kind === "import" && mode.server.dropped.length > 0 ? (
             <p className="text-xs text-muted-foreground">
-              {gt`T3 Code doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`}
+              {gt`LineCamp doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`}
             </p>
           ) : null}
           {removed ? (
@@ -457,7 +457,7 @@ function ProblemText({ problem }: { readonly problem: McpServerDraftProblem }) {
     switch (problem.field) {
       case "name":
         return problem.reason === "taken" ? (
-          <T>T3 Code already has a server with this name.</T>
+          <T>LineCamp already has a server with this name.</T>
         ) : (
           <T>Use lowercase letters, digits, - and _, starting with a letter.</T>
         );
@@ -515,7 +515,7 @@ function VariableRow({
           value={variable.name}
           autoComplete="off"
           spellCheck={false}
-          // oxlint-disable-next-line t3code/no-untranslated-copy -- example names, which stay English
+          // oxlint-disable-next-line linecamp/no-untranslated-copy -- example names, which stay English
           placeholder={http ? "Authorization" : "API_KEY"}
           aria-label={http ? gt`Header name` : gt`Variable name`}
           aria-invalid={problem?.reason === "name" || problem?.reason === "duplicate"}

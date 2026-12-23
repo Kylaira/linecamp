@@ -1,9 +1,8 @@
-import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
+import type { ProviderMentionSkill } from "@linecamp/client-runtime/providerSkills";
 import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
-import { filePreviewKind } from "@t3tools/shared/filePreview";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
-import type { MarkdownExtensions } from "~/markdown/wordsHast";
+import { filePreviewKind } from "@linecamp/shared/filePreview";
+import { voiceMessageDuration } from "@linecamp/shared/speech";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { findRevealRef } from "./markdownFindContext";
 import {
@@ -13,20 +12,20 @@ import {
   type MessageId,
   type ScheduledTaskId,
   ThreadId,
-} from "@t3tools/contracts";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+} from "@linecamp/contracts";
+import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import {
   resolveUserMessagePresentation,
   splitUserMessageFileQuotes,
-} from "@t3tools/client-runtime/user-message";
+} from "@linecamp/client-runtime/user-message";
 import { Link } from "@tanstack/react-router";
 import { useQuietThreadShellSelector } from "../../state/entities";
 import { useEnvironmentLabel, useEnvironmentMachine } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
-import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
+import { replaceComposerContextReferences } from "@linecamp/shared/composerContextReferences";
+import { composerFileLinksToPlainText } from "@linecamp/shared/composerInlineTokens";
 import { memo, use, useState, type ReactNode } from "react";
 import {
   createMessageAttachmentPreviewProjector,
@@ -80,13 +79,13 @@ import {
 import {
   collectComposerContextReferences,
   formatComposerContextReference,
-} from "@t3tools/shared/composerContextReferences";
+} from "@linecamp/shared/composerContextReferences";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextClipboardHtml,
   encodeComposerContextFragment,
-} from "@t3tools/shared/composerContextClipboard";
-import { chatMarkdownClipboardPayload } from "@t3tools/shared/markdownClipboard";
+} from "@linecamp/shared/composerContextClipboard";
+import { chatMarkdownClipboardPayload } from "@linecamp/shared/markdownClipboard";
 import type { ChatMarkdownContextReference } from "../ChatMarkdown";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection, textDirection } from "~/textDirection";
@@ -97,11 +96,15 @@ import { useTallEnoughToFold } from "./useTallEnoughToFold";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import {
   MESSAGE_HEADING_LEVEL,
+  USER_MESSAGE_MARKDOWN,
+  USER_MESSAGE_MARKDOWN_CLASS_NAME,
+  USER_MESSAGE_BUBBLE_CLASS_NAME,
+  MESSAGE_ACTIONS_REVEAL_CLASS_NAME,
   MessageAuthorHeading,
   OwnerMessageAuthorContext,
   TimelineRowTimestamp,
 } from "./TimelineRowParts";
-import { linkPastedSecretReferences } from "@t3tools/client-runtime/secret-request";
+import { linkPastedSecretReferences } from "@linecamp/client-runtime/secret-request";
 import { SavedSecretChip } from "./SavedSecretChip";
 import { UserMessageContextReferenceChip } from "./UserMessageContextChips";
 import {
@@ -686,7 +689,7 @@ function UserTimelineRow({
   const userMessage = resolveUserMessagePresentation(row.message);
   const ownerAuthor =
     use(OwnerMessageAuthorContext) ?? gt({ context: "author of the user's own message" })`You`;
-  const author = userMessage.attribution === "t3code" ? "T3 Code" : ownerAuthor;
+  const author = userMessage.attribution === "linecamp" ? "LineCamp" : ownerAuthor;
   // Messages from other agents fold to one line so the user's own messages stay easy to find.
   const folded = userMessage.attribution === "agent";
   const [expanded, setExpanded] = useState(false);
@@ -1130,7 +1133,7 @@ function UserTimelineRow({
           "flex justify-end",
           note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
           floatActions && "@min-[37rem]:hidden",
-          ACTIONS_REVEAL_CLASS_NAME,
+          MESSAGE_ACTIONS_REVEAL_CLASS_NAME,
         )}
       >
         {messageActions}
@@ -1141,12 +1144,12 @@ function UserTimelineRow({
       className="group @container flex flex-col items-end gap-1"
       data-user-message-attribution={folded ? "agent" : undefined}
     >
-      {userMessage.attribution === "t3code" ? (
+      {userMessage.attribution === "linecamp" ? (
         <p
           className="me-1 text-2xs text-muted-foreground/70"
-          data-user-message-attribution="t3code"
+          data-user-message-attribution="linecamp"
         >
-          <T>Sent by T3 Code</T>
+          <T>Sent by LineCamp</T>
         </p>
       ) : null}
       {/* The row's heading already names the guest for screen readers. */}
@@ -1185,7 +1188,7 @@ function UserTimelineRow({
       ) : null}
       <div
         className={cn(
-          "relative min-w-0 max-w-[80%] rounded-2xl text-message-foreground",
+          USER_MESSAGE_BUBBLE_CLASS_NAME,
           (mediaAboveText || filesAboveText || row.groupedWithPrevious) && "rounded-tr-md",
           row.groupedWithNext && "rounded-br-md",
           BUBBLE_CHIP_CLASS_NAME,
@@ -1369,7 +1372,7 @@ function UserTimelineRow({
           <div
             className={cn(
               "absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 @min-[37rem]:flex",
-              ACTIONS_REVEAL_CLASS_NAME,
+              MESSAGE_ACTIONS_REVEAL_CLASS_NAME,
             )}
           >
             {messageActions}
@@ -1388,9 +1391,6 @@ function UserTimelineRow({
     </div>
   );
 }
-
-const ACTIONS_REVEAL_CLASS_NAME =
-  "items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100";
 
 function UserMessageIntentMarker({
   intent,
@@ -1540,8 +1540,6 @@ const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(prop
   );
 });
 
-const USER_MESSAGE_MARKDOWN: MarkdownExtensions = { userMessage: true, leadingWhitespace: true };
-
 const UserMessageBody = memo(function UserMessageBody(props: {
   text: string;
   renderContextReference?: (reference: ChatMarkdownContextReference) => ReactNode;
@@ -1574,7 +1572,7 @@ const UserMessageBody = memo(function UserMessageBody(props: {
       cwd={props.markdownCwd}
       threadRef={ctx.threadRef ?? undefined}
       skills={props.skills}
-      className="text-message-foreground user-message-markdown"
+      className={USER_MESSAGE_MARKDOWN_CLASS_NAME}
       lineBreaks
       parseRawHtml={false}
       extensions={USER_MESSAGE_MARKDOWN}

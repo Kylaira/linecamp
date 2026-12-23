@@ -7,7 +7,7 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 
 import {
   BUILD_MIGRATION_HEAD,
@@ -24,7 +24,7 @@ import * as ServerOwnership from "../serverOwnership.ts";
 const WAL_SIZE_LIMIT_BYTES = 128 * 1024 * 1024;
 
 export const SqliteClientLayer = Context.Reference<typeof NodeSqliteClient.layer>(
-  "t3/persistence/Sqlite/SqliteClientLayer",
+  "linecamp/persistence/Sqlite/SqliteClientLayer",
   { defaultValue: () => NodeSqliteClient.layer },
 );
 
@@ -33,7 +33,7 @@ export class ServerOwnsDatabaseError extends Schema.TaggedError<ServerOwnsDataba
   { stateDir: Schema.String },
 ) {
   override get message(): string {
-    return `Another T3 Code process, usually a running server, owns ${this.stateDir}, and this CLI would change its database schema. Use the \`t3\` that matches the running server, or stop that server, then retry. The database was not changed.`;
+    return `Another LineCamp process, usually a running server, owns ${this.stateDir}, and this CLI would change its database schema. Use the \`linecamp\` that matches the running server, or stop that server, then retry. The database was not changed.`;
   }
 }
 
@@ -59,7 +59,7 @@ const damagedDatabaseError = (dbPath: string, cause: SqlError.SqlError) =>
     reason: new SqlError.UnknownError({
       cause,
       operation: "open",
-      message: `The T3 Code database at ${dbPath} is damaged or is not a SQLite database, so T3 Code cannot start. To recover, quit T3 Code, then move that file and any -wal and -shm files next to it out of the folder, or replace them with a backup. T3 Code creates a new database on the next start.`,
+      message: `The LineCamp database at ${dbPath} is damaged or is not a SQLite database, so LineCamp cannot start. To recover, quit LineCamp, then move that file and any -wal and -shm files next to it out of the folder, or replace them with a backup. LineCamp creates a new database on the next start.`,
     }),
   });
 
@@ -152,7 +152,7 @@ const makeLayerFromPath = <E, R>(makeSetup: (dbPath: string) => Layer.Layer<neve
         writerWorker: true,
         spanAttributes: {
           "db.name": path.basename(dbPath),
-          "service.name": "t3code-server",
+          "service.name": "linecamp-server",
         },
       }),
     ).pipe(
@@ -182,7 +182,7 @@ const makeLayerConfig = <E, R>(
 
 export const layerConfig = makeLayerConfig(layerFromPath);
 
-/** For CLI commands: pending migrations run only while no server owns the T3 home. */
+/** For CLI commands: pending migrations run only while no server owns the LineCamp home. */
 export const layerCliConfig = makeLayerConfig(
   makeLayerFromPath(() => makeLayerSetup(runMigrationsAsOwner())),
 );

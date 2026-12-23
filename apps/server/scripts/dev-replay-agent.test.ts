@@ -1,11 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId, ProviderSessionId, ThreadId } from "@t3tools/contracts";
-import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
-import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
-import { AcpRegistryDriver } from "@t3tools/provider-acp-registry/server/driver";
-import { makeAcpRegistryAdapter } from "@t3tools/provider-acp-registry/testing";
-import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
-import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
+import { ProviderInstanceId, ProviderSessionId, ThreadId } from "@linecamp/contracts";
+import * as AcpRegistryRuntimeCoordinator from "@linecamp/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
+import * as AcpRegistrySupport from "@linecamp/provider-acp-registry/server/AcpRegistrySupport";
+import { AcpRegistryDriver } from "@linecamp/provider-acp-registry/server/driver";
+import { makeAcpRegistryAdapter } from "@linecamp/provider-acp-registry/testing";
+import * as AdapterHarness from "@linecamp/provider-testing/adapterHarness";
+import { resolveSelfInvocation } from "@linecamp/shared/nodeRuntime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -28,7 +28,7 @@ const decodeSettings = Schema.decodeEffect(AcpRegistryDriver.configSchema);
 const openReplayV2 = Effect.fn("openReplayV2")(function* (scenario: string) {
   const path = yield* Path.Path;
   const cwd = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
-    prefix: "t3-dev-replay-",
+    prefix: "lc-dev-replay-",
   });
   const instanceId = ProviderInstanceId.make("devReplayV2");
   const settings = yield* decodeSettings({
@@ -43,7 +43,7 @@ const openReplayV2 = Effect.fn("openReplayV2")(function* (scenario: string) {
     selfInvocation: yield* resolveSelfInvocation(),
     instanceId,
     settings,
-    environment: { T3_DEV_REPLAY_MAX_DELAY_MS: "20" },
+    environment: { LINECAMP_DEV_REPLAY_MAX_DELAY_MS: "20" },
     continuationRequests: { offer: () => Effect.void },
   });
   const harness = yield* AdapterHarness.open(adapter, {

@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -20,6 +20,9 @@ export const layer = Layer.succeed(
         },
       }),
     resolve: () => Effect.undefined,
+    admit: () => Effect.fail(new McpSessionRegistry.McpAdmissionDenied({})),
+    admitIdentity: () => Effect.fail(new McpSessionRegistry.McpAdmissionDenied({})),
+    admitExternal: Effect.succeed({ assertCurrent: Effect.void, awaitInvalidation: Effect.never }),
     touch: () => Effect.void,
     revokeProviderSession: () => Effect.void,
     revokeThread: () => Effect.void,

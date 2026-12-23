@@ -1,5 +1,5 @@
 import { promptLinkSearchFromQuery } from "../features/prompt-links/prompt-link-model.ts";
-import type { SourceControlProviderKind } from "@t3tools/contracts";
+import type { SourceControlProviderKind } from "@linecamp/contracts";
 
 import type { ServerSettingsPage, SettingsRoutes } from "../routes.ts";
 
@@ -11,6 +11,7 @@ export type AppLink =
   | { readonly kind: "chats" }
   | { readonly kind: "usage" }
   | { readonly kind: "workflows" }
+  | { readonly kind: "rooms" }
   | { readonly kind: "workflow-run"; readonly environmentId: string; readonly runId: string }
   | { readonly kind: "new-chat"; readonly promptSearch?: string }
   | {
@@ -117,9 +118,9 @@ export type SettingsLinkScreen =
       >;
     };
 
-/** Custom schemes (`t3nitro`, `t3nitro-dev`, `t3code`, `t3code-dev`, `t3code-preview`) and hosted universal links. */
-const APP_SCHEME = /^(?:t3nitro(?:-dev)?|t3code(?:-dev|-preview)?):\/*/i;
-const HOSTED_UNIVERSAL_LINK = /^https:\/\/app\.t3\.codes(?:\/|$|\?|#)/i;
+/** Custom schemes (`lcnitro`, `lcnitro-dev`, `linecamp`, `linecamp-dev`, `linecamp-preview`) and hosted universal links. */
+const APP_SCHEME = /^(?:lcnitro(?:-dev)?|linecamp(?:-dev|-preview)?):\/*/i;
+const HOSTED_UNIVERSAL_LINK = /^https:\/\/app\.linecamp\.invalid(?:\/|$|\?|#)/i;
 const IGNORED_LIFECYCLE_LINK =
   /:\/\/(?:expo-development-client|expo-sharing|incoming-share)(?:\/|$|\?|#)/i;
 
@@ -139,6 +140,7 @@ const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   keyboard: { name: "Keyboard" },
   voice: { name: "Voice" },
   microphone: { name: "Voice" },
+  agents: { name: "Agents" },
   "provider-accounts": { name: "Providers" },
   "new-threads": { name: "ServerSettings", page: "threads" },
   "agent-behavior": { name: "ServerSettings", page: "threads" },
@@ -184,7 +186,7 @@ function withHost<A extends object>(link: A, host: string | null): A & { readonl
 }
 
 /**
- * The screen `href` opens: a `t3nitro://`, `t3code://`, or `https://app.t3.codes/...` URL, or an
+ * The screen `href` opens: a `lcnitro://`, `linecamp://`, or `https://app.linecamp.invalid/...` URL, or an
  * app path such as a notification's `/threads/<environmentId>/<threadId>`. `null` for unsupported URLs.
  */
 export function parseAppLink(href: string): AppLink | null {
@@ -196,7 +198,7 @@ export function parseAppLink(href: string): AppLink | null {
   if (APP_SCHEME.test(trimmed)) {
     rest = trimmed.replace(APP_SCHEME, "");
   } else if (HOSTED_UNIVERSAL_LINK.test(trimmed)) {
-    rest = trimmed.replace(/^https:\/\/app\.t3\.codes\/?/i, "");
+    rest = trimmed.replace(/^https:\/\/app\.linecamp\.invalid\/?/i, "");
   } else if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
     rest = trimmed.slice(1);
   } else {
@@ -220,6 +222,8 @@ export function parseAppLink(href: string): AppLink | null {
       const promptSearch = promptLinkSearchFromQuery(query);
       return promptSearch ? { kind: "new-chat", promptSearch } : { kind: "new-chat" };
     }
+    case "rooms":
+      return segments.length === 1 ? { kind: "rooms" } : null;
     case "workflows": {
       if (segments.length === 1) return { kind: "workflows" };
       const environmentId = decode(segments[1]);

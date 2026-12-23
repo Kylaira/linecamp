@@ -1,3 +1,4 @@
+import { maskCoordinatorStream } from "./environmentStreams.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 import {
@@ -15,9 +16,9 @@ import {
   type ScopedThreadRef,
   type EnvironmentId as EnvironmentIdType,
   type ThreadId as ThreadIdType,
-} from "@t3tools/contracts";
-import { boundedSnapshotProjection } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
-import { pendingBackgroundTurnItems } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@linecamp/contracts";
+import { boundedSnapshotProjection } from "@linecamp/shared/orchestrationV2BoundedSnapshot";
+import { pendingBackgroundTurnItems } from "@linecamp/shared/orchestrationV2PendingBackgroundWork";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -1965,7 +1966,7 @@ export class EnvironmentThreads extends Context.Service<
      */
     readonly saveLatestPage: (ref: ScopedThreadRef) => Effect.Effect<void>;
   }
->()("@t3tools/client-runtime/state/environmentThreads") {}
+>()("@linecamp/client-runtime/state/environmentThreads") {}
 
 const make = Effect.gen(function* () {
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
@@ -2057,7 +2058,12 @@ const make = Effect.gen(function* () {
   });
   return EnvironmentThreads.of({
     changes: (ref) =>
-      Stream.unwrap(Effect.map(RcMap.get(states, threadKey(ref)), SubscriptionRef.changes)),
+      maskCoordinatorStream(
+        registry,
+        ref.environmentId,
+        Stream.unwrap(Effect.map(RcMap.get(states, threadKey(ref)), SubscriptionRef.changes)),
+        EMPTY_ENVIRONMENT_THREAD_STATE,
+      ),
     loadEarlier: Effect.fn("EnvironmentThreads.loadEarlier")(function* (ref, options) {
       if (Option.isNone(historyController)) return { _tag: "noop" } as const;
       return yield* historyController.value.loadEarlier(

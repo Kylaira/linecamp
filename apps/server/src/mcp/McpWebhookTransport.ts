@@ -1,3 +1,8 @@
+import * as HttpClient from "effect/http/HttpClient";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as McpRequestAuthorization from "./McpRequestAuthorization.ts";
 import * as NodeDns from "node:dns";
 import * as NodeNet from "node:net";
 
@@ -10,7 +15,7 @@ import * as Schema from "effect/Schema";
  * Hosts that may receive webhooks although they are private or plain `http:`, for testing
  * against a local receiver. Comma-separated host names or addresses; unset denies them all.
  */
-export const ALLOWED_HOSTS_ENV = "T3CODE_MCP_WEBHOOK_ALLOWED_HOSTS";
+export const ALLOWED_HOSTS_ENV = "LINECAMP_MCP_WEBHOOK_ALLOWED_HOSTS";
 
 export const allowedHosts = Config.String(ALLOWED_HOSTS_ENV).pipe(
   Config.withDefault(""),
@@ -127,3 +132,52 @@ export const make = (hosts: ReadonlyArray<string>) => {
     layerClient: NodeHttpClient.layerNodeHttpOptions({ lookup }),
   };
 };
+
+// This fixed protocol notice contains no event data and remains deliverable after ordinary
+// session revocation. Active coordinator policy still suppresses it.
+const revokedNotice = JSON.stringify({
+  type: "terminated",
+  error: { code: -32024, message: "Access revoked", data: { reason: "Access revoked" } },
+});
+
+// The library forks delivery in the subscribing request's context. Fence every retry at
+// the client boundary; interrupting ends its retry loop instead of reporting a network error.
+export const layerPublicationClient = Layer.effect(
+  HttpClient.HttpClient,
+  Effect.gen(function* () {
+    const client = yield* HttpClient.HttpClient;
+    const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+    return HttpClient.transform(client, (send, request) =>
+      Effect.gen(function* () {
+        const lifetime = yield* Effect.serviceOption(
+          McpRequestAuthorization.McpRequestAuthorization,
+        );
+        if (Option.isNone(lifetime)) return yield* Effect.interrupt;
+        const admission = yield* CoordinatorPolicy.externalAdmission.pipe(
+          Effect.provideService(CoordinatorPolicy.CoordinatorPolicy, policy),
+          Effect.catch(() => Effect.interrupt),
+        );
+        if (
+          request.body._tag === "Uint8Array" &&
+          new TextDecoder().decode(request.body.body) === revokedNotice
+        )
+          return yield* admission.run(send).pipe(
+            Effect.catchTags({
+              AutomaticRootDisabled: () => Effect.interrupt,
+              CoordinatorPolicyUnavailable: () => Effect.interrupt,
+            }),
+          );
+        return yield* Effect.raceFirst(
+          admission.run(lifetime.value.assertCurrent.pipe(Effect.andThen(send))).pipe(
+            Effect.catchTags({
+              McpAdmissionDenied: () => Effect.interrupt,
+              AutomaticRootDisabled: () => Effect.interrupt,
+              CoordinatorPolicyUnavailable: () => Effect.interrupt,
+            }),
+          ),
+          lifetime.value.awaitInvalidation.pipe(Effect.andThen(Effect.interrupt)),
+        );
+      }),
+    );
+  }),
+);

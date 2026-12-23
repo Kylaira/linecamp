@@ -1,3 +1,5 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import { protectedResponse } from "../auth/http.ts";
 import {
   GUEST_ATTACHMENT_ROUTE,
   GUEST_COMMAND_OUTPUT_ROUTE,
@@ -18,7 +20,7 @@ import {
   OrchestrationV2CommandOutputFrame,
   OrchestrationV2GetTurnItemResult,
   OrchestrationV2ThreadHistoryPage,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as ByteSize from "effect/ByteSize";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -27,7 +29,7 @@ import * as Schema from "effect/Schema";
 import { HttpRouter, HttpServerRequest, HttpServerResponse, Multipart } from "effect/http";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 
-import { htmlRenderFileName } from "@t3tools/shared/htmlRender";
+import { htmlRenderFileName } from "@linecamp/shared/htmlRender";
 
 import { eventStreamResponse } from "../eventStreamResponse.ts";
 import { assetFileResponse, downloadContentDisposition } from "../http.ts";
@@ -105,7 +107,33 @@ const readJson = Effect.gen(function* () {
   );
 });
 
-const redeemRoute = HttpRouter.add(
+// Gate before parsing, then retain the same admission through setup and body consumption.
+const guestRoute = <E, R>(
+  method: "GET" | "POST",
+  path: `/${string}`,
+  handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+) =>
+  HttpRouter.add(
+    method,
+    path,
+    Effect.gen(function* () {
+      const admission = yield* CoordinatorPolicy.externalAdmission.pipe(Effect.option);
+      if (admission._tag === "None")
+        return yield* errorResponse(new GuestShareAccessError({ reason: "unavailable" }));
+      const check = admission.value.check.pipe(
+        Effect.mapError((cause) => new GuestShareAccessError({ reason: "unavailable", cause })),
+      );
+      const invalidated = admission.value.invalidated.pipe(
+        Effect.mapError((cause) => new GuestShareAccessError({ reason: "unavailable", cause })),
+      );
+      return yield* protectedResponse(check, invalidated, {
+        privateCache: false,
+        rejectUnsupported: true,
+      })(handler);
+    }),
+  );
+
+const redeemRoute = guestRoute(
   "POST",
   `${GUEST_ROUTE_PREFIX}/redeem`,
   Effect.gen(function* () {
@@ -178,7 +206,7 @@ const readSubmission = Effect.gen(function* () {
   return { fields: fields.value, uploads };
 });
 
-const submitRoute = HttpRouter.add(
+const submitRoute = guestRoute(
   "POST",
   `${GUEST_ROUTE_PREFIX}/messages`,
   Effect.gen(function* () {
@@ -200,7 +228,7 @@ const submitRoute = HttpRouter.add(
   ),
 );
 
-const streamRoute = HttpRouter.add(
+const streamRoute = guestRoute(
   "GET",
   `${GUEST_ROUTE_PREFIX}/stream`,
   Effect.gen(function* () {
@@ -230,7 +258,7 @@ const streamRoute = HttpRouter.add(
 );
 
 // Lets a returning guest skip the name form when this browser already joined the share.
-const sessionRoute = HttpRouter.add(
+const sessionRoute = guestRoute(
   "GET",
   `${GUEST_ROUTE_PREFIX}/session`,
   Effect.gen(function* () {
@@ -246,7 +274,7 @@ const sessionRoute = HttpRouter.add(
 
 // The response carries the asset route's sandbox CSP: the page gets an opaque origin, so its
 // scripts cannot send the guest cookie or call these routes as the guest.
-const renderRoute = HttpRouter.add(
+const renderRoute = guestRoute(
   "GET",
   GUEST_RENDER_ROUTE,
   Effect.gen(function* () {
@@ -264,7 +292,7 @@ const renderRoute = HttpRouter.add(
   }),
 );
 
-const itemRoute = HttpRouter.add(
+const itemRoute = guestRoute(
   "GET",
   GUEST_ITEM_ROUTE,
   Effect.gen(function* () {
@@ -283,7 +311,7 @@ const itemRoute = HttpRouter.add(
   }),
 );
 
-const historyRoute = HttpRouter.add(
+const historyRoute = guestRoute(
   "GET",
   GUEST_HISTORY_ROUTE,
   Effect.gen(function* () {
@@ -308,7 +336,7 @@ const historyRoute = HttpRouter.add(
 
 // Ends when the command settles; the page closes its EventSource on that last frame, so the
 // browser does not reconnect.
-const commandOutputRoute = HttpRouter.add(
+const commandOutputRoute = guestRoute(
   "GET",
   GUEST_COMMAND_OUTPUT_ROUTE,
   Effect.gen(function* () {
@@ -324,7 +352,7 @@ const commandOutputRoute = HttpRouter.add(
 
 // Images of the four checked types load inline; anything else downloads as bytes, so a guest's
 // HTML or SVG never renders as a page on this origin.
-const attachmentRoute = HttpRouter.add(
+const attachmentRoute = guestRoute(
   "GET",
   GUEST_ATTACHMENT_ROUTE,
   Effect.gen(function* () {
@@ -354,7 +382,7 @@ const attachmentRoute = HttpRouter.add(
 );
 
 // Only an image an agent reply shows loads; anything else on the host is refused.
-const mediaRoute = HttpRouter.add(
+const mediaRoute = guestRoute(
   "GET",
   GUEST_MEDIA_ROUTE,
   Effect.gen(function* () {

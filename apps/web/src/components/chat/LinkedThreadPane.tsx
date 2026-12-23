@@ -1,5 +1,6 @@
-import { isLinkedThreadWorking, linkedThreadFailure } from "@t3tools/client-runtime/linked-thread";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { CoordinatorAccessGate } from "../CoordinatorAccessGate";
+import { isLinkedThreadWorking, linkedThreadFailure } from "@linecamp/client-runtime/linked-thread";
+import type { ScopedThreadRef } from "@linecamp/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { EyeIcon, PlugIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
@@ -80,7 +81,7 @@ const ignore = () => {};
  * and drawn by the timeline every thread uses. The client never connects to the linked one, so
  * the view only reads: what would need that connection is absent. Key it by its surface id.
  */
-export function LinkedThread(props: {
+function LinkedThreadContent(props: {
   /** The thread whose panel shows it as a tab, or null on the main screen. */
   readonly panelRef: ScopedThreadRef | null;
   readonly surface: LinkedThreadSurface;
@@ -107,7 +108,7 @@ export function LinkedThread(props: {
     autoConnectTried.add(surface.environmentId);
     void connection.connect({ unasked: true });
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pairing starts a network exchange with another machine, once when a moved thread opens
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- pairing starts a network exchange with another machine, once when a moved thread opens
   useEffect(() => autoConnect(), []);
   const connect = async () => {
     const outcome = await connection.connect();
@@ -303,5 +304,13 @@ export function LinkedThreadPane(props: {
       visible={props.visible}
       {...(renderHeader ? { renderHeader } : {})}
     />
+  );
+}
+
+export function LinkedThread(props: Parameters<typeof LinkedThreadContent>[0]) {
+  return (
+    <CoordinatorAccessGate environmentId={props.surface.viaEnvironmentId}>
+      <LinkedThreadContent {...props} />
+    </CoordinatorAccessGate>
   );
 }

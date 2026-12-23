@@ -1,9 +1,10 @@
 import {
+  similarPendingApprovalWarning,
   FULL_ACCESS_OVERRIDE_QUESTION,
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
-} from "@t3tools/client-runtime/state/thread-requests";
+} from "@linecamp/client-runtime/state/thread-requests";
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "lucide-react";
 import { memo, use } from "react";
@@ -36,7 +37,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
     use(TimelineRowCtx);
   const m = useMessages();
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
-  // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
+  // LineCamp's own question reads as the app asking: a plain sentence, then what it names.
   const { pushHooks } = approval;
   const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : presentation.label;
   const canRespond = approval.responseCapability === "live";
@@ -95,6 +96,11 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           />
         )}
       </div>
+      {approval.similarPendingCount ? (
+        <p className="text-warning-foreground">
+          {similarPendingApprovalWarning(approval.similarPendingCount, m)}
+        </p>
+      ) : null}
       {approval.reason ? (
         <p className="text-muted-foreground select-text wrap-anywhere">{approval.reason}</p>
       ) : null}

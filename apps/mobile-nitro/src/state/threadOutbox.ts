@@ -1,14 +1,14 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
-import { provideAtomRuntime, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
+import { scopedThreadKey } from "@linecamp/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
+import { asLaunchingThread } from "@linecamp/client-runtime/state/thread-inbox";
+import { provideAtomRuntime, runAtomCommand } from "@linecamp/client-runtime/state/runtime";
 import {
   pendingThreadCreationShell,
   resolveThreadOutboxDeliveryAction,
   shouldRetryThreadOutboxDelivery,
   threadOutboxRetryDelayMs,
-} from "@t3tools/client-runtime/state/thread-outbox";
+} from "@linecamp/client-runtime/state/thread-outbox";
 import {
   AuthOrchestrationOperateScope,
   type ChatAttachment,
@@ -21,8 +21,8 @@ import {
   ProviderInteractionMode,
   RuntimeMode,
   ThreadId,
-} from "@t3tools/contracts";
-import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
+} from "@linecamp/contracts";
+import { restoreAttachmentOnlyBootstrapPrompt } from "@linecamp/shared/composerContextReferences";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -33,7 +33,7 @@ import { msg } from "gt-i18n";
 import { connectionAtomRuntime } from "../connection/runtime.ts";
 import { OutboxPairings } from "../connection/storage.ts";
 import { m as mNow } from "../i18n/messages.ts";
-import { t3Platform } from "../platform/native.ts";
+import { lcPlatform } from "../platform/native.ts";
 import { discardAttachmentFiles, SavedDraftAttachment } from "./attachmentCache.ts";
 import { unsentAttachmentsAtom, uploadAttachmentsForSend } from "./composerAttachments.ts";
 import { environmentShell } from "./environments.ts";
@@ -231,7 +231,7 @@ function publishOutbox(chats: ReadonlyArray<QueuedNewChat>) {
 }
 
 async function writeOutbox(chats: ReadonlyArray<QueuedNewChat>): Promise<void> {
-  await t3Platform().writeCacheFile(OUTBOX_FILE, encodeFile({ chats }));
+  await lcPlatform().writeCacheFile(OUTBOX_FILE, encodeFile({ chats }));
   if (pendingDiskCleanup) {
     discardAttachmentFiles(pendingDiskCleanup);
     pendingDiskCleanup = undefined;
@@ -505,7 +505,7 @@ function readPairings() {
  * resolves false and is retried by the next send, so the saved file is never overwritten unread.
  */
 export function startThreadOutbox(): Promise<boolean> {
-  started ??= t3Platform()
+  started ??= lcPlatform()
     .readCacheFile(OUTBOX_FILE)
     .then(
       async (raw) => {

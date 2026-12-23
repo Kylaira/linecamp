@@ -8,7 +8,7 @@ import {
   type OrchestrationV2SearchThreadsResult,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -37,6 +37,7 @@ import { applyShellStreamEvent, type ShellStreamEvent } from "./shellReducer.ts"
 import {
   createOlderSettledThreadAtoms,
   isListedSettledThread,
+  olderSettledHasVisibleTail,
   settledShelfFrontier,
   unloadedOlderSettledCount,
   wantedOlderSettledPages,
@@ -472,4 +473,62 @@ describe("createOlderSettledThreadAtoms", () => {
       expect(requests).toHaveLength(1);
     }),
   );
+});
+
+describe("settled sidebar clearing pagination", () => {
+  it("does not load older pages after clearing through the snapshot boundary", () => {
+    const requested = new Map<EnvironmentId, number>();
+    const environments = new Map([
+      [
+        environmentId,
+        { older, pages: { reads: [], frontier: { settledAt: before }, status: "ready" as const } },
+      ],
+    ]);
+    expect(
+      wantedOlderSettledPages({
+        requested,
+        environments,
+        listedCount: 0,
+        visibleCount: 10,
+        settledClearBefore: older.beforeMs,
+      }),
+    ).toBe(requested);
+    expect(olderSettledHasVisibleTail(environments.get(environmentId), older.beforeMs)).toBe(false);
+  });
+  it("reads newer pages but stops at the cutoff; restoring re-enables pagination", () => {
+    const requested = new Map<EnvironmentId, number>();
+    const environment = {
+      older,
+      pages: { reads: [], frontier: { settledAt: before }, status: "ready" as const },
+    };
+    const environments = new Map([[environmentId, environment]]);
+    expect(
+      wantedOlderSettledPages({
+        requested,
+        environments,
+        listedCount: 0,
+        visibleCount: 10,
+        settledClearBefore: 40 * DAY,
+      }).get(environmentId),
+    ).toBe(1);
+    environment.pages.frontier.settledAt = DateTime.formatIso(DateTime.makeUnsafe(39 * DAY));
+    expect(
+      wantedOlderSettledPages({
+        requested,
+        environments,
+        listedCount: 0,
+        visibleCount: 10,
+        settledClearBefore: 40 * DAY,
+      }),
+    ).toBe(requested);
+    expect(
+      wantedOlderSettledPages({
+        requested,
+        environments,
+        listedCount: 0,
+        visibleCount: 10,
+        settledClearBefore: null,
+      }).get(environmentId),
+    ).toBe(1);
+  });
 });

@@ -1,4 +1,5 @@
-import type { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import { isAssetAccessLost } from "@linecamp/client-runtime/state/assets";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@linecamp/contracts";
 import {
   makeMcpAppHost,
   McpAppHostRefusal,
@@ -8,9 +9,9 @@ import {
   type McpAppDisplayMode,
   type McpAppHost,
   type McpAppHostContext,
-} from "@t3tools/client-runtime/mcp-apps";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+} from "@linecamp/client-runtime/mcp-apps";
+import { scopeThreadRef } from "@linecamp/client-runtime/environment";
+import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
 import {
   clampMcpAppHeight,
   MCP_APP_COLOR_SCHEME_PARAM,
@@ -19,8 +20,8 @@ import {
   mcpAppAllowAttribute,
   mcpAppFileName,
   type McpAppReference,
-} from "@t3tools/shared/mcpApp";
-import { parseThreadLinkHref, threadLinkCandidates } from "@t3tools/shared/threadLinks";
+} from "@linecamp/shared/mcpApp";
+import { parseThreadLinkHref, threadLinkCandidates } from "@linecamp/shared/threadLinks";
 import { useNavigate } from "@tanstack/react-router";
 import { useMessages, msg, T, useGT, Var } from "gt-react";
 import { Minimize2Icon } from "lucide-react";
@@ -63,11 +64,11 @@ const fullscreenSupported =
   typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
 
 const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024;
-// Exclude activation left by input elsewhere in T3.
+// Exclude activation left by input elsewhere in LineCamp.
 const PAGE_ACTIVATION_MS = 5_000;
 
 // Frame input does not bubble here. An app can refocus itself, so focus
-// alone cannot exclude activation from input elsewhere in T3.
+// alone cannot exclude activation from input elsewhere in LineCamp.
 let lastPageInputAt = Number.NEGATIVE_INFINITY;
 if (typeof window !== "undefined") {
   const note = () => {
@@ -142,7 +143,8 @@ export function McpAppFrame(props: {
   };
   // The frame keeps its first URL: a re-minted one would reload the app.
   const [appDocument, setAppDocument] = useState<{ src: string; proof: string } | null>(null);
-  const asset = useLongLivedAssetUrl(appDocument === null ? props.environmentId : null, resource);
+  const asset = useLongLivedAssetUrl(props.environmentId, resource);
+  if (appDocument !== null && isAssetAccessLost(asset)) setAppDocument(null);
   if (appDocument === null && asset._tag === "Success" && asset.mcpAppDocumentProof !== undefined) {
     // The app paints before `ui/initialize`, so it reads the initial scheme from its URL.
     const url = new URL(asset.url);
@@ -254,7 +256,7 @@ export function McpAppFrame(props: {
         platform: isElectron ? "desktop" : "web",
         locale: navigator.language,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        userAgent: `t3-code/${APP_VERSION}`,
+        userAgent: `linecamp/${APP_VERSION}`,
         deviceCapabilities: {
           touch: window.matchMedia("(pointer: coarse)").matches,
           hover: window.matchMedia("(hover: hover)").matches,
@@ -270,7 +272,7 @@ export function McpAppFrame(props: {
       flushSync(() => setDisplayMode("inline"));
       const approved = await requestConfirmDialog(message);
       if (approved === undefined) {
-        throw new McpAppHostRefusal({ message: "T3 could not ask for approval here." });
+        throw new McpAppHostRefusal({ message: "LineCamp could not ask for approval here." });
       }
       return approved;
     };
@@ -447,13 +449,13 @@ export function McpAppFrame(props: {
     };
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes theme, width, display mode and tool definition to the MCP app host in the iframe
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- pushes theme, width, display mode and tool definition to the MCP app host in the iframe
   useEffect(() => {
     hostRef.current?.updateHostContext();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Context changes trigger a resend.
   }, [theme, width, displayMode, toolDefinition]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends the current tool call to the MCP app host, again for each new iframe document
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- sends the current tool call to the MCP app host, again for each new iframe document
   useEffect(() => {
     if (toolCall !== undefined) hostRef.current?.setToolCall(toolCall);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each new document needs the call.

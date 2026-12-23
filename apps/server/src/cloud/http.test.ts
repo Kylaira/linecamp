@@ -1,3 +1,8 @@
+import * as CoordinatorActivation from "../auth/CoordinatorActivation.ts";
+import * as CoordinatorSetup from "../auth/CoordinatorSetup.ts";
+import * as CoordinatorAuthorization from "../auth/CoordinatorAuthorization.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
@@ -7,11 +12,11 @@ import {
   AuthTokenExchangeGrantType,
   EnvironmentHttpApi,
   EnvironmentId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   RelayEnvironmentLinkProofPayload,
   type RelayLinkProofRequest,
-} from "@t3tools/contracts/relay";
+} from "@linecamp/contracts/relay";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import * as Layer from "effect/Layer";
@@ -24,7 +29,7 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as NetAddress from "effect/net/NetAddress";
-import { decodeRelayJwt, RELAY_LINK_PROOF_TYP, verifyRelayJwt } from "@t3tools/shared/relayJwt";
+import { decodeRelayJwt, RELAY_LINK_PROOF_TYP, verifyRelayJwt } from "@linecamp/shared/relayJwt";
 
 import * as EnvironmentKeys from "./environmentKeys.ts";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
@@ -74,7 +79,7 @@ const layerConfig = Layer.effect(
       desktopBootstrapToken: DESKTOP_BOOTSTRAP_TOKEN,
     };
   }),
-).pipe(Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-link-proof-test-" })));
+).pipe(Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "lc-link-proof-test-" })));
 
 // Real credential issuance, verification, origin checks and signing; no relay or tunnel is started.
 const layerLinkProofRoutes = HttpApiBuilder.layer(LinkProofTestApi).pipe(
@@ -87,7 +92,11 @@ const layerLinkProofRoutes = HttpApiBuilder.layer(LinkProofTestApi).pipe(
   Layer.provide(ConnectReachability.layer),
   Layer.provide(CliTokenManager.layer),
   Layer.provide(ExternalLauncher.layer),
-  Layer.provide(EnvironmentAuth.layer),
+  Layer.provide(CoordinatorAuthorization.layer),
+  Layer.provide(CoordinatorSetup.layer.pipe(Layer.provide(CoordinatorActivation.layer))),
+  Layer.provide(CoordinatorPolicy.layer),
+  Layer.provide(WorkspaceOwner.layer),
+  Layer.provideMerge(EnvironmentAuth.layer),
   Layer.provide([
     ManagedPolicy.layerTest(),
     SqlitePersistence.layerMemory,
@@ -219,7 +228,7 @@ describe("link proof over a non-loopback transport", () => {
           publicKey: unverified.environmentPublicKey,
           token: proof,
           typ: RELAY_LINK_PROOF_TYP,
-          issuer: "t3-env:wsl-environment",
+          issuer: "lc-env:wsl-environment",
           audience: proofRequest.relayIssuer,
         });
         expect(verified).toMatchObject({

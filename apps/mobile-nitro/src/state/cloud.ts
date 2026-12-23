@@ -2,7 +2,7 @@ import {
   hasRelayRoute,
   RelayConnectionRegistration,
   RelayConnectionTarget,
-} from "@t3tools/client-runtime/connection";
+} from "@linecamp/client-runtime/connection";
 import {
   createManagedRelayQueryManager,
   deregisterManagedRelayEnvironment,
@@ -10,17 +10,17 @@ import {
   managedRelaySessionAtom,
   readManagedRelaySnapshotState,
   setManagedRelaySession,
-} from "@t3tools/client-runtime/relay";
-import { createRelayEnvironmentDiscoveryAtoms } from "@t3tools/client-runtime/state/relay";
+} from "@linecamp/client-runtime/relay";
+import { createRelayEnvironmentDiscoveryAtoms } from "@linecamp/client-runtime/state/relay";
 import {
   createRuntimeCommand,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
-import type { RelayHostRequest } from "@t3tools/contracts/relay";
+} from "@linecamp/client-runtime/state/runtime";
+import type { EnvironmentId } from "@linecamp/contracts";
+import type { RelayHostRequest } from "@linecamp/contracts/relay";
 import { useAtomValue } from "@effect/atom-react";
-import { T3Clerk } from "app-t3clerk";
+import { LCClerk } from "app-lcclerk";
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import type { ViewController } from "nitro-ui-renderer";
@@ -42,7 +42,7 @@ export interface CloudAccount {
   readonly email: string | null;
 }
 
-/** The signed-in T3 Connect account, or `null`. Read with `useAtomValue`. */
+/** The signed-in LineCamp Connect account, or `null`. Read with `useAtomValue`. */
 export const cloudAccountAtom = Atom.make<CloudAccount | null>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("nitro:cloud-account"),
@@ -70,7 +70,7 @@ export const cloudAccountLoadedAtom = Atom.make(false).pipe(
   Atom.withLabel("nitro:cloud-account-loaded"),
 );
 
-/** The account's registered servers, for the T3 Connect profile page. */
+/** The account's registered servers, for the LineCamp Connect profile page. */
 export const managedRelayQueries = createManagedRelayQueryManager(relayAtomRuntime, {
   onHostLinked: (registry) =>
     void runAtomCommand(registry, relayEnvironmentDiscovery.refreshAfterMutation, undefined),
@@ -112,8 +112,8 @@ export function useManagedRelayHostRequests() {
   };
 }
 
-let clerk: T3Clerk | undefined;
-const nativeClerk = () => (clerk ??= new T3Clerk());
+let clerk: LCClerk | undefined;
+const nativeClerk = () => (clerk ??= new LCClerk());
 
 let started: Promise<void> | undefined;
 let retryOnActiveInstalled = false;
@@ -189,8 +189,8 @@ export function startCloudAccount(): Promise<void> {
 }
 
 /**
- * Presents the T3 Account sheet (Clerk's sign-in, then its profile with `connectPage` as the
- * "T3 Connect" page). Signing out from the profile drops this device's relay state too.
+ * Presents the LineCamp Account sheet (Clerk's sign-in, then its profile with `connectPage` as the
+ * "LineCamp Connect" page). Signing out from the profile drops this device's relay state too.
  * `onAccountSignedIn` runs once the sheet closes on an account that signed in while it was open.
  */
 export async function presentCloudAccount(

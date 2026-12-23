@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
-import { deriveReportedModelSelection } from "@t3tools/client-runtime/state/thread-execution";
+import { deriveReportedModelSelection } from "@linecamp/client-runtime/state/thread-execution";
 
 import { appAtomRegistry } from "./atom-registry";
 import type {
   EnvironmentProject,
   EnvironmentThread,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@linecamp/client-runtime/state/shell";
 import {
   allowsPreviewTunnel,
   EnvironmentId,
@@ -14,17 +14,17 @@ import {
   type ScopedProjectRef,
   type ScopedThreadRef,
   type ServerConfig,
-} from "@t3tools/contracts";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
+} from "@linecamp/contracts";
+import { scopeThreadRef } from "@linecamp/client-runtime/environment";
+import { quietThreadShellList } from "@linecamp/client-runtime/state/threads";
 import {
   guessThreadLinkRef,
   hasThreadLinks,
   threadLinkCandidates,
   threadLinkRefs,
   type ThreadLink,
-} from "@t3tools/shared/threadLinks";
-import { relabelThreadLinks } from "@t3tools/shared/threadLinksCopy";
+} from "@linecamp/shared/threadLinks";
+import { relabelThreadLinks } from "@linecamp/shared/threadLinksCopy";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, useGT, useMessages } from "gt-react-native";

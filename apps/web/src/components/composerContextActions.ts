@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts";
 import { createContext, type MouseEvent } from "react";
 
 export interface ComposerContextActions {

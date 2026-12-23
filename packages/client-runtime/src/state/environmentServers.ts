@@ -1,3 +1,4 @@
+import { maskCoordinatorStream } from "./environmentStreams.ts";
 import {
   type EnvironmentId,
   isProviderWorkspaceSnapshotPending,
@@ -12,8 +13,8 @@ import {
   type ServerProviderWorkspaceSnapshot,
   TrimmedNonEmptyString,
   WS_METHODS,
-} from "@t3tools/contracts";
-import { KEYBINDINGS_DEFAULTS_DIGEST } from "@t3tools/shared/keybindings";
+} from "@linecamp/contracts";
+import { KEYBINDINGS_DEFAULTS_DIGEST } from "@linecamp/shared/keybindings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -678,7 +679,7 @@ export class EnvironmentServers extends Context.Service<
       reply: ProviderRefreshReply,
     ) => Effect.Effect<void>;
   }
->()("@t3tools/client-runtime/state/environmentServers") {}
+>()("@linecamp/client-runtime/state/environmentServers") {}
 
 // Matches the idle TTL the config and welcome atoms had.
 const IDLE_TIME_TO_LIVE = "5 minutes";
@@ -868,30 +869,50 @@ const make = Effect.fn("EnvironmentServers.make")(function* (
   return EnvironmentServers.of({
     subscription,
     projection: (environmentId) =>
-      Stream.unwrap(
-        Effect.map(RcMap.get(configs, environmentId), (entry) =>
-          SubscriptionRef.changes(entry.projection),
+      maskCoordinatorStream(
+        registry,
+        environmentId,
+        Stream.unwrap(
+          Effect.map(RcMap.get(configs, environmentId), (entry) =>
+            SubscriptionRef.changes(entry.projection),
+          ),
         ),
+        Option.none(),
       ),
     config: (environmentId) =>
-      Stream.unwrap(
-        Effect.map(RcMap.get(configs, environmentId), (entry) =>
-          SubscriptionRef.changes(entry.config),
+      maskCoordinatorStream(
+        registry,
+        environmentId,
+        Stream.unwrap(
+          Effect.map(RcMap.get(configs, environmentId), (entry) =>
+            SubscriptionRef.changes(entry.config),
+          ),
         ),
+        null,
       ),
     lifecycle: (environmentId) =>
       Stream.unwrap(Effect.map(RcMap.get(lifecycles, environmentId), SubscriptionRef.changes)),
     workspaceSnapshots: (environmentId) =>
-      Stream.unwrap(
-        Effect.map(acquireFetched(environmentId), (lists) =>
-          SubscriptionRef.changes(lists.workspaceSnapshots),
+      maskCoordinatorStream(
+        registry,
+        environmentId,
+        Stream.unwrap(
+          Effect.map(acquireFetched(environmentId), (lists) =>
+            SubscriptionRef.changes(lists.workspaceSnapshots),
+          ),
         ),
+        [],
       ),
     skillMentions: (environmentId) =>
-      Stream.unwrap(
-        Effect.map(acquireFetched(environmentId), (lists) =>
-          SubscriptionRef.changes(lists.skillMentions),
+      maskCoordinatorStream(
+        registry,
+        environmentId,
+        Stream.unwrap(
+          Effect.map(acquireFetched(environmentId), (lists) =>
+            SubscriptionRef.changes(lists.skillMentions),
+          ),
         ),
+        [],
       ),
     registrationToken,
     recordProviderRefresh,

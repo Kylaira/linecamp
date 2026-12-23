@@ -1,4 +1,4 @@
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@linecamp/shared/graphemes";
 import { formatFixed } from "../../lib/formatBytes";
 
 export function formatDiagnosticsDuration(value: number): string {

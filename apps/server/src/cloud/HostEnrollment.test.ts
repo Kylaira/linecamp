@@ -1,9 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import type { EnvironmentId } from "@t3tools/contracts";
-import type { RelayHostRequestStatus } from "@t3tools/contracts/relay";
-import { decodeRelayJwt, RELAY_HOST_REQUEST_TYP, verifyRelayJwt } from "@t3tools/shared/relayJwt";
+import type { EnvironmentId } from "@linecamp/contracts";
+import type { RelayHostRequestStatus } from "@linecamp/contracts/relay";
+import { decodeRelayJwt, RELAY_HOST_REQUEST_TYP, verifyRelayJwt } from "@linecamp/shared/relayJwt";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -43,7 +43,7 @@ function makeFakeRelay() {
         publicKey: String(claims.environmentPublicKey),
         token: proof,
         typ: RELAY_HOST_REQUEST_TYP,
-        issuer: `t3-env:${ENVIRONMENT_ID}`,
+        issuer: `lc-env:${ENVIRONMENT_ID}`,
         audience: RELAY,
       });
       if (claims.action === "poll") {
@@ -72,7 +72,7 @@ function makeFakeRelay() {
 
 function makeLayer(relay: ReturnType<typeof makeFakeRelay>) {
   const secrets = ServerSecretStore.layer.pipe(
-    Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-host-enrollment-test-" })),
+    Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "lc-host-enrollment-test-" })),
   );
   return Layer.mergeAll(
     EnvironmentKeys.layer.pipe(Layer.provideMerge(secrets)),
@@ -131,7 +131,7 @@ it.effect("needs a fresh request when the approval was spent without a local lin
     assert.isNull(yield* HostEnrollment.stepHostEnrollment(never));
     const failed = yield* HostEnrollment.readLocalHostRequest;
     assert.strictEqual(failed?.status, "failed");
-    assert.include(failed?.lastError ?? "", "t3 connect --for");
+    assert.include(failed?.lastError ?? "", "linecamp connect --for");
 
     // A link made another way withdraws a still-open request instead of linking twice.
     relay.state.status = "pending";
@@ -160,7 +160,7 @@ it.effect("stops polling on terminal refusals and keeps polling on transient ref
     assert.isNull(yield* HostEnrollment.stepHostEnrollment(never));
     const expired = yield* HostEnrollment.readLocalHostRequest;
     assert.strictEqual(expired?.status, "expired");
-    assert.include(expired?.lastError ?? "", "t3 connect --for");
+    assert.include(expired?.lastError ?? "", "linecamp connect --for");
 
     relay.state.pollError = null;
     yield* create;

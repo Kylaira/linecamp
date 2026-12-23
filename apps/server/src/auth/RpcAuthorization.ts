@@ -1,6 +1,7 @@
 import {
   CLIENT_GUARDED_RPC_SCOPES,
   type DeviceListInput,
+  type CoordinatorTransportError,
   clientRpcRequiredScopes,
   containsSecretReference,
   authScopeRequiredResponse,
@@ -34,7 +35,7 @@ import {
   RpcScopeAuthorization,
   WS_METHODS,
   WsRpcGroup,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
@@ -45,6 +46,23 @@ type WsRpcMethod = RpcGroup.Rpcs<typeof WsRpcGroup>["_tag"];
 
 export const RPC_REQUIRED_SCOPES = {
   ...CLIENT_GUARDED_RPC_SCOPES,
+  [WS_METHODS.agentProfilesRemoteCatalog]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentProfilesRemoteProjects]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentProfilesList]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentProfilesGet]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentProfilesReadiness]: AuthOrchestrationReadScope,
+  [WS_METHODS.roomsList]: AuthOrchestrationReadScope,
+  [WS_METHODS.roomsGet]: AuthOrchestrationReadScope,
+  [WS_METHODS.roomsHistory]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentAssignmentsGet]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentAssignmentsList]: AuthOrchestrationReadScope,
+  [WS_METHODS.workspaceOwnerSubscribeAccess]: AuthOrchestrationReadScope,
+  [WS_METHODS.coordinatorSetupStatus]: AuthOrchestrationOperateScope,
+  [WS_METHODS.coordinatorSetupActivate]: AuthOrchestrationOperateScope,
+  [WS_METHODS.coordinatorSetupReverse]: AuthOrchestrationOperateScope,
+  [WS_METHODS.workspaceOwnerStatus]: AuthOrchestrationReadScope,
+  [WS_METHODS.workspaceOwnerClients]: AuthAccessReadScope,
+  [WS_METHODS.workspaceOwnerBindings]: AuthAccessReadScope,
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: AuthOrchestrationReadScope,
@@ -394,14 +412,19 @@ const requiredScopesForRpcCall = (
 export const layer = (
   scopes: ReadonlyArray<AuthEnvironmentScope>,
   onAuthorized?: (method: string, payload: unknown) => Effect.Effect<void>,
+  authorize?: (
+    requiredScopes: ReadonlyArray<AuthEnvironmentScope>,
+  ) => Effect.Effect<void, CoordinatorTransportError>,
 ) =>
   Layer.succeed(RpcScopeAuthorization)((effect, { rpc, payload }) => {
     const requiredScopes = requiredScopesForRpcCall(rpc._tag, payload);
     const requiredScope = requiredScopes.find((scope) => !scopes.includes(scope));
     if (requiredScope !== undefined) return Effect.fail(rpcAuthorizationError(requiredScope));
+    const guarded =
+      authorize === undefined ? effect : Effect.andThen(authorize(requiredScopes), effect);
     return onAuthorized === undefined
-      ? effect
-      : Effect.tap(effect, () => onAuthorized(rpc._tag, payload));
+      ? guarded
+      : Effect.tap(guarded, () => onAuthorized(rpc._tag, payload));
   });
 
 /** Retrying can install or restart tools even though ordinary listing is readable. */

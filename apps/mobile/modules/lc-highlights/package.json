@@ -1,0 +1,9 @@
+{
+  "name": "@linecamp/mobile-highlights-native",
+  "version": "0.0.0",
+  "private": true,
+  "types": "./src/LCHighlights.nitro.ts",
+  "peerDependencies": {
+    "react-native-nitro-modules": "*"
+  }
+}

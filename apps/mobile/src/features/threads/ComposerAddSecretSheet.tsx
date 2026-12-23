@@ -8,19 +8,19 @@ import {
   secretRequestPrivacyNote,
   secretRequestReference,
   type SecretRequestSource,
-} from "@t3tools/client-runtime/secret-request";
+} from "@linecamp/client-runtime/secret-request";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
+} from "@linecamp/client-runtime/state/runtime";
+import { hasFeatureFlag } from "@linecamp/client-runtime/state/server";
 import {
   AuthProvidersManageScope,
   type EnvironmentId,
   type SecretProviderId,
   type ServerSettings,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -136,7 +136,7 @@ export function ComposerAddSecretSheet(props: {
           {secretRequestPrivacyNote({ delivery: "file" }, m)}
         </Text>
         <View className="gap-1.5">
-          <Text className="font-t3-medium text-sm text-foreground-muted">
+          <Text className="font-lc-medium text-sm text-foreground-muted">
             {gt({ context: "noun, the secret's value" })`Value`}
           </Text>
           {sources.length > 0 ? (
@@ -203,7 +203,7 @@ export function ComposerAddSecretSheet(props: {
           )}
         </View>
         <View className="gap-1.5">
-          <Text className="font-t3-medium text-sm text-foreground-muted">
+          <Text className="font-lc-medium text-sm text-foreground-muted">
             {gt({ context: "the secret's variable name" })`Name`}
           </Text>
           <TextInput

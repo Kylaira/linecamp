@@ -1,14 +1,14 @@
 import {
   DEFAULT_THREAD_SWIPES,
   ThreadSwipePreferences,
-} from "@t3tools/client-runtime/state/thread-list";
-import { HostPressureDismissal } from "@t3tools/client-runtime/host-pressure-dismissals";
+} from "@linecamp/client-runtime/state/thread-list";
+import { HostPressureDismissal } from "@linecamp/client-runtime/host-pressure-dismissals";
 import {
   PullRequestListControls,
   PullRequestSavedView,
-} from "@t3tools/client-runtime/pull-request-list";
-import { SavedViewIdentity } from "@t3tools/client-runtime/saved-views";
-import { readSearchQueryHistory } from "@t3tools/client-runtime/search-query-history";
+} from "@linecamp/client-runtime/pull-request-list";
+import { SavedViewIdentity } from "@linecamp/client-runtime/saved-views";
+import { readSearchQueryHistory } from "@linecamp/client-runtime/search-query-history";
 import {
   EnvironmentId,
   IssueInvolvement,
@@ -17,11 +17,11 @@ import {
   ProjectId,
   PullRequestMergeMethod,
   SidebarProjectGroupingMode,
-} from "@t3tools/contracts";
-import { ToolCallVisibility } from "@t3tools/contracts/settings";
+} from "@linecamp/contracts";
+import { ToolCallVisibility } from "@linecamp/contracts/settings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { MOBILE_THEME_IDS, type MobileThemeId } from "@t3tools/shared/mobileTheme";
+import { MOBILE_THEME_IDS, type MobileThemeId } from "@linecamp/shared/mobileTheme";
 
 import { NAVIGATION_TAB_ORDER, type NavigationTab } from "../navigation/navigationTabs.ts";
 
@@ -268,6 +268,8 @@ const Preferences = Schema.Struct({
   pullRequestSavedViews: Schema.Array(PullRequestSavedView),
   issueSavedViews: Schema.Array(IssueSavedView),
   sidebarThreadGroupTint: Schema.Boolean,
+  sidebarSettledAutoClearDays: Schema.NullOr(Schema.Literals([7, 30])),
+  sidebarSettledClearedThrough: Schema.NullOr(Schema.String),
   workingShelfEnabled: Schema.Boolean,
   boringSidebarEnabled: Schema.Boolean,
   /** Set once the Labs page's unstable-features warning is accepted. */
@@ -287,13 +289,13 @@ const Preferences = Schema.Struct({
   threadListToggledGroups: Schema.Array(Schema.String),
   threadListSnoozedShelfExpanded: Schema.Boolean,
   threadListSettledShelfExpanded: Schema.Boolean,
-  /** Accounts that chose "Don't show this again" on the post-sign-in T3 Connect sheet. */
+  /** Accounts that chose "Don't show this again" on the post-sign-in LineCamp Connect sheet. */
   connectOnboardingOptOutAccounts: Schema.Array(Schema.String),
   /** The chosen question kind filter on the Workflows Needs-you tab. */
   workflowQuestionKind: Schema.NullOr(Schema.String),
   /** Dismissed host pressure notices, per environment and pressure kind. */
   hostPressureDismissals: Schema.Array(HostPressureDismissal),
-  /** Per-environment watermark of T3 Connect devices already noticed on this phone. */
+  /** Per-environment watermark of LineCamp Connect devices already noticed on this phone. */
   connectDevicesSeenThrough: Schema.Record(Schema.String, Schema.Number),
   /** apps/mobile's preferred microphone priority list. */
   microphones: Schema.Array(MicrophoneEntrySchema),
@@ -318,8 +320,8 @@ export type Preferences = typeof Preferences.Type;
 export const DEFAULT_PREFERENCES: Preferences = {
   language: "en",
   theme: "auto",
-  lightThemeId: "t3-code",
-  darkThemeId: "t3-code",
+  lightThemeId: "linecamp",
+  darkThemeId: "linecamp",
   toolCallVisibility: "showAll",
   fontId: null,
   monoFontId: "system",
@@ -338,6 +340,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   pullRequestSavedViews: [],
   issueSavedViews: [],
   sidebarThreadGroupTint: false,
+  sidebarSettledAutoClearDays: 7,
+  sidebarSettledClearedThrough: null,
   workingShelfEnabled: true,
   boringSidebarEnabled: false,
   labsWarningAccepted: false,
@@ -512,6 +516,16 @@ export function decodePreferences(raw: string | undefined): Preferences {
       record.sidebarThreadGroupTint,
       DEFAULT_PREFERENCES.sidebarThreadGroupTint,
     ),
+    sidebarSettledAutoClearDays:
+      record.sidebarSettledAutoClearDays === null ||
+      record.sidebarSettledAutoClearDays === 7 ||
+      record.sidebarSettledAutoClearDays === 30
+        ? record.sidebarSettledAutoClearDays
+        : DEFAULT_PREFERENCES.sidebarSettledAutoClearDays,
+    sidebarSettledClearedThrough:
+      typeof record.sidebarSettledClearedThrough === "string"
+        ? record.sidebarSettledClearedThrough
+        : null,
     workingShelfEnabled: boolOr(
       record.workingShelfEnabled,
       DEFAULT_PREFERENCES.workingShelfEnabled,

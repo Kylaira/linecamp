@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "lcplatform"],
+  "apple": {
+    "moduleName": "LCPlatform"
+  },
+  "android": {
+    "namespace": ["app", "lcplatform"],
+    "cxxLibName": "LCPlatform"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

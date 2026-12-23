@@ -1,4 +1,4 @@
-import { type AuthEnvironmentScope, EnvironmentHttpApi } from "@t3tools/contracts";
+import { type AuthEnvironmentScope, EnvironmentHttpApi } from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -10,7 +10,7 @@ import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
-import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as HostLocalAdmin from "../auth/HostLocalAdmin.ts";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
@@ -24,7 +24,7 @@ export class RunningServerUnreachableError extends Schema.TaggedError<RunningSer
   { origin: Schema.String, cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return `The T3 Code server at ${this.origin} is running but refused the connection, so nothing was changed. Retry, or restart the server and retry.`;
+    return `The LineCamp server at ${this.origin} is running but refused the connection, so nothing was changed. Retry, or restart the server and retry.`;
   }
 }
 
@@ -33,14 +33,12 @@ export class RunningServerNoReplyError extends Schema.TaggedError<RunningServerN
   { origin: Schema.String, cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return `The T3 Code server at ${this.origin} did not reply, so the change may or may not have been made. Check the current state before you retry.`;
+    return `The LineCamp server at ${this.origin} did not reply, so the change may or may not have been made. Check the current state before you retry.`;
   }
 }
 
 export type ServerClient = HttpApiClient.ForApi<typeof EnvironmentHttpApi>;
 
-// The scope revokes the session; the TTL bounds it if that never runs.
-const SESSION_TTL = Duration.minutes(2);
 const REQUEST_TIMEOUT = Duration.seconds(30);
 
 /** A client of the server at `origin`, signed in as a short-lived session for the scope. */
@@ -48,11 +46,8 @@ export const serverClient = Effect.fn("RunningServer.serverClient")(function* (
   origin: string,
   scopes: ReadonlyArray<AuthEnvironmentScope>,
 ) {
-  const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
-  const session = yield* Effect.acquireRelease(
-    environmentAuth.issueSession({ scopes, subject: "cli", label: "t3 cli", ttl: SESSION_TTL }),
-    ({ sessionId }) => environmentAuth.revokeSession(sessionId).pipe(Effect.ignore({ log: true })),
-  );
+  const hostAdmin = yield* HostLocalAdmin.HostLocalAdmin;
+  const session = yield* hostAdmin.scoped(scopes);
   return yield* HttpApiClient.make(EnvironmentHttpApi, {
     baseUrl: origin,
     transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(session.token)),

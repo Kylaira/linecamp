@@ -1,16 +1,16 @@
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./lc.ts";
 
 test(
   "Semicolon CSV after a blank line uses the first nonblank line as the header",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const project = await t3.project("demo", {
+  async ({ lc, app, browser, screen }) => {
+    const project = await lc.project("demo", {
       "inventory.csv": "\r\nItem;Price\r\nBolt;3\r\n",
     });
-    const thread = await t3.thread({ project, title: "Check inventory", messages: ["Start"] });
-    await t3.open(thread);
+    const thread = await lc.thread({ project, title: "Check inventory", messages: ["Start"] });
+    await lc.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
     await browser.keyboard.press("Control+p");
     await screen.getByPlaceholder("Search files…").fill("inventory.csv");

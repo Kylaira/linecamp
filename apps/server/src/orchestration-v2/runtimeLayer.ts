@@ -1,3 +1,8 @@
+import * as AgentProfiles from "../agents/AgentProfiles.ts";
+import * as AgentAssignments from "../agents/AgentAssignments.ts";
+import * as WorkflowPoolChanges from "../workflows/WorkflowPoolChanges.ts";
+import * as ProfileReadiness from "../agents/ProfileReadiness.ts";
+import * as TaskVerifier from "../verifiedTasks/TaskVerifier.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
@@ -34,14 +39,14 @@ import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ThreadViewers from "./ThreadViewers.ts";
 import * as EventStore from "./EventStore.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
 import * as LegacyV1ThreadImporter from "./legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProjectionMaintenance from "./ProjectionMaintenance.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import * as ProviderContinuationRequests from "@linecamp/provider-core/server/ProviderContinuationRequests";
 import * as ProviderContinuationService from "./ProviderContinuationService.ts";
 import * as ThreadTitleRegenerationService from "./ThreadTitleRegenerationService.ts";
 import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
@@ -127,6 +132,18 @@ export const layerProjectService = ProjectService.layer.pipe(
       layerLegacyV1ThreadImporterProvided,
     ),
   ),
+);
+
+const layerProfileReadiness = ProfileReadiness.layer.pipe(
+  Layer.provide(PeerMcpClient.layer.pipe(Layer.provideMerge(PeerLinks.layer))),
+  Layer.provide(layerProjectService),
+);
+
+export const layerAgentProfiles = AgentProfiles.layer.pipe(Layer.provide(layerProfileReadiness));
+
+export const layerAgentAssignments = AgentAssignments.layer.pipe(
+  Layer.provide(layerAgentProfiles),
+  Layer.provide(layerProfileReadiness),
 );
 
 const layerProviderEventIngestorProvided = ProviderEventIngestor.layer.pipe(
@@ -307,6 +324,12 @@ const layerThreadImportProvided = ThreadImportService.layer.pipe(
   Layer.provide(Layer.merge(layerEventSink, layerThreadManagementProvided)),
 );
 const layerWorkflowsProvided = WorkflowRuntime.layer.pipe(
+  Layer.provide(layerManagedProjectFoldersProvided),
+  Layer.provide(WorkflowPoolChanges.layer),
+  Layer.provide(layerProfileReadiness),
+  Layer.provide(
+    TaskVerifier.layer.pipe(Layer.provide(layerProjectService), Layer.provide(ProcessRunner.layer)),
+  ),
   Layer.provide(
     Layer.mergeAll(
       layerThreadLaunchProvided,

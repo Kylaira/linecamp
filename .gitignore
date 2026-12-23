@@ -15,7 +15,7 @@ build/
 .logs/
 release/
 release-mock/
-.t3
+.linecamp
 .idea/
 apps/web/.playwright
 apps/web/playwright-report
@@ -42,7 +42,6 @@ scripts/.e2e/
 .github/pr-assets/
 native/**/target/
 node_modules/
-.alchemy/
 *.log
 .env*
 !.env.example

@@ -1,3 +1,17 @@
+import * as PlatformNodeStream from "@effect/platform-node/NodeStream";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Inspect and consume the actual Node HttpPlatform body in the regression test.
+import * as NodeStream from "node:stream";
+import * as Stream from "effect/Stream";
+import { HttpPlatform, HttpServerRequest } from "effect/http";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SessionStore from "../auth/SessionStore.ts";
+import * as HostLocalAdmin from "../auth/HostLocalAdmin.ts";
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
+import * as CoordinatorAuthorization from "../auth/CoordinatorAuthorization.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -10,7 +24,7 @@ import {
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
   PreviewStreamHostSetup,
   type AuthEnvironmentScope,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -37,14 +51,17 @@ const platformLayer = NodeHttpPlatform.layer.pipe(Layer.provideMerge(NodeService
 const makeRealAuthLayer = () => {
   const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
   const layerConfig = ServerConfig.layerTest(process.cwd(), {
-    prefix: "t3-preview-stream-auth-",
+    prefix: "lc-preview-stream-auth-",
   }).pipe(Layer.provide(layerNode));
   const layerDatabase = SqlitePersistence.layerMemory;
   const layerSecretStore = ServerSecretStore.layer.pipe(
     Layer.provide(layerConfig),
     Layer.provide(layerNode),
   );
-  return EnvironmentAuth.layer.pipe(
+  return CoordinatorAuthorization.layer.pipe(
+    Layer.provideMerge(CoordinatorPolicy.layer),
+    Layer.provideMerge(WorkspaceOwner.layer),
+    Layer.provideMerge(EnvironmentAuth.layer),
     Layer.provide(ManagedPolicy.layerTest()),
     Layer.provide(layerSecretStore),
     Layer.provide(ServerEnvironment.layerIdentity),
@@ -64,17 +81,47 @@ const issueMediaTicket = (
     return { sessionId: session.sessionId, ticket: Redacted.value(ticket) };
   });
 
-const makeWebHandler = (browser: ServerBrowser.ServerBrowser["Service"]) =>
+const makeWebHandler = (
+  browser: ServerBrowser.ServerBrowser["Service"],
+  decorate?: (
+    auth: CoordinatorAuthorization.CoordinatorAuthorization["Service"],
+  ) => CoordinatorAuthorization.CoordinatorAuthorization["Service"],
+  onTempDirectory?: (path: string) => void,
+) =>
   Effect.gen(function* () {
+    const observedFiles = Layer.effect(
+      FileSystem.FileSystem,
+      Effect.gen(function* () {
+        const real = yield* FileSystem.FileSystem;
+        return {
+          ...real,
+          makeTempDirectoryScoped: (...args: Parameters<typeof real.makeTempDirectoryScoped>) =>
+            real
+              .makeTempDirectoryScoped(...args)
+              .pipe(Effect.tap((path) => Effect.sync(() => onTempDirectory?.(path)))),
+        };
+      }),
+    ).pipe(Layer.provide(NodeServices.layer));
+    const observedPlatform = NodeHttpPlatform.layer.pipe(
+      Layer.provideMerge(observedFiles),
+      Layer.provideMerge(NodeServices.layer),
+    );
     const clock = yield* Clock.Clock;
-    const authContext = yield* Layer.build(makeRealAuthLayer());
+    const baseContext = yield* Layer.build(makeRealAuthLayer());
+    const authContext = decorate
+      ? Context.add(
+          baseContext,
+          CoordinatorAuthorization.CoordinatorAuthorization,
+          decorate(Context.get(baseContext, CoordinatorAuthorization.CoordinatorAuthorization)),
+        )
+      : baseContext;
     const auth = Context.get(authContext, EnvironmentAuth.EnvironmentAuth);
     const { handler } = yield* Effect.acquireRelease(
       Effect.sync(() =>
         HttpRouter.toWebHandler(
           routeLayer.pipe(
             Layer.provide(Layer.succeed(ServerBrowser.ServerBrowser, browser)),
-            Layer.provide(platformLayer),
+            Layer.provide(observedPlatform),
             Layer.provideMerge(Layer.succeedContext(authContext)),
             Layer.provideMerge(Layer.succeed(Clock.Clock, clock)),
           ),
@@ -83,7 +130,7 @@ const makeWebHandler = (browser: ServerBrowser.ServerBrowser["Service"]) =>
       ),
       ({ dispose }) => Effect.promise(dispose),
     );
-    return { auth, handler };
+    return { auth, handler, authContext };
   });
 
 const mutations = [
@@ -104,102 +151,124 @@ const mutations = [
 ];
 
 it.effect.each([
-  { hasOperateScope: false, interactive: true },
-  { hasOperateScope: true, interactive: true },
-  { hasOperateScope: true, interactive: false },
-])("streams frames and acks while gating page mutations (%s)", ({ hasOperateScope, interactive }) =>
-  Effect.gen(function* () {
-    const canOperate = hasOperateScope && interactive;
-    const scopes = hasOperateScope
-      ? [AuthOrchestrationReadScope, AuthPreviewOperateScope]
-      : [AuthOrchestrationReadScope];
-    const inputs: unknown[] = [];
-    const attachments: Parameters<ServerBrowser.ServerBrowser["Service"]["attachViewer"]>[0][] = [];
-    const delivered = Promise.withResolvers<void>();
-    const frame = new Uint8Array([255, 216, 255, 217]);
-    const output = yield* Queue.make<ServerBrowser.ServerBrowserViewerOutput>();
-    yield* Queue.offer(output, { _tag: "viewport", width: 1280, height: 800 });
-    yield* Queue.offerAll(output, [
-      { _tag: "frame", data: frame, ack: Effect.void },
-      { _tag: "frame", data: frame, ack: Effect.void },
-    ]);
-    const browser = ServerBrowser.ServerBrowser.of({
-      clearProfile: () => Effect.void,
-      profileReporter: Effect.succeed(() => Effect.void),
-      openDownload: () => Effect.succeedNone,
-      answerFileChooser: () => Effect.succeed(false),
-      attachViewer: (input) =>
-        Effect.sync(() => {
-          attachments.push(input);
-          return {
-            output,
-            setPaused: () => Effect.void,
-            setFrameCap: () => Effect.void,
-            input: (message) =>
-              Effect.sync(() => {
-                if (inputs.push(message) > mutations.length) delivered.resolve();
-              }),
-          };
-        }),
-    });
-    const services = yield* Layer.build(
-      HttpRouter.serve(
-        routeLayer.pipe(
-          Layer.provide(Layer.succeed(ServerBrowser.ServerBrowser, browser)),
-          Layer.provide(platformLayer),
+  { hasOperateScope: false, interactive: true, privateMode: false },
+  { hasOperateScope: true, interactive: true, privateMode: false },
+  { hasOperateScope: true, interactive: true, privateMode: true },
+  { hasOperateScope: true, interactive: false, privateMode: false },
+])(
+  "streams frames and acks while gating page mutations (%s)",
+  ({ hasOperateScope, interactive, privateMode }) =>
+    Effect.gen(function* () {
+      const canOperate = hasOperateScope && interactive;
+      const scopes = hasOperateScope
+        ? [AuthOrchestrationReadScope, AuthPreviewOperateScope]
+        : [AuthOrchestrationReadScope];
+      const inputs: unknown[] = [];
+      const attachments: Parameters<ServerBrowser.ServerBrowser["Service"]["attachViewer"]>[0][] =
+        [];
+      const delivered = Promise.withResolvers<void>();
+      const frame = new Uint8Array([255, 216, 255, 217]);
+      const output = yield* Queue.make<ServerBrowser.ServerBrowserViewerOutput>();
+      yield* Queue.offer(output, { _tag: "viewport", width: 1280, height: 800 });
+      yield* Queue.offerAll(output, [
+        { _tag: "frame", data: frame, ack: Effect.void },
+        { _tag: "frame", data: frame, ack: Effect.void },
+      ]);
+      const browser = ServerBrowser.ServerBrowser.of({
+        clearProfile: () => Effect.void,
+        profileReporter: Effect.succeed(() => Effect.void),
+        openDownload: () => Effect.succeedNone,
+        answerFileChooser: () => Effect.succeed(false),
+        attachViewer: (input) =>
+          Effect.sync(() => {
+            attachments.push(input);
+            return {
+              output,
+              setPaused: () => Effect.void,
+              setFrameCap: () => Effect.void,
+              input: (message) =>
+                Effect.sync(() => {
+                  if (inputs.push(message) > mutations.length) delivered.resolve();
+                }),
+            };
+          }),
+      });
+      const services = yield* Layer.build(
+        HttpRouter.serve(
+          routeLayer.pipe(
+            Layer.provide(Layer.succeed(ServerBrowser.ServerBrowser, browser)),
+            Layer.provide(platformLayer),
+          ),
+          { disableListenLog: true },
+        ).pipe(
+          Layer.provideMerge(NodeHttpServer.layerTest),
+          Layer.provideMerge(makeRealAuthLayer()),
         ),
-        { disableListenLog: true },
-      ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provideMerge(makeRealAuthLayer())),
-    );
-    const server = Context.get(services, HttpServer.HttpServer);
-    const auth = Context.get(services, EnvironmentAuth.EnvironmentAuth);
-    const { ticket } = yield* issueMediaTicket(auth, scopes);
-    const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
-    const resource = `/api/preview-stream/ws?threadId=thread&tabId=tab&wsTicket=${ticket}${interactive ? "" : "&interactive=false"}`;
-    const received = Promise.withResolvers<void>();
-    const socket = yield* Effect.acquireRelease(
-      Effect.sync(() => new WebSocket(`${origin}${resource}`)),
-      (socket) => Effect.sync(() => socket.close()),
-    );
-    socket.binaryType = "arraybuffer";
-    const viewports: unknown[] = [];
-    const frames: Uint8Array[] = [];
-    socket.addEventListener("error", () => received.reject(new Error("stream failed")));
-    socket.addEventListener("message", (event) => {
-      if (typeof event.data === "string") {
-        viewports.push(JSON.parse(event.data));
-        return;
+      );
+      const server = Context.get(services, HttpServer.HttpServer);
+      const auth = Context.get(services, EnvironmentAuth.EnvironmentAuth);
+      const clients = privateMode
+        ? yield* privateClients.pipe(Effect.provideContext(services))
+        : undefined;
+      const ticket = clients
+        ? Redacted.value(
+            (yield* auth.issueWebSocketTicket(clients.client, { use: "media" })).ticket,
+          )
+        : (yield* issueMediaTicket(auth, scopes)).ticket;
+      const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+      const resource = `/api/preview-stream/ws?threadId=thread&tabId=tab&wsTicket=${ticket}${interactive ? "" : "&interactive=false"}`;
+      const received = Promise.withResolvers<void>();
+      const socket = yield* Effect.acquireRelease(
+        Effect.sync(() => new WebSocket(`${origin}${resource}`)),
+        (socket) => Effect.sync(() => socket.close()),
+      );
+      socket.binaryType = "arraybuffer";
+      const viewports: unknown[] = [];
+      const frames: Uint8Array[] = [];
+      socket.addEventListener("error", () => received.reject(new Error("stream failed")));
+      socket.addEventListener("message", (event) => {
+        if (typeof event.data === "string") {
+          viewports.push(JSON.parse(event.data));
+          return;
+        }
+        const data = new Uint8Array(event.data as ArrayBuffer);
+        // The empty message ahead of the first frame times the link; viewers only ack it.
+        if (data.byteLength === 0) return socket.send(JSON.stringify({ type: "ack" }));
+        frames.push(data);
+        if (frames.length === 2) return received.resolve();
+        for (const message of mutations) socket.send(JSON.stringify(message));
+        socket.send("malformed input");
+        socket.send(JSON.stringify({ type: "ack" }));
+      });
+      // The second frame waits for the ack that follows every mutation: a barrier without sleeps.
+      yield* Effect.promise(() => received.promise);
+      // Input is forked, so a viewer allowed to operate also waits for the last of it.
+      if (canOperate) yield* Effect.promise(() => delivered.promise);
+      expect(frames).toEqual([frame, frame]);
+      expect(viewports).toEqual([
+        { type: "frameCapSupported" },
+        { type: "viewport", width: 1280, height: 800 },
+      ]);
+      expect(inputs).toEqual(canOperate ? [...mutations, null] : []);
+      expect(attachments).toEqual([
+        {
+          threadId: "thread",
+          tabId: "tab",
+          maxWidth: 1280,
+          maxHeight: 800,
+          quality: 70,
+          canOperate,
+        },
+      ]);
+      if (clients) {
+        const closed = new Promise<void>((resolve) =>
+          socket.addEventListener("close", () => resolve(), { once: true }),
+        );
+        yield* clients.owner.unbindSession(clients.controller, clients.client.sessionId);
+        yield* clients.owner.bindSession(clients.controller, clients.client.sessionId);
+        yield* Effect.promise(() => closed);
       }
-      const data = new Uint8Array(event.data as ArrayBuffer);
-      // The empty message ahead of the first frame times the link; viewers only ack it.
-      if (data.byteLength === 0) return socket.send(JSON.stringify({ type: "ack" }));
-      frames.push(data);
-      if (frames.length === 2) return received.resolve();
-      for (const message of mutations) socket.send(JSON.stringify(message));
-      socket.send("malformed input");
-      socket.send(JSON.stringify({ type: "ack" }));
-    });
-    // The second frame waits for the ack that follows every mutation: a barrier without sleeps.
-    yield* Effect.promise(() => received.promise);
-    // Input is forked, so a viewer allowed to operate also waits for the last of it.
-    if (canOperate) yield* Effect.promise(() => delivered.promise);
-    expect(frames).toEqual([frame, frame]);
-    expect(viewports).toEqual([
-      { type: "frameCapSupported" },
-      { type: "viewport", width: 1280, height: 800 },
-    ]);
-    expect(inputs).toEqual(canOperate ? [...mutations, null] : []);
-    expect(attachments).toEqual([
-      {
-        threadId: "thread",
-        tabId: "tab",
-        maxWidth: 1280,
-        maxHeight: 800,
-        quality: 70,
-        canOperate,
-      },
-    ]);
-  }),
+    }),
 );
 
 it.effect("sends replies ahead of stale frames and only the newest frame after an ack", () =>
@@ -357,7 +426,7 @@ it.effect.each([
     const response = yield* Effect.promise(() =>
       handler(
         new Request(
-          `http://t3.test/api/preview-stream/ws?threadId=thread&tabId=tab${ticketParam}`,
+          `http://lc.test/api/preview-stream/ws?threadId=thread&tabId=tab${ticketParam}`,
           {
             headers: { upgrade: "websocket" },
           },
@@ -369,113 +438,142 @@ it.effect.each([
   }),
 );
 
-it.effect("serves a tab's download only to an authorized session", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = `${yield* fs.makeTempDirectoryScoped({ prefix: "t3-download-" })}/file`;
-    yield* fs.writeFileString(path, "report contents");
-    const requests: Array<unknown> = [];
-    const browser = ServerBrowser.ServerBrowser.of({
-      clearProfile: () => Effect.void,
-      profileReporter: Effect.succeed(() => Effect.void),
-      openDownload: (input) =>
-        Effect.sync(() => {
-          requests.push(input);
-          return input.downloadId === "download-1"
-            ? Option.some({ path, fileName: "Q3 report.csv" })
-            : Option.none();
-        }),
-      answerFileChooser: () => Effect.succeed(false),
-      attachViewer: () => Effect.die("unused"),
-    });
-    const { auth, handler } = yield* makeWebHandler(browser);
-    const serve = (scopes: ReadonlyArray<AuthEnvironmentScope>, url: string) =>
-      Effect.gen(function* () {
-        const { ticket } = yield* issueMediaTicket(auth, scopes);
-        return yield* Effect.promise(() => handler(new Request(`${url}&wsTicket=${ticket}`)));
+it.effect.each([false, true])(
+  "serves a tab's download only to an authorized session (private=%s)",
+  (privateMode) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = `${yield* fs.makeTempDirectoryScoped({ prefix: "lc-download-" })}/file`;
+      yield* fs.writeFileString(path, "report contents");
+      const requests: Array<unknown> = [];
+      const browser = ServerBrowser.ServerBrowser.of({
+        clearProfile: () => Effect.void,
+        profileReporter: Effect.succeed(() => Effect.void),
+        openDownload: (input) =>
+          Effect.sync(() => {
+            requests.push(input);
+            return input.downloadId === "download-1"
+              ? Option.some({ path, fileName: "Q3 report.csv" })
+              : Option.none();
+          }),
+        answerFileChooser: () => Effect.succeed(false),
+        attachViewer: () => Effect.die("unused"),
       });
-    const base = "http://t3.test/api/preview-stream/download?threadId=thread&tabId=tab";
-    const denied = yield* serve([], `${base}&id=download-1`);
-    expect(denied.status).toBe(403);
-    expect(requests).toEqual([]);
-    const response = yield* serve([AuthOrchestrationReadScope], `${base}&id=download-1`);
-    expect(response.status).toBe(200);
-    expect(response.headers.get("content-disposition")).toBe(
-      'attachment; filename="Q3 report.csv"',
-    );
-    expect(yield* Effect.promise(() => response.text())).toBe("report contents");
-    const missing = yield* serve([AuthOrchestrationReadScope], `${base}&id=other`);
-    expect(missing.status).toBe(404);
-    yield* fs.remove(path);
-    const deleted = yield* serve([AuthOrchestrationReadScope], `${base}&id=download-1`);
-    expect(deleted.status).toBe(404);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+      const { auth, handler, authContext } = yield* makeWebHandler(browser);
+      const clients = privateMode
+        ? yield* privateClients.pipe(Effect.provideContext(authContext))
+        : undefined;
+      const ticketFor = (scopes: ReadonlyArray<AuthEnvironmentScope>) =>
+        clients
+          ? Effect.gen(function* () {
+              const session = yield* clients.sessions.issue({ audience: "client", scopes });
+              yield* clients.owner.bindSession(clients.controller, session.sessionId);
+              const { ticket } = yield* auth.issueWebSocketTicket(session, { use: "media" });
+              return { ticket: Redacted.value(ticket) };
+            })
+          : issueMediaTicket(auth, scopes);
+      const serve = (scopes: ReadonlyArray<AuthEnvironmentScope>, url: string) =>
+        Effect.gen(function* () {
+          const { ticket } = yield* ticketFor(scopes);
+          return yield* Effect.promise(() => handler(new Request(`${url}&wsTicket=${ticket}`)));
+        });
+      const base = "http://lc.test/api/preview-stream/download?threadId=thread&tabId=tab";
+      const denied = yield* serve([], `${base}&id=download-1`);
+      expect(denied.status).toBe(403);
+      expect(requests).toEqual([]);
+      const response = yield* serve([AuthOrchestrationReadScope], `${base}&id=download-1`);
+      expect(response.status).toBe(200);
+      if (privateMode) expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(response.headers.get("content-disposition")).toBe(
+        'attachment; filename="Q3 report.csv"',
+      );
+      expect(yield* Effect.promise(() => response.text())).toBe("report contents");
+      const missing = yield* serve([AuthOrchestrationReadScope], `${base}&id=other`);
+      expect(missing.status).toBe(404);
+      yield* fs.remove(path);
+      const deleted = yield* serve([AuthOrchestrationReadScope], `${base}&id=download-1`);
+      expect(deleted.status).toBe(404);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("passes uploaded files to the page's open picker and needs operate scope", () =>
-  Effect.gen(function* () {
-    const answers: Array<{
-      chooserId: string;
-      files: Array<{ name: string; mimeType: string; text: string }>;
-    }> = [];
-    const browser = ServerBrowser.ServerBrowser.of({
-      clearProfile: () => Effect.void,
-      profileReporter: Effect.succeed(() => Effect.void),
-      openDownload: () => Effect.succeedNone,
-      answerFileChooser: (input) =>
-        Effect.sync(() => {
-          answers.push({
-            chooserId: input.chooserId,
-            files: input.files.map((file) => ({
-              name: file.name,
-              mimeType: file.mimeType,
-              text: file.buffer.toString(),
-            })),
-          });
-          return input.chooserId === "chooser-1";
-        }),
-      attachViewer: () => Effect.die("unused"),
-    });
-    const { auth, handler } = yield* makeWebHandler(browser);
-    const upload = (
-      scopes: ReadonlyArray<AuthEnvironmentScope>,
-      chooser: string,
-      files: ReadonlyArray<File> = [new File(["hello"], "notes.txt", { type: "text/plain" })],
-    ) =>
-      Effect.gen(function* () {
-        const { ticket } = yield* issueMediaTicket(auth, scopes);
-        const body = new FormData();
-        for (const file of files) body.append("file", file);
-        return yield* Effect.promise(() =>
-          handler(
-            new Request(
-              `http://t3.test/api/preview-stream/upload?threadId=thread&tabId=tab&chooser=${chooser}&wsTicket=${ticket}`,
-              { method: "POST", body },
-            ),
-          ),
-        );
+it.effect.each([false, true])(
+  "passes uploaded files to the page's open picker and needs operate scope (private=%s)",
+  (privateMode) =>
+    Effect.gen(function* () {
+      const answers: Array<{
+        chooserId: string;
+        files: Array<{ name: string; mimeType: string; text: string }>;
+      }> = [];
+      const browser = ServerBrowser.ServerBrowser.of({
+        clearProfile: () => Effect.void,
+        profileReporter: Effect.succeed(() => Effect.void),
+        openDownload: () => Effect.succeedNone,
+        answerFileChooser: (input) =>
+          Effect.sync(() => {
+            answers.push({
+              chooserId: input.chooserId,
+              files: input.files.map((file) => ({
+                name: file.name,
+                mimeType: file.mimeType,
+                text: file.buffer.toString(),
+              })),
+            });
+            return input.chooserId === "chooser-1";
+          }),
+        attachViewer: () => Effect.die("unused"),
       });
-    expect((yield* upload([AuthOrchestrationReadScope], "chooser-1")).status).toBe(403);
-    expect(answers).toEqual([]);
-    expect((yield* upload([AuthOrchestrationOperateScope], "chooser-1")).status).toBe(403);
-    expect((yield* upload([AuthPreviewOperateScope], "chooser-1")).status).toBe(204);
-    expect(
-      (yield* upload([AuthPreviewOperateScope], "chooser-1", [
-        new File(['{"ok":true}'], "config.json", { type: "application/json" }),
-      ])).status,
-    ).toBe(204);
-    expect(answers).toEqual([
-      {
-        chooserId: "chooser-1",
-        files: [{ name: "notes.txt", mimeType: "text/plain", text: "hello" }],
-      },
-      {
-        chooserId: "chooser-1",
-        files: [{ name: "config.json", mimeType: "application/json", text: '{"ok":true}' }],
-      },
-    ]);
-    expect((yield* upload([AuthPreviewOperateScope], "stale")).status).toBe(409);
-  }),
+      const { auth, handler, authContext } = yield* makeWebHandler(browser);
+      const clients = privateMode
+        ? yield* privateClients.pipe(Effect.provideContext(authContext))
+        : undefined;
+      const ticketFor = (scopes: ReadonlyArray<AuthEnvironmentScope>) =>
+        clients
+          ? Effect.gen(function* () {
+              const session = yield* clients.sessions.issue({ audience: "client", scopes });
+              yield* clients.owner.bindSession(clients.controller, session.sessionId);
+              const { ticket } = yield* auth.issueWebSocketTicket(session, { use: "media" });
+              return { ticket: Redacted.value(ticket) };
+            })
+          : issueMediaTicket(auth, scopes);
+      const upload = (
+        scopes: ReadonlyArray<AuthEnvironmentScope>,
+        chooser: string,
+        files: ReadonlyArray<File> = [new File(["hello"], "notes.txt", { type: "text/plain" })],
+      ) =>
+        Effect.gen(function* () {
+          const { ticket } = yield* ticketFor(scopes);
+          const body = new FormData();
+          for (const file of files) body.append("file", file);
+          return yield* Effect.promise(() =>
+            handler(
+              new Request(
+                `http://lc.test/api/preview-stream/upload?threadId=thread&tabId=tab&chooser=${chooser}&wsTicket=${ticket}`,
+                { method: "POST", body },
+              ),
+            ),
+          );
+        });
+      expect((yield* upload([AuthOrchestrationReadScope], "chooser-1")).status).toBe(403);
+      expect(answers).toEqual([]);
+      expect((yield* upload([AuthOrchestrationOperateScope], "chooser-1")).status).toBe(403);
+      expect((yield* upload([AuthPreviewOperateScope], "chooser-1")).status).toBe(204);
+      expect(
+        (yield* upload([AuthPreviewOperateScope], "chooser-1", [
+          new File(['{"ok":true}'], "config.json", { type: "application/json" }),
+        ])).status,
+      ).toBe(204);
+      expect(answers).toEqual([
+        {
+          chooserId: "chooser-1",
+          files: [{ name: "notes.txt", mimeType: "text/plain", text: "hello" }],
+        },
+        {
+          chooserId: "chooser-1",
+          files: [{ name: "config.json", mimeType: "application/json", text: '{"ok":true}' }],
+        },
+      ]);
+      expect((yield* upload([AuthPreviewOperateScope], "stale")).status).toBe(409);
+    }),
 );
 
 const decodeHostSetup = Schema.decodeUnknownEffect(Schema.fromJsonString(PreviewStreamHostSetup));
@@ -483,13 +581,13 @@ const decodeHostSetup = Schema.decodeUnknownEffect(Schema.fromJsonString(Preview
 it.effect.each([
   {
     error: new PreviewBrowserHost.PreviewBrowserSandboxError({
-      setupCommand: "sudo t3 browser setup",
+      setupCommand: "sudo linecamp browser setup",
     }),
     need: "sandbox",
   },
   {
     error: new PreviewBrowserHost.PreviewBrowserLibrariesError({
-      setupCommand: "sudo t3 browser setup",
+      setupCommand: "sudo linecamp browser setup",
       libraries: ["libnss3.so"],
     }),
     need: "libraries",
@@ -497,11 +595,11 @@ it.effect.each([
   {
     error: new PreviewBrowserHost.PreviewBrowserLibrariesError({
       setupCommand:
-        "sudo /home/a-long-username/.local/share/t3code/bin/t3 browser setup --base-dir /home/a-long-username/.t3",
+        "sudo /home/a-long-username/.local/share/linecamp/bin/linecamp browser setup --base-dir /home/a-long-username/.linecamp",
       libraries: ["libnss3.so"],
     }),
     need: "libraries",
-    command: "sudo npx t3 browser setup",
+    command: 'sudo env "PATH=$PATH" linecamp browser setup',
   },
 ])("tells viewers the command that sets up the host ($need)", ({ error, need, command }) =>
   Effect.gen(function* () {
@@ -544,7 +642,7 @@ it.effect.each([
     expect(code).toBe(PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE);
     expect(yield* decodeHostSetup(reason)).toEqual({
       need,
-      command: command ?? "sudo t3 browser setup",
+      command: command ?? "sudo linecamp browser setup",
     });
     expect(messages.map((message) => JSON.parse(message))).toEqual([
       { type: "hostSetup", need, command: error.setupCommand },
@@ -675,4 +773,350 @@ it.effect("pauses, resumes and resizes frame streaming over the wire for read-on
     expect(yield* Queue.take(frameCaps)).toEqual([1600, 4320]);
     expect(attachments).toHaveLength(1);
   }),
+);
+
+const privateClients = Effect.gen(function* () {
+  const sessions = yield* SessionStore.SessionStore;
+  const owner = yield* WorkspaceOwner.WorkspaceOwner;
+  const controller = yield* sessions.issue({
+    audience: "client",
+    scopes: AuthAdministrativeClientScopes,
+  });
+  const client = yield* sessions.issue({
+    audience: "client",
+    scopes: AuthAdministrativeClientScopes,
+  });
+  yield* owner.claim(controller);
+  yield* owner.bindSession(controller, client.sessionId);
+  const unbound = yield* sessions.issue({
+    audience: "client",
+    scopes: AuthAdministrativeClientScopes,
+  });
+  const legacy = yield* sessions.issue({ scopes: AuthAdministrativeClientScopes });
+  const admin = yield* (yield* HostLocalAdmin.HostLocalAdmin).issue(AuthAdministrativeClientScopes);
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+  const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+  yield* policy.reload;
+  return { client, controller, unbound, legacy, admin, owner, sessions, sql, policy };
+});
+
+it.effect(
+  "denies unbound, legacy and recovery credentials on every browser media branch before browser work",
+  () =>
+    Effect.gen(function* () {
+      let entered = 0;
+      const browser = ServerBrowser.ServerBrowser.of({
+        clearProfile: () => Effect.void,
+        profileReporter: Effect.succeed(() => Effect.void),
+        openDownload: () =>
+          Effect.sync(() => {
+            entered++;
+            return Option.none();
+          }),
+        answerFileChooser: () =>
+          Effect.sync(() => {
+            entered++;
+            return true;
+          }),
+        attachViewer: () =>
+          Effect.sync(() => {
+            entered++;
+          }).pipe(Effect.andThen(Effect.never)),
+      });
+      const { handler, authContext } = yield* makeWebHandler(browser);
+      const clients = yield* privateClients.pipe(Effect.provideContext(authContext));
+      for (const client of [clients.unbound, clients.legacy, clients.admin]) {
+        for (const route of ["download", "upload", "ws"]) {
+          const response = yield* Effect.promise(() =>
+            handler(
+              new Request(`http://lc.test/api/preview-stream/${route}?threadId=t&tabId=b`, {
+                method: route === "upload" ? "POST" : "GET",
+                headers: {
+                  authorization: `Bearer ${client.token}`,
+                  ...(route === "ws" ? { upgrade: "websocket" } : {}),
+                },
+              }),
+            ),
+          );
+          expect(response.status).toBe(403);
+        }
+      }
+      expect(entered).toBe(0);
+      const response = yield* Effect.promise(() =>
+        handler(
+          new Request("http://lc.test/api/preview-stream/download", {
+            headers: { authorization: `Bearer ${clients.client.token}` },
+          }),
+        ),
+      );
+      expect(response.status).toBe(404);
+      expect(entered).toBe(1);
+    }),
+);
+
+it.effect.each(["binding", "policy", "session"] as const)(
+  "cancels held browser download setup on %s invalidation",
+  (reason) =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const cancelled = yield* Deferred.make<void>();
+      const browser = ServerBrowser.ServerBrowser.of({
+        clearProfile: () => Effect.void,
+        profileReporter: Effect.succeed(() => Effect.void),
+        openDownload: () =>
+          Deferred.succeed(entered, undefined).pipe(
+            Effect.andThen(Effect.never),
+            Effect.onInterrupt(() => Deferred.succeed(cancelled, undefined)),
+          ),
+        answerFileChooser: () => Effect.succeed(false),
+        attachViewer: () => Effect.never,
+      });
+      const { handler, authContext } = yield* makeWebHandler(browser);
+      const clients = yield* privateClients.pipe(Effect.provideContext(authContext));
+      const pending = yield* Effect.promise(() =>
+        handler(
+          new Request("http://lc.test/api/preview-stream/download", {
+            headers: { authorization: `Bearer ${clients.client.token}` },
+          }),
+        ),
+      ).pipe(Effect.forkScoped);
+      yield* Deferred.await(entered);
+      if (reason === "binding") {
+        yield* clients.owner.unbindSession(clients.controller, clients.client.sessionId);
+        yield* clients.owner.bindSession(clients.controller, clients.client.sessionId);
+      } else if (reason === "session") {
+        yield* clients.sessions.revoke(clients.client.sessionId);
+      } else {
+        yield* clients.sql`UPDATE coordinator_policy SET revision = revision + 1`;
+        yield* clients.policy.reload;
+      }
+      expect((yield* Fiber.join(pending)).status).toBe(403);
+      yield* Deferred.await(cancelled);
+    }),
+);
+
+it.effect.each([1, 3])(
+  "interrupts held browser admission check %s on original binding loss",
+  (heldCheck) =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const cancelled = yield* Deferred.make<void>();
+      let operations = 0;
+      let checks = 0;
+      const browser = ServerBrowser.ServerBrowser.of({
+        clearProfile: () => Effect.void,
+        profileReporter: Effect.succeed(() => Effect.void),
+        openDownload: () =>
+          Effect.sync(() => {
+            operations++;
+            return Option.none();
+          }),
+        answerFileChooser: () => Effect.succeed(false),
+        attachViewer: () => Effect.never,
+      });
+      const { handler, authContext } = yield* makeWebHandler(browser, (real) => ({
+        ...real,
+        validateAdmission: (...args) =>
+          Effect.suspend(() =>
+            ++checks === heldCheck
+              ? Deferred.succeed(entered, undefined).pipe(
+                  Effect.andThen(Effect.never),
+                  Effect.onInterrupt(() => Deferred.succeed(cancelled, undefined)),
+                )
+              : real.validateAdmission(...args),
+          ),
+      }));
+      const clients = yield* privateClients.pipe(Effect.provideContext(authContext));
+      const pending = yield* Effect.promise(() =>
+        handler(
+          new Request("http://lc.test/api/preview-stream/download", {
+            headers: { authorization: `Bearer ${clients.client.token}` },
+          }),
+        ),
+      ).pipe(Effect.forkScoped);
+      yield* Deferred.await(entered);
+      yield* clients.owner.unbindSession(clients.controller, clients.client.sessionId);
+      yield* clients.owner.bindSession(clients.controller, clients.client.sessionId);
+      expect((yield* Fiber.join(pending)).status).toBe(403);
+      yield* Deferred.await(cancelled);
+      expect(operations).toBe(heldCheck === 1 ? 0 : 1);
+    }),
+);
+
+it.effect("interrupts an upload body before file chooser publication on owner removal", () =>
+  Effect.gen(function* () {
+    let operations = 0;
+    const tempCreated = Promise.withResolvers<string>();
+    const fs = yield* FileSystem.FileSystem;
+    const read = Promise.withResolvers<void>();
+    const cancelled = Promise.withResolvers<void>();
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          if (pulls++ === 0)
+            controller.enqueue(
+              new TextEncoder().encode(
+                '--boundary\r\nContent-Disposition: form-data; name="file"; filename="a.txt"\r\nContent-Type: text/plain\r\n\r\npartial',
+              ),
+            );
+          else {
+            read.resolve();
+            return new Promise<void>(() => {});
+          }
+        },
+        cancel() {
+          cancelled.resolve();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const browser = ServerBrowser.ServerBrowser.of({
+      clearProfile: () => Effect.void,
+      profileReporter: Effect.succeed(() => Effect.void),
+      openDownload: () => Effect.succeedNone,
+      answerFileChooser: () =>
+        Effect.sync(() => {
+          operations++;
+          return true;
+        }),
+      attachViewer: () => Effect.never,
+    });
+    const { handler, authContext } = yield* makeWebHandler(browser, undefined, tempCreated.resolve);
+    const clients = yield* privateClients.pipe(Effect.provideContext(authContext));
+    const pending = yield* Effect.promise(() =>
+      handler(
+        new Request("http://lc.test/api/preview-stream/upload", {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${clients.client.token}`,
+            "content-type": "multipart/form-data; boundary=boundary",
+          },
+          body,
+          duplex: "half",
+        }),
+      ),
+    ).pipe(Effect.forkScoped);
+    yield* Effect.promise(() => read.promise);
+    const temp = yield* Effect.promise(() => tempCreated.promise);
+    expect(yield* fs.exists(temp)).toBe(true);
+    yield* clients.owner.unbindSession(clients.controller, clients.client.sessionId);
+    expect((yield* Fiber.join(pending)).status).toBe(403);
+    yield* Effect.promise(() => cancelled.promise);
+    expect(operations).toBe(0);
+    expect(yield* fs.exists(temp)).toBe(false);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each(["before", "during"] as const)(
+  "fences actual Node file bodies invalidated %s consumption",
+  (when) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = `${yield* fs.makeTempDirectoryScoped()}/download.bin`;
+      yield* fs.writeFile(path, new Uint8Array(256 * 1024).fill(42));
+      const context = yield* Layer.build(makeRealAuthLayer());
+      const clients = yield* privateClients.pipe(Effect.provideContext(context));
+      let raw: NodeStream.Readable | undefined;
+      const platform = Layer.effect(
+        HttpPlatform.HttpPlatform,
+        Effect.gen(function* () {
+          const real = yield* HttpPlatform.HttpPlatform;
+          return {
+            ...real,
+            fileResponse: (...args: Parameters<typeof real.fileResponse>) =>
+              real.fileResponse(...args).pipe(
+                Effect.tap((response) =>
+                  Effect.sync(() => {
+                    if (
+                      response.body._tag !== "Raw" ||
+                      !(response.body.body instanceof NodeStream.Readable)
+                    )
+                      throw new Error("Expected native file body");
+                    raw = response.body.body;
+                  }),
+                ),
+              ),
+          };
+        }),
+      ).pipe(Layer.provide(platformLayer));
+      const browser = ServerBrowser.ServerBrowser.of({
+        clearProfile: () => Effect.void,
+        profileReporter: Effect.succeed(() => Effect.void),
+        openDownload: () => Effect.succeedSome({ path, fileName: "download.bin" }),
+        answerFileChooser: () => Effect.succeed(false),
+        attachViewer: () => Effect.never,
+      });
+      const app = yield* HttpRouter.toHttpEffect(
+        routeLayer.pipe(
+          Layer.provide(Layer.succeed(ServerBrowser.ServerBrowser, browser)),
+          Layer.provide(platform),
+          Layer.provide(platformLayer),
+          Layer.provide(Layer.succeedContext(context)),
+        ),
+      );
+      let bytes = 0;
+      const first = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const response = yield* app.pipe(
+            Effect.provideContext(context),
+            Effect.provideService(
+              HttpServerRequest.HttpServerRequest,
+              HttpServerRequest.fromWeb(
+                new Request("http://lc.test/api/preview-stream/download", {
+                  headers: { authorization: `Bearer ${clients.client.token}` },
+                }),
+              ),
+            ),
+          );
+          expect(response.headers["content-length"]).toBe(String(256 * 1024));
+          expect(raw?.readableDidRead).toBe(false);
+          const body = response.body;
+          const native =
+            body._tag === "Raw" && body.body instanceof NodeStream.Readable ? body.body : undefined;
+          const stream =
+            body._tag === "Stream"
+              ? body.stream
+              : native
+                ? PlatformNodeStream.fromReadable<Uint8Array, Error>({
+                    evaluate: () => native,
+                    onError: () => new Error("file read failed"),
+                  })
+                : Stream.empty;
+          if (when === "before")
+            yield* clients.owner.unbindSession(clients.controller, clients.client.sessionId);
+          const reading = yield* stream.pipe(
+            Stream.runForEach((chunk) =>
+              Effect.gen(function* () {
+                bytes += chunk.byteLength;
+                if (when === "during" && bytes === chunk.byteLength) {
+                  yield* Deferred.succeed(first, undefined);
+                  yield* Deferred.await(release);
+                }
+              }),
+            ),
+            Effect.ignore,
+            Effect.forkScoped,
+          );
+          if (when === "during") {
+            yield* Deferred.await(first);
+            const delivered = bytes;
+            yield* clients.owner.unbindSession(clients.controller, clients.client.sessionId);
+            yield* clients.owner.bindSession(clients.controller, clients.client.sessionId);
+            yield* Deferred.succeed(release, undefined);
+            yield* Fiber.join(reading);
+            expect(bytes).toBe(delivered);
+            expect(bytes).toBeLessThan(256 * 1024);
+          } else {
+            yield* Fiber.join(reading);
+            expect(bytes).toBe(0);
+            expect(raw?.readableDidRead).toBe(false);
+          }
+        }),
+      );
+      expect(raw?.destroyed).toBe(true);
+    }).pipe(Effect.provide(NodeServices.layer)),
 );

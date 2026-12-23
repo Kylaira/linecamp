@@ -1,17 +1,25 @@
+import { coordinatorSetupRpcHandlers } from "./auth/coordinatorSetupRpc.ts";
+import * as AgentAssignments from "./agents/AgentAssignments.ts";
+import * as Rooms from "./rooms/Rooms.ts";
+import * as CoordinatorAuthorization from "./auth/CoordinatorAuthorization.ts";
+import { CoordinatorTransportError } from "@linecamp/contracts";
+import * as AgentProfiles from "./agents/AgentProfiles.ts";
+import * as WorkspaceOwner from "./auth/WorkspaceOwner.ts";
 import {
+  VERIFIED_TASK_WORKFLOW,
   AgentToolsListError,
   GitCommandError,
   OrchestrationDispatchCommandError,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as HttpObservability from "@t3tools/shared/httpObservability";
+import * as FeatureFlags from "@linecamp/shared/FeatureFlags";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import * as HttpObservability from "@linecamp/shared/httpObservability";
 import {
   KEYBINDINGS_DEFAULTS_DIGEST,
   extractKeybindingOverrides,
-} from "@t3tools/shared/keybindings";
+} from "@linecamp/shared/keybindings";
 import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -144,7 +152,7 @@ import {
   type PullRequestRef,
   WS_METHODS,
   WsRpcGroup,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   HttpRouter,
   HttpServerRequest,
@@ -228,7 +236,7 @@ import {
   projectThreadProjectionForWire,
   threadStreamEventItem,
 } from "./orchestration-v2/WireProjection.ts";
-import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
+import { dedupeSnapshotBodies } from "@linecamp/shared/orchestrationV2DedupedBodies";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
@@ -237,8 +245,8 @@ import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
-import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
-import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
+import * as AcpRegistrySupport from "@linecamp/provider-acp-registry/server/AcpRegistrySupport";
+import * as AcpRegistryRuntimeCoordinator from "@linecamp/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import * as ProviderAuthService from "./provider/ProviderAuthService.ts";
 import * as ProviderInstallation from "./provider/providerInstallation.ts";
@@ -247,8 +255,8 @@ import * as NpmRelease from "./cloud/npmRelease.ts";
 import * as RelayTracing from "./cloud/relayTracing.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
+import * as SecretResolver from "@linecamp/secret-provider-core/server/SecretResolver";
 import * as ManagedProviders from "./policy/managedProviders.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecrets.ts";
@@ -336,22 +344,26 @@ import * as VcsDriverRegistry from "./vcs/VcsDriverRegistry.ts";
 import * as VcsProjectConfig from "./vcs/VcsProjectConfig.ts";
 import * as PairingGrantStore from "./auth/PairingGrantStore.ts";
 import * as SessionStore from "./auth/SessionStore.ts";
-import { failEnvironmentAuthInvalid, failEnvironmentInternal } from "./auth/http.ts";
+import {
+  coordinatorHttpError,
+  failEnvironmentAuthInvalid,
+  failEnvironmentInternal,
+} from "./auth/http.ts";
 import { isDirectRouteRequest, isTailscalePeerRequest } from "./auth/utils.ts";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
-import { isNetworkPath } from "@t3tools/shared/path";
-import * as RelayClient from "@t3tools/shared/relayClient";
+import * as SourceControlRateLimit from "@linecamp/source-control-core/server/SourceControlRateLimit";
+import { isNetworkPath } from "@linecamp/shared/path";
+import * as RelayClient from "@linecamp/shared/relayClient";
 import {
   parseSocketAckWindow,
   SOCKET_ACK_WINDOW_QUERY_PARAM,
   SOCKET_FRAME_PARTS_QUERY_PARAM,
   splitLargeSocketFrames,
-} from "@t3tools/shared/socketFrameParts";
-import { isTelemetryIdHash } from "@t3tools/shared/telemetryId";
+} from "@linecamp/shared/socketFrameParts";
+import { isTelemetryIdHash } from "@linecamp/shared/telemetryId";
 import {
   sameUsageLimitCommandCoverage,
   withUsageLimitsCommands,
-} from "@t3tools/shared/usageLimits";
+} from "@linecamp/shared/usageLimits";
 import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
@@ -1457,7 +1469,7 @@ function readClientAnalyticsProps(request: HttpServerRequest.HttpServerRequest) 
 }
 
 /**
- * Owners a connecting client reports: its hashed T3 Connect account and its
+ * Owners a connecting client reports: its hashed LineCamp Connect account and its
  * hashed device id. Only hashes are accepted, so a raw id never reaches analytics.
  */
 function readClientOwners(
@@ -3363,6 +3375,11 @@ const layerWsRpc = (
     Layer.effectContext(
       Effect.gen(function* () {
         const currentSessionId = currentSession.sessionId;
+        const workspaceOwner = yield* WorkspaceOwner.WorkspaceOwner;
+        const setupHandlers = yield* coordinatorSetupRpcHandlers(currentSession);
+        const rooms = yield* Rooms.Rooms;
+        const agentProfiles = yield* AgentProfiles.AgentProfiles;
+        const assignments = yield* AgentAssignments.AgentAssignments;
         const sql = yield* SqlClient.SqlClient;
         const threadManagement = yield* ThreadManagementService.ThreadManagementService;
         const intakeContext = yield* Effect.context<
@@ -3969,6 +3986,49 @@ const layerWsRpc = (
             ),
           [WS_METHODS.workflowsResume]: (input) =>
             workflows.resume(input.runId).pipe(Effect.mapError(toWorkflowRequestError)),
+          [WS_METHODS.roomsList]: (input) => rooms.list(currentSession, input),
+          [WS_METHODS.roomsGet]: (input) => rooms.get(currentSession, input.id),
+          [WS_METHODS.roomsCreate]: (input) => rooms.create(currentSession, input),
+          [WS_METHODS.roomsPost]: (input) => rooms.post(currentSession, input),
+          [WS_METHODS.roomsHistory]: (input) => rooms.history(currentSession, input),
+          [WS_METHODS.roomsSetArchived]: (input) => rooms.setArchived(currentSession, input),
+          [WS_METHODS.roomsSetMember]: (input) => rooms.setMember(currentSession, input),
+          [WS_METHODS.agentAssignmentsAccept]: (input) => assignments.accept(currentSession, input),
+          [WS_METHODS.agentAssignmentsGet]: (input) => assignments.get(currentSession, input.id),
+          [WS_METHODS.agentAssignmentsList]: (input) => assignments.list(currentSession, input),
+          [WS_METHODS.agentAssignmentsCancel]: (input) =>
+            assignments.cancel(currentSession, input.id),
+          [WS_METHODS.agentProfilesList]: (input) =>
+            agentProfiles.list(currentSession, input.includeArchived),
+          [WS_METHODS.agentProfilesGet]: (input) => agentProfiles.get(currentSession, input.id),
+          [WS_METHODS.agentProfilesCreate]: (input) => agentProfiles.create(currentSession, input),
+          [WS_METHODS.agentProfilesUpdate]: (input) => agentProfiles.update(currentSession, input),
+          [WS_METHODS.agentProfilesSetArchived]: (input) =>
+            agentProfiles.setArchived(currentSession, input),
+          [WS_METHODS.agentProfilesRemoteCatalog]: (input) =>
+            agentProfiles.remoteCatalog(currentSession, input),
+          [WS_METHODS.agentProfilesRemoteProjects]: (input) =>
+            agentProfiles.remoteProjects(currentSession, input),
+          [WS_METHODS.agentProfilesReadiness]: (input) =>
+            agentProfiles.readiness(currentSession, input),
+          [WS_METHODS.workspaceOwnerSubscribeAccess]: () =>
+            workspaceOwner.subscribeAccess(currentSession),
+          ...setupHandlers,
+          [WS_METHODS.workspaceOwnerStatus]: () => workspaceOwner.status(currentSession),
+          [WS_METHODS.workspaceOwnerClaim]: () => workspaceOwner.claim(currentSession),
+          [WS_METHODS.workspaceOwnerClients]: () => workspaceOwner.listClients(currentSession),
+          [WS_METHODS.workspaceOwnerBindings]: () => workspaceOwner.listBindings(currentSession),
+          [WS_METHODS.workspaceOwnerBindSession]: (input) =>
+            workspaceOwner.bindSession(currentSession, input.sessionId, input.role),
+          [WS_METHODS.workspaceOwnerUnbindSession]: (input) =>
+            workspaceOwner.unbindSession(currentSession, input.sessionId),
+          [WS_METHODS.tasksStart]: (input) =>
+            workflows
+              .start(VERIFIED_TASK_WORKFLOW, input.input, {
+                idempotencyKey: input.idempotencyKey,
+                version: 1,
+              })
+              .pipe(Effect.mapError(toWorkflowRequestError)),
           [WS_METHODS.workflowsCancel]: (input) =>
             workflows
               .cancel(input.runId, input.reason)
@@ -4729,7 +4789,8 @@ const layerWsRpc = (
                 layoutCommandApprovalWrites.set({ projectId: input.projectId, ...approval }),
               { discard: true },
             ).pipe(Effect.andThen(taskFolders.layoutCommands(input.projectId))),
-          [WS_METHODS.attachmentsCreateUploadUrl]: (input) => issueAttachmentUploadUrl(input),
+          [WS_METHODS.attachmentsCreateUploadUrl]: (input) =>
+            issueAttachmentUploadUrl(input, currentSession),
           [WS_METHODS.attachmentsDelete]: (input) => deletePendingAttachment(input.attachmentId),
           [WS_METHODS.agentSessionsScan]: () => agentSessionScanner.scan,
           [WS_METHODS.agentSessionsImport]: (input) =>
@@ -4749,10 +4810,11 @@ const layerWsRpc = (
                   path.isAbsolute(input.resource.path) &&
                   !isNetworkPath(input.resource.path))
               ) {
-                return yield* issueAssetUrl({ resource: input.resource });
+                return yield* issueAssetUrl({ resource: input.resource, caller: currentSession });
               }
               if (input.resource._tag === "draft-workspace-file") {
                 return yield* issueAssetUrl({
+                  caller: currentSession,
                   resource: input.resource,
                   workspaceRoot: input.resource.cwd,
                 });
@@ -4777,6 +4839,7 @@ const layerWsRpc = (
                 // Clone projects precede their files; clients retry asset URLs after clone completion.
                 const clone = yield* projectCloneTracker.get(project.value.projectId);
                 return yield* issueAssetUrl({
+                  caller: currentSession,
                   resource: input.resource,
                   ...(project.value.faviconPath
                     ? { projectFaviconPath: project.value.faviconPath }
@@ -4812,6 +4875,7 @@ const layerWsRpc = (
                 });
               }
               return yield* issueAssetUrl({
+                caller: currentSession,
                 resource: input.resource,
                 workspaceRoot: thread.thread.worktreePath ?? project.value.workspaceRoot,
               });
@@ -5110,6 +5174,13 @@ export const makeWsRoute = <E, R>(
           failEnvironmentInternal("internal_error", error),
         ),
       );
+      const coordinator = yield* CoordinatorAuthorization.CoordinatorAuthorization;
+      const admission = yield* coordinator
+        .requireSession(session)
+        .pipe(Effect.catch(coordinatorHttpError));
+      const effectiveScopes = yield* coordinator
+        .effectiveScopes(session)
+        .pipe(Effect.catch(coordinatorHttpError));
       // Desktop bootstrap sessions connect to their own backend, including same-machine WSL.
       if (session.subject === "desktop-bootstrap") {
         delete NodeHttpServerRequest.toIncomingMessage(request).headers["sec-websocket-extensions"];
@@ -5120,28 +5191,41 @@ export const makeWsRoute = <E, R>(
         url.value.searchParams.get(SOCKET_ACK_WINDOW_QUERY_PARAM),
       );
       const middleware = Layer.merge(
-        RpcAuthorization.layer(session.scopes, (method, payload) => {
-          // Anonymous product signal: the feature and its enum variant,
-          // credited to the connecting client's surface only.
-          const usage = featureUsage(method, payload);
-          return usage === undefined
-            ? Effect.void
-            : analytics
-                .record("feature.used", {
-                  ...usage,
-                  ...(clientAnalyticsProps.surface === undefined
-                    ? {}
-                    : { surface: clientAnalyticsProps.surface }),
-                })
-                .pipe(Effect.ignore);
-        }),
+        RpcAuthorization.layer(
+          effectiveScopes,
+          (method, payload) => {
+            // Anonymous product signal: the feature and its enum variant,
+            // credited to the connecting client's surface only.
+            const usage = featureUsage(method, payload);
+            return usage === undefined
+              ? Effect.void
+              : analytics
+                  .record("feature.used", {
+                    ...usage,
+                    ...(clientAnalyticsProps.surface === undefined
+                      ? {}
+                      : { surface: clientAnalyticsProps.surface }),
+                  })
+                  .pipe(Effect.ignore);
+          },
+          (requiredScopes) =>
+            coordinator.validateAdmission(session, admission, requiredScopes).pipe(
+              Effect.mapError(
+                (error) =>
+                  new CoordinatorTransportError({
+                    reason:
+                      error._tag === "CoordinatorAccessDenied" ? "access_denied" : "unavailable",
+                  }),
+              ),
+            ),
+        ),
         RpcInstrumentation.makeRpcInstrumentationLayer({
           userAgent: request.headers["user-agent"],
           surface: clientAnalyticsProps.surface,
         }),
       );
       const connection: WsConnectionContext = {
-        session,
+        session: { ...session, scopes: effectiveScopes },
         clientAnalyticsProps,
         settingsClient: readSettingsClient(url.value),
         directFileAttachments: isDirectRouteRequest(request)
@@ -5180,7 +5264,12 @@ export const makeWsRoute = <E, R>(
         () =>
           Effect.raceFirst(
             framedRpcWebSocketHttpEffect,
-            sessions.awaitInvalidation(session.sessionId, session.proofKeyThumbprint).pipe(
+            Effect.raceFirst(
+              coordinator
+                .awaitInvalidation(session, admission)
+                .pipe(Effect.catch(coordinatorHttpError)),
+              sessions.awaitInvalidation(session.sessionId, session.proofKeyThumbprint),
+            ).pipe(
               Effect.as(HttpServerResponse.empty()),
               Effect.catchTags({
                 SessionCredentialVerificationError: (error) =>
@@ -5192,6 +5281,7 @@ export const makeWsRoute = <E, R>(
       );
     }).pipe(
       Effect.catchTags({
+        EnvironmentHttpForbiddenError: HttpServerRespondable.toResponse,
         EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
         EnvironmentInternalError: HttpServerRespondable.toResponse,
       }),

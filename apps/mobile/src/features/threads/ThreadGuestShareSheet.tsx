@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { threadErrorText } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, ThreadGuestShare, ThreadId } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/state/runtime";
+import { threadErrorText } from "@linecamp/client-runtime/state/threads";
+import type { EnvironmentId, ThreadGuestShare, ThreadId } from "@linecamp/contracts";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
 import { useMemo, useState } from "react";

@@ -52,6 +52,7 @@ import { ThreadHandoffSheet } from "../features/thread/ThreadHandoffSheet.tsx";
 import { ThreadPullRequestsScreen } from "../features/thread/ThreadPullRequestsScreen.tsx";
 import { ThreadScreen } from "../features/thread/ThreadScreen.tsx";
 import { ThreadWorkspaceSheet } from "../features/thread/ThreadWorkspaceSheet.tsx";
+import { RoomsScreen } from "../features/workflows/RoomsScreen.tsx";
 import { WorkflowsScreen } from "../features/workflows/WorkflowsScreen.tsx";
 import { WorkflowRunScreen } from "../features/workflows/WorkflowRunScreen.tsx";
 import { WorkflowStepScreen } from "../features/workflows/WorkflowStepScreen.tsx";
@@ -268,12 +269,17 @@ export function detailScreens(m: MessageResolver) {
       <DetailStack.Screen
         name="ThreadAgents"
         component={ThreadAgentsScreen}
-        options={{ title: m(msg("Agents")) }}
+        options={{ title: m(msg("Agents and rooms")) }}
       />
       <DetailStack.Screen
         name="ThreadBackgroundWork"
         component={ThreadBackgroundWorkScreen}
         options={{ title: m(msg("Background work")) }}
+      />
+      <DetailStack.Screen
+        name="Rooms"
+        component={RoomsScreen}
+        options={{ title: m(msg("Rooms")) }}
       />
       <DetailStack.Screen
         name="Workflows"

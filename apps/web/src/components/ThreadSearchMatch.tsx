@@ -1,11 +1,11 @@
 import { T, useGT, useMessages } from "gt-react";
-import { searchMatchHintLabel } from "@t3tools/shared/paletteSearchCopy";
+import { searchMatchHintLabel } from "@linecamp/shared/paletteSearchCopy";
 import {
   findSearchTokenRanges,
   splitSearchText,
   type SearchMatchHint,
   type SearchRange,
-} from "@t3tools/shared/paletteSearch";
+} from "@linecamp/shared/paletteSearch";
 import { textDirection } from "~/textDirection";
 
 /** `text` with each range in semibold foreground. */

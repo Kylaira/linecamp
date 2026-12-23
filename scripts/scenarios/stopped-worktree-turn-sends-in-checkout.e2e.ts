@@ -1,16 +1,16 @@
 import { expect } from "e2e";
 
-import { T3_HOME } from "../e2e.config.ts";
-import { makeState, runPromise, test, WEB } from "./t3.ts";
+import { LINECAMP_HOME } from "../e2e.config.ts";
+import { makeState, runPromise, test, WEB } from "./lc.ts";
 
 test(
   "A worktree thread stopped mid-turn and moved to the project checkout runs its next message",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const project = await t3.project("demo");
+  async ({ lc, app, browser, screen }) => {
+    const project = await lc.project("demo");
     // The question recording waits for an answer, so the turn is running in its new worktree.
     const started = await runPromise(
-      makeState(T3_HOME).cli(
+      makeState(LINECAMP_HOME).cli(
         [
           "thread",
           "start",
@@ -28,7 +28,7 @@ test(
         [2],
       ),
     );
-    await t3.open(JSON.parse(started.stdout) as { threadId: string });
+    await lc.open(JSON.parse(started.stdout) as { threadId: string });
 
     const stop = screen.getByRole("button", "Stop generation");
     await stop.waitFor({ timeout: 60_000 });

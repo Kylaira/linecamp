@@ -5,19 +5,19 @@ import {
   messageFromError,
   translatableMessage,
   translatableError,
-} from "@t3tools/client-runtime/errors";
+} from "@linecamp/client-runtime/errors";
 import { Atom, AsyncResult } from "effect/reactivity";
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { settlePromise, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
 import * as Dialog from "../components/ui/Dialog";
 import { msg, useMessages } from "gt-react-native";
-import { filePreviewDelimiter, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
-import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
-import { readFilePreviewResponse } from "@t3tools/client-runtime/file-preview";
+import { filePreviewDelimiter, parseDelimitedPreview } from "@linecamp/shared/delimitedPreview";
+import type { AssetResource, EnvironmentId } from "@linecamp/contracts";
+import { readFilePreviewResponse } from "@linecamp/client-runtime/file-preview";
 import {
   isFilePreviewDecodeError,
   filePreviewKind,
   FILE_TEXT_PREVIEW_MAX_BYTES,
-} from "@t3tools/shared/filePreview";
+} from "@linecamp/shared/filePreview";
 import { fetch } from "expo/fetch";
 import { File } from "expo-file-system";
 import * as Effect from "effect/Effect";
@@ -117,7 +117,7 @@ export function useAttachmentDocument(input: {
       : filePreviewKind(input, { richDocuments: false });
   const delimiter = filePreviewDelimiter(input);
   const shareController = useRef<AbortController | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the in-flight attachment share download when the component unmounts
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- aborts the in-flight attachment share download when the component unmounts
   useEffect(() => () => shareController.current?.abort(), []);
   const resource = {
     _tag: "attachment" as const,
@@ -138,6 +138,10 @@ export function useAttachmentDocument(input: {
   const remote = useFreshAssetUrl(environmentId, attachment ? null : resource, revision);
   const remoteUrl = AsyncResult.isSuccess(remote) && !remote.waiting ? remote.value : null;
   const uri = attachment ? localPreview.uri : (remoteUrl?.url ?? null);
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- Losing the authorized URI cancels an in-flight share download.
+  useEffect(() => {
+    if (!uri) shareController.current?.abort();
+  }, [uri]);
   const needsText = kind === "text" || kind === "markdown" || (kind === "html" && !rendered);
   const text = useAtomValue(
     uri && needsText
@@ -189,9 +193,10 @@ export function useAttachmentDocument(input: {
       if (isLocalUri(uri)) await shareLocalAttachment({ ...request, uri });
       else await downloadAndShareAttachment({ ...request, url: (await refresh()) ?? uri });
     });
-    if (shareController.current === controller) shareController.current = null;
-    if (controller.signal.aborted) return;
+    if (shareController.current !== controller) return;
+    shareController.current = null;
     setSharing(false);
+    if (controller.signal.aborted) return;
     if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
       Dialog.alert(

@@ -3,16 +3,16 @@ import {
   type MessageId,
   type OrchestrationV2ThreadProjection,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
+import * as ProviderContinuationRequests from "@linecamp/provider-core/server/ProviderContinuationRequests";
+import * as KeyedLock from "@linecamp/shared/KeyedLock";
 import type * as Orchestrator from "./Orchestrator.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import { delegatedCompletionText, isUndeliveredMailboxSteer } from "./NotificationMailbox.ts";

@@ -1,8 +1,13 @@
-# Security policy
+# Report a security problem
 
-Report security vulnerabilities affecting T3 Code or T3 Tools-operated infrastructure to
-[security@t3.codes](mailto:security@t3.codes). Please do not disclose them publicly until we have had
-a reasonable opportunity to investigate and remediate them.
+Please report it privately, not in a public issue:
 
-See the [full security policy](https://t3.codes/security-policy) for reporting details, scope,
-and safe harbor terms for good-faith research.
+**[Report a vulnerability](https://github.com/kylaira/linecamp/security/advisories/new)**
+
+Say what you found, how to repeat it, and which version you used. We will read it, tell you whether we can confirm it, and credit you in the fix if you like.
+
+LineCamp is a small project. We fix security problems in the newest release only.
+
+LineCamp is a fork. If the same problem is in the original project, please tell its team as well, through [their security policy](https://github.com/pingdotgg/t3code/security/policy).
+
+What we count as a vulnerability is in [SECURITY.md](../SECURITY.md).

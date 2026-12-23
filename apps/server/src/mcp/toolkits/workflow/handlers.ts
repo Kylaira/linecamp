@@ -1,10 +1,11 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { OrchestratorMcpFailure, VERIFIED_TASK_WORKFLOW } from "@linecamp/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 
 import * as Workflows from "../../../workflows/Workflows.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
+import { assertFullAccess, readCaller } from "../../threadAccess.ts";
 import { WORKFLOW_READ_ACTIONS, WorkflowToolkit } from "./tools.ts";
 
 const invalid = (message: string) =>
@@ -18,7 +19,7 @@ const isRead = (action: string): action is (typeof WORKFLOW_READ_ACTIONS)[number
   (WORKFLOW_READ_ACTIONS as ReadonlyArray<string>).includes(action);
 
 export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
-  t3_workflow: McpToolAccess.either(
+  lc_workflow: McpToolAccess.either(
     (input) => isRead(input.action),
     McpToolAccess.reads((input) =>
       Effect.gen(function* () {
@@ -63,8 +64,27 @@ export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
         if (input.action === "hooks") {
           return { hooks: yield* workflows.hooks.pipe(Effect.mapError(refused)) };
         }
+        if (input.action === "assignment_accept") {
+          return yield* new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message:
+              "Owner approval required. Create the assignment in Agents and rooms. MCP credentials cannot authorize a host verifier.",
+          });
+        }
         if (input.action === "start") {
           const name = yield* required(input.workflow, "workflow");
+          if (name === VERIFIED_TASK_WORKFLOW) {
+            const caller = yield* readCaller();
+            const message =
+              "Configuring a host verifier requires full-access/default authority and an unrestricted administrator ceiling.";
+            yield* assertFullAccess(caller, message);
+            if (
+              caller.scope.runtimeModeCeiling !== undefined &&
+              caller.scope.runtimeModeCeiling !== "full-access"
+            ) {
+              return yield* new OrchestratorMcpFailure({ code: "capability_denied", message });
+            }
+          }
           const idempotencyKey = yield* required(input.idempotencyKey, "idempotencyKey");
           const { runId } = yield* workflows
             .start(name, input.input === undefined ? {} : input.input, { idempotencyKey })

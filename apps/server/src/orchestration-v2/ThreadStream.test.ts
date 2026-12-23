@@ -23,13 +23,13 @@ import {
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { boundedSnapshotProjection } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
+import { boundedSnapshotProjection } from "@linecamp/shared/orchestrationV2BoundedSnapshot";
 
 import {
   applyOrchestrationV2ProjectionEvent,
@@ -349,7 +349,7 @@ describe("compact bounded snapshots", () => {
           parentCheckpointId: null,
           ordinalWithinScope: 1,
           appRunOrdinal: 1,
-          ref: CheckpointRef.make("refs/t3/checkpoints/stream"),
+          ref: CheckpointRef.make("refs/linecamp/checkpoints/stream"),
           status: "ready",
           files: checkpointFiles,
           capturedAt: NOW,

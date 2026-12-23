@@ -1,5 +1,5 @@
-import { PrimaryConnectionTarget } from "@t3tools/client-runtime/connection";
-import { createEnvironmentThreadShellAtoms } from "@t3tools/client-runtime/state/threads";
+import { PrimaryConnectionTarget } from "@linecamp/client-runtime/connection";
+import { createEnvironmentThreadShellAtoms } from "@linecamp/client-runtime/state/threads";
 import {
   applyShellStreamEvent,
   createEnvironmentSnapshotAtom,
@@ -7,7 +7,7 @@ import {
   type EnvironmentShellState,
   type EnvironmentShellStatus,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@linecamp/client-runtime/state/shell";
 import { makeThreadProjectionFixture } from "./test-fixtures";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
@@ -16,8 +16,8 @@ import {
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
-import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
+} from "@linecamp/client-runtime/environment";
+import { DEFAULT_UNIFIED_SETTINGS } from "@linecamp/contracts/settings";
 import {
   defaultInstanceIdForDriver,
   DEFAULT_MODEL_BY_PROVIDER,
@@ -35,8 +35,8 @@ import {
   type ProviderOptionSelection,
   type ScopedThreadRef,
   type ServerProvider,
-} from "@t3tools/contracts";
-import { createModelSelection } from "@t3tools/shared/model";
+} from "@linecamp/contracts";
+import { createModelSelection } from "@linecamp/shared/model";
 
 const CODEX_INSTANCE = ProviderInstanceId.make("codex");
 const CLAUDE_AGENT_INSTANCE = ProviderInstanceId.make("claudeAgent");
@@ -59,7 +59,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import {
   clearAllComposerDraftHistory,
   getOrCreateComposerDraftPayloads,
-} from "@t3tools/client-runtime/composer-editor/draft-history-cache";
+} from "@linecamp/client-runtime/composer-editor/draft-history-cache";
 import { createMemoryStorage } from "./lib/storage";
 
 import {
@@ -86,12 +86,12 @@ import {
   DraftId,
 } from "./composerDraftStore";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
-import { insertInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { insertInlineContextReference } from "@linecamp/client-runtime/composer-editor/inline-context-references";
 import { buildMessageContext, terminalContextReference } from "./lib/composerContextRecords";
 import {
   environmentContextRecord,
   threadContextRecord,
-} from "@t3tools/shared/composerContextReferences";
+} from "@linecamp/shared/composerContextReferences";
 import { formatTerminalContextReference, type TerminalContextDraft } from "./lib/terminalContext";
 import { createDeferredStorage } from "./lib/storage";
 import { questionAttachmentDraftId } from "./questionAttachments";
@@ -558,7 +558,7 @@ describe("composerDraftStore context persistence", () => {
     store.addTerminalContexts(threadRef, [terminal]);
     store.addPreviewAnnotation(threadRef, annotation);
     const terminalLink = formatTerminalContextReference(terminal);
-    const prompt = `Inspect ${terminalLink}. Apply [Retry note](t3-context://v1/preview-annotation/preview-annotation_retry-note). Compare ${terminalLink} again.`;
+    const prompt = `Inspect ${terminalLink}. Apply [Retry note](lc-context://v1/preview-annotation/preview-annotation_retry-note). Compare ${terminalLink} again.`;
     store.setPrompt(threadRef, prompt);
     let state = useComposerDraftStore.getState();
     const merge = useComposerDraftStore.persist.getOptions().merge!;
@@ -811,7 +811,7 @@ describe("composerDraftStore thread contexts", () => {
     expect(draft?.threadContexts).toEqual([attached]);
     expect(attached.label).toBe("Fix login flow");
     expect(draft?.prompt).toBe(
-      `Compare with [${attached.label}](t3-context://v1/thread/${attached.contextId}) `,
+      `Compare with [${attached.label}](lc-context://v1/thread/${attached.contextId}) `,
     );
 
     const merge = useComposerDraftStore.persist.getOptions().merge!;
@@ -845,7 +845,7 @@ describe("composerDraftStore environment contexts", () => {
     expect(draft?.environmentContexts).toEqual([vps]);
     expect(vps.label).toBe("Hetzner vps");
     expect(draft?.prompt).toBe(
-      `Run it on [${vps.label}](t3-context://v1/environment/${vps.contextId}) `,
+      `Run it on [${vps.label}](lc-context://v1/environment/${vps.contextId}) `,
     );
 
     const merge = useComposerDraftStore.persist.getOptions().merge!;
@@ -2039,7 +2039,7 @@ describe("composerDraftStore inline context references", () => {
     text: "Why?",
     diff: "const x = 1;",
   };
-  const reviewLink = "[b.ts L4](t3-context://v1/review-comment/review-comment_rc-1)";
+  const reviewLink = "[b.ts L4](lc-context://v1/review-comment/review-comment_rc-1)";
 
   beforeEach(() => {
     resetComposerDraftStore();
@@ -2068,8 +2068,8 @@ describe("composerDraftStore inline context references", () => {
 describe("composerDraftStore attachment references", () => {
   const threadId = ThreadId.make("thread-attachment-refs");
   const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, threadId);
-  const fileLink = "[notes.txt](t3-context://v1/file/file_file-1)";
-  const imageLink = "[shot.png](t3-context://v1/image/image_img-1)";
+  const fileLink = "[notes.txt](lc-context://v1/file/file_file-1)";
+  const imageLink = "[shot.png](lc-context://v1/image/image_img-1)";
 
   beforeEach(() => {
     resetComposerDraftStore();

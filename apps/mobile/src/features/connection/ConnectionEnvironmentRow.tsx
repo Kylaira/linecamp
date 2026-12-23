@@ -1,11 +1,12 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { connectionStatusText } from "@linecamp/client-runtime/connection";
+import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { ConnectionTraceId } from "./ConnectionTraceId";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { hasSavedBearerRoute, hostFreezeNotice } from "@t3tools/client-runtime/connection";
-import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import { hasSavedBearerRoute, hostFreezeNotice } from "@linecamp/client-runtime/connection";
+import type { AtomCommandResult } from "@linecamp/client-runtime/state/runtime";
+import { type EnvironmentId, resolveEnvironmentMachineKind } from "@linecamp/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -78,10 +79,16 @@ export function ConnectionEnvironmentRow(props: {
   const presentation = useAtomValue(
     environmentPresentations.presentationAtom(props.environment.environmentId),
   );
-  const canRetry = presentation !== null && hasSavedBearerRoute(presentation.entry);
+  const canRetry =
+    presentation !== null &&
+    (presentation.connection.coordinatorAccess !== undefined ||
+      hasSavedBearerRoute(presentation.entry));
   const { diagnosis } = useConnectionDiagnosis(props.environment.environmentId, presentation);
   const enabled = props.environment.isEnabled && !unsupported;
-  const statusLabel = connectionStatusLabel(props.environment, m);
+  const statusLabel =
+    presentation?.connection.coordinatorAccess !== undefined
+      ? connectionStatusText(presentation.connection, m)
+      : connectionStatusLabel(props.environment, m);
   const statusTraceId = enabled ? props.environment.connectionErrorTraceId : null;
   const hasConnectionFailure = enabled && props.environment.connectionError !== null;
   const freeze = enabled
@@ -138,7 +145,7 @@ export function ConnectionEnvironmentRow(props: {
               tintColorClassName="accent-foreground-muted"
             />
             <Text
-              className="min-w-0 flex-shrink text-base font-t3-bold leading-snug text-foreground"
+              className="min-w-0 flex-shrink text-base font-lc-bold leading-snug text-foreground"
               numberOfLines={1}
             >
               {props.environment.environmentLabel}
@@ -256,7 +263,7 @@ export function ConnectionEnvironmentRow(props: {
           ) : null}
           {props.environment.isRelayManaged ? (
             <Text className="text-sm text-foreground-muted">
-              {gt`Managed by ${{ product: "T3 Connect" }}. Tunnel details update automatically.`}
+              {gt`Managed by ${{ product: "LineCamp Connect" }}. Tunnel details update automatically.`}
             </Text>
           ) : (
             <ConnectionFormField
@@ -311,7 +318,7 @@ export function ConnectionEnvironmentRow(props: {
                     tintColorClassName="accent-primary-foreground"
                     type="monochrome"
                   />
-                  <Text className="text-xs font-t3-bold tracking-[0.8px] uppercase text-primary-foreground">
+                  <Text className="text-xs font-lc-bold tracking-[0.8px] uppercase text-primary-foreground">
                     <T>Save</T>
                   </Text>
                 </Pressable>

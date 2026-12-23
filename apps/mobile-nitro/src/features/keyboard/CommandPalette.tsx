@@ -1,14 +1,14 @@
-import { canShareWithGuest } from "@t3tools/client-runtime/state/guest-share";
-import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
-import { threadCanChangeProject } from "@t3tools/client-runtime/state/peerLinks";
-import { homeProjectGroupOrder } from "@t3tools/client-runtime/state/home-project-scopes";
+import { canShareWithGuest } from "@linecamp/client-runtime/state/guest-share";
+import { threadRuntimeCanArchive } from "@linecamp/client-runtime/state/models";
+import { threadCanChangeProject } from "@linecamp/client-runtime/state/peerLinks";
+import { homeProjectGroupOrder } from "@linecamp/client-runtime/state/home-project-scopes";
 import {
   sameProjectGroupOrder,
   sortProjectsByGroupOrder,
-} from "@t3tools/client-runtime/state/project-grouping";
-import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
+} from "@linecamp/client-runtime/state/project-grouping";
+import { quietThreadShellList } from "@linecamp/client-runtime/state/threads";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
 import {
   claimThreadOpen,
   filterSearchableThreads,
@@ -16,12 +16,12 @@ import {
   threadSearchSubject,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
-} from "@t3tools/client-runtime/state/thread-search";
+} from "@linecamp/client-runtime/state/thread-search";
 import {
   type EnvironmentId,
   type ScopedThreadRef,
   THREAD_JUMP_KEYBINDING_COMMANDS,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   foldSearchQuery,
   PALETTE_MESSAGE_LIMIT,
@@ -29,10 +29,10 @@ import {
   projectSearchPathTerm,
   rankMessageMatches,
   threadRecentUse,
-} from "@t3tools/shared/paletteSearch";
-import { searchMatchHintLabel } from "@t3tools/shared/paletteSearchCopy";
-import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@t3tools/shared/textDirection";
-import { T3UIKit } from "app-t3uikit";
+} from "@linecamp/shared/paletteSearch";
+import { searchMatchHintLabel } from "@linecamp/shared/paletteSearchCopy";
+import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@linecamp/shared/textDirection";
+import { LCUIKit } from "app-lcuikit";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import {
@@ -413,6 +413,13 @@ function OpenCommandPaletteContent() {
         title: m(msg("Add project")),
         searchTerms: ["folder", "clone", "repository", "git"],
         run: () => openTabDetail("Chats", "AddProject"),
+      },
+      {
+        key: "agentProfiles",
+        kind: "action",
+        title: m(msg("Open agents")),
+        searchTerms: ["agents", "profiles", "owner"],
+        run: () => openAppLink({ kind: "settings", screen: { name: "Agents" } }),
       },
       {
         key: "settings",
@@ -946,8 +953,8 @@ const paletteThreadShellsAtom = quietThreadShellList(
   { followOpens: true },
 );
 
-let nativeUIKit: T3UIKit | undefined;
-const uikit = () => (nativeUIKit ??= new T3UIKit());
+let nativeUIKit: LCUIKit | undefined;
+const uikit = () => (nativeUIKit ??= new LCUIKit());
 let paletteController: ViewController | undefined;
 
 export function registerCommandPaletteCommandRunner(

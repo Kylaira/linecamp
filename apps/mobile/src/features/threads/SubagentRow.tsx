@@ -1,11 +1,11 @@
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@linecamp/client-runtime/environment";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
   shouldShowInstanceBadge,
-} from "@t3tools/client-runtime/state/provider-instance-display";
-import { resolveSubagentMetadata } from "@t3tools/client-runtime/state/subagent-display";
-import { formatSubagentEffort } from "@t3tools/client-runtime/state/thread-execution";
+} from "@linecamp/client-runtime/state/provider-instance-display";
+import { resolveSubagentMetadata } from "@linecamp/client-runtime/state/subagent-display";
+import { formatSubagentEffort } from "@linecamp/client-runtime/state/thread-execution";
 import type {
   EnvironmentId,
   OrchestrationProjectShell,
@@ -14,7 +14,7 @@ import type {
   ProjectId,
   ProviderInstanceId,
   ServerConfig,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { msg, T, useMessages, Var } from "gt-react-native";
 import type { ComponentProps, ReactNode } from "react";
 import { View } from "react-native";
@@ -68,7 +68,7 @@ export function SubagentRow(props: {
           <View className="min-w-0 flex-1 flex-row items-baseline gap-1.5">
             <Text
               numberOfLines={1}
-              className="min-w-0 shrink font-t3-medium text-sm text-foreground"
+              className="min-w-0 shrink font-lc-medium text-sm text-foreground"
             >
               {presentation.title}
             </Text>
@@ -81,7 +81,7 @@ export function SubagentRow(props: {
             </Text>
             <Text
               className={cn(
-                "shrink-0 text-xs font-t3-medium",
+                "shrink-0 text-xs font-lc-medium",
                 SUBAGENT_TONE_TEXT_CLASS[presentation.tone],
               )}
             >

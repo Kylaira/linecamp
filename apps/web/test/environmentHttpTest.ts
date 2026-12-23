@@ -13,7 +13,7 @@ import {
   type AuthSessionState,
   type ExecutionEnvironmentDescriptor,
   type EnvironmentAuthInvalidError,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as DateTime from "effect/DateTime";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -114,6 +114,9 @@ export async function installEnvironmentHttpTest(scenario: EnvironmentHttpTestSc
                 );
               }),
             )
+            .handle("coordinatorStatus", () => unexpectedEndpoint("auth.coordinatorStatus"))
+            .handle("coordinatorReverse", () => unexpectedEndpoint("auth.coordinatorReverse"))
+            .handle("recoverOwner", () => unexpectedEndpoint("auth.recoverOwner"))
             .handle("revokePairingLink", () => unexpectedEndpoint("auth.revokePairingLink"))
             .handle("revokeClient", () => unexpectedEndpoint("auth.revokeClient"))
             .handle("revokeOtherClients", () => unexpectedEndpoint("auth.revokeOtherClients"))

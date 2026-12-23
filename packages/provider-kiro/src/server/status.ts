@@ -1,16 +1,16 @@
-import { loadProviderModule } from "@t3tools/provider-core/server/lazyAdapter";
-import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
+import { loadProviderModule } from "@linecamp/provider-core/server/lazyAdapter";
+import { resolveProviderProbeTimeoutMs } from "@linecamp/provider-core/server/snapshotProbe";
 import {
   type ModelCapabilities,
   ProviderDriverKind,
   type ProviderOptionDescriptor,
   type ServerProviderAuth,
   type ServerProviderModel,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import type { KiroSettings } from "../settings.ts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { createModelCapabilities } from "@t3tools/shared/model";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import { createModelCapabilities } from "@linecamp/shared/model";
+import { resolveSpawnCommand } from "@linecamp/shared/shell";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -32,7 +32,7 @@ import {
   type ServerProviderDraft,
   providerProbeEnvironment,
   spawnAndCollect,
-} from "@t3tools/provider-core/server/snapshotProbe";
+} from "@linecamp/provider-core/server/snapshotProbe";
 
 const KIRO_DRIVER_KIND = ProviderDriverKind.make("kiro");
 const KIRO_PRESENTATION = {
@@ -103,7 +103,7 @@ export const buildInitialKiroProviderSnapshot = Effect.fn(
     auth: { status: "unknown" },
     message: settings.enabled
       ? "Checking Kiro CLI availability..."
-      : "Kiro is disabled in T3 Code settings.",
+      : "Kiro is disabled in LineCamp settings.",
   });
 });
 
@@ -348,7 +348,7 @@ const probeKiroAgents = Effect.fn("KiroProvider.probeKiroAgents")(function* (
     settings,
     environment,
     cwd: yield* HostProcess.WorkingDirectory,
-    clientInfo: { name: "t3-code-provider-probe", version: "0.0.0" },
+    clientInfo: { name: "linecamp-provider-probe", version: "0.0.0" },
   });
   yield* runtime.initialize();
   return kiroAgentDescriptor(yield* runtime.request("_kiro/config/template", {}));
@@ -369,7 +369,7 @@ export const checkKiroProviderStatus = Effect.fn("checkKiroProviderStatus")(func
       version: null,
       status: "warning",
       auth: { status: "unknown" },
-      message: "Kiro is disabled in T3 Code settings.",
+      message: "Kiro is disabled in LineCamp settings.",
     });
   }
 

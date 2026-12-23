@@ -102,7 +102,7 @@ describe("nonInterferingTracer", () => {
 const testRelay = (isEnabled: () => boolean) =>
   layer(
     { tracesUrl: "https://traces.example.com", tracesDataset: "relay", tracesToken: "token" },
-    { serviceName: "t3code-test", runtime: "node", serviceInstanceId: "id", client: "test" },
+    { serviceName: "linecamp-test", runtime: "node", serviceInstanceId: "id", client: "test" },
     { isEnabled },
   );
 

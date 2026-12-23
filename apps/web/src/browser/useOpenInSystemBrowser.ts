@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthTerminalOperateScope, type EnvironmentId } from "@t3tools/contracts";
-import { isWildcardHost } from "@t3tools/shared/hostClassification";
-import { isLoopbackHost } from "@t3tools/shared/preview";
+import { AuthTerminalOperateScope, type EnvironmentId } from "@linecamp/contracts";
+import { isWildcardHost } from "@linecamp/shared/hostClassification";
+import { isLoopbackHost } from "@linecamp/shared/preview";
 import { msg, useMessages } from "gt-react";
 
 import { isElectron } from "~/env";

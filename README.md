@@ -1,123 +1,115 @@
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
-  </a>
-</p>
+# LineCamp (beta)
 
-<h1 align="center">T3 Code</h1>
+Run your coding agents from any browser, and put them in a room together.
 
-<p align="center">The open-source control plane for coding agents.</p>
+LineCamp is a server you install on your own Linux computer. It drives the coding agents you already pay for (Claude Code, Codex, Grok Build, OpenCode and others) and gives them one web page. Start work at your desk, check on it from your phone's browser, and ask several named agents in one conversation.
 
-<p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
-  <a href="./docs/README.md">Docs</a> ·
-  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
-</p>
+> [!NOTE]
+> LineCamp is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) by T3 Tools, Inc. It is not made, endorsed or supported by them. Please send problems with LineCamp [to us](https://github.com/kylaira/linecamp/issues), not to them.
 
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
-  </a>
-</p>
+![A thread where an agent added late fees to an invoice project, with its changes to two files open on the right](./docs/images/thread.webp)
 
-T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
+![A room named Invoices, where an agent called Builder answers a question and one called Reviewer points out what to settle first](./docs/images/room.webp)
 
-It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
+The agent in these pictures is a scripted demo.
+
+**This is a beta.** The main parts work and are tested, but expect rough edges and changes between versions. [Keep a backup](docs/user/updating.md#back-up-and-move), and [tell us what breaks](https://github.com/kylaira/linecamp/issues).
+
+## How it works
+
+![Browsers on your laptop, phone or tablet connect to the LineCamp server on your own computer. The server runs your coding agents in your projects, and the agents talk directly to your provider.](docs/user/images/how-it-works.svg)
+
+You host the server. There is no LineCamp cloud, and no LineCamp account to make.
+
+## Host it yourself
+
+### 1. Pick a computer
+
+It has to stay on while agents work. A spare PC, a home server or a rented Linux server all do.
+
+- **System:** 64-bit Intel or AMD Linux with systemd. We tested Ubuntu 22.04, 24.04 and 26.04, and Debian 12 and 13.
+- **Space:** about 1 GB of disk, plus your projects. The server uses about 450 MB of memory when idle. Agents need more, so 4 GB is a better start than 2.
+- **Git**, and an account with at least one agent provider, such as Claude or ChatGPT.
+
+There is no server for Mac, Windows or ARM yet, and no phone or desktop app to download. Any computer or phone with a browser can use it.
+
+### 2. Install
+
+Sign in as a normal user, not root, and run:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kylaira/linecamp/main/scripts/install.sh | sh
+```
+
+It checks the download, starts LineCamp, and starts it again whenever the computer does. You can [read the script](scripts/install.sh) first. If your shell can't find `linecamp` afterwards, sign out and in again.
+
+### 3. Open it
+
+A new install answers only on its own computer. Choose the row that fits:
+
+| Where you want to open it                                 | What to do                                                                                                                                |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| The same computer                                         | Run `linecamp pair` and open the link                                                                                                     |
+| Your laptop, with LineCamp on a rented or headless server | On the laptop, run `ssh -L 13773:127.0.0.1:13773 you@your-server`. In that session, run `linecamp pair`, then open the link on the laptop |
+| Your phone or laptop, from anywhere                       | [Set up Tailscale](docs/user/remote-access.md#with-tailscale-recommended), then run `linecamp pair --tailscale`                           |
+| Any device on your home network                           | [Turn on network access](docs/user/remote-access.md#on-your-home-or-office-network), then run `linecamp pair`                             |
+
+Each link works once, for five minutes. Run the command again for each device.
+
+> [!WARNING]
+> Until you set up a workspace owner, every paired device can do everything you can, including run commands on the server. After that, a new device can only read until you make it a **Controller** or **Owner** in **Settings → Agents and rooms → Device access**. Pair only your own devices, and never open the port to the internet.
+
+### 4. Start your first agent
+
+1. On the Welcome page, choose **Set up** beside Claude, Codex or another agent, and sign in.
+2. Add a project, which is a folder on the server, and start a thread.
+3. For a room, open **Rooms** and choose **Set up workspace owner**. Then create a room and add your agents.
+
+### Look after it
+
+| To                        | Do this                                                                    |
+| ------------------------- | -------------------------------------------------------------------------- |
+| Update                    | Run the install command again. Your chats and settings stay                |
+| See whether it is running | `linecamp service status`                                                  |
+| Back up or move it        | [Copy your data](docs/user/updating.md#back-up-and-move)                   |
+| Remove it                 | Add `-s -- --uninstall` after `sh` in the install command. Your data stays |
+
+Stuck? See [troubleshooting](docs/user/remote-access.md#troubleshooting) and the full [install guide](docs/user/install.md).
 
 ## What you get
 
-- **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
-- **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
-- **Desktop, web, and phone.** One server, and every client shows the same threads. There are apps for iOS and Android.
-- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [T3 Connect](./docs/user/remote-access.md).
-- **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
-- **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
-- **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
+- **Rooms.** A shared chat with your named agents. Ask everyone, or mention just the ones you want.
+- **Named agents.** Give an agent a name, a model and a computer to run on, then reuse it.
+- **Checked tasks.** Give an agent a task with a test command. It only counts as done when the test passes.
+- **Agents on other computers.** One room can use agents that run on several of your machines.
+- **Owner, Controller and Viewer.** Decide what each paired device may do.
+- **Nothing sent home.** Usage reports are off, and there is no hosted service behind it.
 
-## Install
+The editor, threads, diffs, terminals and source control come from the project LineCamp is forked from. We are grateful for it.
 
-### Desktop app
+## Where your data goes
 
-[Download T3 Code](https://t3.codes/download) for macOS, Windows, or Linux. You can also use a package manager:
+Your chats and settings stay on your computer in `~/.linecamp`. Your prompts go to the agent provider you choose, such as Anthropic or OpenAI. [What leaves your computer](docs/user/telemetry.md) has the full list.
 
-| Platform       | Command                                                              |
-| -------------- | -------------------------------------------------------------------- |
-| macOS          | `brew install --cask t3-code`                                        |
-| Windows        | `winget install T3Tools.T3Code` or `scoop install extras/t3code`     |
-| Arch Linux     | `yay -S t3code-bin`                                                  |
-| Nix            | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`         |
-| Debian, Ubuntu | `.deb` from [Releases](https://github.com/pingdotgg/t3code/releases) |
+Agents run commands as your user. Give access only to people and devices you trust, and read [permission modes](docs/user/permission-modes.md) before you let an agent work alone.
 
-If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
+## Learn more
 
-### Command line
-
-This installs the `t3` command. Run `t3` to start the server and open the web app.
-
-```bash
-curl -fsSL https://t3.codes/install.sh | sh
-```
-
-On Windows, in PowerShell:
-
-```powershell
-irm https://t3.codes/install.ps1 | iex
-```
-
-To try it once without an install, run `npx t3@latest`.
-
-### Phone
-
-Get the app from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code). Then follow [remote access](./docs/user/remote-access.md) to connect it to your computer.
-
-### Sign in to an agent
-
-T3 Code needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
-
-[Provider setup](./docs/user/install.md#providers) has the steps for each agent. [Install T3 Code](./docs/user/install.md) covers nightly builds, AppImage, WSL, and NixOS.
-
-## "Wait, what are you selling me?"
-
-Nothing. We built T3 Code because we wanted the best possible development experience with agents. We were inspired by existing solutions like the Codex desktop app, Conductor, Claude Desktop and Cursor Glass, but none met our bar.
-
-We wanted something performant, remote-ready, and truly open. If we ever go the wrong direction, we want you to have everything you need to fork the source code and build the tool that you want, under your own name and branding.
-
-## Documentation
-
-- [Install and first run](./docs/user/install.md)
-- [Remote access from a phone or another machine](./docs/user/remote-access.md)
-- [Permission modes](./docs/user/permission-modes.md)
-- [Source control](./docs/user/source-control.md)
-- [Connect outside agents over MCP](./docs/user/outside-agents.md)
-- [FAQ](./docs/user/faq.md)
-
-[All docs](./docs/README.md) has the full list.
-
-## Contributing
-
-We have limited review capacity. Small, focused fixes are the most likely to be merged. Features need an approved discussion first.
-
-- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you report a bug or open a pull request.
-- Put feature requests in [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
-- Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout). The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
-- Get help in [Discord](https://discord.gg/jn4EGJjrvv).
+- [User guide](docs/user/README.md)
+- [What changed in each version](CHANGELOG.md)
+- [Build it from source](docs/operations/00_development.md)
+- [Contributing](CONTRIBUTING.md)
+- [Report a security problem](SECURITY.md)
 
 ## License
 
-The source code in this repository is licensed under the [MIT License](./LICENSE).
+LineCamp is free to use and host yourself under the [PolyForm Shield License 1.0.0](LICENSE). In short:
 
-## Trademarks and forks
+- **You can** use it for yourself, at work and on paid client projects, change it, and sell the software you build while using it.
+- **You can't** offer a product that competes with LineCamp. That includes reselling it, releasing it under another name, or running it as a competing hosted service. This applies even if you charge nothing.
 
-The MIT license applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, branding, or trade dress, including the **T3 Code** name, wordmark, logos, and application icons.
+The license itself decides, not this summary. If you need something it doesn't allow, [ask us](https://github.com/kylaira/linecamp/issues/new/choose).
 
-If you fork, redistribute, or build on T3 Code's source code:
+The source is public, but this is not an open-source license.
 
-- **Use your own branding.** Replace the T3 Code name, wordmark, logos, and application icons in any public fork, redistributed build, website, package, or app store listing.
-- **Be explicitly clear that your project is unofficial.** Do not use the T3 Code name, wordmark, logo, or branding in your own projects without making it unmistakably clear that your project is unofficial and not affiliated with or endorsed by T3 Tools, Inc.
-
-Using our name, wordmark, logo, or branding in a way that suggests official status or affiliation is trademark infringement and unlawful. **Any project indicating or implying that it is an official version of T3 Code when it is not will be pursued to the full extent of the law.**
-
-See [TRADEMARK.md](./TRADEMARK.md) for the full trademark and branding policy.
+LineCamp is built on T3 Code, which T3 Tools, Inc. released under the [MIT License](LICENSE-T3CODE). Their code keeps that license. The T3 Code name and logos belong to them. See [trademarks](TRADEMARK.md).

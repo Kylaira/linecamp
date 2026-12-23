@@ -1,3 +1,4 @@
+import * as CoordinatorPolicy from "./auth/CoordinatorPolicy.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -15,8 +16,8 @@ import {
   UsageLimitSourceId,
   type SettingsSecretValue,
   type SimlockDeviceHostConfig,
-} from "@t3tools/contracts";
-import { createModelSelection } from "@t3tools/shared/model";
+} from "@linecamp/contracts";
+import { createModelSelection } from "@linecamp/shared/model";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -34,8 +35,8 @@ import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import { sourceControlHostSecretName } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as ServerConfig from "./config.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import { redactConfiguredUrl } from "@t3tools/shared/httpObservability";
+import { writeFileStringAtomically } from "@linecamp/shared/atomicWrite";
+import { redactConfiguredUrl } from "@linecamp/shared/httpObservability";
 import * as ServerSettingsModule from "./serverSettings.ts";
 import { SECRET_REDACTED } from "./settingsSecrets.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
@@ -57,11 +58,12 @@ const layerServerSettings = (policy?: ManagedPolicyDocument) =>
   ServerSettingsModule.layer.pipe(
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(ManagedPolicy.layerTest(policy)),
+    Layer.provideMerge(CoordinatorPolicy.layer),
     Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
     Layer.provideMerge(
       Layer.fresh(
         ServerConfig.layerTest(process.cwd(), {
-          prefix: "t3code-server-settings-test-",
+          prefix: "linecamp-server-settings-test-",
         }),
       ),
     ),
@@ -71,11 +73,12 @@ const layerServerSettingsWithSecrets = () =>
   ServerSettingsModule.layer.pipe(
     Layer.provideMerge(ServerSecretStore.layer),
     Layer.provide(ManagedPolicy.layerTest()),
+    Layer.provideMerge(CoordinatorPolicy.layer),
     Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
     Layer.provideMerge(
       Layer.fresh(
         ServerConfig.layerTest(process.cwd(), {
-          prefix: "t3code-server-settings-test-",
+          prefix: "linecamp-server-settings-test-",
         }),
       ),
     ),
@@ -120,7 +123,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const approval = {
         projectId: ProjectId.make("project-first"),
         instanceId: ProviderInstanceId.make("codex"),
-        server: "t3-code-direct",
+        server: "linecamp-direct",
         tool: "delegate_task",
       } as const;
       const other = { ...approval, projectId: ProjectId.make("project-other") };
@@ -133,7 +136,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       );
       const saved = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
       assert.sameDeepMembers([...saved.codexMcpToolApprovals], [approval, other]);
-      const secondTool = { ...approval, tool: "t3_thread_wait" };
+      const secondTool = { ...approval, tool: "lc_thread_wait" };
       yield* service.updateSettings({ rememberCodexMcpToolApproval: secondTool });
       yield* service.updateSettings({ revokeCodexMcpToolApprovals: [approval, secondTool] });
       const revoked = yield* decodeServerSettingsJson(
@@ -294,7 +297,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const service = yield* ServerSettingsModule.ServerSettingsService;
-      const dotfiles = yield* fs.makeTempDirectoryScoped({ prefix: "t3-settings-dotfiles-" });
+      const dotfiles = yield* fs.makeTempDirectoryScoped({ prefix: "lc-settings-dotfiles-" });
       const linkedSettingsPath = path.join(dotfiles, "settings.json");
       yield* fs.writeFileString(linkedSettingsPath, `{ "responseStreamingMode": "turn" }`);
       yield* fs.remove(config.settingsPath, { force: true });
@@ -592,10 +595,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     const layerSettings = ServerSettingsModule.layer.pipe(
       Layer.provide(layerSecret),
       Layer.provide(ManagedPolicy.layerTest()),
+      Layer.provideMerge(CoordinatorPolicy.layer),
       Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
       Layer.provideMerge(
         Layer.fresh(
-          ServerConfig.layerTest(process.cwd(), { prefix: "t3code-settings-secret-cache-test-" }),
+          ServerConfig.layerTest(process.cwd(), { prefix: "linecamp-settings-secret-cache-test-" }),
         ),
       ),
     );
@@ -2364,9 +2368,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
 
     it.effect("keeps the secret of a variable it hides when the instance is saved", () => {
       const shared = ServerSecretStore.layer.pipe(
+        Layer.provideMerge(CoordinatorPolicy.layer),
         Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
         Layer.provideMerge(
-          Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "t3code-hidden-secret-" })),
+          Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "linecamp-hidden-secret-" })),
         ),
       );
       const withPolicy = <A, E>(
@@ -2548,7 +2553,7 @@ it.effect("publishes edits made before the restored settings watch is registered
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const dotfiles = yield* fs.makeTempDirectoryScoped({ prefix: "t3-settings-dotfiles-" });
+    const dotfiles = yield* fs.makeTempDirectoryScoped({ prefix: "lc-settings-dotfiles-" });
     const active = path.join(dotfiles, "active");
     const restored = path.join(dotfiles, "restored");
     const target = path.join(active, "settings.json");
@@ -2621,4 +2626,30 @@ it.effect("publishes edits made before the restored settings watch is registered
       assert.equal(Option.getOrThrow(published).responseStreamingMode, "paragraph");
     }).pipe(Effect.provide(settingsLayer));
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
+it.effect(
+  "pending activation refuses work-introducing settings writes and preserves readable settings",
+  () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      const sql = yield* SqlClient.SqlClient;
+      const before = yield* service.getSettings;
+      yield* sql`INSERT INTO coordinator_activation(singleton, proposed_epoch, requested_pid, blockers_json) VALUES (1, 'proposal', 1, '[]')`;
+      yield* sql`UPDATE coordinator_policy SET revision = revision + 1`;
+      yield* policy.reload;
+      const failure = yield* service
+        .updateSettings({ workflowsEnabled: !before.workflowsEnabled })
+        .pipe(Effect.flip);
+      assert.equal(failure.operation, "write-file");
+      assert.deepEqual(yield* service.getSettings, before);
+    }).pipe(
+      Effect.provide(
+        layerServerSettings().pipe(
+          Layer.provide(NodeServices.layer),
+          Layer.provide(NodeCrypto.layer),
+        ),
+      ),
+    ),
 );

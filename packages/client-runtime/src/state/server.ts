@@ -1,3 +1,7 @@
+import { createCoordinatorSetupRuntime } from "./coordinatorSetup.ts";
+import { createRoomRuntime } from "./rooms.ts";
+import { createAssignmentRuntime } from "./agentAssignments.ts";
+import { environmentConnectionAtom } from "./runtime.ts";
 import {
   errorI18nMessage,
   type MarkedText,
@@ -26,11 +30,11 @@ import {
   type WorkflowRunsAboutInput,
   type WorkflowRunsSnapshot,
   WS_METHODS,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   KEYBINDINGS_DEFAULTS_DIGEST,
   mergeWithDefaultKeybindings,
-} from "@t3tools/shared/keybindings";
+} from "@linecamp/shared/keybindings";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -319,7 +323,7 @@ export class ServerUpdateResumeTimeoutError extends Schema.TaggedError<ServerUpd
 
   get i18nMessage(): MarkedText {
     return [
-      msg`Could not confirm that the server resumed on t3@${{ version: this.targetVersion }}. Reconnect to check the update outcome.`,
+      msg`Could not confirm that the server resumed on linecamp@${{ version: this.targetVersion }}. Reconnect to check the update outcome.`,
     ];
   }
 }
@@ -336,7 +340,7 @@ export class ServerUpdateProgressIncompleteError extends Schema.TaggedError<Serv
 
   get i18nMessage(): MarkedText {
     return [
-      msg`The t3@${{ version: this.targetVersion }} update ended before the server accepted the restart.`,
+      msg`The linecamp@${{ version: this.targetVersion }} update ended before the server accepted the restart.`,
     ];
   }
 }
@@ -369,11 +373,11 @@ export class ServerUpdateTerminalError extends Schema.TaggedError<ServerUpdateTe
     const version = this.targetVersion;
     switch (this.status) {
       case "committed":
-        return [msg`The t3@${{ version }} update committed.`];
+        return [msg`The linecamp@${{ version }} update committed.`];
       case "rolled-back":
-        return [msg`The t3@${{ version }} update rolled-back.`];
+        return [msg`The linecamp@${{ version }} update rolled-back.`];
       case "failed":
-        return [msg`The t3@${{ version }} update failed.`];
+        return [msg`The linecamp@${{ version }} update failed.`];
     }
   }
 }
@@ -1123,13 +1127,23 @@ export function createServerEnvironmentAtoms<R, E>(
       return emptyConfigAtom;
     }
     const resolve = makeServerConfigValueResolver();
-    return Atom.make((get): ServerConfig | null =>
-      resolve(
+    return Atom.make((get): ServerConfig | null => {
+      const connection = AsyncResult.getOrElse(
+        get(environmentConnectionAtom(runtime, environmentId)),
+        () => null,
+      );
+      if (
+        connection === null ||
+        (connection[0].coordinatorAccess !== undefined &&
+          connection[0].coordinatorAccess.status !== "allowed")
+      )
+        return null;
+      return resolve(
         AsyncResult.getOrElse(get(configProjection({ environmentId, input: {} })), () => null),
         get(options.initialConfigValueAtom(environmentId)),
         get(fetchedWorkspaceSnapshotsAtom(environmentId)),
-      ),
-    ).pipe(Atom.withLabel(`environment-data:server:config:${environmentId}`));
+      );
+    }).pipe(Atom.withLabel(`environment-data:server:config:${environmentId}`));
   });
   const updateStateValueAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) =>
@@ -1715,6 +1729,61 @@ export function createServerEnvironmentAtoms<R, E>(
       },
       isFinal: (detail) => detail.run.endedAt !== null,
     }),
+    ...createRoomRuntime(runtime, configValueAtom),
+    ...createCoordinatorSetupRuntime(runtime),
+    ...createAssignmentRuntime(runtime),
+    roomsList: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:rooms:list",
+      tag: WS_METHODS.roomsList,
+    }),
+    roomsGet: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:rooms:get",
+      tag: WS_METHODS.roomsGet,
+    }),
+    roomsHistory: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:rooms:history",
+      tag: WS_METHODS.roomsHistory,
+    }),
+    agentAssignmentsGet: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:agent-assignments:get",
+      tag: WS_METHODS.agentAssignmentsGet,
+    }),
+    agentAssignmentsList: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:agent-assignments:list",
+      tag: WS_METHODS.agentAssignmentsList,
+    }),
+    agentProfilesList: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:agent-profiles:list",
+      tag: WS_METHODS.agentProfilesList,
+    }),
+    agentProfilesGet: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:agent-profiles:get",
+      tag: WS_METHODS.agentProfilesGet,
+    }),
+    agentProfilesRemoteProjects: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:agent-profiles:remote-projects",
+      tag: WS_METHODS.agentProfilesRemoteProjects,
+    }),
+    agentProfilesRemoteCatalog: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:agent-profiles:remote-catalog",
+      tag: WS_METHODS.agentProfilesRemoteCatalog,
+    }),
+    agentProfilesReadiness: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:agent-profiles:readiness",
+      tag: WS_METHODS.agentProfilesReadiness,
+    }),
+    workspaceOwnerStatus: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:workspace-owner:status",
+      tag: WS_METHODS.workspaceOwnerStatus,
+    }),
+    workspaceOwnerClients: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:workspace-owner:clients",
+      tag: WS_METHODS.workspaceOwnerClients,
+    }),
+    workspaceOwnerBindings: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:workspace-owner:bindings",
+      tag: WS_METHODS.workspaceOwnerBindings,
+    }),
     workflowRunsAbout,
     workflowRunsAboutEverywhere,
     // Read again whenever the server loads the files or finds them wrong, which `revision` says.
@@ -2133,6 +2202,58 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:workflows:resume",
       tag: WS_METHODS.workflowsResume,
       concurrency: workflowRunConcurrency,
+    }),
+    roomsCreate: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:rooms:create",
+      tag: WS_METHODS.roomsCreate,
+    }),
+    roomsPost: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:rooms:post",
+      tag: WS_METHODS.roomsPost,
+    }),
+    roomsSetArchived: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:rooms:setarchived",
+      tag: WS_METHODS.roomsSetArchived,
+    }),
+    roomsSetMember: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:rooms:setmember",
+      tag: WS_METHODS.roomsSetMember,
+    }),
+    agentAssignmentsAccept: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:agent-assignments:accept",
+      tag: WS_METHODS.agentAssignmentsAccept,
+    }),
+    agentAssignmentsCancel: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:agent-assignments:cancel",
+      tag: WS_METHODS.agentAssignmentsCancel,
+    }),
+    agentProfilesCreate: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:agent-profiles:create",
+      tag: WS_METHODS.agentProfilesCreate,
+    }),
+    agentProfilesUpdate: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:agent-profiles:update",
+      tag: WS_METHODS.agentProfilesUpdate,
+    }),
+    agentProfilesSetArchived: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:agent-profiles:setarchived",
+      tag: WS_METHODS.agentProfilesSetArchived,
+    }),
+    claimWorkspaceOwner: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:workspace-owner:claim",
+      tag: WS_METHODS.workspaceOwnerClaim,
+    }),
+    bindWorkspaceOwnerSession: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:workspace-owner:bind",
+      tag: WS_METHODS.workspaceOwnerBindSession,
+    }),
+    unbindWorkspaceOwnerSession: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:workspace-owner:unbind",
+      tag: WS_METHODS.workspaceOwnerUnbindSession,
+    }),
+    startVerifiedTask: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:tasks:start",
+      tag: WS_METHODS.tasksStart,
     }),
     cancelWorkflowRun: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:workflows:cancel",

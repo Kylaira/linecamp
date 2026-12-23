@@ -1,5 +1,5 @@
-import { buildHostedPairingUrl } from "../../hostedPairing";
-import { setPairingTokenOnUrl } from "@t3tools/shared/remote";
+import { buildHostedPairingUrl, hasHostedApp } from "../../hostedPairing";
+import { setPairingTokenOnUrl } from "@linecamp/shared/remote";
 
 export function resolveDesktopPairingUrl(endpointUrl: string, credential: string): string {
   const url = new URL(endpointUrl);
@@ -9,7 +9,7 @@ export function resolveDesktopPairingUrl(endpointUrl: string, credential: string
 
 export function resolveHostedPairingUrl(endpointUrl: string, credential: string): string | null {
   const url = new URL(endpointUrl);
-  if (url.protocol !== "https:") {
+  if (url.protocol !== "https:" || !hasHostedApp()) {
     return null;
   }
 

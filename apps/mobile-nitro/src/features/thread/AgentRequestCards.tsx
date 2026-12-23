@@ -8,7 +8,7 @@ import {
   type FeedbackRequestItem,
   feedbackTraceLines,
   feedbackTraceSummary,
-} from "@t3tools/client-runtime/feedback-request";
+} from "@linecamp/client-runtime/feedback-request";
 import {
   secretRequestAnswerInput,
   secretRequestDisplay,
@@ -22,20 +22,20 @@ import {
   type SecretRequestItem,
   type SecretRequestReply,
   type SecretRequestSource,
-} from "@t3tools/client-runtime/secret-request";
+} from "@linecamp/client-runtime/secret-request";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
+} from "@linecamp/client-runtime/state/runtime";
+import { hasFeatureFlag } from "@linecamp/client-runtime/state/server";
 import {
   isFeedbackRequestActivityGroup,
   isHandoffRequestActivityGroup,
   isLinkRequestActivityGroup,
   isSecretRequestActivityGroup,
   type ThreadFeedEntry,
-} from "@t3tools/client-runtime/work-log/thread-feed";
+} from "@linecamp/client-runtime/work-log/thread-feed";
 import {
   type AgentFeedbackPreview,
   AuthProvidersManageScope,
@@ -43,7 +43,7 @@ import {
   type OrchestrationV2ProjectedTurnItem,
   type SecretProviderId,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { msg } from "gt-i18n";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
@@ -410,7 +410,7 @@ function PendingSecretRequest(props: {
   );
 }
 
-const FEEDBACK_TITLE = msg("Feedback for the T3 team");
+const FEEDBACK_TITLE = msg("Feedback for the LineCamp team");
 
 function FeedbackRequestCard(props: {
   readonly environmentId: EnvironmentId;
@@ -492,7 +492,7 @@ function PendingFeedbackRequest(props: {
     <Card>
       <View layout={{ gap: 4 }}>
         <Text fontSize={16} fontWeight="bold" color={theme.foreground}>
-          {m(msg("Send this report to the T3 team?"))}
+          {m(msg("Send this report to the LineCamp team?"))}
         </Text>
         <RequestNote>
           {m(

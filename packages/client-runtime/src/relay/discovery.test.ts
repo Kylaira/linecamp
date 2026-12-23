@@ -1,8 +1,8 @@
-import { EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
+import { EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION } from "@linecamp/contracts";
 import type {
   RelayClientEnvironmentRecord,
   RelayEnvironmentStatusResponse,
-} from "@t3tools/contracts/relay";
+} from "@linecamp/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -121,9 +121,9 @@ const makeHarness = Effect.fn("RelayDiscoveryTest.makeHarness")(function* () {
     createEnvironmentLinkChallenge: () => Effect.die("unused"),
     linkEnvironment: () => Effect.die("unused"),
     unlinkEnvironment: () => Effect.die("unused"),
-    getT3ChatLink: () => Effect.die("unused"),
-    createT3ChatLinkRequest: () => Effect.die("unused"),
-    unlinkT3Chat: () => Effect.die("unused"),
+    getLCChatLink: () => Effect.die("unused"),
+    createLCChatLinkRequest: () => Effect.die("unused"),
+    unlinkLCChat: () => Effect.die("unused"),
     listHostRequests: () => Effect.die("unused"),
     approveHostRequest: () => Effect.die("unused"),
     rejectHostRequest: () => Effect.die("unused"),
@@ -524,7 +524,7 @@ describe("RelayEnvironmentDiscovery", () => {
   );
 
   it.effect(
-    "sees a host updated in the background when its T3 Connect registration is unchanged",
+    "sees a host updated in the background when its LineCamp Connect registration is unchanged",
     () =>
       Effect.gen(function* () {
         const harness = yield* makeHarness();

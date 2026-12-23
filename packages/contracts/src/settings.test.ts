@@ -403,3 +403,8 @@ it.each(["chatgpt", "openai"])(
     expect(settings.speechCorrectionWord).toBe("correct");
   },
 );
+
+it("runs workflows, which rooms need, unless they were turned off", () => {
+  expect(decodeServerSettings({}).workflowsEnabled).toBe(true);
+  expect(decodeServerSettings({ workflowsEnabled: false }).workflowsEnabled).toBe(false);
+});

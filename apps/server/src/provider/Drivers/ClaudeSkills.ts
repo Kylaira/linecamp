@@ -1,16 +1,16 @@
-import type { ClaudeSettings, ServerProviderSkill } from "@t3tools/contracts";
-import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";
+import type { ClaudeSettings, ServerProviderSkill } from "@linecamp/contracts";
+import { directoryCandidateNames } from "@linecamp/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { tokenizeCliArgs } from "@t3tools/shared/cliArgs";
-import { fromLenientJson } from "@t3tools/shared/schemaJson";
-import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import { tokenizeCliArgs } from "@linecamp/shared/cliArgs";
+import { fromLenientJson } from "@linecamp/shared/schemaJson";
+import { SKILL_MENTION_PATTERN } from "@linecamp/shared/composerInlineTokens";
 
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+import { expandHomePath } from "@linecamp/provider-core/server/pathExpansion";
 
 import { claudeAccountConfigPath, readClaudeOauthAccount } from "../claudeResetCredits.ts";
 import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
@@ -814,7 +814,7 @@ const decodeSettingsEnv = Schema.decodeUnknownEffect(
   fromLenientJson(Schema.Struct({ env: Schema.optional(SettingsEnv) })),
 );
 
-/** The `env` values T3 Code reads from Claude's user and managed settings; later files win. */
+/** The `env` values LineCamp reads from Claude's user and managed settings; later files win. */
 export const readClaudeSettingsEnv = Effect.fn("readClaudeSettingsEnv")(function* (
   config: Pick<ClaudeSettings, "homePath">,
   cwd: string | undefined,

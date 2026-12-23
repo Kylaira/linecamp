@@ -27,7 +27,7 @@ import {
   type ServerProvider,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -62,9 +62,9 @@ import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import * as ProviderContinuationRequests from "@linecamp/provider-core/server/ProviderContinuationRequests";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -650,7 +650,7 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
       },
     );
     const layerConfig = ServerConfig.layerTest(process.cwd(), {
-      prefix: "t3-remote-delegation-box-",
+      prefix: "lc-remote-delegation-box-",
     }).pipe(Layer.provide(NodeServices.layer));
     const layerBoxSecrets = ServerSecretStore.layer.pipe(
       Layer.provideMerge(layerConfig),
@@ -967,7 +967,7 @@ const makeLaptop = (
       Layer.provide(NodeCrypto.layer),
       Layer.provideMerge(layerThreads),
       Layer.provide(
-        ServerConfig.layerTest(process.cwd(), { prefix: "t3-remote-delegation-laptop-" }).pipe(
+        ServerConfig.layerTest(process.cwd(), { prefix: "lc-remote-delegation-laptop-" }).pipe(
           Layer.provide(NodeServices.layer),
         ),
       ),
@@ -1178,7 +1178,7 @@ const captureThreadReads = (
       } = JSON.parse(body);
       if (
         rpc.method === "tools/call" &&
-        rpc.params?.name === "t3_thread_read" &&
+        rpc.params?.name === "lc_thread_read" &&
         rpc.params.arguments !== undefined
       ) {
         reads.push(rpc.params.arguments);
@@ -1227,7 +1227,7 @@ it.effect("a task delegated to the box wakes the laptop's parent when it ends th
       expect(yield* Ref.get(thread.launched)).toBe(delegated.remoteChild.threadId);
       // Its link opens the thread there, so the parent can mention it like any other.
       expect(delegated.link).toBe(
-        `[Laptop parent](t3-thread://v2/${box.environmentId}/${delegated.remoteChild.threadId})`,
+        `[Laptop parent](lc-thread://v2/${box.environmentId}/${delegated.remoteChild.threadId})`,
       );
       // ...naming the parent here, so the thread there links back to it.
       expect(yield* Ref.get(thread.delegatedFrom)).toEqual({
@@ -1457,7 +1457,7 @@ it.effect.each([
     Effect.scoped(
       Effect.gen(function* () {
         const effort = { id: "reasoningEffort", value: "high" };
-        const mode = { id: "_t3/session-mode", value: "yolo" };
+        const mode = { id: "_linecamp/session-mode", value: "yolo" };
         const { thread, a } = yield* setupDelegation({
           access,
           parentModelSelection: { ...modelSelection, options: [effort, mode] },
@@ -1951,21 +1951,18 @@ it.effect("fails the task when its thread there is gone, or the link here is", (
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("cancel ends the task here even when the link is gone", () =>
+it.effect("unlinking ends the task here, and cancel reports how it ended", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const { thread, a } = yield* setupDelegation();
 
       const delegated = yield* delegateToBox(a);
       yield* a.links.unlink(box.environmentId);
-      const cancel = yield* a.call("task_cancel", { taskId: delegated.taskId });
-      expect(cancel.structuredContent).toEqual({
-        taskId: delegated.taskId,
-        status: "cancel_requested",
-      });
       const task = yield* taskResult(a, delegated.taskId);
-      expect(task?.status).toBe("cancelled");
-      expect(task?.result).toContain("could not be stopped in Box");
+      expect(task?.status).toBe("failed");
+      expect(task?.result).toContain("not linked to");
+      const cancel = yield* a.call("task_cancel", { taskId: delegated.taskId });
+      expect(cancel.structuredContent).toEqual({ taskId: delegated.taskId, status: "failed" });
       expect(yield* Ref.get(thread.interrupted)).toBe(0);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
@@ -2111,7 +2108,7 @@ it.effect("stopping the parent stops follow-up work on a task there that has its
       });
 
       // The parent sends the thread there a follow-up, which starts a run there as a new task.
-      const sent = yield* a.call("t3_thread_send", {
+      const sent = yield* a.call("lc_thread_send", {
         environmentId: box.environmentId,
         threadId: delegated.remoteChild.threadId,
         message: "Now run the slow suite too.",
@@ -2192,7 +2189,7 @@ it.effect("a follow-up sent after the parent's own run ended is still a task", (
         ],
       });
 
-      const sent = yield* a.call("t3_thread_send", {
+      const sent = yield* a.call("lc_thread_send", {
         environmentId: box.environmentId,
         threadId: delegated.remoteChild.threadId,
         message: "Now run the slow suite too.",
@@ -2257,7 +2254,7 @@ const followUpsBehindEachOther = Effect.fnUntraced(function* (
   }
   const send = (message: string, mode?: "queue") =>
     a
-      .call("t3_thread_send", {
+      .call("lc_thread_send", {
         environmentId: box.environmentId,
         threadId: remoteThreadId,
         message,
@@ -2689,7 +2686,7 @@ it.effect("delegations stay in the peer project root unless worktree isolation i
       const fileSystem = yield* FileSystem.FileSystem;
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const repo = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-remote-delegation-repo-",
+        prefix: "lc-remote-delegation-repo-",
       });
       const runGit = (args: ReadonlyArray<string>) =>
         spawner

@@ -1,22 +1,10 @@
-import type { EnvironmentId } from "@t3tools/contracts";
-import * as Context from "effect/Context";
+import type { EnvironmentId } from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-export class EnvironmentQueryStore extends Context.Reference<{
-  readonly load: (
-    environmentId: EnvironmentId,
-    key: string,
-  ) => Effect.Effect<Option.Option<string>>;
-  readonly save: (
-    environmentId: EnvironmentId,
-    key: string,
-    payload: string,
-  ) => Effect.Effect<void>;
-} | null>("@t3tools/client-runtime/EnvironmentQueryStore", {
-  defaultValue: () => null,
-}) {}
+import { EnvironmentQueryStore } from "../platform/environmentQueryStore.ts";
+export { EnvironmentQueryStore } from "../platform/environmentQueryStore.ts";
 
 export interface QueryPersistence<A> {
   readonly load: (environmentId: EnvironmentId, key: string) => Effect.Effect<Option.Option<A>>;

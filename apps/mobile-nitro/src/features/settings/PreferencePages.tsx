@@ -1,6 +1,7 @@
+import { ThreadGroupingSettings } from "./LabsScreen";
 import { useAtomValue } from "@effect/atom-react";
-import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
-import type { SidebarProjectGroupingMode } from "@t3tools/contracts";
+import { nativeLanguageName, SYSTEM_LANGUAGE } from "@linecamp/client-runtime/locales";
+import type { SidebarProjectGroupingMode } from "@linecamp/contracts";
 import { msg, type Msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
@@ -133,6 +134,7 @@ export function GeneralScreen() {
           />
         ))}
       </GroupedSection>
+      <ThreadGroupingSettings />
       <GroupedSection
         title={m(msg("Sidebar"))}
         footer={m(

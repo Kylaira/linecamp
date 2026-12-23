@@ -1,5 +1,5 @@
 {
-  "name": "@t3tools/audio-cpp",
+  "name": "@linecamp/audio-cpp",
   "private": true,
   "type": "module",
   "exports": {

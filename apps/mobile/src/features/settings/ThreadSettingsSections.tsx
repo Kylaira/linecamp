@@ -1,12 +1,13 @@
-import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
+import { backgroundCompactionDescription } from "@linecamp/client-runtime/contract-labels";
 import { T, useGT, useMessages } from "gt-react-native";
+import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { Button } from "../../components/ui/Button";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import {
   AuthSettingsWriteScope,
   isManagedSettingPath,
   type ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { AutoSettleDaysField } from "./components/AutoSettleDaysField";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -16,8 +17,8 @@ import type { ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
-import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
+import { DEFAULT_SERVER_SETTINGS } from "@linecamp/contracts";
+import { supportsSharedSettingsSync } from "@linecamp/client-runtime/state/shared-settings";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
@@ -56,7 +57,7 @@ export function SettingsLabsRouteScreen() {
         >
           <View className="items-center gap-5">
             <SymbolView name="flask" size={44} tintColorClassName="accent-warning-foreground" />
-            <Text className="text-center text-2xl font-t3-bold text-foreground">
+            <Text className="text-center text-2xl font-lc-bold text-foreground">
               {gt`Labs features are not stable`}
             </Text>
           </View>
@@ -138,7 +139,7 @@ export function SettingsLabsRouteScreen() {
           icon="bolt.circle"
           capability="fastWorktreeCheckout"
           setting="fastWorktreeCheckout"
-          description={gt`On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
+          description={gt`On a Mac, clone new worktrees from a checkout cached in the LineCamp home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
         />
         <MachineBetaSection
           title={gt`Background compaction`}
@@ -150,7 +151,7 @@ export function SettingsLabsRouteScreen() {
           title={gt`MCP gateway`}
           icon="server.rack"
           setting="mcpGatewayEnabled"
-          description={gt`T3 Code handles HTTP MCP sign-in. Sign in again here if you signed in elsewhere. Once T3 Code knows the tools, Claude starts command servers on first use. To start a server every session, use Settings → Tools. Changes apply when the agent restarts.`}
+          description={gt`LineCamp handles HTTP MCP sign-in. Sign in again here if you signed in elsewhere. Once LineCamp knows the tools, Claude starts command servers on first use. To start a server every session, use Settings → Tools. Changes apply when the agent restarts.`}
         />
       </ScrollView>
     </SettingsScreen>
@@ -166,7 +167,7 @@ function LabsWarningPoint(props: {
     <View className="flex-row gap-4">
       <SymbolView name={props.icon} size={26} tintColorClassName="accent-primary-text" />
       <View className="flex-1 gap-0.5">
-        <Text className="text-base font-t3-medium text-foreground">{props.title}</Text>
+        <Text className="text-base font-lc-medium text-foreground">{props.title}</Text>
         <Text className="text-base text-foreground-muted">{props.body}</Text>
       </View>
     </View>
@@ -311,6 +312,79 @@ export function AutoSettleSettingsRows(props: {
   );
 }
 
+export function ThreadGroupingSettings() {
+  const gt = useGT();
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  return (
+    <View className="gap-3">
+      <SettingsSection title={gt`Sidebar`}>
+        <SettingsSwitchRow
+          icon="folder"
+          label={gt`Group by project`}
+          value={
+            AsyncResult.isSuccess(preferences) && preferences.value.boringSidebarEnabled === true
+          }
+          disabled={!AsyncResult.isSuccess(preferences)}
+          onValueChange={(value) => void savePreferences({ boringSidebarEnabled: value })}
+        />
+      </SettingsSection>
+      <Text className="px-2 text-sm text-foreground-muted">{gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}</Text>
+      <Text className="px-2 text-sm text-foreground-muted">{gt`Named groups organize threads manually. Name one after an agent, such as Reviewer.`}</Text>
+      <MachineBetaSection
+        title={gt`Thread groups`}
+        icon="square.grid.2x2"
+        capability="threadGroups"
+        setting="threadGroupsEnabled"
+        beta={false}
+        description={
+          Platform.OS === "ios"
+            ? gt`Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.`
+            : gt`Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.`
+        }
+      />
+      <SettingsSection title={gt`Automatically clear settled threads`}>
+        {([null, 7, 30] as const).map((days, index) => (
+          <ListChoiceRow
+            key={String(days)}
+            label={days === null ? gt`Off` : days === 7 ? gt`After 7 days` : gt`After 30 days`}
+            selected={
+              AsyncResult.isSuccess(preferences) &&
+              (preferences.value.sidebarSettledAutoClearDays === undefined
+                ? 7
+                : preferences.value.sidebarSettledAutoClearDays) === days
+            }
+            disabled={!AsyncResult.isSuccess(preferences)}
+            separated={index > 0}
+            onPress={() => void savePreferences({ sidebarSettledAutoClearDays: days })}
+          />
+        ))}
+      </SettingsSection>
+      <Text className="px-2 text-sm text-foreground-muted">{gt`Hide settled threads from this device’s sidebar. History and workspaces are kept.`}</Text>
+      <View className="flex-row flex-wrap gap-2">
+        <Button
+          label={gt`Clear all settled`}
+          disabled={!AsyncResult.isSuccess(preferences)}
+          onPress={() =>
+            void savePreferences({ sidebarSettledClearedThrough: new Date().toISOString() })
+          }
+        />
+        <Button
+          label={gt`Show all settled`}
+          disabled={!AsyncResult.isSuccess(preferences)}
+          onPress={() =>
+            void savePreferences({
+              sidebarSettledClearedThrough: null,
+              sidebarSettledAutoClearDays: null,
+            })
+          }
+        />
+      </View>
+      <Text className="px-2 text-sm text-foreground-muted">{gt`Show cleared settled threads and turn automatic clearing off.`}</Text>
+    </View>
+  );
+}
+
 export function WorkingSectionSettings() {
   const gt = useGT();
   const savePreferences = useAtomCommand(saveMobilePreferences);
@@ -376,7 +450,9 @@ function MachineBetaSection({
   capability,
   setting,
   description,
+  beta = true,
 }: {
+  readonly beta?: boolean;
   readonly title: string;
   readonly icon: ComponentProps<typeof SettingsSwitchRow>["icon"];
   readonly capability?: "fastWorktreeCheckout" | "threadGroups";
@@ -400,7 +476,7 @@ function MachineBetaSection({
   if (supported.length === 0) return null;
   return (
     <View className="gap-3">
-      <SettingsSection title={gt`Beta: ${{ feature: title }}`}>
+      <SettingsSection title={beta ? gt`Beta: ${{ feature: title }}` : title}>
         {supported.map((environment) => {
           const policy = environment.serverConfig?.managedPolicy;
           const managed = isManagedSettingPath(policy, setting);

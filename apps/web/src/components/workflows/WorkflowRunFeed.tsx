@@ -1,20 +1,20 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { scopeThreadRef } from "@linecamp/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@linecamp/client-runtime/state/runtime";
 import {
   EnvironmentId,
   ThreadId,
   type WorkflowQuestion,
   type WorkflowRun,
   type WorkflowRunReference,
-} from "@t3tools/contracts";
-import { formatModelSlugName } from "@t3tools/shared/model";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+} from "@linecamp/contracts";
+import { formatModelSlugName } from "@linecamp/shared/model";
+import { formatDuration } from "@linecamp/shared/orchestrationTimingCopy";
 import {
   getMessages,
   msg,
@@ -38,7 +38,7 @@ import {
   MoonIcon,
   SquareIcon,
 } from "lucide-react";
-import { secondTick } from "@t3tools/client-runtime/clock";
+import { secondTick } from "@linecamp/client-runtime/clock";
 import {
   createContext,
   useContext,
@@ -61,7 +61,7 @@ import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/s
 import { useEnvironmentSessionId } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { textDirection } from "../../textDirection";
-import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { formatRelativeTimeLabel } from "@linecamp/client-runtime/relative-time";
 import ChatMarkdown from "../ChatMarkdown";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";
@@ -79,6 +79,9 @@ import {
   workflowFlowFocus,
   workflowPausedBeat,
   workflowResultLines,
+  workflowDisplayName,
+  verifiedTaskNeedsNewRun,
+  verifiedTaskBlockerGuidance,
   workflowRunNow,
   workflowRunState,
   workflowWithdrawal,
@@ -92,7 +95,7 @@ import {
   type WorkflowQuickSteps,
   type WorkflowRunNode,
   type WorkflowRunTone,
-} from "@t3tools/client-runtime/workflows";
+} from "@linecamp/client-runtime/workflows";
 import type { WorkflowPaneTab } from "./workflowPane.logic";
 import { WorkflowReferenceChip } from "./WorkflowReferences";
 import { useWorkflowThreadOpen } from "./useWorkflowThreadOpen";
@@ -416,7 +419,7 @@ export function WorkflowRunFeed({
     />
   );
   // A list sends a large result cut short; the run itself has all of it.
-  const resultLines = workflowResultLines(detail.data?.run.result ?? run.result);
+  const resultLines = workflowResultLines(detail.data?.run.result ?? run.result, m, run.workflow);
   const pausedApart = run.status === "paused" && pausedAt === null;
   const keys = new Set([
     ...(feed ?? []).flatMap((row) => (row.kind === "quick" ? [`quick:${row.steps[0]?.name}`] : [])),
@@ -564,7 +567,7 @@ export function WorkflowRunFeed({
           </div>
           <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
             <WorkflowChip name={run.workflow} />
-            <span>{run.workflow}</span>
+            <span>{workflowDisplayName(run.workflow, m)}</span>
             <span aria-hidden>·</span>
             <span>
               <T>
@@ -1924,13 +1927,16 @@ function WorkflowPauseCard({
   const gt = useGT();
   const m = useMessages();
   const resumes = run.resumesAt === null ? Number.NaN : Date.parse(run.resumesAt);
-  const next = run.retired
-    ? gt`cannot go on until its workflow version is registered again`
-    : !Number.isFinite(resumes)
-      ? gt`waits for you to resume it`
-      : resumes > nowMs
-        ? gt`tries again by itself in ${{ duration: formatDuration(wholeSeconds(resumes - nowMs), m) }}`
-        : gt`about to try again by itself`;
+  const needsNewRun = verifiedTaskNeedsNewRun(run, name);
+  const next = needsNewRun
+    ? gt`needs review before a new task`
+    : run.retired
+      ? gt`cannot go on until its workflow version is registered again`
+      : !Number.isFinite(resumes)
+        ? gt`waits for you to resume it`
+        : resumes > nowMs
+          ? gt`tries again by itself in ${{ duration: formatDuration(wholeSeconds(resumes - nowMs), m) }}`
+          : gt`about to try again by itself`;
   return (
     <FeedCard tone="failed" label={gt`Why it paused`} reveal>
       <CardHead
@@ -1947,13 +1953,17 @@ function WorkflowPauseCard({
           </>
         }
         action={
-          <Button size="compact" disabled={disabled} onClick={onResume}>
-            <T>Resume</T>
-          </Button>
+          needsNewRun ? undefined : (
+            <Button size="compact" disabled={disabled} onClick={onResume}>
+              <T>Resume</T>
+            </Button>
+          )
         }
       />
       {reason ? <p className="mt-3 text-sm break-words whitespace-pre-wrap">{reason}</p> : null}
-      {kept ? (
+      {needsNewRun ? (
+        <p className="mt-2 text-sm text-muted-foreground">{verifiedTaskBlockerGuidance(m)}</p>
+      ) : kept ? (
         <p className="mt-2 text-xs text-muted-foreground">
           <T>Only the failed step runs again; what finished before it is kept.</T>
         </p>

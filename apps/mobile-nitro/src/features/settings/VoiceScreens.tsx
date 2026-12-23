@@ -1,18 +1,18 @@
-import { foldSearchText } from "@t3tools/shared/path";
+import { foldSearchText } from "@linecamp/shared/path";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { connectionCatalogDisplayUrl } from "@t3tools/client-runtime/connection";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { connectionCatalogDisplayUrl } from "@linecamp/client-runtime/connection";
+import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import {
   configuredSecretSources,
   secretRequestReference,
-} from "@t3tools/client-runtime/secret-request";
+} from "@linecamp/client-runtime/secret-request";
 import {
   runAtomCommand,
   squashAtomCommandFailure,
   type AtomCommand,
-} from "@t3tools/client-runtime/state/runtime";
-import { speechLanguageLabel } from "@t3tools/client-runtime/speech-model-search";
-import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
+} from "@linecamp/client-runtime/state/runtime";
+import { speechLanguageLabel } from "@linecamp/client-runtime/speech-model-search";
+import { hasFeatureFlag } from "@linecamp/client-runtime/state/server";
 import {
   AuthFilesystemReadScope,
   AuthProvidersManageScope,
@@ -29,10 +29,10 @@ import {
   type SecretProviderId,
   type SettingsSecretValue,
   type SpeechBenchmarkTier,
-} from "@t3tools/contracts";
-import { formatBytes } from "@t3tools/shared/formatBytes";
-import { chooseSetupSpeechModel, speechModelDownloadPercent } from "@t3tools/shared/speech";
-import { cloudSpeechDisclosure } from "@t3tools/shared/speechCopy";
+} from "@linecamp/contracts";
+import { formatBytes } from "@linecamp/shared/formatBytes";
+import { chooseSetupSpeechModel, speechModelDownloadPercent } from "@linecamp/shared/speech";
+import { cloudSpeechDisclosure } from "@linecamp/shared/speechCopy";
 import { AsyncResult } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, type Msg } from "gt-i18n";
@@ -42,7 +42,7 @@ import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navi
 import { Text, TextInput, View } from "nitro-ui-renderer";
 
 import { useLocale, useMessages } from "../../i18n/messages.ts";
-import { t3Platform } from "../../platform/native.ts";
+import { lcPlatform } from "../../platform/native.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { useIsFocused } from "../../lib/screenState.ts";
 import { environmentPresentations } from "../../state/environments.ts";
@@ -264,7 +264,7 @@ function LocalModelMethodRow(props: {
       : canManage
         ? m(msg("No model installed · Choose one to download"))
         : m(
-            msg`No model installed · Add one using ${{ product: "T3 Code" }} on ${{ environment: props.label }}`,
+            msg`No model installed · Add one using ${{ product: "LineCamp" }} on ${{ environment: props.label }}`,
           );
 
   return (
@@ -540,7 +540,7 @@ function EnvironmentVoiceStatus(props: {
         icon="waveform"
         title={m(msg("Local model"))}
         subtitle={m(
-          msg`No model installed · Add one using ${{ product: "T3 Code" }} on ${{ environment: props.label }}`,
+          msg`No model installed · Add one using ${{ product: "LineCamp" }} on ${{ environment: props.label }}`,
         )}
       />
     );
@@ -833,7 +833,7 @@ export function VoiceScreen() {
             permission === "undetermined"
               ? m(msg("Allow microphone access to record and to see your microphones."))
               : m(
-                  msg`Turn on microphone access for ${{ product: "T3 Code" }} in Settings to use voice input.`,
+                  msg`Turn on microphone access for ${{ product: "LineCamp" }} in Settings to use voice input.`,
                 )
           }
         >
@@ -850,7 +850,7 @@ export function VoiceScreen() {
                   .requestMicrophonePermission()
                   .then(() => setPermission(readMicPermission()));
               } else {
-                t3Platform().openAppSettings();
+                lcPlatform().openAppSettings();
               }
             }}
           />

@@ -5,16 +5,16 @@ import {
   holdImageCompression,
   pasteWideScreenshot,
 } from "./image-compression-hold.ts";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./lc.ts";
 
 test(
   "Enter while a pasted image compresses sends the message with the image once it finishes",
   WEB,
-  async ({ t3, app, browser, screen }) => {
+  async ({ lc, app, browser, screen }) => {
     await holdImageCompression(browser);
-    const project = await t3.project("demo");
-    const thread = await t3.thread({ project, title: "Screenshot work", messages: ["first"] });
-    await t3.open(thread);
+    const project = await lc.project("demo");
+    const thread = await lc.thread({ project, title: "Screenshot work", messages: ["first"] });
+    await lc.open(thread);
     await expect(screen.getByText("first fixture turn complete", { exact: false })).toBeVisible();
 
     const composer = screen.getByRole("textbox");

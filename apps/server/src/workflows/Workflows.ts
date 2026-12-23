@@ -1,3 +1,4 @@
+import type * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import {
   type WorkflowCounts,
   type WorkflowHook,
@@ -7,7 +8,7 @@ import {
   applyWorkflowRunsUpdate,
   type WorkflowRunsSnapshot,
   type WorkflowRunsUpdate,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -15,6 +16,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { distribution } from "../distribution.ts";
 import type { WebhookRequest } from "./triggers.ts";
 import type * as WorkflowStore from "./WorkflowStore.ts";
 
@@ -49,7 +51,7 @@ export class WorkflowRunNotFoundError extends Schema.TaggedError<WorkflowRunNotF
 
 export class WorkflowInputError extends Schema.TaggedError<WorkflowInputError>()(
   "WorkflowInputError",
-  { problem: Schema.String },
+  { problem: Schema.String, cause: Schema.optional(Schema.Defect()) },
 ) {
   override get message(): string {
     return this.problem;
@@ -190,7 +192,12 @@ export class Workflows extends Context.Service<
       readonly token: string;
       readonly request: WebhookRequest;
       readonly deliveryId?: string;
-    }) => Effect.Effect<Option.Option<{ readonly runId: string }>, WorkflowError>;
+    }) => Effect.Effect<
+      Option.Option<{ readonly runId: string }>,
+      | WorkflowError
+      | CoordinatorPolicy.AutomaticRootDisabled
+      | CoordinatorPolicy.CoordinatorPolicyUnavailable
+    >;
     /** What workflows keep in the store under keys starting with `prefix`, for a person to see. */
     readonly stored: (
       prefix: string,
@@ -211,12 +218,12 @@ export class Workflows extends Context.Service<
      */
     readonly sweep: Effect.Effect<void>;
   }
->()("t3/workflows/Workflows") {}
+>()("linecamp/workflows/Workflows") {}
 
 const refuse = Effect.fn("Workflows.disabled")(function* () {
   return yield* new WorkflowInputError({
     problem:
-      "This server defines no workflows yet. Add a file to the workflows folder of its T3 home.",
+      "This server defines no workflows yet. Add a file to the workflows folder of its LineCamp home.",
   });
 });
 
@@ -268,8 +275,7 @@ export const wholeLists = (updates: Stream.Stream<WorkflowRunsUpdate>) =>
     ),
   );
 
-export const OFF =
-  'Workflows are off on this server. Turn them on in its Settings → Labs → Workflows, or without a desktop, set "workflowsEnabled": true in userdata/settings.json in its T3 home (~/.t3 by default).';
+export const OFF = `Workflows are off on this server. Turn them on in its Settings → Labs → Workflows, or without a browser, set "workflowsEnabled": true in userdata/settings.json in its LineCamp home (~/${distribution.home} by default).`;
 
 const refuseOff = Effect.fn("Workflows.off")(function* () {
   return yield* new WorkflowInputError({ problem: OFF });

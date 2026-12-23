@@ -1,14 +1,14 @@
-import { threadErrorText } from "@t3tools/client-runtime/state/threads";
+import { threadErrorText } from "@linecamp/client-runtime/state/threads";
 import { useAtomValue } from "@effect/atom-react";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
-import { filePreviewDelimiter, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
+import { scopedThreadKey } from "@linecamp/client-runtime/environment";
+import { formatAttachmentSize } from "@linecamp/client-runtime/state/attachments";
+import { voiceMessageDuration } from "@linecamp/shared/speech";
+import { filePreviewDelimiter, parseDelimitedPreview } from "@linecamp/shared/delimitedPreview";
 import {
   decodeFilePreviewText,
   FILE_TEXT_PREVIEW_MAX_BYTES,
   isFilePreviewDecodeError,
-} from "@t3tools/shared/filePreview";
+} from "@linecamp/shared/filePreview";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -19,7 +19,7 @@ import { useRoute } from "nitro-ui-navigation";
 import { ScrollView, ScrollViewContent, View } from "nitro-ui-renderer";
 
 import { m as mNow, useFormattingLocale, useMessages } from "../../i18n/messages.ts";
-import { copyText, randomUUID, t3Platform } from "../../platform/native.ts";
+import { copyText, randomUUID, lcPlatform } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { useAssetUrlState } from "../../state/assets.ts";
 import { threadPendingMessageAtom } from "../../state/threadOutbox.ts";
@@ -125,7 +125,7 @@ function PendingRecording(
     if (!path) return;
     let disposed = false;
     const copy = `composer-attachments/${randomUUID()}.${path.endsWith(".m4a") ? "m4a" : "wav"}`;
-    const preview = t3Platform()
+    const preview = lcPlatform()
       .copyCacheFile(path, copy)
       .catch(() => null);
     void preview.then((url) => {
@@ -133,7 +133,7 @@ function PendingRecording(
     });
     return () => {
       disposed = true;
-      void preview.then(() => t3Platform().removeCacheFiles(copy)).catch(() => undefined);
+      void preview.then(() => lcPlatform().removeCacheFiles(copy)).catch(() => undefined);
     };
   }, [path]);
   const [opened, setOpened] = useState<Extract<AttachmentParams["attachment"], { id: string }>>();

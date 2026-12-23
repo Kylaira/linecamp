@@ -8,8 +8,8 @@ import {
   type SidebarRowItemId,
   type SidebarRowLine,
   type StoredSidebarRowLayout,
-} from "@t3tools/shared/sidebarRowLayout";
-import type { ServerSettings } from "@t3tools/contracts";
+} from "@linecamp/shared/sidebarRowLayout";
+import type { ServerSettings } from "@linecamp/contracts";
 import { msg } from "gt-i18n";
 
 export type {

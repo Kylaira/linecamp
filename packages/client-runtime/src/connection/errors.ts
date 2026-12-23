@@ -2,8 +2,8 @@ import type {
   ClientConnectionMethod,
   EnvironmentAuthInvalidError,
   EnvironmentId,
-} from "@t3tools/contracts";
-import type { RelayProtectedError } from "@t3tools/contracts/relay";
+} from "@linecamp/contracts";
+import type { RelayProtectedError } from "@linecamp/contracts/relay";
 import type { ManagedRelayClientError } from "../relay/managedRelay.ts";
 import { msg } from "gt-i18n";
 import { dpopFailureText, relayProtectedErrorText } from "../relay/errorPresentation.ts";
@@ -43,7 +43,8 @@ export function isHostCredentialRefusal(error: ConnectionAttemptError): boolean 
     error._tag === "ConnectionBlockedError" &&
     error.hop === "server" &&
     (error.reason === "authentication" || error.reason === "permission") &&
-    error.failureCause !== "clock_skew"
+    error.failureCause !== "clock_skew" &&
+    error.failureCause !== "coordinator"
   );
 }
 
@@ -54,7 +55,7 @@ export function environmentMismatchError(input: {
   return new ConnectionBlockedError({
     reason: "configuration",
     ...translatableDetail(
-      msg`This address now runs a different T3 Code install (${{ actual: input.actual }}, not ${{ expected: input.expected }}). Remove this connection and add it again.`,
+      msg`This address now runs a different LineCamp install (${{ actual: input.actual }}, not ${{ expected: input.expected }}). Remove this connection and add it again.`,
     ),
   });
 }
@@ -159,7 +160,7 @@ function relayProtectedError(error: RelayProtectedError): ConnectionAttemptError
         detail,
         i18nMessage,
         traceId,
-        // The tunnel carried the request when T3 Code is what failed to answer.
+        // The tunnel carried the request when LineCamp is what failed to answer.
         hop:
           endpointFailure === "origin_unreachable" || endpointFailure === "invalid_response"
             ? "server"
@@ -301,7 +302,7 @@ export function mapRemoteEnvironmentError(
       ? { detail: `${cause.message} ${NETWORK_BLOCKING_HINT}` }
       : translatableDetail(...text, NETWORK_BLOCKING_HINT);
   };
-  // Over T3 Connect the relay already reached the host, so a request that never
+  // Over LineCamp Connect the relay already reached the host, so a request that never
   // arrives was blocked between this device and the tunnel.
   const unreachableHop = connectionMethod === "relay" ? "tunnel" : "server";
   const via = connectionMethod === "relay" ? "relay" : "direct";
@@ -316,6 +317,16 @@ export function mapRemoteEnvironmentError(
           msg("The environment credential does not grant the required access."),
         ),
         traceId: error.traceId,
+        hop: "server",
+        via,
+      });
+    case "EnvironmentHttpForbiddenError":
+    case "CoordinatorSetupError":
+      return new ConnectionBlockedError({
+        reason: "permission",
+        ...translatableDetail(
+          msg("The environment credential does not grant the required access."),
+        ),
         hop: "server",
         via,
       });

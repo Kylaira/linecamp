@@ -1,6 +1,6 @@
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import type { EnvironmentShellStatus } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentConnectionPhase } from "@linecamp/client-runtime/connection";
+import type { EnvironmentShellStatus } from "@linecamp/client-runtime/state/shell";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts";
 import { Atom } from "effect/reactivity";
 
 import type { WorkspaceSelections } from "../../persistence/mobile-preferences";

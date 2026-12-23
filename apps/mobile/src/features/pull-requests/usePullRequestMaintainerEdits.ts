@@ -1,11 +1,11 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import { useAtomRefresh } from "@effect/atom-react";
 import {
   maintainerEditsChoiceInForce,
   type MaintainerEditsChoice,
-} from "@t3tools/client-runtime/pull-request-editing";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { PullRequestDetail } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/pull-request-editing";
+import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
+import type { PullRequestDetail } from "@linecamp/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useMessages, useGT } from "gt-react-native";
 import { useRef, useState } from "react";

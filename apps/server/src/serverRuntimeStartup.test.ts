@@ -1,3 +1,4 @@
+import * as CoordinatorPolicy from "./auth/CoordinatorPolicy.ts";
 import { assert, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -11,10 +12,10 @@ import {
   ProviderInstanceId,
   TrimmedNonEmptyString,
   VcsProcessSpawnError,
-} from "@t3tools/contracts";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
+} from "@linecamp/contracts";
+import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
+import * as ProviderContinuationRequests from "@linecamp/provider-core/server/ProviderContinuationRequests";
+import * as TestSourceControlHost from "@linecamp/source-control-testing/TestSourceControlHost";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -30,6 +31,7 @@ import * as NetAddress from "effect/net/NetAddress";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ProviderTurnStartServiceTestkit from "../testkit/ProviderTurnStartFixtures.ts";
@@ -112,7 +114,7 @@ const layerGitVcsDriver = (overrides: Partial<GitVcsDriver.GitVcsDriver["Service
     Layer.provide(GitVcsDriver.layer),
     Layer.provide(layerUnusedVcsProcess),
     Layer.provide(
-      ServerConfig.layerTest(process.cwd(), { prefix: "t3code-startup-git-test-" }).pipe(
+      ServerConfig.layerTest(process.cwd(), { prefix: "linecamp-startup-git-test-" }).pipe(
         Layer.provideMerge(NodeServices.layer),
         Layer.provideMerge(NodeCrypto.layer),
       ),
@@ -214,7 +216,7 @@ const layerStartupDependencies = (options: {
     })),
   ).pipe(
     Layer.provide(
-      ServerConfig.layerTest(options.cwd, { prefix: "t3code-startup-test-" }).pipe(
+      ServerConfig.layerTest(options.cwd, { prefix: "linecamp-startup-test-" }).pipe(
         Layer.provide(NodeServices.layer),
       ),
     ),
@@ -324,6 +326,7 @@ const layerStartupDependencies = (options: {
     ),
     Layer.provideMerge(layerSettings),
     Layer.provideMerge(layerConfig),
+    Layer.provideMerge(CoordinatorPolicy.layer.pipe(Layer.provide(layerDatabase))),
     Layer.provideMerge(layerDatabase),
     Layer.provideMerge(layerPlatform),
   );
@@ -385,6 +388,7 @@ const layerStartupDependencies = (options: {
       }),
     ),
     AgentAwarenessRelay.layer.pipe(
+      Layer.provide(CoordinatorPolicy.layer.pipe(Layer.provide(layerDatabase))),
       Layer.provide(EnvironmentKeys.layer),
       Layer.provide(layerProjectService),
       Layer.provide(layerServerEnvironment),
@@ -458,7 +462,7 @@ it.effect.each([
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const workspaceRoot = yield* fs.makeTempDirectoryScoped({
-      prefix: "t3code-startup-bootstrap-",
+      prefix: "linecamp-startup-bootstrap-",
     });
     const instanceId = ProviderInstanceId.make(
       scenario === "disabled-default" ? "custom" : "codex",
@@ -559,7 +563,7 @@ it.effect.each([
 it.effect("parks automatic pull until activation without delaying command readiness", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-auto-pull-project-" });
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "linecamp-auto-pull-project-" });
     const activation = yield* Deferred.make<void>();
     const prepared = yield* Deferred.make<void>();
     const commitTrial = yield* Deferred.make<void>();
@@ -876,4 +880,73 @@ it.effect("automatic pull only updates enabled, behind, clean default-branch che
     ).pipe(Effect.provide([git, workflow]));
     assert.deepStrictEqual(pulled, ["/inherited"]);
   }),
+);
+
+it.effect(
+  "keeps blocked activation operational while recovery, bootstrap and workers remain parked",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "lc-activation-startup-" });
+      const operational = yield* Deferred.make<void>();
+      const execution = yield* Deferred.make<void>();
+      const trial = yield* Deferred.make<void>();
+      const dependencies = layerStartupDependencies({
+        cwd,
+        config: { autoBootstrapProjectFromCwd: true },
+        wrapProjectService: (base) =>
+          Effect.succeed({
+            ...base,
+            bootstrap: () => Effect.die("blocked startup attempted bootstrap"),
+          }),
+        launcherClient: ServiceLauncherClient.ServiceLauncherClient.of({
+          managed: true,
+          protocol: SERVICE_LAUNCHER_PROTOCOL,
+          requestUpdate: () => Effect.die("activation core requested restart"),
+          prepareTrial: () => Deferred.succeed(trial, undefined).pipe(Effect.as(undefined)),
+        }),
+      });
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+        yield* sql`INSERT INTO coordinator_activation(singleton, proposed_epoch, requested_pid, blockers_json) VALUES (1, 'proposed', 1, '[]')`;
+        yield* sql`UPDATE coordinator_policy SET revision = revision + 1`;
+        yield* policy.reload;
+        yield* sql`INSERT INTO workflow_runs(run_id, workflow, version, engine_tag, idempotency_key, title, status, started_at, updated_at)
+        VALUES ('blocked-run', 'workflow', 1, 'tag', 'key', 'Pending work', 'waiting', '2026-12-22T00:00:00Z', '2026-12-22T00:00:00Z')`;
+        const before = yield* sql`SELECT * FROM workflow_runs`;
+        yield* Effect.gen(function* () {
+          const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
+          yield* startup.markHttpListening;
+          yield* startup.awaitCommandReady;
+          assert.isTrue(yield* Deferred.isDone(operational));
+          assert.isTrue(yield* Deferred.isDone(trial));
+          assert.isFalse(yield* Deferred.isDone(execution));
+          yield* TestClock.adjust("1 minute");
+          assert.deepEqual(yield* sql`SELECT * FROM workflow_runs`, before);
+          assert.equal(
+            (yield* sql<{
+              blockers_json: string;
+            }>`SELECT blockers_json FROM coordinator_activation`)[0]!.blockers_json,
+            '["ownership_required"]',
+          );
+          assert.deepEqual(
+            yield* startup.enqueueCommand(Effect.succeed("recovery read")),
+            "recovery read",
+          );
+        }).pipe(
+          Effect.provide(
+            ServerRuntimeStartup.layerWithOptions({
+              activate: Deferred.succeed(operational, undefined).pipe(Effect.asVoid),
+              activateExecution: Deferred.succeed(execution, undefined).pipe(Effect.asVoid),
+            }),
+          ),
+          Effect.scoped,
+        );
+        assert.deepEqual(yield* sql`SELECT * FROM workflow_runs`, before);
+      }).pipe(
+        Effect.provide(dependencies),
+        Effect.provideService(ServerActivation, Deferred.await(execution)),
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
 );

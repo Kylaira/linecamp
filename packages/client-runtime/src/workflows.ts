@@ -3,6 +3,8 @@ import type { M } from "gt-i18n";
 import {
   type IssueRef,
   type PullRequestRef,
+  VERIFIED_TASK_WORKFLOW,
+  VerificationReceipt,
   WorkflowIssueAddress,
   WorkflowPullRequestAddress,
   WorkflowReferenceKind,
@@ -15,13 +17,13 @@ import {
   type WorkflowRunSubject,
   type WorkflowStep,
   type WorkflowSummary,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { markdownLinkDestinationScanner } from "@t3tools/shared/markdownLinks";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { graphemeCutIndex } from "@t3tools/shared/String";
-import { parseUrl } from "@t3tools/shared/url";
+import { markdownLinkDestinationScanner } from "@linecamp/shared/markdownLinks";
+import { formatDuration } from "@linecamp/shared/orchestrationTimingCopy";
+import { graphemeCutIndex } from "@linecamp/shared/String";
+import { parseUrl } from "@linecamp/shared/url";
 
 export interface WorkflowQuestionChoice {
   readonly value: string;
@@ -562,7 +564,7 @@ export function workflowRunNow(node: WorkflowRunNode, resolve: M = mSource): str
         ? resolve(msg({ context: "what a workflow run is doing now" })`Waiting`)
         : resolve(msg`Waiting for ${{ step: detail }}`);
     case "completed": {
-      const line = workflowResultLines(run.result)[0];
+      const line = workflowResultLines(run.result, resolve, run.workflow)[0];
       if (line === undefined) {
         return resolve(msg({ context: "what a workflow run is doing now" })`Finished`);
       }
@@ -578,7 +580,33 @@ export function workflowRunNow(node: WorkflowRunNode, resolve: M = mSource): str
 /** A run's result as lines a person can read: a sentence, or the fields of an object. */
 export function workflowResultLines(
   result: WorkflowRun["result"],
+  resolve: M = mSource,
+  workflow?: string,
 ): ReadonlyArray<{ readonly label: string | null; readonly value: string }> {
+  if (workflow === VERIFIED_TASK_WORKFLOW) {
+    const receipt = readVerificationReceipt(result);
+    if (Option.isSome(receipt)) {
+      const value = receipt.value;
+      return [
+        {
+          label: resolve(msg("Verification")),
+          value: resolve(
+            value.verdict === "passed"
+              ? msg("Passed")
+              : value.verdict === "failed"
+                ? msg("Failed")
+                : msg("Needs attention"),
+          ),
+        },
+        { label: resolve(msg("Evidence")), value: value.evidence },
+        { label: resolve(msg("Attempt")), value: String(value.ordinal + 1) },
+        {
+          label: resolve(msg("Exit code")),
+          value: value.exitCode === null ? resolve(msg("Unavailable")) : String(value.exitCode),
+        },
+      ];
+    }
+  }
   if (result === null) return [];
   if (typeof result !== "object") return [{ label: null, value: String(result) }];
   if (Array.isArray(result)) return [{ label: null, value: JSON.stringify(result) }];
@@ -587,6 +615,28 @@ export function workflowResultLines(
     value: typeof value === "string" ? value : JSON.stringify(value),
   }));
 }
+
+const readVerificationReceipt = Schema.decodeUnknownOption(VerificationReceipt);
+
+export const workflowDisplayName = (name: string, resolve: M = mSource): string =>
+  name === VERIFIED_TASK_WORKFLOW ? resolve(msg("Verified task")) : name;
+
+export const verifiedTaskNeedsNewRun = (
+  run: Pick<WorkflowRun, "workflow" | "status" | "detail">,
+  stepName?: string | null,
+): boolean =>
+  run.workflow === VERIFIED_TASK_WORKFLOW &&
+  run.status === "paused" &&
+  [stepName, run.detail].some((value) =>
+    /^(?:verification-blocker|agent-blocker|verify)\/\d+(?::|$)/.test(value ?? ""),
+  );
+
+export const verifiedTaskBlockerGuidance = (resolve: M = mSource): string =>
+  resolve(
+    msg(
+      "Review the recorded task evidence. Resolve any uncertain actions before starting a new task with corrected inputs or a new repair budget. Resuming cannot repeat these recorded attempts.",
+    ),
+  );
 
 // A step this short is bookkeeping between the parts of a run that take time.
 const QUICK_STEP_MS = 1_000;

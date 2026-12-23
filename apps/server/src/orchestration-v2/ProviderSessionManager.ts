@@ -1,6 +1,6 @@
-import { AgentScope } from "@t3tools/shared/AgentScope";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { AgentScope } from "@linecamp/shared/AgentScope";
+import * as KeyedLock from "@linecamp/shared/KeyedLock";
+import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
 import {
   CommandId,
   isOrchestrationV2WorkActive,
@@ -23,7 +23,7 @@ import {
   type OrchestrationV2TurnItem,
   type ProviderThreadId,
   type ProviderTurnId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -59,13 +59,13 @@ import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
 import {
   EMPTY_MCP_PROVIDER_SESSION_TOOLS,
   type McpProviderSessionConfig,
   type McpProviderSessionTools,
-} from "@t3tools/provider-core/server/mcpSession";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@linecamp/provider-core/server/mcpSession";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as McpGateway from "../mcp/McpGateway.ts";
 import { agentTools, resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import {
@@ -85,14 +85,14 @@ import {
   mergeRestartCancelledBackgroundWork,
 } from "./RestartBackgroundNote.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
 import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
+import * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
+import { makeProviderFailure } from "@linecamp/provider-core/server/failure";
 import {
   endOrphanedNativeSubagent,
   endRunlessRootTurns,
-} from "@t3tools/provider-core/server/subagentProjection";
+} from "@linecamp/provider-core/server/subagentProjection";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
@@ -360,7 +360,7 @@ export interface ProviderSessionManagerV2Shape {
 export class ProviderSessionManagerV2 extends Context.Service<
   ProviderSessionManagerV2,
   ProviderSessionManagerV2Shape
->()("t3/orchestration-v2/ProviderSessionManager/ProviderSessionManagerV2") {}
+>()("linecamp/orchestration-v2/ProviderSessionManager/ProviderSessionManagerV2") {}
 
 interface LiveSessionEntry {
   readonly attachedThreadIds: ReadonlySet<ThreadId>;
@@ -901,11 +901,11 @@ export const layerWithOptions = (
               // Reserve before async validation so release cannot revoke between validation and reservation.
               reserveMcpCredential(threadId, existing.providerSessionId);
               const rawToken = existing.authorizationHeader.replace(/^Bearer\s+/, "");
-              // Interrupted resolution must release the reservation before the caller learns of it.
+              // Failed resolution must release the reservation before the caller learns of it.
               const resolved = yield* mcpSessionRegistry
                 .resolve(rawToken)
                 .pipe(
-                  Effect.onInterrupt(() =>
+                  Effect.onError(() =>
                     Effect.sync(() =>
                       dropMcpCredentialReservation(threadId, existing.providerSessionId),
                     ),
@@ -925,7 +925,7 @@ export const layerWithOptions = (
               ) {
                 // The credential stays; the user's tools are re-read on
                 // every prepare so a reopened process picks up an edit. Routing reads the
-                // secret store, so an interruption before the caller gets the credential
+                // secret store, so a failure before the caller gets the credential
                 // releases the reservation, as during resolution.
                 yield* Effect.gen(function* () {
                   yield* mcpSessions.set({
@@ -935,7 +935,7 @@ export const layerWithOptions = (
                     tools: yield* routeThroughGateway(existing, tools, mcpGatewayEnabled),
                   });
                 }).pipe(
-                  Effect.onInterrupt(() =>
+                  Effect.onError(() =>
                     Effect.sync(() =>
                       dropMcpCredentialReservation(threadId, existing.providerSessionId),
                     ),
@@ -945,23 +945,24 @@ export const layerWithOptions = (
               }
               dropMcpCredentialReservation(threadId, existing.providerSessionId);
             }
-            // The old bearer's gateway routes end with it, before routing the new one can be
-            // interrupted, so its open relays don't outlive the revocation.
-            yield* mcpSessionRegistry
-              .revokeThread(threadId)
+            // Issuing first keeps the live credential when the policy refuses a new one. The old
+            // bearer's gateway routes end with it, before routing the new one can be interrupted,
+            // so its open relays don't outlive the revocation.
+            const credential = yield* mcpSessionRegistry
+              .issue({
+                threadId,
+                providerInstanceId,
+                browserToolsAvailable,
+                capabilities,
+                subagent,
+                replaceThread: true,
+              })
               .pipe(
-                Effect.andThen(
+                Effect.tap(() =>
                   Option.isSome(mcpGateway) ? mcpGateway.value.forgetThread(threadId) : Effect.void,
                 ),
                 Effect.uninterruptible,
               );
-            const credential = yield* mcpSessionRegistry.issue({
-              threadId,
-              providerInstanceId,
-              browserToolsAvailable,
-              capabilities,
-              subagent,
-            });
             yield* mcpSessions.set({
               ...credential.config,
               subagent,
@@ -1034,7 +1035,7 @@ export const layerWithOptions = (
         const error = new ProviderAdapter.ProviderAdapterEventStreamError({
           driver: entry.runtime.driver,
           providerSessionId: entry.runtime.providerSessionId,
-          raisedByT3: true,
+          raisedByLC: true,
           ...(detachedThreadId === undefined ? {} : { detachedThreadId }),
           cause: detail,
         });
@@ -1765,7 +1766,7 @@ export const layerWithOptions = (
           return yield* Effect.fail(exit.cause);
         });
         return attempt.pipe(
-          // oxlint-disable-next-line t3code/no-unbounded-retry -- release records must land or stale sessions and approvals stay; runs in the releaseRecordRetries fiber set until its scope closes
+          // oxlint-disable-next-line linecamp/no-unbounded-retry -- release records must land or stale sessions and approvals stay; runs in the releaseRecordRetries fiber set until its scope closes
           Effect.retry({
             schedule: Schedule.exponential("1 second").pipe(
               Schedule.modifyDelay(({ duration }) =>
@@ -3469,7 +3470,7 @@ export const layerWithOptions = (
                     new ProviderAdapter.ProviderAdapterEventStreamError({
                       driver: entry.runtime.driver,
                       providerSessionId: entry.runtime.providerSessionId,
-                      raisedByT3: true,
+                      raisedByLC: true,
                       cause,
                     }),
                 ),
@@ -3566,7 +3567,7 @@ export const layerWithOptions = (
                               new ProviderAdapter.ProviderAdapterEventStreamError({
                                 driver: entry.runtime.driver,
                                 providerSessionId: entry.runtime.providerSessionId,
-                                raisedByT3: true,
+                                raisedByLC: true,
                                 cause,
                               }),
                           ),
@@ -3625,7 +3626,7 @@ export const layerWithOptions = (
                       new ProviderAdapter.ProviderAdapterEventStreamError({
                         driver: entry.runtime.driver,
                         providerSessionId: entry.runtime.providerSessionId,
-                        raisedByT3: true,
+                        raisedByLC: true,
                         cause: "Provider event stream ended unexpectedly.",
                       }),
                     );

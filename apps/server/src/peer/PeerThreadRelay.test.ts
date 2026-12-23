@@ -12,8 +12,8 @@ import {
   PEER_LINK_THREAD_STREAM_ROUTE,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+} from "@linecamp/contracts";
+import * as ProviderContinuationRequests from "@linecamp/provider-core/server/ProviderContinuationRequests";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -26,7 +26,7 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { boundedSnapshotProjection } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
+import { boundedSnapshotProjection } from "@linecamp/shared/orchestrationV2BoundedSnapshot";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
@@ -271,9 +271,9 @@ it.effect("serves a thread only to a link's own session", () =>
       // An outside agent's session reads through `/mcp`, never here.
       expect(yield* statusOf({ authorization: `Bearer ${agent.token}` })).toBe(403);
       // A browser page never holds a link's token, so no page's request is served.
-      expect(yield* statusOf({ authorization: linkBearer, origin: "https://app.t3.codes" })).toBe(
-        403,
-      );
+      expect(
+        yield* statusOf({ authorization: linkBearer, origin: "https://app.linecamp.invalid" }),
+      ).toBe(403);
     }),
   ).pipe(Effect.provide(Layer.merge(NodeHttpServer.layerTest, FetchHttpClient.layer))),
 );
@@ -574,4 +574,32 @@ it.effect("streams linked text ticks as text-delta when the client opts in", () 
       });
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect(
+  "coordinator closes incoming peer content and refuses existing peer read capabilities",
+  () =>
+    Effect.gen(function* () {
+      const b = yield* serveBox();
+      const a = yield* makeLaptop;
+      yield* linkTo(a.links, b, "read-only");
+      const received = yield* Queue.unbounded<unknown>();
+      const subscription = yield* a.relay.subscribe(input).pipe(
+        Stream.runForEach((item) => Queue.offer(received, item)),
+        Effect.forkScoped,
+      );
+      expect(yield* Queue.take(received)).toMatchObject({ kind: "snapshot" });
+      yield* b.setCoordinator(true);
+      yield* Deferred.await(b.closed);
+      yield* Fiber.interrupt(subscription);
+      expect((yield* a.relay.item({ ...input, itemId: boxItem }).pipe(Effect.exit))._tag).toBe(
+        "Failure",
+      );
+      expect(
+        (yield* a.relay.historyPage({ ...input, cursor: "unread" }).pipe(Effect.exit))._tag,
+      ).toBe("Failure");
+      expect((yield* a.relay.subscribe(input).pipe(Stream.runHead, Effect.exit))._tag).toBe(
+        "Failure",
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeHttpServer.layerTest)),
 );

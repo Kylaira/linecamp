@@ -9,7 +9,6 @@ body:
     attributes:
       value: |
         Use this form for broken behavior, regressions, crashes, or reliability problems.
-        Feature requests belong in [Discussions](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
         Search existing issues first and keep the report focused on one problem.
 
   - type: checkboxes
@@ -28,12 +27,11 @@ body:
       label: Area
       description: Which part of the project is affected?
       options:
-        - apps/web
-        - apps/server
-        - apps/desktop
-        - apps/mobile
-        - packages/contracts or packages/shared
-        - Build, CI, or release tooling
+        - Install or update
+        - Web page
+        - Server
+        - Rooms and named agents
+        - A coding agent (Claude Code, Codex and others)
         - Docs
         - Not sure
     validations:

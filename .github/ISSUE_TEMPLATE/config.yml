@@ -1,5 +1,5 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: Feature request
-    url: https://github.com/pingdotgg/t3code/discussions/categories/ideas
-    about: Suggest an improvement or new capability in Discussions.
+  - name: Security problem
+    url: https://github.com/kylaira/linecamp/security/advisories/new
+    about: Report it privately. Please do not open a public issue.

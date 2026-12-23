@@ -1,3 +1,5 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import { protectedResponse } from "../auth/http.ts";
 import {
   OrchestrationV2GetTurnItemResult,
   OrchestrationV2ThreadHistoryPage,
@@ -7,7 +9,7 @@ import {
   PEER_LINK_THREAD_STREAM_ROUTE,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -91,9 +93,25 @@ const withLinkExpiry = (
         DateTime.formatIso(linkExpiresAt),
       );
 
+const linkRoute = <E, R>(
+  path: `/${string}`,
+  handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+) =>
+  HttpRouter.add(
+    "GET",
+    path,
+    Effect.gen(function* () {
+      const admission = yield* CoordinatorPolicy.externalAdmission.pipe(Effect.option);
+      if (admission._tag === "None") return refusal(403, "coordinator_access_denied");
+      return yield* protectedResponse(admission.value.check, admission.value.invalidated, {
+        privateCache: false,
+        rejectUnsupported: true,
+      })(handler);
+    }),
+  );
+
 // The owner's thread subscription with a bounded snapshot: the same items, in the same order.
-const streamRoute = HttpRouter.add(
-  "GET",
+const streamRoute = linkRoute(
   PEER_LINK_THREAD_STREAM_ROUTE,
   Effect.gen(function* () {
     const admitted = yield* admitLink;
@@ -134,8 +152,7 @@ const streamRoute = HttpRouter.add(
   }),
 );
 
-const historyRoute = HttpRouter.add(
-  "GET",
+const historyRoute = linkRoute(
   PEER_LINK_THREAD_HISTORY_ROUTE,
   Effect.gen(function* () {
     const admitted = yield* admitLink;
@@ -157,8 +174,7 @@ const historyRoute = HttpRouter.add(
   }),
 );
 
-const itemRoute = HttpRouter.add(
-  "GET",
+const itemRoute = linkRoute(
   PEER_LINK_THREAD_ITEM_ROUTE,
   Effect.gen(function* () {
     const admitted = yield* admitLink;

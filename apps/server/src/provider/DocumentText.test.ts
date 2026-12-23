@@ -5,7 +5,7 @@ import * as NodeZlib from "node:zlib";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -19,7 +19,7 @@ import * as DocumentText from "./DocumentText.ts";
 import { extractDocumentText } from "./documentTextWorker.ts";
 
 const layer = Layer.merge(
-  ServerConfig.layerTest(process.cwd(), { prefix: "t3-document-text-" }),
+  ServerConfig.layerTest(process.cwd(), { prefix: "lc-document-text-" }),
   DocumentText.layer,
 ).pipe(Layer.provideMerge(NodeServices.layer));
 
@@ -1268,7 +1268,7 @@ describe("DocumentText", () => {
               "<w:p><w:r><w:drawing><wps:wsp><wps:txbx><w:txbxContent><w:p><w:r><w:t>Callout box</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></w:drawing></w:r></w:p>" +
               "<w:p><w:r><w:t>Before </w:t><w:drawing><wps:wsp><wps:txbx><w:txbxContent><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Item</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Q1</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:txbxContent></wps:txbx></wps:wsp></w:drawing></w:r></w:p>" +
               "<w:p><w:r><w:t>Open</w:t>" +
-              picture('<wp:docPr name="Picture" descr="T3 &amp; Co"/>') +
+              picture('<wp:docPr name="Picture" descr="LineCamp &amp; Co"/>') +
               picture('<wp:docPr descr="./icon.png"/>') +
               picture('<wp:docPr hidden="1" descr="Hidden"/>') +
               picture(
@@ -1320,7 +1320,7 @@ describe("DocumentText", () => {
             "Total is 42 EUR.",
             "Callout box",
             "Before \nItem\tQ1",
-            "Open T3 & Co first.\n\nLogo",
+            "Open LineCamp & Co first.\n\nLogo",
             "Yield 1/2; scale by (a+b)/(2c)\nAdd 2 1/2 cups\n(1/2)/3; stack (n, k)\n1/x y vs 1/xy\n12",
             "2 sqrt(1/2)",
             "10^3 vs 103",

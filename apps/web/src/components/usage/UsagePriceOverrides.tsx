@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthSettingsWriteScope, type EnvironmentId, sessionGrantsScope } from "@t3tools/contracts";
+import {
+  AuthSettingsWriteScope,
+  type EnvironmentId,
+  sessionGrantsScope,
+} from "@linecamp/contracts";
 import { ChevronDownIcon, PlusIcon, RotateCcwIcon, XIcon } from "lucide-react";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
@@ -10,7 +14,7 @@ import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { environmentSession, readEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
-import type { EnvironmentUsageStatus } from "@t3tools/client-runtime/state/usage-selection";
+import type { EnvironmentUsageStatus } from "@linecamp/client-runtime/state/usage-selection";
 import { Button } from "../ui/button";
 import {
   Dialog,

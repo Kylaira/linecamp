@@ -8,21 +8,21 @@ import {
   secretRequestPrivacyNote,
   secretRequestReference,
   type SecretRequestSource,
-} from "@t3tools/client-runtime/secret-request";
+} from "@linecamp/client-runtime/secret-request";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
+} from "@linecamp/client-runtime/state/runtime";
+import { hasFeatureFlag } from "@linecamp/client-runtime/state/server";
 import {
   AuthProvidersManageScope,
   type EnvironmentId,
   type SecretProviderId,
   type ServerSettings,
   type ThreadId,
-} from "@t3tools/contracts";
-import { type SecureTextFieldView, T3UIKit } from "app-t3uikit";
+} from "@linecamp/contracts";
+import { type SecureTextFieldView, LCUIKit } from "app-lcuikit";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";
@@ -53,9 +53,9 @@ interface SheetTarget {
 
 const sheetTargetAtom = Atom.make<SheetTarget | null>(null).pipe(Atom.keepAlive);
 let sheet: ViewController | undefined;
-let native: T3UIKit | undefined;
+let native: LCUIKit | undefined;
 let sessions = 0;
-const uikit = () => (native ??= new T3UIKit());
+const uikit = () => (native ??= new LCUIKit());
 
 /** apps/mobile's ComposerAddSecretSheet; resolves nothing, `onAdded` gets the reference. */
 export function openComposerSecretSheet(input: Omit<SheetTarget, "session">): void {

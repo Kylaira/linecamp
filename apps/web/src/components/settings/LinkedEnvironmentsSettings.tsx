@@ -3,26 +3,27 @@ import {
   linkBackBlockLabel,
   linkBatchFailureLabel,
   linkWithMintedCode,
-} from "@t3tools/client-runtime/link-batch";
+} from "@linecamp/client-runtime/link-batch";
 import {
   ANOTHER_ADDRESS,
   type LinkPairingInput,
   linkPairing,
   staleLinkChoices,
   linkRequestFailureMessage,
-} from "@t3tools/client-runtime/link-request";
+} from "@linecamp/client-runtime/link-request";
 import {
   AuthAccessWriteScope,
   type AuthMcpClientAccess,
   type EnvironmentId,
   type PeerLinkSummary,
-} from "@t3tools/contracts";
+  type PeerLink,
+} from "@linecamp/contracts";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { peerLinkHealth, type PeerLinkHealth } from "@t3tools/client-runtime/state/peerLinks";
+} from "@linecamp/client-runtime/state/runtime";
+import { peerLinkHealth, type PeerLinkHealth } from "@linecamp/client-runtime/state/peerLinks";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -165,7 +166,7 @@ export function LinkedEnvironmentsSettings({
       ) : links.data.links.length === 0 ? (
         <SettingsRow
           title={gt`No linked environments`}
-          description={gt`Link another machine running T3 Code, such as a VPS, so agents here can launch and drive threads there.`}
+          description={gt`Link another machine running LineCamp, such as a VPS, so agents here can launch and drive threads there.`}
         />
       ) : (
         links.data.links.map((link) => (
@@ -292,12 +293,14 @@ export function LinkEnvironmentDialog({
   onOpenChange,
   trigger = null,
   prefill,
+  onLinked,
 }: {
   readonly environmentId: EnvironmentId;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly trigger?: ReactNode;
   readonly prefill?: LinkEnvironmentPrefill;
+  readonly onLinked?: (peer: PeerLink) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -337,7 +340,11 @@ export function LinkEnvironmentDialog({
   // Enter then a click can both run before a re-render; this guard is synchronous.
   const inFlight = useRef(false);
   const formId = useId();
-  const link = useAtomCommand(peerLinkEnvironment.link, { label: LINK_COMMAND_LABEL });
+  const link = useAtomCommand(peerLinkEnvironment.link, {
+    label: LINK_COMMAND_LABEL,
+    reportFailure: false,
+    reportDefect: false,
+  });
   const linkOnTarget = useAtomCommand(peerLinkEnvironment.link, {
     label: "link environment back",
     // The failure cause holds the request, and with it the code; keep it out of the console.
@@ -554,6 +561,7 @@ export function LinkEnvironmentDialog({
           back.detail ?? linkBatchFailureLabel(back.failure, await getMessages()),
         );
       }
+      onLinked?.(result.value);
       handleOpenChange(false);
     } else if (!isAtomCommandInterrupted(result)) {
       linkFailureToast(
@@ -674,7 +682,7 @@ export function LinkEnvironmentDialog({
                   onChange={(event) => setPasted({ key: targetKey, code: event.target.value })}
                   placeholder={
                     machine === null
-                      ? gt`From Sharing & access there, or t3 pair`
+                      ? gt`From Sharing & access there, or linecamp pair`
                       : gt`Paste the code`
                   }
                   disabled={busy}
@@ -778,7 +786,7 @@ export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSu
         toastManager.add({
           type: "warning",
           title: gt`${{ label: link.label }} did not answer`,
-          description: gt`Revoke "T3 Code · …" in ${{ label: link.label }}'s Sharing & access to end the session there too.`,
+          description: gt`Revoke "LineCamp · …" in ${{ label: link.label }}'s Sharing & access to end the session there too.`,
         });
       }
     } else if (!isAtomCommandInterrupted(result)) {

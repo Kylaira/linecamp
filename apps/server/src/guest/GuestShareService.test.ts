@@ -1,3 +1,5 @@
+import * as SqlClient from "effect/sql/SqlClient";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -16,10 +18,10 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -99,7 +101,7 @@ const layerConnect = (getHostname: Effect.Effect<string | null>) =>
     }),
   );
 const layerProviders = ProviderRegistry.layerEmpty;
-const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "t3-guest-share-" });
+const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "lc-guest-share-" });
 // The real cleanup also closes terminals, previews and devices; these tests only need the files gone.
 const layerCleanup = Layer.effect(
   ResourceCleanupService.ResourceCleanupService,
@@ -136,8 +138,9 @@ const layerAnalytics = AnalyticsService.layer.pipe(
   ),
   Layer.provide(FetchHttpClient.layer),
 );
-const makeLayerTest = (getHostname: Effect.Effect<string | null> = Effect.succeed("env.t3.test")) =>
+const makeLayerTest = (getHostname: Effect.Effect<string | null> = Effect.succeed("env.lc.test")) =>
   GuestShareService.layer.pipe(
+    Layer.provideMerge(CoordinatorPolicy.layer.pipe(Layer.provideMerge(layerDatabase))),
     Layer.provideMerge(
       CommandOutputHub.layer.pipe(
         Layer.provideMerge(layerOrchestration.pipe(Layer.provide(layerCleanup))),
@@ -174,7 +177,7 @@ const shareThreadFor = Effect.fn(function* (threadId: ThreadId) {
   });
   const guestShares = yield* GuestShareService.GuestShareService;
   const { url } = yield* guestShares.create({ threadId });
-  assert.isTrue(url.startsWith("https://env.t3.test/guest#"));
+  assert.isTrue(url.startsWith("https://env.lc.test/guest#"));
   const credential = url.slice(url.indexOf("#") + 1);
   return { orchestrator, guestShares, credential };
 });
@@ -293,9 +296,9 @@ it.effect("redeems only a short invite whose signature and share id are both cur
   }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect("closes an open guest stream when T3 Connect stops serving the link's host", () =>
+it.effect("closes an open guest stream when LineCamp Connect stops serving the link's host", () =>
   Effect.gen(function* () {
-    const hostname = yield* Ref.make<string | null>("env.t3.test");
+    const hostname = yield* Ref.make<string | null>("env.lc.test");
     yield* Effect.gen(function* () {
       const { guestShares, credential } = yield* shareThread;
       const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
@@ -311,7 +314,7 @@ it.effect("closes an open guest stream when T3 Connect stops serving the link's 
         ["view", "snapshot"],
       );
       assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.stream(session))));
-      yield* Ref.set(hostname, "env.t3.test");
+      yield* Ref.set(hostname, "env.lc.test");
       assert.isTrue(Exit.isSuccess(yield* Effect.exit(guestShares.stream(session))));
     }).pipe(Effect.provide(makeLayerTest(Ref.get(hostname))));
   }),
@@ -324,7 +327,7 @@ it.effect("coalesces concurrent connector checks and keeps retried waiters inter
     const probe = Effect.gen(function* () {
       yield* Ref.update(calls, (n) => n + 1);
       const currentGate = yield* Ref.get(gate);
-      return currentGate === null ? "env.t3.test" : yield* Deferred.await(currentGate);
+      return currentGate === null ? "env.lc.test" : yield* Deferred.await(currentGate);
     });
     yield* Effect.gen(function* () {
       const { guestShares, credential } = yield* shareThread;
@@ -342,7 +345,7 @@ it.effect("coalesces concurrent connector checks and keeps retried waiters inter
       );
       yield* Effect.yieldNow;
       assert.equal(yield* Ref.get(calls), 1);
-      yield* Deferred.succeed(firstGate, "env.t3.test");
+      yield* Deferred.succeed(firstGate, "env.lc.test");
       yield* Fiber.join(batch);
       assert.equal(yield* Ref.get(calls), 1);
 
@@ -1528,4 +1531,71 @@ it.effect(
         "unavailable",
       );
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect(
+  "coordinator refuses existing guest capabilities and never revives an admitted stream",
+  () =>
+    Effect.gen(function* () {
+      const { guestShares, credential } = yield* shareThread;
+      const { token, shareId } = yield* guestShares.redeem({ credential, name: "Sam" });
+      const stream = yield* guestShares.stream(token);
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      const sql = yield* SqlClient.SqlClient;
+      const opened = yield* Deferred.make<void>();
+      const live = yield* stream.pipe(
+        Stream.tap(() => Deferred.succeed(opened, undefined)),
+        Stream.runDrain,
+        Effect.forkScoped,
+      );
+      yield* Deferred.await(opened);
+      yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+      yield* policy.reload;
+      yield* Fiber.join(live);
+      assert.equal((yield* guestShares.create({ threadId }).pipe(Effect.flip)).reason, "disabled");
+      const refused = [
+        guestShares.redeem({ credential, name: "Eve" }),
+        guestShares.check(token),
+        guestShares.submit(token, { shareId, text: "blocked" }, []),
+        guestShares.stream(token),
+        guestShares.render(token, "item"),
+        guestShares.item(token, "item"),
+        guestShares.history(token, "cursor"),
+        guestShares.commandOutput(token, "item"),
+        guestShares.attachment(token, "attachment"),
+        guestShares.media(token, "/never-read.png"),
+      ];
+      for (const work of refused) assert.isTrue(Exit.isFailure(yield* Effect.exit(work)));
+      yield* sql`UPDATE coordinator_policy SET enabled = 0, revision = revision + 1`;
+      yield* policy.reload;
+      assert.deepEqual(Array.from(yield* Stream.runCollect(stream)), []);
+      yield* guestShares.check(token);
+      yield* sql`DELETE FROM coordinator_policy`;
+      yield* policy.reload.pipe(Effect.ignore);
+      assert.equal((yield* guestShares.check(token).pipe(Effect.flip)).reason, "unavailable");
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("coordinator cancels held guest setup before it can create a share", () =>
+  Effect.gen(function* () {
+    const entered = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<string | null>();
+    yield* Effect.gen(function* () {
+      const shares = yield* GuestShareService.GuestShareService;
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      const sql = yield* SqlClient.SqlClient;
+      const pending = yield* shares.create({ threadId }).pipe(Effect.forkScoped);
+      yield* Deferred.await(entered);
+      yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+      yield* policy.reload;
+      assert.isTrue(Exit.isFailure(yield* Fiber.await(pending)));
+      yield* Deferred.succeed(release, "env.lc.test");
+    }).pipe(
+      Effect.provide(
+        makeLayerTest(
+          Deferred.succeed(entered, undefined).pipe(Effect.andThen(Deferred.await(release))),
+        ),
+      ),
+    );
+  }).pipe(Effect.scoped),
 );

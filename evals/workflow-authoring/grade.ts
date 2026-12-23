@@ -2,7 +2,7 @@
 // in the real engine on a throwaway database, and driven with a stand-in for agents.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -22,6 +22,9 @@ import WorkflowOpenedRunReceiptsMigration from "../../apps/server/src/persistenc
 import WorkflowRunTagIndexMigration from "../../apps/server/src/persistence/Migrations/123_WorkflowRunTagIndex.ts";
 import WorkflowRunReferenceLookupMigration from "../../apps/server/src/persistence/Migrations/125_WorkflowRunReferenceLookup.ts";
 import WorkflowRunResultPreviewsMigration from "../../apps/server/src/persistence/Migrations/131_WorkflowRunResultPreviews.ts";
+import CoordinatorPolicyMigration from "../../apps/server/src/persistence/Migrations/177_CoordinatorPolicy.ts";
+import CoordinatorActivationMigration from "../../apps/server/src/persistence/Migrations/179_CoordinatorActivation.ts";
+import * as CoordinatorPolicy from "../../apps/server/src/auth/CoordinatorPolicy.ts";
 import type { WorkflowDefinition } from "../../apps/server/src/workflows/workflow.ts";
 import {
   type AgentResult,
@@ -31,6 +34,11 @@ import * as WorkflowEngine from "../../apps/server/src/workflows/WorkflowEngine.
 import { loadDefinitions } from "../../apps/server/src/workflows/WorkflowRuntime.ts";
 import * as Workflows from "../../apps/server/src/workflows/Workflows.ts";
 import type { WorkflowRun } from "../../apps/server/src/workflows/WorkflowStore.ts";
+
+type ServerError =
+  | Workflows.WorkflowError
+  | CoordinatorPolicy.AutomaticRootDisabled
+  | CoordinatorPolicy.CoordinatorPolicyUnavailable;
 
 export type AgentTurnInput = Parameters<WorkflowAgents["Service"]["start"]>[0];
 
@@ -43,8 +51,8 @@ export interface World {
   /** Every agent turn the workflows asked for, in order. */
   readonly turns: ReadonlyArray<AgentTurnInput>;
   readonly server: <A>(
-    use: (workflows: Workflows.Workflows["Service"]) => Effect.Effect<A, Workflows.WorkflowError>,
-  ) => Effect.Effect<A, Workflows.WorkflowError>;
+    use: (workflows: Workflows.Workflows["Service"]) => Effect.Effect<A, ServerError>,
+  ) => Effect.Effect<A, ServerError>;
   /** The run once it is in one of these states, or nothing after ten seconds. */
   readonly reaches: (
     workflows: Workflows.Workflows["Service"],
@@ -68,7 +76,7 @@ export interface Case {
     readonly name: string;
     readonly agent: (turn: AgentTurnInput) => Partial<AgentResult>;
     /** The problems found. None is a pass. */
-    readonly check: (world: World) => Effect.Effect<ReadonlyArray<string>, Workflows.WorkflowError>;
+    readonly check: (world: World) => Effect.Effect<ReadonlyArray<string>, ServerError>;
   }>;
 }
 
@@ -82,7 +90,7 @@ const world = Effect.fn("gradeWorkflow.world")(function* (
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-workflow-eval-" });
+  const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-workflow-eval-" });
   const database = NodeSqliteClient.layer({ filename: path.join(directory, "state.sqlite") });
   yield* Effect.provide(
     WorkflowsMigration.pipe(
@@ -96,6 +104,8 @@ const world = Effect.fn("gradeWorkflow.world")(function* (
       Effect.andThen(WorkflowRunTagIndexMigration),
       Effect.andThen(WorkflowRunReferenceLookupMigration),
       Effect.andThen(WorkflowRunResultPreviewsMigration),
+      Effect.andThen(CoordinatorPolicyMigration),
+      Effect.andThen(CoordinatorActivationMigration),
     ),
     database,
   );
@@ -128,6 +138,7 @@ const world = Effect.fn("gradeWorkflow.world")(function* (
   const engine = (loaded: ReadonlyArray<WorkflowDefinition>) =>
     WorkflowEngine.layer(loaded).pipe(
       Layer.provide(Layer.succeed(WorkflowAgents, agents)),
+      Layer.provide(CoordinatorPolicy.layer),
       Layer.provide(database),
       Layer.provide(NodeCrypto.layer),
       Layer.orDie,

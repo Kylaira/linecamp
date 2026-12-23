@@ -1,8 +1,9 @@
+import { CLI_NAME, distribution, REMOTE_ACCESS_HINT } from "./distribution.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NetService from "@t3tools/shared/Net";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import * as NetService from "@linecamp/shared/Net";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -58,7 +59,7 @@ const layerCliRuntime = Layer.mergeAll(
 );
 
 const connectPublicConfigMissingMessage =
-  "T3 Connect commands are unavailable: this build is missing T3 Connect public configuration.";
+  "LineCamp Connect commands are unavailable: this build is missing LineCamp Connect public configuration.";
 
 class ConnectPublicConfigMissingError extends CliError.UserError {
   override get message() {
@@ -69,12 +70,14 @@ class ConnectPublicConfigMissingError extends CliError.UserError {
 const connectUnavailableCommand = Command.make("connect", {
   command: Argument.String("command").pipe(Argument.variadic),
 }).pipe(
-  Command.withDescription("T3 Connect is unavailable in builds without public configuration."),
+  Command.withDescription(
+    "LineCamp Connect is unavailable in builds without public configuration.",
+  ),
   Command.unlisted,
   Command.withHandler(() =>
     Effect.fail(
       new CliError.ShowHelp({
-        commandPath: ["t3", "connect"],
+        commandPath: [CLI_NAME, "connect"],
         errors: [new ConnectPublicConfigMissingError({ cause: connectPublicConfigMissingMessage })],
       }),
     ),
@@ -84,7 +87,7 @@ const connectUnavailableCommand = Command.make("connect", {
 const helpCommand = Command.make("help").pipe(
   Command.withDescription("Show command help."),
   Command.withHandler(() =>
-    Effect.fail(new CliError.ShowHelp({ commandPath: ["t3"], errors: [] })),
+    Effect.fail(new CliError.ShowHelp({ commandPath: [CLI_NAME], errors: [] })),
   ),
 );
 
@@ -163,6 +166,17 @@ interface LazySubcommandDescriptor {
   readonly load: () => Promise<LoadedCliSubcommand>;
 }
 
+/** Commands this distribution refuses stay runnable, so they can say what to use instead. */
+const REFUSED_COMMANDS = new Set([
+  "app",
+  "up",
+  "update",
+  "install",
+  "uninstall",
+  "doctor",
+  "feedback",
+]);
+
 function makeSubcommandEntries(
   cloudEnabled: boolean,
 ): ReadonlyArray<CliSubcommand | LazySubcommandDescriptor> {
@@ -170,37 +184,36 @@ function makeSubcommandEntries(
     helpCommand,
     {
       name: "acp-mcp-bridge",
-      description: "Bridge T3 Code's MCP endpoint to stdio for ACP agents.",
+      description: "Bridge LineCamp's MCP endpoint to stdio for ACP agents.",
       unlisted: true,
       load: () => import("./cli/acpMcpBridge.ts").then((m) => m.acpMcpBridgeCommand),
     },
     {
       name: "acp-mcp-call",
-      description: "Call one T3 Code MCP tool from an ACP agent terminal.",
+      description: "Call one LineCamp MCP tool from an ACP agent terminal.",
       unlisted: true,
       load: () => import("./cli/acpMcpBridge.ts").then((m) => m.acpMcpCallCommand),
     },
     {
       name: "start",
-      description: "Same as `t3`.",
+      description: `Same as \`${CLI_NAME}\`.`,
       unlisted: true,
       load: () => import("./cli/serverCommand.ts").then((m) => m.startCommand),
     },
     {
       name: "serve",
-      shortDescription: "Run T3 Code in this terminal, with no browser.",
-      description:
-        "Run T3 Code in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `t3 pair`. To set up access from your other devices, run `t3 up`.",
+      shortDescription: "Run LineCamp in this terminal, with no browser.",
+      description: `Run LineCamp in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with \`${CLI_NAME} pair\`. ${REMOTE_ACCESS_HINT}`,
       load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
     },
     {
       name: "app",
-      description: "Open a project in the running T3 Code desktop app.",
+      description: "Open a project in the running LineCamp desktop app.",
       load: () => import("./cli/app.ts").then((m) => m.appCommand),
     },
     {
       name: "pair",
-      description: "Mint a pairing token for a running T3 Code server and print it as a QR code.",
+      description: "Mint a pairing token for a running LineCamp server and print it as a QR code.",
       load: () => import("./cli/pair.ts").then((m) => m.pairCommand),
     },
     {
@@ -211,7 +224,7 @@ function makeSubcommandEntries(
     {
       name: "environment",
       description:
-        "Name this environment, or link other T3 Code environments so agents here can work there.",
+        "Name this environment, or link other LineCamp environments so agents here can work there.",
       load: () => import("./cli/environment.ts").then((m) => m.environmentCommand),
     },
     {
@@ -221,7 +234,7 @@ function makeSubcommandEntries(
     },
     {
       name: "browser",
-      description: "Open pages in T3's browser and set it up on this host.",
+      description: "Open pages in LineCamp's browser and set it up on this host.",
       load: () => import("./cli/browser.ts").then((m) => m.browserCommand),
     },
     {
@@ -242,7 +255,7 @@ function makeSubcommandEntries(
     {
       name: "feedback",
       description:
-        "Send feedback about T3 Code to the T3 team. Set Agent feedback to Automatic in Settings > Maintenance to send from the CLI. To review a report first, ask your agent in a thread.",
+        "Send feedback about LineCamp to the LineCamp maintainers. Set Agent feedback to Automatic in Settings > Maintenance to send from the CLI. To review a report first, ask your agent in a thread.",
       load: () => import("./cli/feedback.ts").then((m) => m.feedbackCommand),
     },
     {
@@ -252,9 +265,9 @@ function makeSubcommandEntries(
     },
     {
       name: "up",
-      shortDescription: "Set up remote access and the T3 Code background service.",
+      shortDescription: "Set up remote access and the LineCamp background service.",
       description:
-        "Set up remote access and the T3 Code background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
+        "Set up remote access and the LineCamp background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
       load: () => import("./cli/up.ts").then((m) => m.upCommand),
     },
     {
@@ -264,24 +277,24 @@ function makeSubcommandEntries(
     },
     {
       name: "service",
-      description: "Manage the T3 Code background service.",
+      description: "Manage the LineCamp background service.",
       load: () => import("./cli/service.ts").then((m) => m.serviceCommand),
     },
     {
       name: "update",
       description:
-        "Download a newer t3 and switch this machine to it, including the background service when one is installed.",
+        "Download a newer linecamp and switch this machine to it, including the background service when one is installed.",
       load: () => import("./cli/update.ts").then((m) => m.updateCommand),
     },
     {
       name: "install",
-      description: "Install this version as the `t3` command.",
+      description: `Install this version as the \`${CLI_NAME}\` command.`,
       load: () => import("./cli/install.ts").then((m) => m.installCommand),
     },
     {
       name: "uninstall",
       description:
-        "Remove t3 from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
+        "Remove linecamp from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
       load: () => import("./cli/uninstall.ts").then((m) => m.uninstallCommand),
     },
     serviceLauncherCommand,
@@ -318,7 +331,7 @@ function makeSubcommandEntries(
     {
       name: "doctor",
       description:
-        "Inspect this T3 Code data directory and repair it. Pauses and restarts the background service as needed.",
+        "Inspect this LineCamp data directory and repair it. Pauses and restarts the background service as needed.",
       load: () => import("./cli/doctor.ts").then((m) => m.doctorCommand),
     },
     {
@@ -329,14 +342,13 @@ function makeSubcommandEntries(
     {
       name: "triage",
       description:
-        "Investigate a T3 Code problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
+        "Investigate a LineCamp problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
       load: () => import("./cli/triage.ts").then((m) => m.triageCommand),
     },
     cloudEnabled
       ? {
           name: "connect",
-          description:
-            "Set up T3 Connect for this machine. Same as `t3 up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
+          description: `Set up LineCamp Connect for this machine. Same as \`${CLI_NAME} up --connect\`. With --for, ask a signed-in device to add it instead of signing in here.`,
           load: () => import("./cli/up.ts").then((m) => m.connectCommand),
         }
       : connectUnavailableCommand,
@@ -364,7 +376,11 @@ async function buildCli({
   readonly cloudEnabled?: boolean;
   readonly args?: ReadonlyArray<string>;
 } = {}) {
-  const entries = makeSubcommandEntries(cloudEnabled);
+  const entries = makeSubcommandEntries(cloudEnabled).map((entry) =>
+    distribution.localOnly && isLazyDescriptor(entry) && REFUSED_COMMANDS.has(entry.name)
+      ? { ...entry, unlisted: true }
+      : entry,
+  );
   const selection = args === undefined ? "all" : subcommandsToLoad(args);
 
   const subcommands: ReadonlyArray<CliSubcommand> = await Promise.all(
@@ -382,9 +398,9 @@ async function buildCli({
     }),
   );
 
-  return Command.make("t3", { ...sharedServerCommandFlags }).pipe(
+  return Command.make(CLI_NAME, { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run T3 Code in this terminal and open it in your browser. To use it from your other devices, run `t3 up`.",
+      `Run LineCamp in this terminal and open it in your browser. ${REMOTE_ACCESS_HINT}`,
     ),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(
@@ -421,22 +437,23 @@ export function runCli() {
   // A child started over IPC (a service launcher) has no one to answer.
   const interactive =
     Boolean(process.stdin.isTTY && process.stdout.isTTY) && process.send === undefined;
-  const maybeOfferInstall = !interactive
-    ? Effect.succeed(true)
-    : Effect.flatMap(HostProcess.Environment, (env) =>
-        env.CI || env.SUDO_USER
-          ? Effect.succeed(true)
-          : Effect.promise(() => import("./cli/install.ts")).pipe(
-              Effect.flatMap(({ confirmCliInstall, inTerminalForeground, offerCliInstall }) =>
-                offerCliInstall({
-                  args,
-                  interactive,
-                  foreground: inTerminalForeground,
-                  confirm: confirmCliInstall,
-                }),
+  const maybeOfferInstall =
+    distribution.localOnly || !interactive
+      ? Effect.succeed(true)
+      : Effect.flatMap(HostProcess.Environment, (env) =>
+          env.CI || env.SUDO_USER
+            ? Effect.succeed(true)
+            : Effect.promise(() => import("./cli/install.ts")).pipe(
+                Effect.flatMap(({ confirmCliInstall, inTerminalForeground, offerCliInstall }) =>
+                  offerCliInstall({
+                    args,
+                    interactive,
+                    foreground: inTerminalForeground,
+                    confirm: confirmCliInstall,
+                  }),
+                ),
               ),
-            ),
-      );
+        );
 
   // runMain treats SIGTERM like Ctrl-C and exits 130; a supervisor stopping the server is a clean exit.
   let terminated = false;

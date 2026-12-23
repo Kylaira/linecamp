@@ -1,6 +1,7 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { EventId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EventId, ProjectId, ThreadId } from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -16,7 +17,7 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
+import * as LCProjectFileLoader from "../project/LCProjectFileLoader.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as LayoutCommandApprovals from "../workspace/LayoutCommandApprovals.ts";
@@ -32,7 +33,7 @@ import * as RuntimeLayer from "./runtimeLayer.ts";
 
 const layerProjectMetadata = ProjectEnrichmentService.layer.pipe(
   Layer.provide(RepositoryIdentityResolver.layer),
-  Layer.provide(ProjectFaviconResolver.layer.pipe(Layer.provide(T3ProjectFileLoader.layer))),
+  Layer.provide(ProjectFaviconResolver.layer.pipe(Layer.provide(LCProjectFileLoader.layer))),
   Layer.provideMerge(WorkspacePaths.layer),
 );
 const layerRestore = WorktreeRestore.layerThreadWorktreeRestore.pipe(
@@ -52,6 +53,7 @@ const layerTest = layerRestore.pipe(
   Layer.provideMerge(ProjectStore.layer),
   Layer.provideMerge(layerRealGit),
   Layer.provideMerge(ServerSettings.layerTest()),
+  Layer.provideMerge(CoordinatorPolicy.layer),
   Layer.provideMerge(SqlitePersistence.layerMemory),
   Layer.provideMerge(NodeServices.layer),
 );
@@ -291,7 +293,7 @@ it.effect(
             scenario,
           );
         }
-        assert.equal(yield* branchConfig("t3-merge-base"), expected.base, scenario);
+        assert.equal(yield* branchConfig("lc-merge-base"), expected.base, scenario);
       }
     }).pipe(Effect.provide(layerTest)),
 );
@@ -477,7 +479,7 @@ it.effect.each([
       if (scenario !== "restart") {
         // Simulate a failed Git admin directory write without relying on Unix permissions.
         const admin = yield* git(worktreePath, ["rev-parse", "--absolute-git-dir"]);
-        yield* fs.remove(path.join(admin, "t3-submodules-pending"));
+        yield* fs.remove(path.join(admin, "lc-submodules-pending"));
       }
 
       const notes = path.join(worktreePath, "notes.md");

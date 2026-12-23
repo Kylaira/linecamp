@@ -2,10 +2,11 @@ import {
   applyWorkflowRunsUpdate,
   IssueTrackerKind,
   ProjectId,
+  VERIFIED_TASK_WORKFLOW,
   type WorkflowQuestion,
   type WorkflowRun,
   type WorkflowStep,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -31,6 +32,7 @@ import {
   workflowTriggerLine,
   workflowRunsAboutIssue,
   workflowRunsAboutPullRequest,
+  verifiedTaskNeedsNewRun,
 } from "./workflows.ts";
 
 const two = (value: number) => String(value).padStart(2, "0");
@@ -139,6 +141,27 @@ describe("groupWorkflowRuns", () => {
 describe("the list of runs", () => {
   const only = (fields: Partial<WorkflowRun>, questions: ReadonlyArray<WorkflowQuestion> = []) =>
     allWorkflowRunNodes(groupWorkflowRuns([], [run("a", fields)], questions))[0]!;
+
+  it("does not offer resume for a recorded verification blocker", () => {
+    const blocked = run("verified", {
+      workflow: VERIFIED_TASK_WORKFLOW,
+      status: "paused",
+      detail: "verification-blocker/1: verification: Repair budget exhausted.",
+    });
+    expect(verifiedTaskNeedsNewRun(blocked)).toBe(true);
+    expect(verifiedTaskNeedsNewRun({ ...blocked, detail: null }, "verification-blocker/0")).toBe(
+      true,
+    );
+    expect(verifiedTaskNeedsNewRun({ ...blocked, workflow: "release" })).toBe(false);
+    expect(verifiedTaskNeedsNewRun({ ...blocked, status: "completed" })).toBe(false);
+    expect(verifiedTaskNeedsNewRun({ ...blocked, detail: "verify/0: uncertain execution" })).toBe(
+      true,
+    );
+    expect(verifiedTaskNeedsNewRun({ ...blocked, detail: "agent-blocker/0: stopped" })).toBe(true);
+    expect(
+      verifiedTaskNeedsNewRun({ ...blocked, detail: "workspace-blocker/0: unavailable" }),
+    ).toBe(false);
+  });
 
   it("gives a run the word the thread list would, and says what it is at", () => {
     const told = (fields: Partial<WorkflowRun>, questions?: ReadonlyArray<WorkflowQuestion>) => {

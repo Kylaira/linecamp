@@ -6,9 +6,9 @@ import * as NodePath from "node:path";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AuthStandardClientScopes, ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
-import * as NetService from "@t3tools/shared/Net";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { AuthStandardClientScopes, ORCHESTRATION_PROTOCOL_VERSION } from "@linecamp/contracts";
+import * as NetService from "@linecamp/shared/Net";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 import { assert, describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -22,6 +22,15 @@ import { FetchHttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
+
+import * as Option from "effect/Option";
+import { AuthSessionId } from "@linecamp/contracts";
+import * as ServerConfig from "../config.ts";
+import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as SessionStore from "../auth/SessionStore.ts";
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
+import { resolveCliAuthConfig } from "./config.ts";
 
 import { runCliWith } from "../binCli.ts";
 import {
@@ -40,7 +49,7 @@ import { resolveHostCliCommand } from "./invocation.ts";
 import { ServePortOccupiedError } from "./pair.ts";
 
 import packageJson from "../../package.json" with { type: "json" };
-import { buildPairingAppLink } from "@t3tools/shared/remote";
+import { buildPairingAppLink } from "@linecamp/shared/remote";
 
 const layerCliRuntime = Layer.mergeAll(
   NodeServices.layer,
@@ -91,7 +100,7 @@ const withDescriptorServer = <A, E, R>(
   Effect.acquireUseRelease(
     Effect.callback<NodeHttp.Server>((resume) => {
       const server = NodeHttp.createServer((request, response) => {
-        if (request.url === "/.well-known/t3/environment") {
+        if (request.url === "/.well-known/linecamp/environment") {
           response.writeHead(200, { "content-type": "application/json" });
           response.end(JSON.stringify(descriptor));
           return;
@@ -111,7 +120,7 @@ const withDescriptorServer = <A, E, R>(
     (server) => Effect.sync(() => server.close()),
   );
 
-describe("t3 pair", () => {
+describe("linecamp pair", () => {
   it.effect("publishes an IPv6-only server through Tailscale Serve when pairing", () =>
     withDescriptorServer(
       (origin) =>
@@ -125,7 +134,7 @@ describe("t3 pair", () => {
               if (command.args[0] === "serve" && command.args[1] === "--bg") {
                 const target = String(command.args.at(-1));
                 const descriptor = yield* Effect.promise(async () =>
-                  (await fetch(new URL("/.well-known/t3/environment", target))).json(),
+                  (await fetch(new URL("/.well-known/linecamp/environment", target))).json(),
                 );
                 expect(descriptor).toEqual(testDescriptor);
                 serving = true;
@@ -152,7 +161,7 @@ describe("t3 pair", () => {
             }),
           );
 
-          const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-pair-ipv6-test-"));
+          const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "lc-pair-ipv6-test-"));
           yield* persistServerRuntimeState({
             path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
             state: yield* makePersistedServerRuntimeState({
@@ -168,7 +177,7 @@ describe("t3 pair", () => {
                 if (String(input).startsWith(origin)) return fetch(input, init);
                 assert.equal(
                   String(input),
-                  "https://pair-test.tail.ts.net/.well-known/t3/environment",
+                  "https://pair-test.tail.ts.net/.well-known/linecamp/environment",
                 );
                 return serving
                   ? Response.json(testDescriptor)
@@ -239,7 +248,7 @@ describe("t3 pair", () => {
               );
             });
 
-            const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-pair-ts-held-"));
+            const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "lc-pair-ts-held-"));
             yield* persistServerRuntimeState({
               path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
               state: yield* makePersistedServerRuntimeState({
@@ -274,7 +283,7 @@ describe("t3 pair", () => {
   it.effect("mints a token and prints a QR pairing URL for a live server", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
-        const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-pair-test-"));
+        const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "lc-pair-test-"));
         const port = Number(new URL(origin).port);
         const statePath = NodePath.join(baseDir, "userdata", "server-runtime.json");
         yield* persistServerRuntimeState({
@@ -308,7 +317,7 @@ describe("t3 pair", () => {
           readonly scopes: ReadonlyArray<string>;
         }>;
         assert.equal(credentials.length, 1);
-        assert.equal(credentials[0]?.label, "t3 pair");
+        assert.equal(credentials[0]?.label, "linecamp pair");
         assert.deepEqual(credentials[0]?.scopes, AuthStandardClientScopes);
       }),
     ).pipe(
@@ -332,7 +341,7 @@ describe("t3 pair", () => {
   it.effect("refuses --tailscale before turning on Serve when the policy keeps clients local", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
-        const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-pair-policy-test-"));
+        const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "lc-pair-policy-test-"));
         const policyPath = NodePath.join(baseDir, "policy.json");
         NodeFS.writeFileSync(
           policyPath,
@@ -358,7 +367,7 @@ describe("t3 pair", () => {
             ),
             Effect.provide(
               ConfigProvider.layer(
-                ConfigProvider.fromEnv({ env: { T3CODE_DEV_MANAGED_POLICY_PATH: policyPath } }),
+                ConfigProvider.fromEnv({ env: { LINECAMP_DEV_MANAGED_POLICY_PATH: policyPath } }),
               ),
             ),
             Effect.flip,
@@ -376,7 +385,9 @@ describe("t3 pair", () => {
   it.effect("ignores runtime state whose recorded pid is no longer alive", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
-        const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3 pair pid test-"));
+        const baseDir = NodeFS.mkdtempSync(
+          NodePath.join(NodeOS.tmpdir(), "linecamp pair pid test-"),
+        );
         const statePath = NodePath.join(baseDir, "userdata", "server-runtime.json");
         const state = yield* makePersistedServerRuntimeState({
           config: { host: "127.0.0.1", devUrl: undefined },
@@ -394,11 +405,9 @@ describe("t3 pair", () => {
         const rendered = String(
           typeof error === "object" && error !== null && "cause" in error ? error.cause : error,
         );
-        assert.include(rendered, "No running T3 Code server found.");
-        for (const subcommand of ["serve", "connect"]) {
-          const { command } = yield* resolveHostCliCommand(subcommand, ["--base-dir", baseDir]);
-          assert.include(rendered, `\`${command}\``);
-        }
+        assert.include(rendered, "No running LineCamp server found.");
+        const { command } = yield* resolveHostCliCommand("serve", ["--base-dir", baseDir]);
+        assert.include(rendered, `\`${command}\``);
       }),
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
@@ -408,7 +417,7 @@ describe("t3 pair", () => {
   it.effect("does not fall back to the shared home from a linked worktree", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
-        const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-pair-worktree-test-"));
+        const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "lc-pair-worktree-test-"));
         const worktree = NodePath.join(root, "worktree");
         NodeFS.mkdirSync(worktree);
         NodeFS.writeFileSync(
@@ -428,13 +437,13 @@ describe("t3 pair", () => {
           runCli(["pair"]).pipe(
             Effect.provideService(HostProcess.WorkingDirectory, worktree),
             Effect.provide(
-              ConfigProvider.layer(ConfigProvider.fromEnv({ env: { T3CODE_HOME: sharedHome } })),
+              ConfigProvider.layer(ConfigProvider.fromEnv({ env: { LINECAMP_HOME: sharedHome } })),
             ),
             Effect.flip,
           ),
         );
 
-        assert.include(String(error), "No running T3 Code server found.");
+        assert.include(String(error), "No running LineCamp server found.");
         assert.notInclude(String(error), sharedHome);
         assert.deepEqual(NodeFS.readdirSync(NodePath.join(sharedHome, "userdata")), [
           "server-runtime.json",
@@ -450,7 +459,7 @@ describe("t3 pair", () => {
       (origin) =>
         Effect.gen(function* () {
           const baseDir = NodeFS.mkdtempSync(
-            NodePath.join(NodeOS.tmpdir(), "t3-pair-protocol-test-"),
+            NodePath.join(NodeOS.tmpdir(), "lc-pair-protocol-test-"),
           );
           yield* persistServerRuntimeState({
             path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
@@ -471,7 +480,7 @@ describe("t3 pair", () => {
           if (Exit.isFailure(exit)) {
             assert.include(
               String(Cause.squash(exit.cause)),
-              `t3@0.0.45 pair --base-dir ${baseDir}`,
+              `linecamp@0.0.45 pair --base-dir ${baseDir}`,
             );
           }
         }),
@@ -485,7 +494,7 @@ describe("t3 pair", () => {
   it.effect("explains a tailnet without HTTPS serve instead of running tailscale serve", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
-        const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-pair-ts-test-"));
+        const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "lc-pair-ts-test-"));
         yield* persistServerRuntimeState({
           path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
           state: yield* makePersistedServerRuntimeState({
@@ -537,7 +546,7 @@ describe("t3 pair", () => {
   );
 });
 
-describe("auth session revoke", () => {
+describe.each(["revoke", "recover"] as const)("auth %s", (operation) => {
   // Nothing listens on the recorded port; `server` stubs what fetch meets there instead.
   it.effect.each([
     {
@@ -585,13 +594,38 @@ describe("auth session revoke", () => {
   ] as const)("$label", ({ recorded, lockHeld, server, outcome }) =>
     provideCliTestLayers(
       Effect.gen(function* () {
-        const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-cli-revoke-test-"));
+        const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "lc-cli-revoke-test-"));
         const statePath = NodePath.join(baseDir, "userdata", "server-runtime.json");
-        const issued = JSON.parse(
-          yield* captureStdout(
-            runCli(["auth", "session", "issue", "--base-dir", baseDir, "--json"]),
-          ),
-        ) as { readonly sessionId: string };
+        const config = yield* resolveCliAuthConfig(
+          { baseDir: Option.some(baseDir) },
+          Option.none(),
+        );
+        const ownerLayer = WorkspaceOwner.layer.pipe(
+          Layer.provideMerge(EnvironmentAuth.layerRuntime),
+          Layer.provide(ServerConfig.layer(config)),
+        );
+        const issued =
+          operation === "revoke"
+            ? (JSON.parse(
+                yield* captureStdout(
+                  runCli(["auth", "session", "issue", "--base-dir", baseDir, "--json"]),
+                ),
+              ) as { readonly sessionId: string })
+            : yield* Effect.gen(function* () {
+                const sessions = yield* SessionStore.SessionStore;
+                const owner = yield* WorkspaceOwner.WorkspaceOwner;
+                const first = yield* sessions.issue({
+                  audience: "client",
+                  scopes: AuthAdministrativeClientScopes,
+                });
+                yield* owner.claim(first);
+                yield* sessions.revoke(first.sessionId);
+                const target = yield* sessions.issue({
+                  audience: "client",
+                  scopes: AuthAdministrativeClientScopes,
+                });
+                return { sessionId: target.sessionId };
+              }).pipe(Effect.provide(ownerLayer));
         if (recorded) {
           // A port just released has no listener, so connecting to it is refused.
           const port = yield* (yield* NetService.NetService).reserveLoopbackPort("127.0.0.1");
@@ -623,7 +657,9 @@ describe("auth session revoke", () => {
                   body: JSON.parse(String(init?.body)),
                 });
                 return server === "answers"
-                  ? Response.json({ revoked: true })
+                  ? operation === "revoke"
+                    ? Response.json({ revoked: true })
+                    : new Response(null, { status: 200 })
                   : new Response(null, { status: 502 });
               }
             : server === "hangs"
@@ -636,8 +672,8 @@ describe("auth session revoke", () => {
               : undefined;
         const revoke = runCli([
           "auth",
-          "session",
-          "revoke",
+          operation === "revoke" ? "session" : "owner",
+          operation,
           "--base-dir",
           baseDir,
           issued.sessionId,
@@ -661,7 +697,16 @@ describe("auth session revoke", () => {
         assert.deepEqual(
           requests,
           server === "answers" || server === "fails"
-            ? [{ path: "/api/auth/clients/revoke", body: { sessionId: issued.sessionId } }]
+            ? [
+                {
+                  path:
+                    operation === "revoke" ? "/api/auth/clients/revoke" : "/api/auth/owner/recover",
+                  body: {
+                    sessionId: issued.sessionId,
+                    ...(operation === "recover" ? { confirmLegacyClient: false } : {}),
+                  },
+                },
+              ]
             : [],
         );
         if (outcome === "revoked by server" || outcome === "revoked locally") {
@@ -669,10 +714,20 @@ describe("auth session revoke", () => {
         } else {
           assert.include(Cause.pretty(Exit.isFailure(exit) ? exit.cause : Cause.empty), outcome);
         }
+        if (operation === "recover") {
+          const owned = yield* Effect.gen(function* () {
+            const owner = yield* WorkspaceOwner.WorkspaceOwner;
+            return yield* owner.status({
+              sessionId: AuthSessionId.make(issued.sessionId),
+              scopes: AuthAdministrativeClientScopes,
+            });
+          }).pipe(Effect.provide(ownerLayer));
+          assert.equal(owned.currentSessionIsOwner, outcome === "revoked locally");
+        }
         // The stub server revokes nothing, and the CLI's own session is gone either way.
         assert.deepEqual(
           listed.map((session) => session.sessionId),
-          outcome === "revoked locally" ? [] : [issued.sessionId],
+          operation === "revoke" && outcome === "revoked locally" ? [] : [issued.sessionId],
         );
       }).pipe(Effect.scoped),
     ),
@@ -688,7 +743,7 @@ describe("auth scope options", () => {
     ({ group, action }) =>
       Effect.gen(function* () {
         const baseDir = NodeFS.mkdtempSync(
-          NodePath.join(NodeOS.tmpdir(), "t3-cli-auth-scopes-test-"),
+          NodePath.join(NodeOS.tmpdir(), "lc-cli-auth-scopes-test-"),
         );
         const output = yield* captureStdout(
           runCli([
@@ -724,7 +779,7 @@ describe("auth scope options", () => {
 describe("auth pairing create --base-url", () => {
   it.effect.each(["http://192.168.1.5:3773"])("prints a pair URL for %s", (baseUrl) =>
     Effect.gen(function* () {
-      const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-cli-base-url-test-"));
+      const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "lc-cli-base-url-test-"));
       const output = yield* captureStdout(
         runCli([
           "auth",

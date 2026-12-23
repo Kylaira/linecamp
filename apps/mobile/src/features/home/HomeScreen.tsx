@@ -1,5 +1,6 @@
-import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
-import { threadGroupHeadingPermissions } from "@t3tools/client-runtime/state/thread-list";
+import { RoomsNavigationRow } from "../workflows/RoomsNavigationRow";
+import { createListedThreadGroupsCache } from "@linecamp/client-runtime/state/thread-groups";
+import { threadGroupHeadingPermissions } from "@linecamp/client-runtime/state/thread-list";
 import { useGT, useMessages } from "gt-react-native";
 
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -15,11 +16,11 @@ import { THREAD_LIST_ROW_LAYOUT } from "../threads/threadListAnimations";
 import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
-import type { ThreadSelectionState } from "@t3tools/client-runtime/state/thread-selection";
-import { type EnvironmentId, type SidebarProjectGroupingMode } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/state/shell";
+import { pickableProjectGroups } from "@linecamp/client-runtime/state/project-grouping";
+import { threadSearchMatchKey } from "@linecamp/client-runtime/state/thread-search";
+import type { ThreadSelectionState } from "@linecamp/client-runtime/state/thread-selection";
+import { type EnvironmentId, type SidebarProjectGroupingMode } from "@linecamp/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import {
   use,
@@ -364,7 +365,7 @@ export function HomeScreen(props: HomeScreenProps) {
   };
   // Status-bar, accessibility and programmatic scrolls bypass the gate; activate visible rows after settling.
   const activationTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the row activation timer on unmount
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- clears the row activation timer on unmount
   useEffect(() => () => clearTimeout(activationTimerRef.current), []);
   const hasSearchQuery = props.searchQuery.trim().length > 0;
   const handleListScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -478,6 +479,7 @@ export function HomeScreen(props: HomeScreenProps) {
     setSettledVisibleCount((count) => count + THREAD_LIST_SETTLED_PAGE_COUNT);
   const {
     loaded: shelfPreferencesLoaded,
+    settledVisibility,
     settledShelfExpanded,
     snoozedShelfExpanded,
     workingShelfEnabled,
@@ -552,6 +554,7 @@ export function HomeScreen(props: HomeScreenProps) {
     now,
     pendingOrder,
     shelfPreferencesLoaded,
+    settledVisibility,
     workingShelfEnabled,
     workingShelfExpanded,
     projectFolders,
@@ -580,7 +583,7 @@ export function HomeScreen(props: HomeScreenProps) {
   );
   const hasVisibleThreads = visibleThreads.length > 0;
   const { onHasSelectableThreadsChange } = props;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors filtered visible thread availability up to HomeRouteScreen's Android header filter menu
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- mirrors filtered visible thread availability up to HomeRouteScreen's Android header filter menu
   useEffect(() => {
     onHasSelectableThreadsChange?.(hasVisibleThreads);
   }, [hasVisibleThreads, onHasSelectableThreadsChange]);
@@ -655,7 +658,7 @@ export function HomeScreen(props: HomeScreenProps) {
     () => listRef.current?.getState(),
   );
   useThreadJumpShortcuts(threadListItems, selectThread, props.onSelectPendingTask);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the list's visible range after commit to enable swipe gestures on those rows
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- reads the list's visible range after commit to enable swipe gestures on those rows
   useEffect(() => {
     if (swipeEnabled) activateVisibleRows(homeListItems);
   }, [activateVisibleRows, homeListItems, swipeEnabled]);
@@ -913,7 +916,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const awaitsColumnInsets =
     sidebarSurface && tabActive && usesNativeWorkspaceColumns && columnMetrics === null;
   const holdsLaunchSplash = hasRowsToLayOut || awaitsColumnInsets;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the native launch splash, which is outside React, until the rows are gone or this list unmounts; a layout effect runs before the splash hides in this commit
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- holds the native launch splash, which is outside React, until the rows are gone or this list unmounts; a layout effect runs before the splash hides in this commit
   useLayoutEffect(() => {
     return holdsLaunchSplash ? holdLaunchSplashForHomeRows() : undefined;
   }, [holdsLaunchSplash]);
@@ -974,6 +977,7 @@ export function HomeScreen(props: HomeScreenProps) {
               }}
             >
               <View className="w-full max-w-[430px]">
+                <RoomsNavigationRow />
                 <EmptyState
                   title={emptyState.title}
                   detail={emptyState.detail}
@@ -1012,6 +1016,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const listHeader = (
     <>
       {topSpacer}
+      <RoomsNavigationRow />
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}
@@ -1090,6 +1095,7 @@ export function HomeScreen(props: HomeScreenProps) {
               className="flex-1 items-center justify-center px-4"
               style={{ paddingBottom: insets.bottom }}
             >
+              <RoomsNavigationRow />
               {listEmpty}
             </View>
             {recentSearchesOverlay}

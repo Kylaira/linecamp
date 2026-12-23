@@ -31,15 +31,15 @@ import {
   type OrchestrationV2TurnItem,
   type TerminalMetadataStreamEvent,
   type ResolvedKeybindingsConfig,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import type {
   ConnectionAttemptError,
   ConnectionCatalogEntry,
   EnvironmentConnectionLease,
   RouteCheck,
-} from "@t3tools/client-runtime/connection";
-import type { WsRpcProtocolClient } from "@t3tools/client-runtime/rpc";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
+} from "@linecamp/client-runtime/connection";
+import type { WsRpcProtocolClient } from "@linecamp/client-runtime/rpc";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@linecamp/shared/keybindings";
 import { APP_VERSION } from "~/branding";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -78,7 +78,7 @@ const auth = {
   policy: "loopback-browser",
   bootstrapMethods: ["one-time-token"],
   sessionMethods: ["browser-session-cookie"],
-  sessionCookieName: "t3_session",
+  sessionCookieName: "lc_session",
 };
 
 const readyProvider = (
@@ -122,13 +122,13 @@ const makeServerConfig = (
     auth,
     cwd: "/workspace/render",
     ...(scratchWorkspaceRoot !== undefined ? { scratchWorkspaceRoot } : {}),
-    keybindingsConfigPath: "/workspace/.t3/keybindings.json",
+    keybindingsConfigPath: "/workspace/.linecamp/keybindings.json",
     keybindings: [],
     issues: [],
     providers,
     availableEditors: [],
     observability: {
-      logsDirectoryPath: "/workspace/.t3/logs",
+      logsDirectoryPath: "/workspace/.linecamp/logs",
       localTracingEnabled: false,
       otlpTracesEnabled: false,
       otlpMetricsEnabled: false,
@@ -594,7 +594,7 @@ let releaseFirstDiscovery = () => {};
 const firstInstall = new Promise<void>((resolve) => (releaseFirstDiscovery = resolve));
 globalThis.fetch = (input, init) =>
   new URL(input instanceof Request ? input.url : String(input), window.location.href).pathname ===
-  "/.well-known/t3/environment"
+  "/.well-known/linecamp/environment"
     ? firstInstall.then(() => globalThis.fetch(input, init))
     : realFetch(input, init);
 const encodedDescriptor = Schema.encodeSync(ExecutionEnvironmentDescriptor)(
@@ -640,7 +640,7 @@ export function installFakeEnvironment(
   globalThis.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
     if (url.origin !== window.location.origin) return realFetch(input, init);
-    if (url.pathname === "/.well-known/t3/environment") return json(encodedDescriptor);
+    if (url.pathname === "/.well-known/linecamp/environment") return json(encodedDescriptor);
     if (url.pathname === "/api/auth/session") {
       return json({
         authenticated: true,

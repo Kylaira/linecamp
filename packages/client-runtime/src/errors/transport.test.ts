@@ -13,6 +13,11 @@ describe("isTransportConnectionErrorMessage", () => {
   });
 
   it("recognizes relay connection errors that carry the network hint", () => {
+    for (const brand of ["LineCamp", "LineCamp", "LineCamp"]) {
+      expect(
+        isTransportConnectionErrorMessage(`Unable to connect to the ${brand} server WebSocket.`),
+      ).toBe(true);
+    }
     for (const sentence of [
       "Relay environment disconnected.",
       "Relay environment stopped responding.",

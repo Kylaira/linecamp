@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "lcreviewdiff"],
+  "apple": {
+    "moduleName": "LCReviewDiff"
+  },
+  "android": {
+    "namespace": ["app", "lcreviewdiff"],
+    "cxxLibName": "LCReviewDiff"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

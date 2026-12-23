@@ -1,18 +1,18 @@
 import { useAtomValue } from "@effect/atom-react";
-import { appThreadOpens } from "@t3tools/client-runtime/state/thread-search";
+import { appThreadOpens } from "@linecamp/client-runtime/state/thread-search";
 import {
   type ComposerEnvironmentCandidate,
   matchComposerEnvironmentItems,
   matchComposerProjectItems,
   matchComposerThreadItems,
-} from "@t3tools/client-runtime/composerThreadItems";
-import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
-import { pullRequestComposerContext } from "@t3tools/client-runtime/pull-request-agent-tasks";
-import { threadPullRequestKeyOf } from "@t3tools/client-runtime/thread-pull-requests";
+} from "@linecamp/client-runtime/composerThreadItems";
+import { offersLinkedEnvironments } from "@linecamp/client-runtime/link-request";
+import { pullRequestComposerContext } from "@linecamp/client-runtime/pull-request-agent-tasks";
+import { threadPullRequestKeyOf } from "@linecamp/client-runtime/thread-pull-requests";
 import {
   formatComposerModelMention,
   rankComposerModelMentions,
-} from "@t3tools/client-runtime/composer-model-mentions";
+} from "@linecamp/client-runtime/composer-model-mentions";
 import {
   dedupeProviderSkillsByName,
   dedupeSlashMenuItems,
@@ -25,7 +25,7 @@ import {
   resolveProviderSkillSourceKind,
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
-} from "@t3tools/client-runtime/providerSkills";
+} from "@linecamp/client-runtime/providerSkills";
 import {
   AuthFilesystemReadScope,
   type ComposerContextRecord,
@@ -41,30 +41,30 @@ import {
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
   type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   composerPullRequestsFromLinks,
   filterComposerPullRequestMatches,
   withLinkedComposerPullRequestsFirst,
-} from "@t3tools/shared/composerPullRequestMatches";
+} from "@linecamp/shared/composerPullRequestMatches";
 import {
   formatComposerContextReference,
   threadContextRecord,
-} from "@t3tools/shared/composerContextReferences";
+} from "@linecamp/shared/composerContextReferences";
 import {
   type ComposerTrigger,
   type ComposerTriggerKind,
   serializeComposerFileLink,
-} from "@t3tools/shared/composerTrigger";
-import { sanitizeComposerContextLabel } from "@t3tools/shared/composerContextReferences";
-import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
-import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
+} from "@linecamp/shared/composerTrigger";
+import { sanitizeComposerContextLabel } from "@linecamp/shared/composerContextReferences";
+import { formatProviderSkillDisplayName } from "@linecamp/shared/inlineSkills";
+import { foldPullRequestCompletionSearch } from "@linecamp/shared/pullRequestComposerTrigger";
 import {
   insertRankedSearchResult,
   normalizeSearchQuery,
   scoreQueryMatch,
-} from "@t3tools/shared/searchRanking";
-import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
+} from "@linecamp/shared/searchRanking";
+import { USAGE_LIMITS_COMMAND } from "@linecamp/shared/usageLimits";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { memo, useEffect, useState } from "react";
@@ -120,7 +120,7 @@ type CommandItem =
     }
   | {
       readonly id: string;
-      /** T3's own commands, which the composer runs rather than sends. */
+      /** LineCamp's own commands, which the composer runs rather than sends. */
       readonly type: "command";
       readonly command: "side" | "btw" | "clear" | "fork" | "usage" | "secret";
       readonly label: string;
@@ -272,7 +272,7 @@ const PULL_REQUEST_STATE_LABELS = {
   merged: msg({ context: "pull request state" })`merged`,
 } as const;
 
-/** `/`: apps/mobile's T3 and provider commands, then skills. */
+/** `/`: apps/mobile's LineCamp and provider commands, then skills. */
 function slashItems(input: {
   readonly trigger: ComposerTrigger;
   readonly atPromptStart: boolean;
@@ -314,7 +314,7 @@ function slashItems(input: {
   };
   // Like /model, /secret works anywhere in a message.
   if (input.offersSecret) local("secret", resolve(msg("Add a key or password, kept out of chat")));
-  // Providers expand commands only at the start of a message, and T3's own run only there too.
+  // Providers expand commands only at the start of a message, and LineCamp's own run only there too.
   if (input.atPromptStart && input.local.sideChatUnavailableReason === null) {
     local("side", resolve(msg("Ask a side question in a new side chat")));
     local("btw", resolve(msg("Same as /side")));

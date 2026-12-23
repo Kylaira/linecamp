@@ -4,12 +4,12 @@ import {
   ProviderInstanceId,
   ProviderSessionId,
   ThreadId,
-} from "@t3tools/contracts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
-import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@linecamp/contracts";
+import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
+import * as ProviderContinuationRequests from "@linecamp/provider-core/server/ProviderContinuationRequests";
+import * as AdapterHarness from "@linecamp/provider-testing/adapterHarness";
+import * as TestProviderHost from "@linecamp/provider-testing/TestProviderHost";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";

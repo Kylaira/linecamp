@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts";
 
 import {
   decodePreferences,
@@ -61,7 +61,7 @@ describe("decodePreferences", () => {
       composerEnterBehavior: "newline",
       projectGroupingMode: "repository_path",
       sidebarThreadGroupTint: true,
-      threadListFilters: { environmentId: null, projectKey: "repo:github.com/t3/code" },
+      threadListFilters: { environmentId: null, projectKey: "repo:github.com/linecamp/code" },
       threadSearchHistory: ["flaky deploy", "sidebar"],
       pullRequestListFilters: {
         environmentId: null,
@@ -119,10 +119,12 @@ describe("decodePreferences", () => {
       threadRowLayoutSetAt: "2026-11-30T10:00:00.000Z",
       connectionTracesEnabled: false,
       threadListWorkingShelfExpanded: true,
-      threadListCollapsedProjectFolders: ["repo:github.com/t3/code"],
+      threadListCollapsedProjectFolders: ["repo:github.com/linecamp/code"],
       threadListToggledGroups: ["group-1", "settled:group-2"],
       threadListSnoozedShelfExpanded: true,
       threadListSettledShelfExpanded: false,
+      sidebarSettledAutoClearDays: 7,
+      sidebarSettledClearedThrough: null,
       connectOnboardingOptOutAccounts: ["user_1"],
       workflowQuestionKind: "approval",
       hostPressureDismissals: [
@@ -181,5 +183,25 @@ describe("appearance helpers", () => {
       isCodeFontSizeCustom: false,
       isTerminalFontSizeCustom: false,
     });
+  });
+});
+
+describe("settled sidebar preferences", () => {
+  it("migrates existing clients to seven days and preserves Off and manual clears", () => {
+    expect(decodePreferences("{}").sidebarSettledAutoClearDays).toBe(7);
+    const settings = {
+      ...DEFAULT_PREFERENCES,
+      sidebarSettledAutoClearDays: null,
+      sidebarSettledClearedThrough: "2026-12-22T00:00:00.000Z",
+    };
+    expect(decodePreferences(encodePreferences(settings))).toMatchObject(settings);
+    expect(
+      decodePreferences(JSON.stringify({ sidebarSettledAutoClearDays: 30 }))
+        .sidebarSettledAutoClearDays,
+    ).toBe(30);
+    expect(
+      decodePreferences(JSON.stringify({ sidebarSettledAutoClearDays: 3 }))
+        .sidebarSettledAutoClearDays,
+    ).toBe(7);
   });
 });

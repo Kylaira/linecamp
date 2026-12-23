@@ -1,3 +1,4 @@
+import { environmentConnectionAtom } from "./environmentConnection.ts";
 import { pipe } from "effect/Function";
 import {
   type AuthEnvironmentScope,
@@ -8,7 +9,7 @@ import {
   EnvironmentScopeRequiredError,
   type ServerConfig,
   sessionGrantsScope,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -108,14 +109,24 @@ function makeEnvironmentSessionAtoms<R, E>(
   // established. Consumers that need current provider/settings state must use
   // createServerEnvironmentAtoms(...).configValueAtom instead.
   const initialConfigValueAtom = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make((get): ServerConfig | null =>
-      pipe(
+    Atom.make((get): ServerConfig | null => {
+      const connection = AsyncResult.getOrElse(
+        get(environmentConnectionAtom(runtime, environmentId)),
+        () => null,
+      );
+      if (
+        connection === null ||
+        (connection[0].coordinatorAccess !== undefined &&
+          connection[0].coordinatorAccess.status !== "allowed")
+      )
+        return null;
+      return pipe(
         get(initialConfigAtom(environmentId)),
         AsyncResult.value,
         Option.flatten,
         Option.getOrNull,
-      ),
-    ).pipe(Atom.withLabel(`environment-config-value:${environmentId}`)),
+      );
+    }).pipe(Atom.withLabel(`environment-config-value:${environmentId}`)),
   );
 
   const preparedConnectionAtom = Atom.family((environmentId: EnvironmentId) =>

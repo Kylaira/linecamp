@@ -41,9 +41,9 @@ import {
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadProjection,
   type ServerProvider,
-} from "@t3tools/contracts";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
+} from "@linecamp/contracts";
+import * as ProviderContinuationRequests from "@linecamp/provider-core/server/ProviderContinuationRequests";
+import { checkpointWorkspace } from "@linecamp/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -100,7 +100,7 @@ import type { McpInvocationScope } from "./McpInvocationContext.ts";
 import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { resolveRuntimeMode, taskPrompt } from "./delegatedTaskModes.ts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 
 const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
 
@@ -377,7 +377,7 @@ const makeShellSnapshot = (
 type TestServerSettingsInput = Parameters<typeof ServerSettings.layerTest>[0];
 
 const layerMcpSupportBase = McpToolkitSupport.makeMcpTestBaseLayer({
-  prefix: "t3-mcp-service-support-",
+  prefix: "lc-mcp-service-support-",
   name: "mcp-service-support",
   environmentDescriptor: defaultEnvDescriptor,
 });
@@ -508,7 +508,7 @@ const layerIsolatedMcpEnvironment = (options: {
   ) => RemoteDelegation.RemoteDelegation["Service"];
 }) => {
   const layerConfig = ServerConfig.layerTest(process.cwd(), {
-    prefix: `t3-${options.name}-`,
+    prefix: `lc-${options.name}-`,
   }).pipe(Layer.provide(NodeServices.layer));
   const layerDatabase = SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
   const layerSettings = ServerSettings.layerTest(options.settings ?? {});
@@ -1625,7 +1625,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
     version: input.enabled === false ? null : "test",
     status: input.enabled === false ? "disabled" : "ready",
     auth: { status: input.enabled === false ? "unknown" : "authenticated" },
-    ...(input.enabled === false ? { message: "Provider is disabled in T3 Code settings." } : {}),
+    ...(input.enabled === false ? { message: "Provider is disabled in LineCamp settings." } : {}),
     checkedAt: "2026-09-13T00:00:00.000Z",
     models:
       input.model === undefined
@@ -2758,7 +2758,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const fileSystem = yield* FileSystem.FileSystem;
           const git = yield* GitVcsDriver.GitVcsDriver;
           const workspaceRoot = yield* fileSystem.realPath(
-            yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-mcp-delegate-base-" }),
+            yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-mcp-delegate-base-" }),
           );
           for (const args of [
             ["init", "-b", "main"],
@@ -2861,7 +2861,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const fileSystem = yield* FileSystem.FileSystem;
           const git = yield* GitVcsDriver.GitVcsDriver;
           const workspaceRoot = yield* fileSystem.realPath(
-            yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-mcp-delegate-nested-" }),
+            yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-mcp-delegate-nested-" }),
           );
           for (const args of [
             ["init", "-b", "main"],
@@ -3717,7 +3717,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       runCount: 0,
       webhook: {
         path: "/hooks/scheduled-task/secret",
-        url: "https://t3.example/hooks/secret",
+        url: "https://lc.example/hooks/secret",
         hasSecret: false,
       },
       ...overrides,
@@ -3844,7 +3844,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           ),
           Effect.provide(service([hook], null)),
         );
-        assert.equal(created.webhookUrl, "https://t3.example/hooks/secret");
+        assert.equal(created.webhookUrl, "https://lc.example/hooks/secret");
         const converted = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
           Effect.flatMap((mcp) =>
             mcp.updateScheduledTask(supervisedClient, {
@@ -4409,7 +4409,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
   it.effect("a task may pick the agent's own mode only from a full-access parent", () =>
     Effect.gen(function* () {
       const agentId = ProviderInstanceId.make("acp-agent");
-      const mode = [{ id: "_t3/session-mode", value: "yolo" }] as const;
+      const mode = [{ id: "_linecamp/session-mode", value: "yolo" }] as const;
       const delegateFrom = (
         runtimeMode: "approval-required" | "full-access",
         held: ModelSelection["options"],
@@ -4459,7 +4459,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                       capabilities: {
                         optionDescriptors: [
                           {
-                            id: "_t3/session-mode",
+                            id: "_linecamp/session-mode",
                             label: "Mode",
                             type: "select",
                             role: "mode",
@@ -4930,7 +4930,7 @@ describe("OrchestratorMcpService thread stop", () => {
   });
 
   it.effect(
-    "t3_thread_interrupt stop reports the run it interrupted on a running turn with a queued message",
+    "lc_thread_interrupt stop reports the run it interrupted on a running turn with a queued message",
     () =>
       Effect.gen(function* () {
         const cwd = yield* checkpointWorkspace("mcp-thread-stop");
@@ -5044,7 +5044,7 @@ describe("OrchestratorMcpService thread stop", () => {
       }),
   );
 
-  it.effect("t3_thread_send refuses a different message under a clientRequestId already used", () =>
+  it.effect("lc_thread_send refuses a different message under a clientRequestId already used", () =>
     Effect.gen(function* () {
       const cwd = yield* checkpointWorkspace("mcp-thread-send-reused-key");
       const layerTest = layerIsolatedMcpEnvironment({
@@ -5157,7 +5157,7 @@ describe("OrchestratorMcpService thread stop", () => {
         const layerTest = OrchestratorMcpService.layer.pipe(
           Layer.provideMerge(
             McpToolkitSupport.makeMcpTestBaseLayer({
-              prefix: "t3-task-cancel-and-list-",
+              prefix: "lc-task-cancel-and-list-",
               name: "task-cancel-and-list",
               adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
               environmentDescriptor: defaultEnvDescriptor,
@@ -5241,7 +5241,7 @@ describe("OrchestratorMcpService thread stop", () => {
           const childTurn = (yield* orchestrator.getThreadProjection(childThreadId))
             .providerTurns[0]!;
 
-          // Parent ends its turn while delegate runs: t3_thread_list exposes an id task_status accepts.
+          // Parent ends its turn while delegate runs: lc_thread_list exposes an id task_status accepts.
           const parent = turns.find((entry) => entry.turn.threadId === parentThreadId)!;
           const parentTurn = (yield* orchestrator.getThreadProjection(parentThreadId))
             .providerTurns[0]!;

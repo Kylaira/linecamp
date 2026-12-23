@@ -1,7 +1,10 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as HeldHooksWaker from "../relay/HeldHooksWaker.ts";
+import * as SqlClient from "effect/sql/SqlClient";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's Crypto has no generateKeyPairSync.
 import * as NodeCrypto from "node:crypto";
-import { EnvironmentId } from "@t3tools/contracts";
-import { RELAY_MINT_REQUEST_TYP, signRelayJwt } from "@t3tools/shared/relayJwt";
+import { EnvironmentId } from "@linecamp/contracts";
+import { RELAY_MINT_REQUEST_TYP, signRelayJwt } from "@linecamp/shared/relayJwt";
 import { assert, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -135,7 +138,7 @@ const withService = <A, E>(
     const connectCredentialRequests: Array<
       Parameters<EnvironmentAuth.EnvironmentAuth["Service"]["issueConnectCredential"]>[0]
     > = [];
-    const layerBase = makeBaseLayer("t3-cloud-link-");
+    const layerBase = makeBaseLayer("lc-cloud-link-");
     const layerRealSecrets = ServerSecretStore.layer.pipe(
       Layer.tap((context) => {
         const store = Context.get(context, ServerSecretStore.ServerSecretStore);
@@ -305,7 +308,7 @@ it.effect("keeps both settings unchanged when the relay refuses the hold change"
   ),
 );
 
-it.effect("mints a T3 Connect credential under the host's device approval setting", () =>
+it.effect("mints a LineCamp Connect credential under the host's device approval setting", () =>
   withService({}, ({ mintCredential, connectCredentialRequests, listSecretNames }) =>
     Effect.gen(function* () {
       const before = new Set(yield* listSecretNames());
@@ -314,7 +317,7 @@ it.effect("mints a T3 Connect credential under the host's device approval settin
         typ: RELAY_MINT_REQUEST_TYP,
         payload: {
           iss: "https://relay.test",
-          aud: "t3-env:environment-1",
+          aud: "lc-env:environment-1",
           sub: "cloud-user-1",
           // Longer than a file name can be, and not one: the marker is named by a digest.
           jti: "../mint-jti-1".padEnd(300, "x"),
@@ -343,7 +346,7 @@ it.effect("unlinks on startup and refuses to link when the policy turns Connect 
   Effect.gen(function* () {
     const appliedConfigs: Array<unknown> = [];
     const layerBase = makeBaseLayer(
-      "t3-cloud-link-policy-",
+      "lc-cloud-link-policy-",
       ManagedPolicy.layerTest({
         schemaVersion: 1,
         organization: "Example Corp",
@@ -404,7 +407,7 @@ it.effect("unlinks on startup and refuses to link when the policy turns Connect 
         })
         .pipe(Effect.flip);
       const mintError = yield* link.mintCredential({ proof: "unused-proof" }).pipe(Effect.flip);
-      assert.equal(applyError.message, "Example Corp's policy does not allow T3 Connect.");
+      assert.equal(applyError.message, "Example Corp's policy does not allow LineCamp Connect.");
       assert.equal(mintError._tag, "ManagedPolicyRefusedError");
     }).pipe(
       Effect.provide(
@@ -425,7 +428,7 @@ it.effect("clears and cancels pending host enrollment on unlink and skips stale 
         Effect.gen(function* () {
           seenUrls.push(url);
           if (url.endsWith("/link")) {
-            // Simulate CLI `t3 connect unlink` removing the request while `/link` is in flight.
+            // Simulate CLI `linecamp connect unlink` removing the request while `/link` is in flight.
             yield* secrets.remove(CLOUD_HOST_REQUEST_SECRET);
             return Response.json({
               ok: true,
@@ -438,7 +441,7 @@ it.effect("clears and cancels pending host enrollment on unlink and skips stale 
               },
               endpointRuntime: null,
               relayIssuer: "https://relay.test",
-              environmentCredential: "t3env_new_credential",
+              environmentCredential: "lcenv_new_credential",
               cloudMintPublicKey: cloudMintKeys.publicKey,
             });
           }
@@ -518,7 +521,7 @@ it.effect("keeps a new link retryable when the tunnel config cannot be saved", (
       const error = yield* applyRelayConfig({
         relayUrl: "https://relay.test",
         cloudUserId: "cloud-user-2",
-        environmentCredential: "t3env_new_credential",
+        environmentCredential: "lcenv_new_credential",
         cloudMintPublicKey: cloudMintKeys.publicKey,
         endpointRuntime: { providerKind: "cloudflare_tunnel", connectorToken: "test-token" },
       }).pipe(Effect.flip);
@@ -527,4 +530,54 @@ it.effect("keeps a new link retryable when the tunnel config cannot be saved", (
       assert.isTrue(Option.isNone(yield* secrets.get(CLOUD_LINKED_USER_ID)));
     }),
   ),
+);
+
+it.effect("wakes held hooks only while automatic roots are allowed", () =>
+  Effect.gen(function* () {
+    const base = makeBaseLayer("lc-held-hooks-policy-");
+    const dependencies = Layer.mergeAll(
+      ServerSecretStore.layer.pipe(Layer.provide(base)),
+      CoordinatorPolicy.layer.pipe(Layer.provide(base)),
+      layerTestServerEnvironment,
+      base,
+    );
+    let requests = 0;
+    yield* Effect.gen(function* () {
+      const secrets = yield* ServerSecretStore.ServerSecretStore;
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      const sql = yield* SqlClient.SqlClient;
+      yield* secrets.set(RELAY_URL_SECRET, encode("https://relay.test"));
+      yield* secrets.set(RELAY_ENVIRONMENT_CREDENTIAL_SECRET, encode("test-credential"));
+      yield* secrets.set(HOLD_WEBHOOKS_WHILE_OFFLINE_SECRET, encode("true"));
+      assert.equal(yield* HeldHooksWaker.wakeHeldHooks(), true);
+      assert.equal(requests, 1);
+      yield* sql`UPDATE coordinator_policy SET enabled = 1`;
+      yield* policy.reload;
+      assert.equal(yield* HeldHooksWaker.wakeHeldHooks(), false);
+      assert.equal(requests, 1);
+      yield* sql`DELETE FROM coordinator_policy`;
+      yield* policy.reload.pipe(Effect.ignore);
+      assert.equal(
+        (yield* HeldHooksWaker.wakeHeldHooks().pipe(Effect.flip))._tag,
+        "CoordinatorPolicyUnavailable",
+      );
+      assert.equal(requests, 1);
+    }).pipe(
+      Effect.provide(dependencies),
+      Effect.provideService(
+        HttpClient.HttpClient,
+        HttpClient.make((request) =>
+          Effect.sync(() => {
+            requests++;
+            return HttpClientResponse.fromWeb(
+              request,
+              new Response(JSON.stringify({ pending: true }), {
+                headers: { "content-type": "application/json" },
+              }),
+            );
+          }),
+        ),
+      ),
+    );
+  }).pipe(Effect.scoped),
 );

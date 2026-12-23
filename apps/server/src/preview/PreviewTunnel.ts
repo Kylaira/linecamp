@@ -2,7 +2,7 @@
 // connection per WebSocket. Raw bytes, so pages keep their own origin, HMR sockets and TLS.
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
-import { allowsPreviewTunnel, AuthTerminalOperateScope } from "@t3tools/contracts";
+import { allowsPreviewTunnel, AuthTerminalOperateScope } from "@linecamp/contracts";
 import type * as NodeNet from "node:net";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -24,9 +24,9 @@ const PREVIEW_TUNNEL_ROUTE = "/api/preview/tunnel";
  * Marks a refusal about the port itself, so a client can tell "nothing listens there" from a proxy
  * in front of the environment answering 502 because the environment is down.
  */
-export const PREVIEW_TUNNEL_PORT_REFUSED_HEADER = "x-t3-tunnel-port-refused";
+export const PREVIEW_TUNNEL_PORT_REFUSED_HEADER = "x-lc-tunnel-port-refused";
 /** Marks a refusal because the tunnel is switched off here, by the setting or by policy. */
-export const PREVIEW_TUNNEL_DISABLED_HEADER = "x-t3-tunnel-disabled";
+export const PREVIEW_TUNNEL_DISABLED_HEADER = "x-lc-tunnel-disabled";
 
 const CONNECT_TIMEOUT = "5 seconds";
 
@@ -35,7 +35,7 @@ export class PreviewTunnelPortRefusedError extends Schema.TaggedError<PreviewTun
   { port: Schema.Number },
 ) {
   override get message(): string {
-    return `Port ${this.port} is this T3 Code server's own port.`;
+    return `Port ${this.port} is this LineCamp server's own port.`;
   }
 }
 
@@ -44,7 +44,7 @@ export class PreviewTunnelDisabledError extends Schema.TaggedError<PreviewTunnel
   {},
 ) {
   override get message(): string {
-    return "The preview tunnel is turned off on this T3 Code server.";
+    return "The preview tunnel is turned off on this LineCamp server.";
   }
 }
 
@@ -75,7 +75,7 @@ export class PreviewTunnel extends Context.Service<
      */
     readonly watchTurnedOff: Effect.Effect<Effect.Effect<void>, never, Scope.Scope>;
   }
->()("t3/preview/PreviewTunnel") {}
+>()("linecamp/preview/PreviewTunnel") {}
 
 const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettingsService;
@@ -171,44 +171,47 @@ const handler = Effect.gen(function* () {
   const tunnel = yield* PreviewTunnel;
   const connection = NodeHttpServerRequest.toIncomingMessage(request).socket;
   const servedPort = connection.localPort;
-  return yield* Effect.gen(function* () {
-    const turnedOff = yield* tunnel.watchTurnedOff;
-    // Dialled before the upgrade so a dead port fails the handshake instead of an open socket.
-    const upstream = yield* tunnel.connect({ port, servedPort });
-    const client = yield* request.upgrade;
-    const clientReader = yield* client.reader;
-    const clientWriter = yield* client.writer;
-    // A tunnel is raw TCP into the host, so it closes with its session like the RPC socket.
-    // So does switching the tunnel off.
-    yield* Effect.raceFirst(
-      Effect.raceFirst(
-        pump(upstream.reader, clientWriter, drained(connection)),
-        pump(clientReader, upstream.writer),
-      ),
-      Effect.raceFirst(
-        sessions.awaitInvalidation(session.sessionId, session.proofKeyThumbprint),
-        turnedOff,
-      ),
-    ).pipe(Effect.ignoreCause);
-    return HttpServerResponse.empty();
-  }).pipe(
-    Effect.scoped,
-    Effect.catchTags({
-      PreviewTunnelDisabledError: (error) =>
-        Effect.succeed(
-          HttpServerResponse.text(error.message, { status: 403, headers: DISABLED_HEADERS }),
+  return yield* session.media.run(
+    Effect.gen(function* () {
+      const turnedOff = yield* tunnel.watchTurnedOff;
+      // Dialled before the upgrade so a dead port fails the handshake instead of an open socket.
+      const upstream = yield* tunnel.connect({ port, servedPort });
+      yield* session.media.check;
+      const client = yield* request.upgrade;
+      const clientReader = yield* client.reader;
+      const clientWriter = yield* client.writer;
+      // A tunnel is raw TCP into the host, so it closes with its session like the RPC socket.
+      // So does switching the tunnel off.
+      yield* Effect.raceFirst(
+        Effect.raceFirst(
+          pump(upstream.reader, clientWriter, drained(connection)),
+          pump(clientReader, upstream.writer),
         ),
-      PreviewTunnelPortRefusedError: (error) =>
-        Effect.succeed(
-          HttpServerResponse.text(error.message, { status: 403, headers: PORT_REFUSED_HEADERS }),
+        Effect.raceFirst(
+          sessions.awaitInvalidation(session.sessionId, session.proofKeyThumbprint),
+          turnedOff,
         ),
-      // Desktop dials a dead port to check for a shared machine, and intrusion filters block on 403.
-      // Not 502: Cloudflare, in front of T3 Connect, swaps an origin 502 for its own page.
-      PreviewTunnelConnectError: (error) =>
-        Effect.succeed(
-          HttpServerResponse.text(error.message, { status: 404, headers: PORT_REFUSED_HEADERS }),
-        ),
-    }),
+      ).pipe(Effect.ignoreCause);
+      return HttpServerResponse.empty();
+    }).pipe(
+      Effect.scoped,
+      Effect.catchTags({
+        PreviewTunnelDisabledError: (error) =>
+          Effect.succeed(
+            HttpServerResponse.text(error.message, { status: 403, headers: DISABLED_HEADERS }),
+          ),
+        PreviewTunnelPortRefusedError: (error) =>
+          Effect.succeed(
+            HttpServerResponse.text(error.message, { status: 403, headers: PORT_REFUSED_HEADERS }),
+          ),
+        // Desktop dials a dead port to check for a shared machine, and intrusion filters block on 403.
+        // Not 502: Cloudflare, in front of LineCamp Connect, swaps an origin 502 for its own page.
+        PreviewTunnelConnectError: (error) =>
+          Effect.succeed(
+            HttpServerResponse.text(error.message, { status: 404, headers: PORT_REFUSED_HEADERS }),
+          ),
+      }),
+    ),
   );
 });
 

@@ -36,7 +36,15 @@ export const serveFakeGitHubProject = Effect.fn("devFakeGitHub.serve")(function*
   }
   yield* git(["init", "-q", "-b", "main"]);
   yield* git(["add", "."]);
-  yield* git(["-c", "user.email=bench@t3.codes", "-c", "user.name=bench", "commit", "-qm", "init"]);
+  yield* git([
+    "-c",
+    "user.email=bench@linecamp.invalid",
+    "-c",
+    "user.name=bench",
+    "commit",
+    "-qm",
+    "init",
+  ]);
   for (let index = 0; index < DIFF_FILES; index++) {
     yield* fs.writeFileString(
       path.join(project, `src/module${index}.ts`),
@@ -54,7 +62,7 @@ export const serveFakeGitHubProject = Effect.fn("devFakeGitHub.serve")(function*
   yield* Console.log(
     [
       `Fake GitHub Enterprise host ${forge.host} is up. Project: ${project} (branch bench/feature, PR #1).`,
-      `In another shell: source ${shellQuote(envFile)} && vp run dev   (a fresh T3CODE_HOME is best),`,
+      `In another shell: source ${shellQuote(envFile)} && vp run dev   (a fresh LINECAMP_HOME is best),`,
       `then add the project. Ctrl-C here stops the host.`,
     ].join("\n"),
   );

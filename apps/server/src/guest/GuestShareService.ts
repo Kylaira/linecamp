@@ -1,3 +1,4 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import {
   type ChatAttachment,
   ChatAttachmentId,
@@ -20,8 +21,8 @@ import {
   type OrchestrationV2TurnItem,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
-import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
+} from "@linecamp/contracts";
+import { htmlRenderFromToolItem } from "@linecamp/shared/toolOutput";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -220,7 +221,7 @@ export class GuestShareService extends Context.Service<
       path: string,
     ) => Effect.Effect<{ readonly path: string; readonly mimeType: string }, GuestShareAccessError>;
   }
->()("t3/guest/GuestShareService") {}
+>()("linecamp/guest/GuestShareService") {}
 
 /** A reply a guest's stream sent, with its image sources once a media request parsed them. */
 interface SentReply {
@@ -251,7 +252,48 @@ const rowWithoutFileText = <Row extends { readonly item: OrchestrationV2TurnItem
   row: Row,
 ): Row => ({ ...row, item: withoutFileText(row.item) });
 
+const isPolicyDisabled = Schema.is(CoordinatorPolicy.AutomaticRootDisabled);
+const isPolicyUnavailable = Schema.is(CoordinatorPolicy.CoordinatorPolicyUnavailable);
+
 const make = Effect.gen(function* () {
+  const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+  const admit = CoordinatorPolicy.externalAdmission.pipe(
+    Effect.provideService(CoordinatorPolicy.CoordinatorPolicy, policy),
+    Effect.mapError((cause) => new GuestShareAccessError({ reason: "unavailable", cause })),
+  );
+  const protect = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+    admit.pipe(
+      Effect.flatMap((admission) =>
+        admission
+          .run(work)
+          .pipe(
+            Effect.mapError((error) =>
+              isPolicyDisabled(error) || isPolicyUnavailable(error)
+                ? new GuestShareAccessError({ reason: "unavailable", cause: error })
+                : error,
+            ),
+          ),
+      ),
+    );
+  const protectStream = <A>(work: Effect.Effect<Stream.Stream<A>, GuestShareAccessError>) =>
+    admit.pipe(
+      Effect.flatMap((admission) =>
+        admission.run(work).pipe(
+          Effect.map((stream) =>
+            stream.pipe(
+              Stream.mapEffect((item) => admission.run(Effect.succeed(item))),
+              Stream.interruptWhen(admission.invalidated),
+              Stream.catch(() => Stream.empty),
+            ),
+          ),
+          Effect.mapError((cause) =>
+            isPolicyDisabled(cause) || isPolicyUnavailable(cause)
+              ? new GuestShareAccessError({ reason: "unavailable", cause })
+              : cause,
+          ),
+        ),
+      ),
+    );
   const observe = yield* HistoryReads.HistoryReads;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const commandOutputs = yield* CommandOutputHub.CommandOutputHub;
@@ -412,11 +454,11 @@ const make = Effect.gen(function* () {
         expiresAt,
       })
       .pipe(
-        // oxlint-disable-next-line t3code/require-error-cause -- RPC wire error that carries only a reason code clients match on
+        // oxlint-disable-next-line linecamp/require-error-cause -- RPC wire error that carries only a reason code clients match on
         Effect.mapError(() => new GuestShareCreateError({ reason: "thread_unavailable" })),
       );
     const { thread } = yield* orchestrator.getThreadRecords(input.threadId, []).pipe(
-      // oxlint-disable-next-line t3code/require-error-cause -- RPC wire error that carries only a reason code clients match on
+      // oxlint-disable-next-line linecamp/require-error-cause -- RPC wire error that carries only a reason code clients match on
       Effect.mapError(() => new GuestShareCreateError({ reason: "read_failed" })),
     );
     if (!thread.guestShare || thread.guestShare.id !== shareId) {
@@ -497,8 +539,8 @@ const make = Effect.gen(function* () {
           const path = resolveAttachmentPath({ attachmentsDir, attachment });
           if (path === null) return yield* uploadFailed;
           yield* fileSystem.makeDirectory(attachmentsDir, { recursive: true });
-          yield* fileSystem.copyFile(uploads[index]!.path, path);
           stored.push(attachment);
+          yield* fileSystem.copyFile(uploads[index]!.path, path);
           yield* documents.ensure(path);
         }).pipe(Effect.mapError(() => uploadFailed)),
       { discard: true },
@@ -519,14 +561,16 @@ const make = Effect.gen(function* () {
       return yield* new GuestShareAccessError({ reason: "empty" });
     }
     const attachments = yield* storeUploads(thread.id, uploads);
-    yield* dispatchGuestCommand({
-      type: "thread.guest-message.submit",
-      commandId: yield* commandId("submit"),
-      threadId: thread.id,
-      shareId: share.id,
-      guestMessageId: GuestMessageId.make(yield* random.uuidV4()),
-      text: request.text,
-      ...(attachments.length === 0 ? {} : { attachments }),
+    yield* Effect.gen(function* () {
+      yield* dispatchGuestCommand({
+        type: "thread.guest-message.submit",
+        commandId: yield* commandId("submit"),
+        threadId: thread.id,
+        shareId: share.id,
+        guestMessageId: GuestMessageId.make(yield* random.uuidV4()),
+        text: request.text,
+        ...(attachments.length === 0 ? {} : { attachments }),
+      });
     }).pipe(Effect.onError(() => removeStored(attachments)));
     yield* analytics.record("feature.used", {
       feature: "guest_message.submit",
@@ -714,7 +758,7 @@ const make = Effect.gen(function* () {
         }),
       ),
       Stream.takeUntil((event) => event.type === "ended"),
-      // Unlinking T3 Connect closes it quietly, so a tunnel that comes back on the same host
+      // Unlinking LineCamp Connect closes it quietly, so a tunnel that comes back on the same host
       // keeps the guest in. Turning the beta off closes it the same way. Closing and expiry end
       // it above, with `ended`.
       Stream.interruptWhen(
@@ -883,7 +927,7 @@ const make = Effect.gen(function* () {
     const sent = [...(sentImageReplies.get(share.id)?.replies.values() ?? [])];
     if (sent.length === 0) return yield* unavailable;
     const { chatMarkdownImageSources } = yield* Effect.promise(
-      () => import("@t3tools/shared/markdownPipeline"),
+      () => import("@linecamp/shared/markdownPipeline"),
     );
     // Each sent reply is parsed once, on the first request that needs it.
     if (
@@ -908,17 +952,37 @@ const make = Effect.gen(function* () {
   });
 
   return GuestShareService.of({
-    create,
-    redeem,
-    check,
-    submit,
-    stream,
-    render,
-    item,
-    history,
-    commandOutput,
-    attachment,
-    media,
+    create: Effect.fn("GuestShareService.create")((input) =>
+      protect(create(input)).pipe(
+        Effect.mapError((error) =>
+          error._tag === "GuestShareCreateError"
+            ? error
+            : new GuestShareCreateError({ reason: "disabled" }),
+        ),
+      ),
+    ),
+    redeem: Effect.fn("GuestShareService.redeem")((request) => protect(redeem(request))),
+    check: Effect.fn("GuestShareService.check")((session) => protect(check(session))),
+    submit: Effect.fn("GuestShareService.submit")((session, request, uploads) =>
+      protect(submit(session, request, uploads)),
+    ),
+    stream: Effect.fn("GuestShareService.stream")((session, options) =>
+      protectStream(stream(session, options)),
+    ),
+    render: Effect.fn("GuestShareService.render")((session, itemId) =>
+      protect(render(session, itemId)),
+    ),
+    item: Effect.fn("GuestShareService.item")((session, itemId) => protect(item(session, itemId))),
+    history: Effect.fn("GuestShareService.history")((session, cursor, options) =>
+      protect(history(session, cursor, options)),
+    ),
+    commandOutput: Effect.fn("GuestShareService.commandOutput")((session, itemId) =>
+      protectStream(commandOutput(session, itemId)),
+    ),
+    attachment: Effect.fn("GuestShareService.attachment")((session, attachmentId) =>
+      protect(attachment(session, attachmentId)),
+    ),
+    media: Effect.fn("GuestShareService.media")((session, path) => protect(media(session, path))),
   });
 });
 

@@ -1,15 +1,20 @@
+import * as HostLocalAdmin from "./auth/HostLocalAdmin.ts";
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
+import * as WorkspaceOwner from "./auth/WorkspaceOwner.ts";
+import * as CoordinatorAuthorization from "./auth/CoordinatorAuthorization.ts";
+import * as CoordinatorPolicy from "./auth/CoordinatorPolicy.ts";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { WebSocket } from "@effect/platform-node/NodeWS";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Bind an isolated WebSocket negotiation fixture.
 import * as NodeHttp from "node:http";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
 import {
   defaultProviderContinuationIdentity,
   type ProviderInstance,
-} from "@t3tools/provider-core/server/driver";
-import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
-import { fromRunner } from "@t3tools/provider-core/server/textGenerationOperations";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+} from "@linecamp/provider-core/server/driver";
+import { makeManualOnlyProviderMaintenanceCapabilities } from "@linecamp/provider-core/server/maintenanceResolver";
+import { fromRunner } from "@linecamp/provider-core/server/textGenerationOperations";
+import * as FeatureFlags from "@linecamp/shared/FeatureFlags";
 import { assert, it } from "@effect/vitest";
 import {
   AuthAccessReadScope,
@@ -67,12 +72,12 @@ import {
   type ServerProvider,
   UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
   KEYBINDINGS_DEFAULTS_DIGEST,
   mergeWithDefaultKeybindings,
-} from "@t3tools/shared/keybindings";
+} from "@linecamp/shared/keybindings";
 import * as Deferred from "effect/Deferred";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -122,7 +127,7 @@ import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as RpcInstrumentation from "./observability/RpcInstrumentation.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as SecretResolver from "./secrets/SecretResolver.ts";
-import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
+import { USAGE_LIMITS_COMMAND } from "@linecamp/shared/usageLimits";
 import * as ServerSettings from "./serverSettings.ts";
 
 import { CodexProviderCapabilities } from "./orchestration-v2/Adapters/CodexAdapterSupport.ts";
@@ -426,7 +431,7 @@ const makeServerConfigRpcLayer = (id: string, scopes: ReadonlyArray<AuthEnvironm
 
 const makeLayerConfigSources = () => {
   const base = ServerEnvironment.layerIdentity.pipe(
-    Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "t3-ws-config-" })),
+    Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "lc-ws-config-" })),
   );
   const platform = Layer.mergeAll(
     FeatureFlags.layer,
@@ -527,7 +532,7 @@ const ReplayTestLayer = Layer.mergeAll(
   OrchestrationEventStore.layer,
   ThreadViewers.layer,
   CommandOutputHub.layer,
-).pipe(Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "t3-ws-replay-" })));
+).pipe(Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "lc-ws-replay-" })));
 
 const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
   Effect.gen(function* () {
@@ -1670,6 +1675,10 @@ it.live.each([
 ])("negotiates compression for $subject sessions", ({ subject, extensions }) =>
   Effect.gen(function* () {
     const services = Layer.mergeAll(
+      CoordinatorAuthorization.layer.pipe(
+        Layer.provide(CoordinatorPolicy.layer),
+        Layer.provide(WorkspaceOwner.layer),
+      ),
       overrideService(EnvironmentAuth.EnvironmentAuth, {
         authenticateWebSocketUpgrade: () =>
           Effect.succeed({
@@ -1716,7 +1725,7 @@ it.live.each([
           new WebSocket(
             `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`,
             {
-              origin: "t3code://app",
+              origin: "linecamp://app",
             },
           ),
       ),
@@ -2056,7 +2065,7 @@ it.effect(
         overrideService(ManagedProjectFolders.ManagedProjectFolders, {
           scratchRoot: Effect.succeedNone,
           settledScratchRoot: Deferred.await(finishScratch).pipe(
-            Effect.as(Option.some("/t3/scratch")),
+            Effect.as(Option.some("/linecamp/scratch")),
           ),
           namedProjectsRoot: process.cwd(),
         }),
@@ -2131,7 +2140,7 @@ it.effect(
       yield* Deferred.succeed(finishScratch, undefined);
       const recovered = yield* Queue.take(responses);
       if (recovered.type !== "snapshot") return yield* Effect.die("Expected a config snapshot");
-      assert.equal(recovered.config.scratchWorkspaceRoot, "/t3/scratch");
+      assert.equal(recovered.config.scratchWorkspaceRoot, "/linecamp/scratch");
       yield* acknowledge;
 
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
@@ -3780,11 +3789,11 @@ it.effect.each([
       `;
       const identity = isRepository
         ? ({
-            canonicalKey: "github.com/t3/idle",
+            canonicalKey: "github.com/linecamp/idle",
             locator: {
               source: "git-remote",
               remoteName: "origin",
-              remoteUrl: "git@github.com:t3/idle",
+              remoteUrl: "git@github.com:linecamp/idle",
             },
           } as const)
         : null;
@@ -5021,7 +5030,7 @@ it.effect(
         parentCheckpointId: null,
         ordinalWithinScope: 1,
         appRunOrdinal: 1,
-        ref: CheckpointRef.make("refs/t3/1"),
+        ref: CheckpointRef.make("refs/linecamp/1"),
         status: "ready",
         files: [{ path: "src/index.ts", kind: "modified", additions: 10, deletions: 2 }],
         capturedAt: now,
@@ -5282,4 +5291,137 @@ it.effect(
         assert.strictEqual(omittedVisibleCheckpointItem.filesOmitted, true);
       }
     }).pipe(Effect.provide(Layer.fresh(ReplayTestLayer)), Effect.scoped),
+);
+
+it.live(
+  "fences coordinator WebSocket content and closes admitted sockets on authority changes",
+  () =>
+    Effect.gen(function* () {
+      const services = CoordinatorAuthorization.layer.pipe(
+        Layer.provideMerge(CoordinatorPolicy.layer),
+        Layer.provideMerge(WorkspaceOwner.layer),
+        Layer.provideMerge(AnalyticsService.layer.pipe(Layer.provide(FetchHttpClient.layer))),
+        Layer.provideMerge(Layer.fresh(layerConfigSources)),
+      );
+      const serviceContext = yield* Layer.build(services);
+      const sessions = Context.get(serviceContext, SessionStore.SessionStore);
+      const owner = Context.get(serviceContext, WorkspaceOwner.WorkspaceOwner);
+      const policy = Context.get(serviceContext, CoordinatorPolicy.CoordinatorPolicy);
+      const sql = Context.get(serviceContext, SqlClient.SqlClient);
+      const adminService = Context.get(serviceContext, HostLocalAdmin.HostLocalAdmin);
+      const primary = yield* sessions.issue({
+        audience: "client",
+        scopes: AuthAdministrativeClientScopes,
+      });
+      yield* owner.claim(primary);
+      const bound = yield* sessions.issue({
+        audience: "client",
+        scopes: AuthAdministrativeClientScopes,
+      });
+      yield* owner.bindSession(primary, bound.sessionId);
+      const admin = yield* adminService.issue(AuthAdministrativeClientScopes);
+      let starts = 0;
+      const admittedScopes: Array<ReadonlyArray<string>> = [];
+      const route = Ws.makeWsRoute((connection) =>
+        Effect.sync(() => {
+          starts++;
+          admittedScopes.push(connection.session.scopes);
+        }).pipe(Effect.andThen(RpcServer.make(RpcGroup.make(), WS_RPC_SERVER_OPTIONS))),
+      );
+      const serverContext = yield* Layer.build(
+        HttpRouter.serve(route, { disableListenLog: true }).pipe(
+          Layer.provideMerge(
+            NodeHttpServer.layer(NodeHttp.createServer, { host: "127.0.0.1", port: 0 }),
+          ),
+          Layer.provide(Layer.succeedContext(serviceContext)),
+        ),
+      );
+      const server = Context.get(serverContext, HttpServer.HttpServer);
+      const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+      const connect = (token: string) =>
+        Effect.acquireRelease(
+          Effect.sync(
+            () =>
+              new WebSocket(
+                `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`,
+                { headers: { authorization: `Bearer ${token}` } },
+              ),
+          ),
+          (socket) => Effect.sync(() => socket.terminate()),
+        );
+      const opened = (socket: WebSocket) =>
+        Effect.promise(
+          () =>
+            new Promise<void>((resolve, reject) => {
+              socket.once("open", resolve);
+              socket.once("error", reject);
+            }),
+        );
+      const closeAfter = <E>(socket: WebSocket, change: Effect.Effect<void, E>) =>
+        Effect.gen(function* () {
+          const closed = new Promise<void>((resolve) => socket.once("close", () => resolve()));
+          yield* change;
+          yield* Effect.promise(() => closed);
+        });
+      const off = yield* connect(bound.token);
+      yield* opened(off);
+      yield* closeAfter(
+        off,
+        sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`.pipe(
+          Effect.andThen(policy.reload),
+          Effect.asVoid,
+        ),
+      );
+      const beforeDenials = starts;
+      for (const audience of ["client", "agent", "peer", "unknown"] as const) {
+        const outsider = yield* sessions.issue({
+          audience,
+          scopes: AuthAdministrativeClientScopes,
+        });
+        const socket = yield* connect(outsider.token);
+        const status = yield* Effect.promise(
+          () =>
+            new Promise<number>((resolve, reject) => {
+              socket.once("unexpected-response", (_request, response) => {
+                response.resume();
+                resolve(response.statusCode ?? 0);
+              });
+              socket.once("open", () => reject(new Error("Unbound socket admitted")));
+              socket.once("error", reject);
+            }),
+        );
+        assert.equal(status, 403);
+      }
+      assert.equal(starts, beforeDenials);
+      yield* owner.bindSession(primary, bound.sessionId, "controller");
+      const controller = yield* connect(bound.token);
+      yield* opened(controller);
+      assert.ok(admittedScopes.at(-1)?.includes("orchestration:operate"));
+      assert.ok(!admittedScopes.at(-1)?.includes("providers:manage"));
+      assert.ok(!admittedScopes.at(-1)?.includes("settings:write"));
+      yield* closeAfter(
+        controller,
+        owner.bindSession(primary, bound.sessionId, "viewer").pipe(Effect.asVoid),
+      );
+      const viewer = yield* connect(bound.token);
+      yield* opened(viewer);
+      assert.ok(admittedScopes.at(-1)?.includes("orchestration:read"));
+      assert.ok(!admittedScopes.at(-1)?.includes("orchestration:operate"));
+      yield* closeAfter(
+        viewer,
+        owner.bindSession(primary, bound.sessionId, "owner").pipe(Effect.asVoid),
+      );
+      const active = yield* connect(bound.token);
+      yield* opened(active);
+      yield* closeAfter(active, owner.unbindSession(primary, bound.sessionId).pipe(Effect.asVoid));
+      const adminSocket = yield* connect(admin.token);
+      yield* opened(adminSocket);
+      yield* closeAfter(adminSocket, sessions.revoke(admin.sessionId).pipe(Effect.asVoid));
+      const ownerSocket = yield* connect(primary.token);
+      yield* opened(ownerSocket);
+      yield* closeAfter(
+        ownerSocket,
+        sql`DROP TABLE coordinator_policy`.pipe(Effect.andThen(policy.reload), Effect.ignore),
+      );
+    }).pipe(Effect.scoped),
 );

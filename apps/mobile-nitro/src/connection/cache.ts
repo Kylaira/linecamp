@@ -8,11 +8,11 @@ import {
   makeThreadCacheWriteOrder,
   storedThreadIsOlderThan,
   yieldToHostTimer,
-} from "@t3tools/client-runtime/platform";
-import { EnvironmentQueryStore } from "@t3tools/client-runtime/state/query-persistence";
-import { decodeStoredShellSnapshot } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ServerConfig, ServerProviders } from "@t3tools/contracts";
-import { ServerSettingsFullWire } from "@t3tools/contracts/settings";
+} from "@linecamp/client-runtime/platform";
+import { EnvironmentQueryStore } from "@linecamp/client-runtime/state/query-persistence";
+import { decodeStoredShellSnapshot } from "@linecamp/client-runtime/state/shell";
+import { EnvironmentId, ServerConfig, ServerProviders } from "@linecamp/contracts";
+import { ServerSettingsFullWire } from "@linecamp/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
@@ -20,7 +20,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { t3Platform, toArrayBuffer } from "../platform/native.ts";
+import { lcPlatform, toArrayBuffer } from "../platform/native.ts";
 import { onLiveThreadShellDrawn } from "../platform/startupTrace.ts";
 import { isListScrolling, waitForScrollIdle } from "../ui/uikit.ts";
 import { createImageStore } from "./imageStore.ts";
@@ -274,43 +274,43 @@ const paths = {
 };
 
 const sharedQueryStore = createEnvironmentQueryStore({
-  readFile: (path) => t3Platform().readCacheFile(path),
-  writeFile: (path, contents) => t3Platform().writeCacheFile(path, contents),
+  readFile: (path) => lcPlatform().readCacheFile(path),
+  writeFile: (path, contents) => lcPlatform().writeCacheFile(path, contents),
   waitUntilIdle: waitUntilScrollIdle,
 });
 
 export const queryStoreLayer = Layer.succeed(EnvironmentQueryStore, sharedQueryStore.store);
 
 export const imageStore = createImageStore({
-  readFile: (path) => t3Platform().readCacheFileBytes(path),
-  writeFile: (path, bytes) => t3Platform().writeCacheFileBytes(path, bytes),
-  removeFiles: (path) => t3Platform().removeCacheFiles(path),
-  filesSize: (path) => t3Platform().cacheFilesSize(path),
+  readFile: (path) => lcPlatform().readCacheFileBytes(path),
+  writeFile: (path, bytes) => lcPlatform().writeCacheFileBytes(path, bytes),
+  removeFiles: (path) => lcPlatform().removeCacheFiles(path),
+  filesSize: (path) => lcPlatform().cacheFilesSize(path),
   fileName: (key) =>
     Hex.encode(
-      new Uint8Array(t3Platform().digest("SHA-256", toArrayBuffer(new TextEncoder().encode(key)))),
+      new Uint8Array(lcPlatform().digest("SHA-256", toArrayBuffer(new TextEncoder().encode(key)))),
     ),
 });
 
 /** Bytes the environment's cached files take on disk; 0 when it has none or the read fails. */
 export const environmentCacheSize = (environmentId: EnvironmentId): Promise<number> =>
-  t3Platform()
+  lcPlatform()
     .cacheFilesSize(paths.environment(environmentId))
     .catch(() => 0);
 
 const read = (path: string, operation: Operation) =>
   Effect.tryPromise({
-    try: () => t3Platform().readCacheFile(path),
+    try: () => lcPlatform().readCacheFile(path),
     catch: persistenceError(operation),
   });
 const write = (path: string, contents: string, operation: Operation) =>
   Effect.tryPromise({
-    try: () => t3Platform().writeCacheFile(path, contents),
+    try: () => lcPlatform().writeCacheFile(path, contents),
     catch: persistenceError(operation),
   });
 const remove = (path: string, operation: Operation) =>
   Effect.tryPromise({
-    try: () => t3Platform().removeCacheFiles(path),
+    try: () => lcPlatform().removeCacheFiles(path),
     catch: persistenceError(operation),
   });
 

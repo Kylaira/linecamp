@@ -1,4 +1,4 @@
-import type { HostDiskSnapshot, HostResourcesSnapshot } from "@t3tools/contracts";
+import type { HostDiskSnapshot, HostResourcesSnapshot } from "@linecamp/contracts";
 
 export const percentOf = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
 
@@ -25,13 +25,13 @@ interface DiskUsage {
 interface HostDiskEntry extends DiskUsage {
   readonly mount: string;
   readonly displayName: string;
-  readonly isT3Storage: boolean;
+  readonly isLCStorage: boolean;
 }
 
 export interface HostStorageSummary {
   readonly primary: DiskUsage;
-  readonly primarySource: "t3" | "disks";
-  /** All mounted local disks reported by the server, sorted with T3 storage first. */
+  readonly primarySource: "linecamp" | "disks";
+  /** All mounted local disks reported by the server, sorted with LineCamp storage first. */
   readonly disks: ReadonlyArray<HostDiskEntry>;
   readonly combined: DiskUsage | null;
 }
@@ -57,7 +57,7 @@ export function summarizeHostStorage(
       usedBytes,
       totalBytes: entry.totalBytes,
       usedPercent: percentUsed(usedBytes, entry.totalBytes),
-      isT3Storage: entry.isT3Storage === true,
+      isLCStorage: entry.isLCStorage === true,
     });
   }
   const usedAllBytes = Math.max(0, totalAllBytes - freeAllBytes);
@@ -84,7 +84,7 @@ export function summarizeHostStorage(
         totalBytes: diskTotal,
         usedPercent: percentUsed(primaryUsed, diskTotal),
       },
-      primarySource: "t3",
+      primarySource: "linecamp",
       disks,
       combined,
     };

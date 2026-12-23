@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@linecamp/contracts";
 import * as ModelManifest from "./ModelManifest.ts";
 import {
   applyProviderCompatibility,
@@ -9,7 +9,7 @@ import {
 const driver = ProviderDriverKind.make("codex");
 const policy: ProviderCompatibilityPolicy = {
   driver,
-  t3CodeRange: ">=0.0.0",
+  lineCampRange: ">=0.0.0",
   recommendedVersion: "2.0.0",
   recommendedRange: ">=2.0.0 <3.0.0",
   ranges: [
@@ -35,24 +35,23 @@ const provider: ServerProvider = {
 };
 
 describe("provider compatibility", () => {
-  it("keeps releases before V2 on the OpenCode 1 policy they shipped with", () => {
-    // Older builds fetch main's manifest; their V1 orchestrator cannot drive OpenCode 2.
-    const opencode = ProviderDriverKind.make("opencode");
-    for (const [version, expected] of [
-      ["1.14.19", "supported"],
-      ["2.0.18", "broken"],
-      ["1.14.18", "broken"],
-    ] as const) {
-      const advisory = resolveProviderCompatibility(
-        ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility,
-        opencode,
-        version,
-        "0.0.45",
+  it("has one bundled rule for each provider, and it covers this release", () => {
+    // LineCamp's manifest counts LineCamp's versions, so a rule merged from there can miss ours.
+    const policies = ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility ?? [];
+    const drivers = policies.map((entry) => ProviderDriverKind.make(entry.driver));
+    assert.deepStrictEqual(drivers, [...new Set(drivers)]);
+    assert.isAbove(drivers.length, 0);
+    for (const provider of drivers) {
+      assert.isDefined(resolveProviderCompatibility(policies, provider, "1.0.0"), provider);
+      assert.isUndefined(
+        resolveProviderCompatibility(policies, provider, "1.0.0", "0.0.45"),
+        `${provider} before the first release`,
       );
-      assert.strictEqual(advisory?.status, expected, `OpenCode ${version} on 0.0.45`);
-      assert.strictEqual(advisory?.recommendedVersion, "1.14.19");
     }
-    // The current policy rates a prerelease or build by its base version.
+  });
+
+  it("rates an OpenCode prerelease or build by its base version", () => {
+    const opencode = ProviderDriverKind.make("opencode");
     for (const [version, expected] of [
       ["1.13.0-beta.1", "broken"],
       ["1.13.0+abc123", "broken"],
@@ -68,21 +67,25 @@ describe("provider compatibility", () => {
         `OpenCode ${version}`,
       );
     }
-    assert.isUndefined(
+  });
+
+  it("refuses an Antigravity older than this release can drive", () => {
+    const antigravity = ProviderDriverKind.make("antigravity");
+    const status = (version: string) =>
       resolveProviderCompatibility(
         ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility,
-        ProviderDriverKind.make("pi"),
-        "1.0.0",
-        "0.0.45",
-      ),
-    );
+        antigravity,
+        version,
+      )?.status;
+    assert.strictEqual(status("1.4.5"), "broken");
+    assert.strictEqual(status("1.5.22"), "supported");
   });
 
   it("compares Cursor build dates without treating semver prereleases as stable", () => {
     const cursor = ProviderDriverKind.make("cursor");
     const cursorPolicy: ProviderCompatibilityPolicy = {
       driver: cursor,
-      t3CodeRange: policy.t3CodeRange,
+      lineCampRange: policy.lineCampRange,
       versionPattern: "^(\\d{4}\\.\\d{2}\\.\\d{2})-[a-f0-9]+$",
       ranges: [
         { range: "<2026.05.09", status: "unsupported" },
@@ -131,7 +134,7 @@ describe("provider compatibility", () => {
     assert.strictEqual(supported.status, "error");
     assert.strictEqual(supported.message, "Authentication failed");
     assert.strictEqual(
-      applyProviderCompatibility(supported, [{ ...policy, t3CodeRange: "<0.0.0" }], [policy])
+      applyProviderCompatibility(supported, [{ ...policy, lineCampRange: "<0.0.0" }], [policy])
         .compatibilityAdvisory?.status,
       "broken",
     );

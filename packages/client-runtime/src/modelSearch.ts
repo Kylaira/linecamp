@@ -2,7 +2,7 @@ import {
   normalizeSearchQuery,
   scoreQueryMatch,
   scoreSubsequenceMatch,
-} from "@t3tools/shared/searchRanking";
+} from "@linecamp/shared/searchRanking";
 
 const NON_ASCII = /[^\x00-\x7f]/;
 

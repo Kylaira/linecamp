@@ -9,7 +9,7 @@ import {
   OrchestrationV2RunStatus,
   OrchestratorMcpClientRequestId,
   OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as FileSystem from "effect/FileSystem";
@@ -20,6 +20,10 @@ import * as ServerConfig from "../../../config.ts";
 import * as DocumentText from "../../../provider/DocumentText.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
+
+import * as CoordinatorPolicy from "../../../auth/CoordinatorPolicy.ts";
+import * as WorkspaceOwner from "../../../auth/WorkspaceOwner.ts";
+import * as McpSessionRegistry from "../../McpSessionRegistry.ts";
 
 const shared = {
   failure: OrchestratorMcpFailure,
@@ -33,27 +37,33 @@ const shared = {
     SecureRandom.SecureRandom,
   ],
 };
-const AttachmentUploadTool = Tool.make("t3_attachment_prepare_upload", {
+const AttachmentUploadTool = Tool.make("lc_attachment_prepare_upload", {
   ...shared,
+  dependencies: [
+    ...shared.dependencies,
+    CoordinatorPolicy.CoordinatorPolicy,
+    WorkspaceOwner.WorkspaceOwner,
+    McpSessionRegistry.McpSessionRegistry,
+  ],
   description:
-    "Get an upload URL. POST the file's exact bytes to `uploadUrl` (else this server's `relativeUrl`), then send via `t3_thread_send_attachments` with the returned `attachmentId`.",
+    "Get an upload URL. POST the file's exact bytes to `uploadUrl` (else this server's `relativeUrl`), then send via `lc_thread_send_attachments` with the returned `attachmentId`.",
   parameters: Schema.Struct({ upload: AgentAttachmentCreateUploadUrlInput }),
   success: Schema.Struct({
     ...AttachmentCreateUploadUrlResult.fields,
     uploadUrl: Schema.optionalKey(Schema.String),
   }),
 }).annotate(Tool.Destructive, true);
-const AttachmentDiscardTool = Tool.make("t3_attachment_discard", {
+const AttachmentDiscardTool = Tool.make("lc_attachment_discard", {
   ...shared,
   description: "Discard a pending upload (not a sent attachment).",
   parameters: AttachmentDeleteInput,
   success: Schema.Struct({}),
 }).annotate(Tool.Destructive, true);
-const AttachmentSendTool = Tool.make("t3_thread_send_attachments", {
+const AttachmentSendTool = Tool.make("lc_thread_send_attachments", {
   ...shared,
   dependencies: [...shared.dependencies, DocumentText.DocumentText, Digest.Digest],
   description:
-    "Send attachments to a thread within your mode limits. Retry with the same `clientRequestId`. Success confirms T3 accepted it.",
+    "Send attachments to a thread within your mode limits. Retry with the same `clientRequestId`. Success confirms LineCamp accepted it.",
   parameters: Schema.Struct({
     threadId: Schema.optional(ThreadId),
     clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),

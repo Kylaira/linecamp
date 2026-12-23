@@ -1,7 +1,7 @@
 import type { AgentMessage, InteractionUpdate, RunResult, SteerAckOutcome } from "@cursor/sdk";
-import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
-import { trackAgentProcess, AgentScope } from "@t3tools/shared/AgentScope";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as ProviderEventLoggers from "@linecamp/provider-core/server/ProviderEventLoggers";
+import { trackAgentProcess, AgentScope } from "@linecamp/shared/AgentScope";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";

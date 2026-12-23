@@ -7,7 +7,12 @@ const CONNECT_LOOPBACK_CALLBACK_PATH = "/callback";
 
 const CONNECT_AUTHORIZE_PATH = "/connect";
 
-export const DEFAULT_HOSTED_APP_URL = "https://app.t3.codes";
+/**
+ * No hosted copy of the web app exists. `.invalid` never resolves (RFC 2606), so a link that falls
+ * back to this address goes nowhere instead of to someone else's site.
+ */
+export const DEFAULT_HOSTED_APP_URL = "https://app.linecamp.invalid";
+export const DESKTOP_APP_URL = "linecamp://app";
 
 export const CONNECT_OAUTH_SCOPES = ["openid", "profile", "email", "offline_access"] as const;
 

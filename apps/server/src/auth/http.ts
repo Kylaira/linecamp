@@ -1,5 +1,12 @@
+import * as CoordinatorSetup from "./CoordinatorSetup.ts";
+import * as PlatformNodeStream from "@effect/platform-node/NodeStream";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Narrow native HttpPlatform Raw bodies before adapting them to Effect streams.
+import * as NodeStream from "node:stream";
+import * as CoordinatorAuthorization from "./CoordinatorAuthorization.ts";
+import * as WorkspaceOwner from "./WorkspaceOwner.ts";
 import {
   authScopeRequiredResponse,
+  authScopeResponse,
   AuthAccessTokenType,
   AuthAccessWriteScope,
   AuthStandardClientScopes,
@@ -21,15 +28,17 @@ import {
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
   mcpClientScopes,
-} from "@t3tools/contracts";
-import type { AuthEnvironmentScope, DpopFailureReason } from "@t3tools/contracts";
-import { parseOAuthScope } from "@t3tools/shared/oauthScope";
-import { causeErrorTag } from "@t3tools/shared/observability";
+} from "@linecamp/contracts";
+import type { AuthSessionId, AuthEnvironmentScope, DpopFailureReason } from "@linecamp/contracts";
+import { parseOAuthScope } from "@linecamp/shared/oauthScope";
+import { causeErrorTag } from "@linecamp/shared/observability";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+import * as HttpBody from "effect/http/HttpBody";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import * as Cookies from "effect/http/Cookies";
@@ -192,8 +201,147 @@ export const authenticateMediaRequest =
     if (!session.scopes.includes(requiredScope)) {
       return yield* failEnvironmentScopeRequired(requiredScope);
     }
-    return session;
+    const media = yield* mediaAdmission(session, [requiredScope]);
+    return { ...session, media };
   });
+
+// Capture once: rechecking must never adopt a replacement owner binding.
+const mediaAdmission = Effect.fnUntraced(function* (
+  caller: {
+    readonly sessionId: AuthSessionId;
+    readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
+  },
+  scopes: ReadonlyArray<AuthEnvironmentScope>,
+) {
+  const coordinator = yield* CoordinatorAuthorization.CoordinatorAuthorization;
+  const admission = yield* coordinator
+    .requireSession(caller, scopes)
+    .pipe(Effect.catch(coordinatorHttpError));
+  if (admission.kind === "host-admin")
+    return yield* coordinatorHttpError(new CoordinatorAuthorization.CoordinatorAccessDenied({}));
+  const check = coordinator
+    .validateAdmission(caller, admission, scopes)
+    .pipe(Effect.catch(coordinatorHttpError));
+  const invalidated = coordinator
+    .awaitInvalidation(caller, admission)
+    .pipe(Effect.catch(coordinatorHttpError));
+  // The watcher covers even a held first/final check. It subscribes before reading current state.
+  const run = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+    Effect.raceFirst(
+      check.pipe(
+        Effect.andThen(work),
+        Effect.tap(() => check),
+      ),
+      invalidated.pipe(
+        Effect.andThen(() =>
+          coordinatorHttpError(new CoordinatorAuthorization.CoordinatorAccessDenied({})),
+        ),
+      ),
+    );
+  const response = protectedResponse(check, invalidated, {
+    privateCache: admission.kind !== "off",
+    onInvalidated: coordinatorHttpError(new CoordinatorAuthorization.CoordinatorAccessDenied({})),
+  });
+  return { run, response, check };
+});
+
+// Carry admission through response consumption, including HttpPlatform native file bodies.
+export const protectedResponse = <E>(
+  check: Effect.Effect<void, E>,
+  invalidated: Effect.Effect<void, E>,
+  options: {
+    readonly privateCache: boolean;
+    readonly rejectUnsupported?: boolean;
+    readonly onInvalidated?: Effect.Effect<never, E>;
+  },
+) => {
+  const { privateCache, rejectUnsupported = privateCache } = options;
+  const denied: Effect.Effect<never, E | EnvironmentInternalError> =
+    options.onInvalidated ?? failEnvironmentInternal("internal_error");
+  const run = <A, E2, R>(work: Effect.Effect<A, E2, R>) =>
+    Effect.raceFirst(
+      check.pipe(
+        Effect.andThen(work),
+        Effect.tap(() => check),
+      ),
+      invalidated.pipe(Effect.andThen(denied)),
+    );
+  const response = <E, R>(work: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
+    run(
+      work.pipe(
+        // A final admission check can fail before the response body is ever consumed.
+        Effect.tap((result) => {
+          const body = result.body;
+          if (body._tag !== "Raw" || !(body.body instanceof NodeStream.Readable))
+            return Effect.void;
+          const readable = body.body;
+          return Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              readable.destroy();
+            }),
+          );
+        }),
+      ),
+    ).pipe(
+      Effect.flatMap((result) => {
+        const body = result.body;
+        const readable =
+          body._tag === "Raw" && body.body instanceof NodeStream.Readable ? body.body : undefined;
+        const source =
+          body._tag === "Stream"
+            ? body.stream
+            : body._tag === "Uint8Array"
+              ? Stream.make(body.body)
+              : readable !== undefined
+                ? PlatformNodeStream.fromReadable<Uint8Array, EnvironmentInternalError>({
+                    evaluate: () => readable,
+                    onError: () =>
+                      new EnvironmentInternalError({
+                        code: "internal_error",
+                        reason: "internal_error",
+                        traceId: "unavailable",
+                      }),
+                  })
+                : undefined;
+        if (source === undefined && body._tag !== "Empty" && rejectUnsupported)
+          return failEnvironmentInternal("internal_error");
+        const protectedResult = !privateCache
+          ? result
+          : HttpServerResponse.setHeader(
+              result,
+              "cache-control",
+              result.headers["cache-control"]?.includes("no-transform")
+                ? "private, no-store, no-transform"
+                : "private, no-store",
+            );
+        return Effect.succeed(
+          source === undefined
+            ? protectedResult
+            : HttpServerResponse.setBody(
+                protectedResult,
+                HttpBody.stream(
+                  Stream.unwrap(run(Effect.succeed(source))).pipe(
+                    Stream.mapEffect((chunk) => run(Effect.succeed(chunk))),
+                    Stream.interruptWhen(invalidated),
+                    Stream.ensuring(
+                      Effect.sync(() => {
+                        readable?.destroy();
+                      }),
+                    ),
+                  ),
+                  result.headers["content-type"],
+                  body._tag === "Stream" || body._tag === "Uint8Array"
+                    ? body.contentLength
+                    : result.headers["content-length"] === undefined
+                      ? undefined
+                      : Number(result.headers["content-length"]),
+                ),
+              ),
+        );
+      }),
+    );
+  return response;
+};
 
 export const failEnvironmentInternal =
   /* Request instrumentation already owns the span; keep this helper in that context. */
@@ -256,10 +404,20 @@ export const requireEnvironmentScope = Effect.fn("environment.auth.requireScope"
   return session;
 });
 
+export const coordinatorHttpError = (error: {
+  readonly _tag: string;
+}): Effect.Effect<never, EnvironmentHttpForbiddenError | EnvironmentInternalError> =>
+  error._tag === "CoordinatorAccessDenied"
+    ? Effect.fail(
+        new EnvironmentHttpForbiddenError({ message: "Coordinator access is not allowed." }),
+      )
+    : failEnvironmentInternal("internal_error");
+
 export const layerAuthenticatedAuth = Layer.effect(
   EnvironmentAuthenticatedAuth,
   Effect.gen(function* () {
     const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+    const coordinator = yield* CoordinatorAuthorization.CoordinatorAuthorization;
     return (httpEffect) =>
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest;
@@ -276,13 +434,32 @@ export const layerAuthenticatedAuth = Layer.effect(
             failEnvironmentInternal("internal_error", error),
           ),
         );
+        const path = Option.getOrUndefined(requestUrl(request))?.pathname;
+        const setupTicket =
+          request.method === "POST" &&
+          (path === "/api/auth/websocket-ticket" || path === "/api/auth/websocket-ticket/rpc");
+        const mediaTicket =
+          request.method === "POST" &&
+          (path === "/api/auth/websocket-ticket/media" ||
+            path === "/api/auth/websocket-ticket/terminal");
+        if (!setupTicket && !mediaTicket)
+          yield* coordinator.requireSession(session).pipe(Effect.catch(coordinatorHttpError));
+        const effectiveScopes = yield* coordinator
+          .effectiveScopes(session)
+          .pipe(Effect.catch(coordinatorHttpError));
         const endTime = yield* Clock.currentTimeNanos;
         const handler = httpEffect.pipe(
           Effect.provideService(EnvironmentAuthenticatedPrincipal, {
             ...session,
-            scopes: new Set(session.scopes),
+            scopes: new Set(effectiveScopes),
           }),
         );
+        if (mediaTicket) {
+          const media = yield* mediaAdmission(session, []).pipe(
+            Effect.provideService(CoordinatorAuthorization.CoordinatorAuthorization, coordinator),
+          );
+          return yield* media.run(handler);
+        }
         return yield* session.subject === EnvironmentAuth.CLOUD_CONNECT_SUBJECT
           ? traceAuthenticatedRelayRequest(handler, { startTime, endTime })
           : handler;
@@ -296,6 +473,9 @@ export const layer = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const sessions = yield* SessionStore.SessionStore;
+    const owner = yield* WorkspaceOwner.WorkspaceOwner;
+    const setup = yield* CoordinatorSetup.CoordinatorSetup;
+    const coordinator = yield* CoordinatorAuthorization.CoordinatorAuthorization;
 
     return handlers
       .handle(
@@ -304,7 +484,26 @@ export const layer = HttpApiBuilder.group(
           function* (args) {
             yield* annotateEnvironmentRequest(args.endpoint.identifier);
             const request = yield* HttpServerRequest.HttpServerRequest;
+            yield* appendCredentialResponseHeaders;
             const result = yield* serverAuth.getSessionState(request);
+            const coordinatorBootstrap =
+              result.authenticated && result.sessionId
+                ? yield* coordinator
+                    .bootstrap({
+                      sessionId: result.sessionId,
+                      scopes: result.permissions ?? result.scopes ?? [],
+                    })
+                    .pipe(Effect.catch(() => failEnvironmentInternal("internal_error")))
+                : undefined;
+            const permissions =
+              result.authenticated && result.sessionId
+                ? yield* coordinator
+                    .effectiveScopes({
+                      sessionId: result.sessionId,
+                      scopes: result.permissions ?? result.scopes ?? [],
+                    })
+                    .pipe(Effect.catch(() => failEnvironmentInternal("internal_error")))
+                : undefined;
             const credential = EnvironmentAuth.selectRequestCredential(
               request,
               sessions.cookieName,
@@ -324,7 +523,11 @@ export const layer = HttpApiBuilder.group(
               );
               yield* appendCredentialResponseHeaders;
             }
-            return result;
+            return {
+              ...result,
+              ...(permissions === undefined ? {} : authScopeResponse(permissions)),
+              ...(coordinatorBootstrap === undefined ? {} : { coordinatorBootstrap }),
+            };
           },
           Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (error) =>
             failEnvironmentInternal("internal_error", error),
@@ -567,6 +770,43 @@ export const layer = HttpApiBuilder.group(
             failEnvironmentInternal("pairing_link_revoke_failed", error),
           ),
         ),
+      )
+      .handle(
+        "coordinatorStatus",
+        Effect.fn("environment.auth.coordinatorStatus")(function* () {
+          const session = yield* requireEnvironmentScope(AuthAccessWriteScope);
+          return yield* setup.status({ sessionId: session.sessionId, scopes: [...session.scopes] });
+        }),
+      )
+      .handle(
+        "coordinatorReverse",
+        Effect.fn("environment.auth.coordinatorReverse")(function* (args) {
+          const session = yield* requireEnvironmentScope(AuthAccessWriteScope);
+          return yield* setup.reverse(
+            { sessionId: session.sessionId, scopes: [...session.scopes] },
+            args.payload.expectedRevision,
+          );
+        }),
+      )
+      .handle(
+        "recoverOwner",
+        Effect.fn("environment.auth.recoverOwner")(function* (args) {
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
+          const session = yield* requireEnvironmentScope(AuthAccessWriteScope);
+          yield* owner
+            .recoverSession(
+              { sessionId: session.sessionId, scopes: [...session.scopes] },
+              args.payload.sessionId,
+              args.payload.role,
+              args.payload.confirmLegacyClient,
+            )
+            .pipe(
+              Effect.catchTags({
+                HostLocalAdminRequiredError: (error) =>
+                  Effect.fail(new EnvironmentHttpForbiddenError({ message: error.message })),
+              }),
+            );
+        }),
       )
       .handle(
         "revokeClient",

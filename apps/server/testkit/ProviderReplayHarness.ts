@@ -1,5 +1,6 @@
-import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
-import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
+import * as CoordinatorPolicy from "../src/auth/CoordinatorPolicy.ts";
+import * as OtelEnvironment from "@linecamp/shared/otelEnvironment";
+import { DEFAULT_SIGNAL_EXPORT } from "@linecamp/shared/observability";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type {
@@ -8,7 +9,7 @@ import type {
   ProviderInstanceId,
   ProviderReplayTranscript,
   ResponseStreamingMode,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -20,10 +21,10 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import type { MigrationError } from "effect/sql/Migrator";
 import type { SqlError } from "effect/sql/SqlError";
 
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
+import { checkpointWorkspace } from "@linecamp/provider-testing/replayWorkspace";
+import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
+import * as ProviderContinuationRequests from "@linecamp/provider-core/server/ProviderContinuationRequests";
+import * as TestSourceControlHost from "@linecamp/source-control-testing/TestSourceControlHost";
 import * as CheckpointStore from "../src/checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../src/config.ts";
 import * as McpSessionRegistryTestkit from "../src/mcp/McpSessionRegistry.testkit.ts";
@@ -65,7 +66,7 @@ import {
 import {
   makeProviderReplayGate,
   type ProviderReplayGate,
-} from "@t3tools/provider-testing/replayGate";
+} from "@linecamp/provider-testing/replayGate";
 
 export function makeReplayServerConfig(
   scenario: string,
@@ -79,7 +80,7 @@ export function makeReplayServerConfig(
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const baseDir = yield* fs.makeTempDirectoryScoped({
-      prefix: `t3-orchestration-v2-replay-${safeScenario}-`,
+      prefix: `lc-orchestration-v2-replay-${safeScenario}-`,
     });
     const stateDir = path.join(baseDir, "userdata");
     const logsDir = path.join(stateDir, "logs");
@@ -238,6 +239,7 @@ export function runOrchestratorV2ProviderReplayScenario<
   OrchestratorV2ScenarioResult,
   | Orchestrator.OrchestratorV2Error
   | OrchestratorV2ScenarioStepError
+  | CoordinatorPolicy.CoordinatorPolicyUnavailable
   | Error
   | MigrationError
   | PlatformError.PlatformError
@@ -273,7 +275,11 @@ export function layerProviderReplay<Transcript extends ProviderReplayTranscript,
   | EventSink.EventSinkV2
   | CommandOutputRecorder.CommandOutputRecorder
   | ProviderSessionManager.ProviderSessionManagerV2,
-  Error | MigrationError | PlatformError.PlatformError | SqlError
+  | Error
+  | CoordinatorPolicy.CoordinatorPolicyUnavailable
+  | MigrationError
+  | PlatformError.PlatformError
+  | SqlError
 > {
   const layerRegistry = harness.makeProviderAdapterRegistryLayer(
     scenario.transcript,
@@ -341,7 +347,7 @@ export function layerWithRegistry<Error>(
           ProjectionStore.ProjectionStoreV2,
           Effect.map(ProjectionStore.ProjectionStoreV2, wrapProjectionStore),
         ).pipe(Layer.provide(ProjectionStore.layer));
-  // Replays were recorded without T3's MCP server, so no provider session is handed one.
+  // Replays were recorded without LineCamp's MCP server, so no provider session is handed one.
   const layerMcpProviderSessions = Layer.effect(
     McpProviderSessions.McpProviderSessions,
     Effect.map(McpProviderSessions.McpProviderSessions, (sessions) => ({
@@ -455,6 +461,7 @@ export function layerWithRegistry<Error>(
         layerServerConfig,
       ),
     ),
+    Layer.provideMerge(CoordinatorPolicy.layer),
     Layer.provide(options.databaseLayer ?? SqlitePersistence.layerMemory),
     Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );

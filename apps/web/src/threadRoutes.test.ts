@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
   ThreadSyncError,
-} from "@t3tools/client-runtime/state/threads";
-import { ThreadId } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/state/threads";
+import { ThreadId } from "@linecamp/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { makeThreadProjectionFixture } from "./test-fixtures";

@@ -3,11 +3,12 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import {
   ATTACHMENT_UPLOAD_URL_TTL_MS,
+  AssetGrantDenied,
   type AttachmentCreateUploadUrlInput,
   AttachmentUploadSigningKeyError,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-} from "@t3tools/contracts";
-import { isSvgAttachment } from "@t3tools/shared/image";
+} from "@linecamp/contracts";
+import { isSvgAttachment } from "@linecamp/shared/image";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -30,6 +31,9 @@ import {
 } from "../attachmentStore.ts";
 import { attachmentStoragePaths, resolveAttachmentRelativePath } from "../attachmentPaths.ts";
 import { base64UrlDecodeUtf8, base64UrlEncode } from "../auth/utils.ts";
+import * as McpRequestAuthorization from "../mcp/McpRequestAuthorization.ts";
+import * as GrantAuthority from "./GrantAuthority.ts";
+import type * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as AssetSigner from "./AssetSigner.ts";
 import * as ServerConfig from "../config.ts";
 import { inferImageExtension } from "../imageMime.ts";
@@ -41,7 +45,8 @@ const PENDING_ATTACHMENT_SWEEP_INTERVAL_MS = 15 * 60_000;
 const lastPendingSweepByDirectory = new Map<string, number>();
 
 const AttachmentUploadClaims = Schema.Struct({
-  version: Schema.Literal(1),
+  version: Schema.Literals([1, 2]),
+  authority: Schema.optionalKey(GrantAuthority.Authority),
   kind: Schema.Literal("attachment-upload"),
   type: Schema.Literals(["image", "file"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("image" as const)),
@@ -66,58 +71,113 @@ function decodeClaims(encodedPayload: string): AttachmentUploadClaims | null {
   }
 }
 
-export const issueAttachmentUploadUrl = Effect.fn("AttachmentUpload.issueUrl")(function* (
-  input: AttachmentCreateUploadUrlInput,
-) {
-  const config = yield* ServerConfig.ServerConfig;
-  const nowMs = yield* Clock.currentTimeMillis;
-  const previousSweep = lastPendingSweepByDirectory.get(config.attachmentsDir);
-  if (
-    previousSweep === undefined ||
-    nowMs - previousSweep >= PENDING_ATTACHMENT_SWEEP_INTERVAL_MS
+export const issueAttachmentUploadUrl = Effect.fn("AttachmentUpload.issueUrl")(
+  function* (
+    input: AttachmentCreateUploadUrlInput,
+    caller?: Pick<EnvironmentAuth.AuthenticatedSession, "sessionId" | "scopes"> | "provider",
   ) {
-    lastPendingSweepByDirectory.set(config.attachmentsDir, nowMs);
-    const swept = sweepStalePendingAttachments({
-      attachmentsDir: config.attachmentsDir,
-      nowMs,
+    const requestAuthorization = yield* Effect.serviceOption(
+      McpRequestAuthorization.McpRequestAuthorization,
+    );
+    const authority =
+      caller === "provider"
+        ? yield* GrantAuthority.providerMint().pipe(
+            Effect.mapError((cause) => new AssetGrantDenied({ cause })),
+          )
+        : yield* GrantAuthority.ownerMint(caller).pipe(
+            Effect.mapError((cause) => new AssetGrantDenied({ cause })),
+          );
+    const work = Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const nowMs = yield* Clock.currentTimeMillis;
+      const previousSweep = lastPendingSweepByDirectory.get(config.attachmentsDir);
+      if (
+        previousSweep === undefined ||
+        nowMs - previousSweep >= PENDING_ATTACHMENT_SWEEP_INTERVAL_MS
+      ) {
+        lastPendingSweepByDirectory.set(config.attachmentsDir, nowMs);
+        const swept = sweepStalePendingAttachments({
+          attachmentsDir: config.attachmentsDir,
+          nowMs,
+        });
+        if (swept.deleted > 0) {
+          yield* Effect.logInfo("Removed expired attachment uploads.", { deleted: swept.deleted });
+        }
+      }
+
+      const attachmentType = input.type ?? "image";
+      const name =
+        attachmentType === "file" && isSvgAttachment(input) && !/\.svg$/i.test(input.name)
+          ? `${input.name}.svg`
+          : input.name;
+      const attachmentId = createPendingAttachmentId(
+        attachmentType === "file" ? attachmentFileExtension(name) : undefined,
+      );
+      const expiresAt = nowMs + ATTACHMENT_UPLOAD_URL_TTL_MS;
+      const encodedPayload = base64UrlEncode(
+        encodeAttachmentUploadClaims({
+          version: authority ? 2 : 1,
+          ...(authority ? { authority } : {}),
+          kind: "attachment-upload",
+          type: attachmentType,
+          attachmentId,
+          name,
+          mimeType: input.mimeType,
+          sizeBytes: input.sizeBytes,
+          expiresAt,
+        }),
+      );
+
+      const signer = yield* AssetSigner.AssetSigner;
+      const signature = yield* signer
+        .sign(encodedPayload)
+        .pipe(Effect.mapError((cause) => new AttachmentUploadSigningKeyError({ cause })));
+      yield* GrantAuthority.assertCurrent(authority, expiresAt).pipe(
+        Effect.mapError((cause) => new AssetGrantDenied({ cause })),
+      );
+      return {
+        attachmentId,
+        relativeUrl: `${ATTACHMENT_UPLOAD_ROUTE_PREFIX}/${encodedPayload}.${signature}`,
+        expiresAt,
+      };
     });
-    if (swept.deleted > 0) {
-      yield* Effect.logInfo("Removed expired attachment uploads.", { deleted: swept.deleted });
-    }
-  }
-
-  const attachmentType = input.type ?? "image";
-  const name =
-    attachmentType === "file" && isSvgAttachment(input) && !/\.svg$/i.test(input.name)
-      ? `${input.name}.svg`
-      : input.name;
-  const attachmentId = createPendingAttachmentId(
-    attachmentType === "file" ? attachmentFileExtension(name) : undefined,
-  );
-  const expiresAt = nowMs + ATTACHMENT_UPLOAD_URL_TTL_MS;
-  const encodedPayload = base64UrlEncode(
-    encodeAttachmentUploadClaims({
-      version: 1,
-      kind: "attachment-upload",
-      type: attachmentType,
-      attachmentId,
-      name,
-      mimeType: input.mimeType,
-      sizeBytes: input.sizeBytes,
-      expiresAt,
-    }),
-  );
-
-  const signer = yield* AssetSigner.AssetSigner;
-  const signature = yield* signer
-    .sign(encodedPayload)
-    .pipe(Effect.mapError((cause) => new AttachmentUploadSigningKeyError({ cause })));
-  return {
-    attachmentId,
-    relativeUrl: `${ATTACHMENT_UPLOAD_ROUTE_PREFIX}/${encodedPayload}.${signature}`,
-    expiresAt,
-  };
-});
+    const guarded = GrantAuthority.protect(
+      authority,
+      (yield* Clock.currentTimeMillis) + ATTACHMENT_UPLOAD_URL_TTL_MS,
+      work,
+    );
+    return yield* (
+      caller === "provider" && Option.isSome(requestAuthorization)
+        ? Effect.gen(function* () {
+            yield* requestAuthorization.value.assertCurrent;
+            const result = yield* guarded;
+            yield* requestAuthorization.value.assertCurrent;
+            return result;
+          }).pipe(
+            Effect.raceFirst(
+              requestAuthorization.value.awaitInvalidation.pipe(
+                Effect.andThen(new GrantAuthority.GrantDenied({})),
+              ),
+            ),
+          )
+        : guarded
+    ).pipe(
+      Effect.catchTags({
+        GrantDenied: (cause) => new AssetGrantDenied({ cause }),
+        CoordinatorPolicyUnavailable: (cause) => new AssetGrantDenied({ cause }),
+        WorkspaceOwnerError: (cause) => new AssetGrantDenied({ cause }),
+        McpAdmissionDenied: (cause) => new AssetGrantDenied({ cause }),
+      }),
+    );
+  },
+  (work) =>
+    GrantAuthority.mint(work).pipe(
+      Effect.catchTags({
+        CoordinatorPolicyUnavailable: (cause) => new AssetGrantDenied({ cause }),
+        GrantDenied: (cause) => new AssetGrantDenied({ cause }),
+      }),
+    ),
+);
 
 export const validateAttachmentUploadToken = Effect.fn("AttachmentUpload.validateToken")(function* (
   token: string,
@@ -142,13 +202,21 @@ export const validateAttachmentUploadToken = Effect.fn("AttachmentUpload.validat
   if (!claims || claims.expiresAt <= (yield* Clock.currentTimeMillis)) {
     return null;
   }
+  if ((claims.version === 2) !== (claims.authority !== undefined)) return null;
+  if (
+    !(yield* GrantAuthority.protect(claims.authority, claims.expiresAt, Effect.void).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    ))
+  )
+    return null;
   return claims;
 });
 
 const LARGE_UPLOAD_FREE_SPACE_RESERVE_BYTES = 1024 * 1024 * 1024;
 
 export const FreeDiskBytes = Context.Reference<(directory: string) => Effect.Effect<number>>(
-  "t3/assets/AttachmentUpload/FreeDiskBytes",
+  "linecamp/assets/AttachmentUpload/FreeDiskBytes",
   {
     defaultValue: () => (directory) =>
       Effect.promise(() =>
@@ -201,138 +269,156 @@ export type StoreAttachmentUploadResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly status: number; readonly detail: string };
 
-export const storeAttachmentUpload = Effect.fn("AttachmentUpload.store")(function* (
-  claims: AttachmentUploadClaims,
-  body: Uint8Array | HttpServerRequest.HttpServerRequest["stream"],
-) {
-  if (body instanceof Uint8Array && body.byteLength !== claims.sizeBytes) {
-    return {
-      ok: false,
-      status: 400,
-      detail: `Body was ${body.byteLength} bytes, expected ${claims.sizeBytes}.`,
-    } satisfies StoreAttachmentUploadResult;
-  }
-
-  const config = yield* ServerConfig.ServerConfig;
-  const extension =
-    claims.type === "file"
-      ? attachmentFileExtension(claims.name)
-      : inferImageExtension({ mimeType: claims.mimeType, fileName: claims.name });
-  const relativePath = `${claims.attachmentId}${extension}`;
-  const finalPath = resolveAttachmentRelativePath({
-    attachmentsDir: config.attachmentsDir,
-    relativePath,
-  });
-  const random = yield* SecureRandom.SecureRandom;
-  const partId = yield* random.uuidV4();
-  const partPath = resolveAttachmentRelativePath({
-    attachmentsDir: config.attachmentsDir,
-    relativePath: `${relativePath}.${partId}.part`,
-  });
-  if (!finalPath || !partPath) {
-    return { ok: false, status: 500, detail: "Failed to resolve attachment path." };
-  }
-
-  const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  let receivedBytes = 0;
-  const bodyStream = body instanceof Uint8Array ? Stream.make(body) : body;
-  return yield* Effect.gen(function* () {
-    const directory = path.dirname(finalPath);
-    // Made first, so a new attachments directory still gets its free space checked.
-    yield* fileSystem.makeDirectory(directory, { recursive: true });
-    if (
-      claims.sizeBytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES &&
-      !(yield* reserveLargeUploadSpace(directory, claims.sizeBytes))
-    ) {
-      return {
-        ok: false,
-        status: 507,
-        detail: "Not enough disk space for this file.",
-      } satisfies StoreAttachmentUploadResult;
-    }
-    yield* Stream.run(
-      bodyStream.pipe(
-        Stream.takeWhile((chunk) => {
-          receivedBytes += chunk.byteLength;
-          return receivedBytes <= claims.sizeBytes;
-        }),
-      ),
-      fileSystem.sink(partPath),
-    );
-    if (receivedBytes !== claims.sizeBytes) {
+export const storeAttachmentUpload = Effect.fn("AttachmentUpload.store")(
+  function* (
+    claims: AttachmentUploadClaims,
+    body: Uint8Array | HttpServerRequest.HttpServerRequest["stream"],
+  ) {
+    yield* GrantAuthority.assertCurrent(claims.authority, claims.expiresAt);
+    if (body instanceof Uint8Array && body.byteLength !== claims.sizeBytes) {
       return {
         ok: false,
         status: 400,
-        detail: `Body was ${receivedBytes} bytes, expected ${claims.sizeBytes}.`,
+        detail: `Body was ${body.byteLength} bytes, expected ${claims.sizeBytes}.`,
       } satisfies StoreAttachmentUploadResult;
     }
-    // Publishing without replacement keeps an upload and its cached text immutable.
-    const published = yield* fileSystem.link(partPath, finalPath).pipe(
-      Effect.as(true),
-      Effect.catch((error) => {
-        if (error.reason._tag === "AlreadyExists") return Effect.succeed(false);
-        return Effect.tryPromise({
-          try: () => NodeFSP.copyFile(partPath, finalPath, NodeFSP.constants.COPYFILE_EXCL),
-          catch: (cause) =>
-            PlatformError.systemError({
-              _tag:
-                cause instanceof Error && "code" in cause && cause.code === "EEXIST"
-                  ? "AlreadyExists"
-                  : "Unknown",
-              module: "FileSystem",
-              method: "copyFile",
-              pathOrDescriptor: finalPath,
-              cause,
-            }),
-        }).pipe(
-          Effect.as(true),
-          Effect.catchIf(
-            (error) => error.reason._tag === "AlreadyExists",
-            () => Effect.succeed(false),
+
+    const config = yield* ServerConfig.ServerConfig;
+    const extension =
+      claims.type === "file"
+        ? attachmentFileExtension(claims.name)
+        : inferImageExtension({ mimeType: claims.mimeType, fileName: claims.name });
+    const relativePath = `${claims.attachmentId}${extension}`;
+    const finalPath = resolveAttachmentRelativePath({
+      attachmentsDir: config.attachmentsDir,
+      relativePath,
+    });
+    const random = yield* SecureRandom.SecureRandom;
+    const partId = yield* random.uuidV4();
+    const partPath = resolveAttachmentRelativePath({
+      attachmentsDir: config.attachmentsDir,
+      relativePath: `${relativePath}.${partId}.part`,
+    });
+    if (!finalPath || !partPath) {
+      return { ok: false, status: 500, detail: "Failed to resolve attachment path." };
+    }
+
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    let receivedBytes = 0;
+    const bodyStream = body instanceof Uint8Array ? Stream.make(body) : body;
+    return yield* Effect.gen(function* () {
+      const directory = path.dirname(finalPath);
+      // Made first, so a new attachments directory still gets its free space checked.
+      yield* fileSystem.makeDirectory(directory, { recursive: true });
+      if (
+        claims.sizeBytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES &&
+        !(yield* reserveLargeUploadSpace(directory, claims.sizeBytes))
+      ) {
+        return {
+          ok: false,
+          status: 507,
+          detail: "Not enough disk space for this file.",
+        } satisfies StoreAttachmentUploadResult;
+      }
+      yield* Stream.run(
+        bodyStream.pipe(
+          Stream.takeWhile((chunk) => {
+            receivedBytes += chunk.byteLength;
+            return receivedBytes <= claims.sizeBytes;
+          }),
+        ),
+        fileSystem.sink(partPath),
+      );
+      if (receivedBytes !== claims.sizeBytes) {
+        return {
+          ok: false,
+          status: 400,
+          detail: `Body was ${receivedBytes} bytes, expected ${claims.sizeBytes}.`,
+        } satisfies StoreAttachmentUploadResult;
+      }
+      yield* GrantAuthority.assertCurrent(claims.authority, claims.expiresAt);
+      // Publishing without replacement keeps an upload and its cached text immutable.
+      const published = yield* fileSystem.link(partPath, finalPath).pipe(
+        Effect.as(true),
+        Effect.catch((error) => {
+          if (error.reason._tag === "AlreadyExists") return Effect.succeed(false);
+          return Effect.tryPromise({
+            try: () => NodeFSP.copyFile(partPath, finalPath, NodeFSP.constants.COPYFILE_EXCL),
+            catch: (cause) =>
+              PlatformError.systemError({
+                _tag:
+                  cause instanceof Error && "code" in cause && cause.code === "EEXIST"
+                    ? "AlreadyExists"
+                    : "Unknown",
+                module: "FileSystem",
+                method: "copyFile",
+                pathOrDescriptor: finalPath,
+                cause,
+              }),
+          }).pipe(
+            Effect.as(true),
+            Effect.catchIf(
+              (error) => error.reason._tag === "AlreadyExists",
+              () => Effect.succeed(false),
+            ),
+          );
+        }),
+      );
+      if (!published) {
+        if (Number((yield* fileSystem.stat(finalPath)).size) !== receivedBytes) {
+          return { ok: false, status: 409, detail: "Attachment already uploaded." };
+        }
+        const hashes = yield* Effect.forEach([partPath, finalPath], (file) =>
+          fileSystem.stream(file).pipe(
+            Stream.runFold(
+              () => NodeCrypto.createHash("sha256"),
+              (hash, chunk) => hash.update(chunk),
+            ),
+            Effect.map((hash) => hash.digest("hex")),
           ),
         );
-      }),
-    );
-    if (!published) {
-      if (Number((yield* fileSystem.stat(finalPath)).size) !== receivedBytes) {
-        return { ok: false, status: 409, detail: "Attachment already uploaded." };
+        if (hashes[0] !== hashes[1]) {
+          return { ok: false, status: 409, detail: "Attachment already uploaded." };
+        }
       }
-      const hashes = yield* Effect.forEach([partPath, finalPath], (file) =>
-        fileSystem.stream(file).pipe(
-          Stream.runFold(
-            () => NodeCrypto.createHash("sha256"),
-            (hash, chunk) => hash.update(chunk),
-          ),
-          Effect.map((hash) => hash.digest("hex")),
+      const documents = yield* DocumentText.DocumentText;
+      yield* GrantAuthority.assertCurrent(claims.authority, claims.expiresAt);
+      yield* documents.ensure(finalPath);
+      return { ok: true } satisfies StoreAttachmentUploadResult;
+    }).pipe(
+      (work) => GrantAuthority.protect(claims.authority, claims.expiresAt, work),
+      Effect.scoped,
+      Effect.catch((cause) =>
+        Effect.logError("Failed to persist attachment upload.", {
+          attachmentId: claims.attachmentId,
+          cause,
+        }).pipe(
+          Effect.as({
+            ok: false,
+            status: 500,
+            detail: "Failed to persist upload.",
+          } satisfies StoreAttachmentUploadResult),
         ),
-      );
-      if (hashes[0] !== hashes[1]) {
-        return { ok: false, status: 409, detail: "Attachment already uploaded." };
-      }
-    }
-    const documents = yield* DocumentText.DocumentText;
-    yield* documents.ensure(finalPath);
-    return { ok: true } satisfies StoreAttachmentUploadResult;
-  }).pipe(
-    Effect.scoped,
-    Effect.catch((cause) =>
-      Effect.logError("Failed to persist attachment upload.", {
-        attachmentId: claims.attachmentId,
-        cause,
-      }).pipe(
-        Effect.as({
-          ok: false,
-          status: 500,
-          detail: "Failed to persist upload.",
-        } satisfies StoreAttachmentUploadResult),
       ),
+      Effect.ensuring(
+        fileSystem.remove(partPath, { force: true }).pipe(Effect.orElseSucceed(() => undefined)),
+      ),
+    );
+  },
+  (work, claims) =>
+    GrantAuthority.protect(claims.authority, claims.expiresAt, work).pipe(
+      Effect.catchTags({
+        GrantDenied: () => Effect.succeed({ ok: false as const, status: 404, detail: "Not Found" }),
+        CoordinatorPolicyUnavailable: () =>
+          Effect.succeed({ ok: false as const, status: 404, detail: "Not Found" }),
+        WorkspaceOwnerError: () =>
+          Effect.succeed({ ok: false as const, status: 404, detail: "Not Found" }),
+        McpAdmissionDenied: () =>
+          Effect.succeed({ ok: false as const, status: 404, detail: "Not Found" }),
+      }),
     ),
-    Effect.ensuring(
-      fileSystem.remove(partPath, { force: true }).pipe(Effect.orElseSucceed(() => undefined)),
-    ),
-  );
-});
+);
 
 export const deletePendingAttachment = Effect.fn("AttachmentUpload.deletePending")(function* (
   attachmentId: string,

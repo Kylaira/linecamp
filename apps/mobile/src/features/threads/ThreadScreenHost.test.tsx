@@ -3,13 +3,48 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { ThreadDetailScreenProps } from "./ThreadDetailScreen";
-import { ThreadScreenBinding, ThreadScreenHost } from "./ThreadScreenHost";
+import { ThreadScreenBinding, ThreadScreenFallback, ThreadScreenHost } from "./ThreadScreenHost";
 
 const screen = vi.hoisted(() => ({
   renders: 0,
   props: null as null | Record<string, unknown>,
 }));
 
+const access = vi.hoisted(() => ({
+  value: { connection: { phase: "connected", error: null, traceId: null } } as {
+    connection: import("@linecamp/client-runtime/connection").EnvironmentConnectionPresentation;
+  },
+  listeners: new Set<() => void>(),
+}));
+vi.mock("../../state/presentation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    useEnvironmentConnection: () =>
+      useSyncExternalStore(
+        (listener) => {
+          access.listeners.add(listener);
+          return () => {
+            access.listeners.delete(listener);
+          };
+        },
+        () => access.value,
+      ),
+  };
+});
+vi.mock("../workflows/CoordinatorSetupPanel", () => ({ CoordinatorSetupPanel: () => null }));
+vi.mock("../connection/useRetryEnvironment", () => ({ useRetryEnvironment: () => () => {} }));
+vi.mock("gt-react-native", () => ({
+  useGT: () => (parts: unknown) => (typeof parts === "string" ? parts : "Access"),
+  useMessages: () => (text: string) => text,
+}));
+vi.mock("../../components/ui/AppText", () => ({
+  AppText: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+}));
+vi.mock("../../components/ui/Button", () => ({
+  Button: ({ label }: { label: string }) => <button>{label}</button>,
+}));
+
+vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
 vi.mock("react-native", () => ({
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
@@ -101,4 +136,86 @@ describe("ThreadScreenHost", () => {
     const sendOnB = screen.props!.onSendMessage as () => string;
     expect(sendOnB()).toBe("from b");
   });
+});
+
+it("hides retained thread props and header when coordinator access is revoked", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  using _globals = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
+  act(() =>
+    root.render(
+      <ThreadScreenHost environmentId={"env" as import("@linecamp/contracts").EnvironmentId}>
+        <Controller title="Protected title" feed={["private"]} onSendMessage={() => "sent"} />
+        <aside>Retained inspector header and content</aside>
+      </ThreadScreenHost>,
+    ),
+  );
+  expect(container.textContent).toContain("Protected title");
+  act(() => {
+    access.value = {
+      connection: {
+        phase: "error",
+        error: "Waiting",
+        traceId: null,
+        coordinatorAccess: { status: "blocked", sessionId: "own-session" },
+      },
+    };
+    for (const listener of access.listeners) listener();
+  });
+  expect(container.textContent).not.toContain("Protected title");
+  expect(container.textContent).not.toContain("Retained inspector");
+  expect(container.textContent).toContain("own-session");
+  act(() => {
+    access.value = { connection: { phase: "connected", error: null, traceId: null } };
+    for (const listener of access.listeners) listener();
+  });
+  expect(container.textContent).toContain("Protected title");
+});
+
+it("gates a cold direct route and its fallback without loaded thread props", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  using _globals = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
+  access.value = {
+    connection: {
+      phase: "error",
+      error: "Waiting",
+      traceId: null,
+      coordinatorAccess: { status: "blocked", sessionId: "cold-own-session" },
+    },
+  };
+  act(() =>
+    root.render(
+      <ThreadScreenHost environmentId={"env" as import("@linecamp/contracts").EnvironmentId}>
+        <ThreadScreenFallback header={<h1>Private inspector header</h1>}>
+          Opening thread
+        </ThreadScreenFallback>
+        <aside>Private inspector content</aside>
+      </ThreadScreenHost>,
+    ),
+  );
+  expect(container.textContent).toContain("Waiting");
+  expect(container.textContent).toContain("cold-own-session");
+  expect(container.textContent).not.toContain("Private inspector");
+  expect(container.textContent).not.toContain("Opening thread");
+  expect(container.querySelector("button")).not.toBeNull();
+  act(() => {
+    access.value = {
+      connection: {
+        phase: "error",
+        error: "Sign in to continue.",
+        traceId: null,
+        authenticationRequired: true,
+        coordinatorAccess: { status: "checking" },
+      },
+    };
+    for (const listener of access.listeners) listener();
+  });
+  expect(container.textContent).toContain("Sign in to continue.");
+  expect(container.querySelectorAll("button")).toHaveLength(2);
+  access.value = { connection: { phase: "connected", error: null, traceId: null } };
 });

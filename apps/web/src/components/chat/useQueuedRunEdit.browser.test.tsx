@@ -1,5 +1,5 @@
-import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { ThreadStructure } from "@linecamp/client-runtime/state/shell";
+import { scopedThreadKey } from "@linecamp/client-runtime/environment";
 import {
   EnvironmentId,
   ChatAttachmentId,
@@ -9,13 +9,13 @@ import {
   RunId,
   ThreadId,
   type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { useImperativeHandle, useLayoutEffect, useRef, type RefObject } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   threadContextRecord,
-} from "@t3tools/shared/composerContextReferences";
+} from "@linecamp/shared/composerContextReferences";
 import { toastManager } from "../ui/toast";
 
 import { act, render } from "../../../test/render";
@@ -25,7 +25,7 @@ import {
   useComposerThreadDraft,
   type ComposerThreadTarget,
 } from "../../composerDraftStore";
-import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { formatInlineContextReference } from "@linecamp/client-runtime/composer-editor/inline-context-references";
 import { threadContextReference } from "../../lib/composerContextRecords";
 import { deriveComposerSendState } from "../ChatView.logic";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";

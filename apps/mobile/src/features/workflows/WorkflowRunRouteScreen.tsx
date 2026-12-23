@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { askedAgo, workflowStartedAgo } from "@t3tools/client-runtime/relative-time";
+import { askedAgo, workflowStartedAgo } from "@linecamp/client-runtime/relative-time";
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
@@ -7,13 +7,16 @@ import {
   workflowAnswer,
   workflowPausedBeat,
   workflowResultLines,
+  workflowDisplayName,
+  verifiedTaskNeedsNewRun,
+  verifiedTaskBlockerGuidance,
   workflowRunState,
   type WorkflowBeat,
   type WorkflowQuestionChoice,
   type WorkflowRunNode,
   withWorkflowRun,
-} from "@t3tools/client-runtime/workflows";
-import { EnvironmentId, type WorkflowQuestion } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/workflows";
+import { EnvironmentId, type WorkflowQuestion } from "@linecamp/contracts";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { T, Var, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
@@ -98,7 +101,7 @@ function QuestionCard(props: {
     <Card tone="input">
       {props.inline === true ? null : (
         <View className="flex-row items-center gap-2">
-          <Text className="font-t3-medium text-xs text-warning-foreground">
+          <Text className="font-lc-medium text-xs text-warning-foreground">
             {gt({ context: "workflow run status: it waits on a person" })`Needs you`}
           </Text>
           <Text className="text-xs text-foreground-muted">
@@ -106,7 +109,7 @@ function QuestionCard(props: {
           </Text>
         </View>
       )}
-      <Text className="font-t3-medium text-base text-foreground">{view.title}</Text>
+      <Text className="font-lc-medium text-base text-foreground">{view.title}</Text>
       {view.body === null ? null : (
         <Text className="text-sm text-foreground-secondary">{plain(view.body)}</Text>
       )}
@@ -272,31 +275,36 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     );
   };
   const pausedAt = feed === null ? null : workflowPausedBeat(feed, run.status);
+  const needsNewRun = verifiedTaskNeedsNewRun(run);
   const pause = (
     <Card tone="failed">
-      <Text className="font-t3-medium text-sm text-danger-foreground">
+      <Text className="font-lc-medium text-sm text-danger-foreground">
         {gt({ context: "workflow run status" })`Paused`}
       </Text>
       <Text className="text-sm text-foreground">{run.detail ?? gt`A step failed.`}</Text>
       <Text className="text-xs text-foreground-muted">
-        {run.retired
-          ? gt`It cannot go on until its workflow version is registered again.`
-          : run.resumesAt === null
-            ? gt`It waits for you to resume it.`
-            : gt`It tries again by itself, or resume it now.`}
+        {needsNewRun
+          ? verifiedTaskBlockerGuidance(m)
+          : run.retired
+            ? gt`It cannot go on until its workflow version is registered again.`
+            : run.resumesAt === null
+              ? gt`It waits for you to resume it.`
+              : gt`It tries again by itself, or resume it now.`}
       </Text>
-      <Button
-        label={gt`Resume now`}
-        tone="primary"
-        disabled={busy || !canOperate || run.retired}
-        loading={busy}
-        onPress={() => void resumeRun()}
-      />
+      {needsNewRun ? null : (
+        <Button
+          label={gt`Resume now`}
+          tone="primary"
+          disabled={busy || !canOperate || run.retired}
+          loading={busy}
+          onPress={() => void resumeRun()}
+        />
+      )}
     </Card>
   );
   const ended = run.endedAt !== null;
   // A list sends a large result cut short; the run itself has all of it.
-  const resultLines = workflowResultLines(detail.data?.run.result ?? run.result);
+  const resultLines = workflowResultLines(detail.data?.run.result ?? run.result, m, run.workflow);
   // A result worth showing says more than the last answer it may only repeat.
   const lastAnswer = beats.findLast((beat) => beat.kind === "ask" && beat.status === "completed");
   const answered = lastAnswer === undefined ? null : workflowAnswer(lastAnswer.result);
@@ -314,15 +322,18 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     >
       <View className="gap-1 px-1">
         <View className="flex-row items-start gap-3">
-          <Text className="min-w-0 flex-1 font-t3-bold text-lg text-foreground">{run.title}</Text>
-          <Text className={cn("font-t3-medium text-sm", WORKFLOW_TONE_CLASS[state.tone])}>
+          <Text className="min-w-0 flex-1 font-lc-bold text-lg text-foreground">{run.title}</Text>
+          <Text className={cn("font-lc-medium text-sm", WORKFLOW_TONE_CLASS[state.tone])}>
             {state.word}
           </Text>
         </View>
         <View className="flex-row items-center gap-2">
           <WorkflowChip name={run.workflow} />
           <Text className="text-xs text-foreground-muted">
-            <RelativeTime timestamp={run.startedAt} sentence={workflowStartedAgo(run.workflow)} />
+            <RelativeTime
+              timestamp={run.startedAt}
+              sentence={workflowStartedAgo(workflowDisplayName(run.workflow, m))}
+            />
           </Text>
         </View>
         {run.subject === undefined ? null : (

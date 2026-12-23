@@ -1,5 +1,9 @@
-import { ProjectId, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
-import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
+import { ProjectId, type EnvironmentId, type ThreadId } from "@linecamp/contracts";
+import {
+  foldSearchQuery,
+  rankSearchItems,
+  scoreThreadSearch,
+} from "@linecamp/shared/paletteSearch";
 
 import { scopeThreadRef, scopedThreadKey } from "../environment/scoped.ts";
 import { threadKey as threadEntityKey } from "./entities.ts";
@@ -16,7 +20,7 @@ import {
   type ThreadSearchShell,
 } from "./threadSearch.ts";
 import { adjacentGroupMembers, placePinnedGroups } from "./threadGroups.ts";
-import { effectiveSnoozed } from "./threadSettled.ts";
+import { effectiveSnoozed, hasQueuedTurnStart } from "./threadSettled.ts";
 import { isShownUnderParent, movedThreadCopyKeys } from "./threadShell.ts";
 import {
   sortActiveThreadsByOrderKey,
@@ -24,6 +28,56 @@ import {
   sortSettledThreads,
   type SettledThreadTimestampInput,
 } from "./threadSort.ts";
+
+export interface SettledSidebarVisibility {
+  readonly sidebarSettledAutoClearDays: 7 | 30 | null;
+  readonly sidebarSettledClearedThrough: string | null;
+}
+
+/** A device-local visibility watermark. It never changes a thread or its workspace. */
+export function settledSidebarCutoff(
+  settings: SettledSidebarVisibility,
+  now: string,
+): number | null {
+  const manual = Date.parse(settings.sidebarSettledClearedThrough ?? "");
+  const automatic =
+    settings.sidebarSettledAutoClearDays === null
+      ? Number.NaN
+      : Date.parse(now) - settings.sidebarSettledAutoClearDays * 86_400_000;
+  const cutoffs = [manual, automatic].filter(Number.isFinite);
+  return cutoffs.length === 0 ? null : Math.max(...cutoffs);
+}
+
+/** Call only after classification; search and history intentionally keep the original rows. */
+export function filterClearedSettledThreads<T extends EnvironmentThreadShell>(
+  threads: readonly T[],
+  cutoff: number | null,
+  now: string,
+): readonly T[] {
+  if (cutoff === null) return threads;
+  return threads.filter((thread) => {
+    // A stale settled shell must never conceal work or a request for the user.
+    if (
+      thread.settledOverride !== "settled" ||
+      thread.pinnedAt != null ||
+      thread.hasPendingApprovals ||
+      thread.hasPendingUserInput ||
+      thread.hasActionableProposedPlan ||
+      thread.pendingSubagentRequest != null ||
+      (thread.pendingGuestMessageCount ?? 0) > 0 ||
+      thread.pendingBackgroundTasks.length > 0 ||
+      (thread.runningSubagentCount ?? 0) > 0 ||
+      thread.source.pendingRuntimeRequest != null ||
+      isThreadWorking(thread) ||
+      hasQueuedTurnStart(thread, { now }) ||
+      effectiveSnoozed(thread, { now })
+    )
+      return true;
+    // Use the explicit settlement event, not updatedAt (unrelated metadata changes).
+    const settledAt = Date.parse(thread.settledAt ?? "");
+    return !Number.isFinite(settledAt) || settledAt > cutoff;
+  });
+}
 
 export const THREAD_LIST_SETTLED_INITIAL_COUNT = 10;
 export const THREAD_LIST_SETTLED_PAGE_COUNT = 25;

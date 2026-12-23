@@ -14,7 +14,7 @@ import {
   IssueTrackerKind,
   type ThreadIssueLink,
   type ThreadLinkedPullRequest,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -592,7 +592,7 @@ it.layer(layerTest)("ThreadSearch filters before it ranks", (it) => {
             escaped,
             "heron-controls",
             "user",
-            String.raw`See \[kept](https://esc.dev/x), [v1\.2 \#3](https://release.dev/n) and [\[fix\](retention)](t3-thread://v1/t2)`,
+            String.raw`See \[kept](https://esc.dev/x), [v1\.2 \#3](https://release.dev/n) and [\[fix\](retention)](lc-thread://v1/t2)`,
           ),
           message(
             escaped,
@@ -670,7 +670,7 @@ it.layer(layerTest)("ThreadSearch filters before it ranks", (it) => {
       for (const hidden of [
         "src/pages",
         "src/routes",
-        "t3-thread",
+        "lc-thread",
         "release.dev",
         "badge-artwork",
         "docs.example",
@@ -911,10 +911,10 @@ it.layer(layerTest)("ThreadSearch.searchOlderSettled", (it) => {
               {
                 tracker: IssueTrackerKind.make("github"),
                 host: "github.com",
-                scope: "pingdotgg/t3code",
+                scope: "kylaira/linecamp",
                 key: "41",
                 projectId: project,
-                url: "https://github.com/pingdotgg/t3code/issues/41",
+                url: "https://github.com/kylaira/linecamp/issues/41",
                 source: "manual",
                 linkedAt: DateTime.formatIso(old),
                 displayKey: "#41",
@@ -1352,7 +1352,7 @@ it.effect("searches on the reader worker while the writer is busy", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-thread-search-" });
+    const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-thread-search-" });
     const layerFile = Layer.mergeAll(
       ThreadSearch.layer,
       ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest)),
@@ -1484,7 +1484,7 @@ it.effect(
             getProviders: Effect.succeed(providers),
           }),
         ),
-      ).pipe(Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "t3-search-skills-" })));
+      ).pipe(Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "lc-search-skills-" })));
 
       yield* Effect.gen(function* () {
         yield* createProject(projectId);

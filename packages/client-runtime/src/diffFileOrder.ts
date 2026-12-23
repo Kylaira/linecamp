@@ -1,4 +1,4 @@
-import { classifyChangedFile } from "@t3tools/shared/changedFileKind";
+import { classifyChangedFile } from "@linecamp/shared/changedFileKind";
 
 interface OrderableDiffFile {
   readonly hunks?: ReadonlyArray<{

@@ -1,3 +1,8 @@
+import { AuthSessionState } from "@linecamp/contracts";
+import * as Schema from "effect/Schema";
+import { executeAuthenticatedEnvironmentHttpRequest } from "../rpc/httpAuth.ts";
+import * as ManagedRelay from "../relay/managedRelay.ts";
+import type { CoordinatorAccessState } from "./model.ts";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 import * as Context from "effect/Context";
@@ -16,7 +21,7 @@ import type {
   ConnectionAttemptStage,
   PreparedConnection,
 } from "./model.ts";
-import { ConnectionTransientError } from "./model.ts";
+import { ConnectionBlockedError, ConnectionTransientError } from "./model.ts";
 import { isHostCredentialRefusal, mapRemoteEnvironmentError } from "./errors.ts";
 import * as ConnectionResolver from "./resolver.ts";
 import {
@@ -37,6 +42,8 @@ import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 export type ConnectionDriverProgress =
   | {
       readonly stage: "preparing";
+      readonly coordinatorAccess?: CoordinatorAccessState;
+      readonly prepared?: PreparedConnection;
     }
   | {
       readonly stage: Exclude<ConnectionAttemptStage, "preparing">;
@@ -45,6 +52,7 @@ export type ConnectionDriverProgress =
     };
 
 export interface RouteConnection {
+  readonly coordinatorAccess?: CoordinatorAccessState;
   readonly prepared: PreparedConnection;
   readonly session: RpcSession.RpcSession;
 }
@@ -70,9 +78,11 @@ export type RouteOrder = "responsive" | "saved";
  * routes a shared head start, trading slower relay fallback for saved priority.
  */
 export const ConnectionRouteOrder = Context.Reference<RouteOrder>(
-  "@t3tools/client-runtime/connection/driver/ConnectionRouteOrder",
+  "@linecamp/client-runtime/connection/driver/ConnectionRouteOrder",
   { defaultValue: () => "responsive" },
 );
+
+const isAuthSessionState = Schema.is(AuthSessionState);
 
 const ROUTE_CHECK_TIMEOUT_MS = 2_500;
 // Preferred direct routes share one head start, so a relay connection does not
@@ -81,6 +91,7 @@ const ROUTE_CHECK_TIMEOUT_MS = 2_500;
 const ROUTE_CHECK_HEAD_START_MS = 500;
 
 export interface ConnectionConnectOptions {
+  readonly coordinatorProtected?: boolean;
   /** Cooled-down routes attempted only after every non-cooled route fails. */
   readonly cooledDownRouteIds?: ReadonlySet<string>;
   /** Zero-based retry offset rotating silent fallback attempts so no silent route starves. */
@@ -104,7 +115,7 @@ export class ConnectionDriver extends Context.Service<
     /** Asks the host behind a live session to answer a fresh request on the session's own origin. */
     readonly checkHost: (prepared: PreparedConnection) => Effect.Effect<RouteCheck>;
   }
->()("@t3tools/client-runtime/connection/driver/ConnectionDriver") {}
+>()("@linecamp/client-runtime/connection/driver/ConnectionDriver") {}
 
 const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")(function* <R>(
   entry: ConnectionCatalogEntry,
@@ -138,7 +149,7 @@ const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")(functi
         transient ??= result.failure;
         firstTransient ??= result.failure;
       }
-      // A T3 Connect refusal cannot explain why a direct route failed.
+      // A LineCamp Connect refusal cannot explain why a direct route failed.
       else if (result.failure.hop === "relay" || result.failure.hop === "tunnel")
         relayRefused ??= result.failure;
       else blocked ??= result.failure;
@@ -347,6 +358,7 @@ export const make = Effect.gen(function* () {
   const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
   const routeOrder = yield* ConnectionRouteOrder;
   const httpClient = yield* HttpClient.HttpClient;
+  const signer = yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner);
 
   // The descriptor is public, so this sends no credential to whatever
   // answers at a saved LAN address on a different network.
@@ -437,6 +449,7 @@ export const make = Effect.gen(function* () {
       "connection.target.kind": target._tag,
       "connection.route.count": connectionRoutes(entry).length,
     });
+    let requiresBootstrap = options?.coordinatorProtected === true;
     yield* reportProgress({ stage: "preparing" });
     return yield* connectOverRoutes(
       entry,
@@ -444,6 +457,73 @@ export const make = Effect.gen(function* () {
       Effect.fnUntraced(function* (route) {
         yield* reportProgress({ stage: "preparing" });
         const prepared = yield* resolver.prepare(routeEntry(entry, route));
+        let coordinatorAccess: CoordinatorAccessState | undefined;
+        requiresBootstrap ||= prepared.descriptor?.capabilities.coordinatorBootstrap === true;
+        if (requiresBootstrap) {
+          yield* reportProgress({ stage: "preparing", coordinatorAccess: { status: "checking" } });
+          const status = yield* executeAuthenticatedEnvironmentHttpRequest({
+            prepared,
+            signer,
+            remoteAuthorization: Option.some(remote),
+            group: "auth",
+            method: "GET",
+            url: (urls) => urls.session(),
+            timeoutMs: 6_000,
+            request: ({ client, headers }) => client.session({ headers }),
+            isUnauthorizedResponse: (response) => !response.authenticated,
+          }).pipe(
+            Effect.provideService(HttpClient.HttpClient, httpClient),
+            Effect.mapError((error) => {
+              if (
+                error._tag === "EnvironmentAuthInvalidError" ||
+                (error._tag === "RemoteEnvironmentAuthFetchError" &&
+                  isAuthSessionState(error.cause) &&
+                  !error.cause.authenticated)
+              ) {
+                return new ConnectionBlockedError({
+                  reason: "authentication",
+                  hop: "server",
+                  ...translatableDetail(msg("Sign in to continue.")),
+                });
+              }
+              return new ConnectionBlockedError({
+                reason: "permission",
+                failureCause: "coordinator",
+                hop: "server",
+                ...translatableDetail(
+                  msg("Could not verify LineCamp access. Retry to check again."),
+                ),
+              });
+            }),
+          );
+          if (!status.authenticated) {
+            return yield* new ConnectionBlockedError({
+              reason: "authentication",
+              hop: "server",
+              ...translatableDetail(msg("Sign in to continue.")),
+            });
+          }
+          const allowed =
+            status.coordinatorBootstrap?.accessAllowed === true &&
+            status.coordinatorBootstrap.enforcement !== "pending";
+          coordinatorAccess = {
+            status: allowed ? "allowed" : "blocked",
+            ...(status.coordinatorBootstrap === undefined
+              ? {}
+              : { enforcement: status.coordinatorBootstrap.enforcement }),
+            ...(status.sessionId === undefined ? {} : { sessionId: status.sessionId }),
+          };
+          yield* reportProgress({ stage: "preparing", coordinatorAccess, prepared });
+          if (!allowed)
+            return yield* new ConnectionBlockedError({
+              reason: "permission",
+              failureCause: "coordinator",
+              hop: "server",
+              ...translatableDetail(
+                msg("Waiting for a LineCamp owner to grant this device access."),
+              ),
+            });
+        }
         const directBearerToken =
           prepared.socketHeaders !== undefined && prepared.httpAuthorization?._tag === "Bearer"
             ? prepared.httpAuthorization.token
@@ -481,7 +561,11 @@ export const make = Effect.gen(function* () {
               Effect.forkScoped,
             );
         }
-        return { prepared, session } satisfies RouteConnection;
+        return {
+          prepared,
+          session,
+          ...(coordinatorAccess === undefined ? {} : { coordinatorAccess }),
+        } satisfies RouteConnection;
       }),
       routeOrder,
       options,

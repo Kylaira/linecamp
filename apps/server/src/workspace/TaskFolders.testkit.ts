@@ -1,10 +1,11 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import {
   type ManagedPolicyDocument,
   type OrchestrationV2ThreadShell,
   ProjectId,
   type ProjectTrackedFolder,
   type TaskFolderError,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
@@ -41,6 +42,8 @@ export interface TaskFoldersTestState {
   onCreateWorktree?: (cwd: string) => Effect.Effect<void>;
   /** Runs before each layout command starts, while it holds the project's turn. */
   onLayoutCommand?: Effect.Effect<void>;
+  /** Records cleanup Git dispatches independently of project layout commands. */
+  onCleanupGit?: (operation: "prune" | "deleteBranch") => Effect.Effect<void>;
   /** Runs in place of forgetting a task folder's record. */
   onForget?: Effect.Effect<void, TaskFolderError>;
   /** Folders of other registered projects. */
@@ -58,6 +61,14 @@ export const layerTaskFoldersWithGit = (
     Effect.map(GitWorkflowService.GitWorkflowService, (workflow) =>
       GitWorkflowService.GitWorkflowService.of({
         ...workflow,
+        pruneWorktrees: (input) =>
+          Effect.suspend(() => state.onCleanupGit?.("prune") ?? Effect.void).pipe(
+            Effect.andThen(workflow.pruneWorktrees(input)),
+          ),
+        deleteLocalBranch: (input) =>
+          Effect.suspend(() => state.onCleanupGit?.("deleteBranch") ?? Effect.void).pipe(
+            Effect.andThen(workflow.deleteLocalBranch(input)),
+          ),
         createWorktree: (input, options) =>
           (state.onCreateWorktree?.(input.cwd) ?? Effect.void).pipe(
             Effect.andThen(workflow.createWorktree(input, options)),
@@ -172,6 +183,7 @@ export const layerTaskFoldersWithGit = (
         LayoutCommandApprovalWrites.layer,
       ),
     ),
+    Layer.provideMerge(CoordinatorPolicy.layer.pipe(Layer.provideMerge(sqlite))),
     Layer.provide(ManagedPolicy.layerTest(policy)),
     Layer.provide(layerWorkflow),
     Layer.provide(

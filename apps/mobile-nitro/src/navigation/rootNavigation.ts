@@ -6,7 +6,7 @@ import {
   type ScopedThreadRef,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import type { ComponentRef } from "react";
@@ -23,7 +23,7 @@ import {
   resolvePendingThreadPromptLink,
   takeThreadPromptLink,
 } from "../features/prompt-links/threadPromptLink.ts";
-import { t3Platform } from "../platform/native.ts";
+import { lcPlatform } from "../platform/native.ts";
 import { selectForgeList } from "../features/forge/forgeList.tsx";
 import type { TabRoutes } from "../routes.ts";
 import { environmentCatalog, environmentPresentations } from "../state/environments.ts";
@@ -420,6 +420,14 @@ export function openAppLink(link: AppLink): void {
         );
       }
       return;
+    case "rooms":
+      showDetailInTab(
+        hasTab("Chats") ? "Chats" : "SettingsTab",
+        { name: "Rooms" },
+        [],
+        (route) => route.name === "Rooms",
+      );
+      return;
     case "workflows":
       selectForgeList("workflows");
       container.navigate("Tabs", {
@@ -696,7 +704,7 @@ export function recordRootNavigationState(): void {
     route?.name === "Thread" && threadRef !== null
       ? `/threads/${encodeURIComponent(threadRef.environmentId)}/${encodeURIComponent(threadRef.threadId)}`
       : undefined;
-  t3Platform().setForegroundSuppressedDeepLink(onScreen);
+  lcPlatform().setForegroundSuppressedDeepLink(onScreen);
 
   resolvePendingNewTaskPromptLink(promptLinkNav);
   resolvePendingThreadPromptLink(isThreadOnActiveStack);
@@ -708,7 +716,7 @@ let installed = false;
 export function installAppLinks(): void {
   if (installed) return;
   installed = true;
-  const platform = t3Platform();
+  const platform = lcPlatform();
   platform.setOpenURLListener((url) => {
     const link = parseAppLink(url);
     if (link !== null) openAppLink(link);

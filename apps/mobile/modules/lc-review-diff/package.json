@@ -1,0 +1,17 @@
+{
+  "name": "@linecamp/mobile-review-diff-native",
+  "version": "0.0.0",
+  "private": true,
+  "expo-module": {
+    "ios": {
+      "modules": [
+        "LCReviewDiffModule"
+      ]
+    },
+    "android": {
+      "modules": [
+        "expo.modules.lcreviewdiff.LCReviewDiffModule"
+      ]
+    }
+  }
+}

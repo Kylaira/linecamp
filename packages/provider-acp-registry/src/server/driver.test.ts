@@ -5,12 +5,12 @@ import {
   DEFAULT_SERVER_SETTINGS,
   ProviderInstanceId,
   type ServerProvider,
-} from "@t3tools/contracts";
-import { ACP_EMPTY_OPTION_VALUE } from "@t3tools/provider-acp/server/sessionConfig";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
-import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
+} from "@linecamp/contracts";
+import { ACP_EMPTY_OPTION_VALUE } from "@linecamp/provider-acp/server/sessionConfig";
+import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
+import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
+import * as ProviderEventLoggers from "@linecamp/provider-core/server/ProviderEventLoggers";
+import * as TestProviderHost from "@linecamp/provider-testing/TestProviderHost";
 import { AcpRegistrySettings } from "../settings.ts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";

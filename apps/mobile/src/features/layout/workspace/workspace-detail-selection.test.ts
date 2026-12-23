@@ -1,3 +1,4 @@
+import { EnvironmentId } from "@linecamp/contracts";
 import * as NodeModule from "node:module";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -25,6 +26,7 @@ const router = { ...base, ...workspaceDetailRouter(base) };
 const options = {
   routeNames: [
     "Home",
+    "Rooms",
     "Thread",
     "ThreadFiles",
     "PullRequest",
@@ -72,6 +74,40 @@ const page = (state: State) => ({
 });
 
 describe("selectWorkspaceDetail", () => {
+  it("selects Rooms from a thread and preserves its page on repeat selection", () => {
+    const rooms = { name: "Rooms", params: undefined } as const;
+    const selected = select(select(home(), threadA), rooms);
+    const repeated = select(selected, rooms);
+    expect(page(repeated)).toEqual({ names: ["Home", "Rooms"], index: 1 });
+    expect(repeated.routes[1]?.key).toBe(selected.routes[1]?.key);
+    expect(page(select(repeated, threadB))).toEqual({ names: ["Home", "Thread"], index: 1 });
+    expect(workspaceDetailLinkAction({ routes: [{ name: "Rooms" }] })).toEqual(
+      selectWorkspaceDetail(rooms),
+    );
+  });
+
+  it("switches room creation to the sidebar environment and renews repeated requests", () => {
+    const first = select(home(), {
+      name: "Rooms",
+      params: { environmentId: EnvironmentId.make("env-b"), create: true, request: 1 },
+    });
+    const next = select(first, {
+      name: "Rooms",
+      params: { environmentId: EnvironmentId.make("env-a"), create: true, request: 2 },
+    });
+    expect(next.routes[1]?.params).toEqual({ environmentId: "env-a", create: true, request: 2 });
+    const repeated = select(next, {
+      name: "Rooms",
+      params: { environmentId: EnvironmentId.make("env-a"), create: true, request: 3 },
+    });
+    expect(page(repeated)).toEqual({ names: ["Home", "Rooms"], index: 1 });
+    expect(repeated.routes[1]?.params).toEqual({
+      environmentId: "env-a",
+      create: true,
+      request: 3,
+    });
+  });
+
   it("swaps the open thread in place instead of pushing another", () => {
     const first = select(home(), threadA);
     const second = select(first, threadB);

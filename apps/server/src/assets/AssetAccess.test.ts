@@ -1,3 +1,13 @@
+import * as Context from "effect/Context";
+import * as Stream from "effect/Stream";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
+import * as SessionStore from "../auth/SessionStore.ts";
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as AssetAuthority from "../../testkit/AssetAuthority.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
@@ -14,10 +24,10 @@ import {
   SOURCE_CONTROL_MEDIA_ASSET,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { PROJECT_FAVICON_FALLBACK_MARKER } from "@t3tools/shared/projectFavicon";
-import { MCP_APP_MAX_HTML_BYTES } from "@t3tools/shared/mcpApp";
+} from "@linecamp/contracts";
+import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
+import { PROJECT_FAVICON_FALLBACK_MARKER } from "@linecamp/shared/projectFavicon";
+import { MCP_APP_MAX_HTML_BYTES } from "@linecamp/shared/mcpApp";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -39,32 +49,32 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
-import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
+import * as LCProjectFileLoader from "../project/LCProjectFileLoader.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { assetFileResponse, layerAssetRoute } from "../http.ts";
 import { ASSET_ROUTE_PREFIX, issueAssetUrl, readMcpAppHtml, resolveAsset } from "./AssetAccess.ts";
 import * as NativeAppIconResolver from "./NativeAppIconResolver.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
-import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
-import * as GitHubDriver from "@t3tools/source-control-github/server/driver";
-import * as TanStackSourceDriver from "@t3tools/source-control-tanstack-source/server/driver";
-import { fakeSourceControlDriverInstance } from "@t3tools/source-control-testing/fakeSourceControlDriver";
-import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
+import { symlinksSupported } from "@linecamp/shared/testing/symlinks";
+import * as FeatureFlags from "@linecamp/shared/FeatureFlags";
+import * as SourceControlRateLimit from "@linecamp/source-control-core/server/SourceControlRateLimit";
+import * as GitHubDriver from "@linecamp/source-control-github/server/driver";
+import * as TanStackSourceDriver from "@linecamp/source-control-tanstack-source/server/driver";
+import { fakeSourceControlDriverInstance } from "@linecamp/source-control-testing/fakeSourceControlDriver";
+import * as TestSourceControlHost from "@linecamp/source-control-testing/TestSourceControlHost";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HttpClient from "effect/http/HttpClient";
 import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { sourceControlMediaResponse } from "./sourceControlMediaResponse.ts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 
 const decodeCreateUrlInput = Schema.decodeEffect(AssetCreateUrlInput);
 const decodeCreateUrlResult = Schema.decodeEffect(AssetCreateUrlResult);
 
 const layerConfig = ServerConfig.ServerConfig.layerTest(process.cwd(), {
-  prefix: "t3-asset-access-test-",
+  prefix: "lc-asset-access-test-",
 });
 const screenshotPng = new Uint8Array(24);
 screenshotPng.set([
@@ -85,7 +95,7 @@ const screenshotItem = {
   ordinal: 1,
   status: "completed" as const,
   title: null,
-  toolName: "mcp__t3-code__device_screenshot",
+  toolName: "mcp__linecamp__device_screenshot",
   input: { deviceId: "phone" },
   output: {
     content: [
@@ -205,6 +215,7 @@ const layerNoRepositoryIdentities = Layer.succeed(
 );
 
 const layerTest = Layer.mergeAll(
+  AssetAuthority.layer,
   TestClock.layer(),
   NodeHttpPlatform.layer,
   gitHubMediaDriver(() => new Response(null, { status: 404 })),
@@ -213,7 +224,7 @@ const layerTest = Layer.mergeAll(
   WorkspacePaths.layer,
   ProjectFaviconResolver.layer.pipe(
     Layer.provide(WorkspacePaths.layer),
-    Layer.provide(T3ProjectFileLoader.layer),
+    Layer.provide(LCProjectFileLoader.layer),
   ),
   NativeAppIconResolver.layer.pipe(Layer.provide(layerConfig)),
   AssetSigner.layer.pipe(
@@ -228,7 +239,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-mcp-html-" });
+        const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-mcp-html-" });
         const file = path.join(directory, "app.html");
         const limit = MCP_APP_MAX_HTML_BYTES + 128 * 1024;
         for (const size of [limit + 1, limit * 2]) {
@@ -295,8 +306,8 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-root-" });
-      const outside = yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-outside-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "lc-media-root-" });
+      const outside = yield* fs.makeTempDirectoryScoped({ prefix: "lc-media-outside-" });
       for (const [name, mimeType] of [
         ["screenshot.png", "image/png"],
         ["recording.mp4", "video/mp4"],
@@ -347,8 +358,8 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-download-root-" });
-      const outside = yield* fs.makeTempDirectoryScoped({ prefix: "t3-download-outside-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "lc-download-root-" });
+      const outside = yield* fs.makeTempDirectoryScoped({ prefix: "lc-download-outside-" });
       for (const name of [
         "data.csv",
         "report.docx",
@@ -419,7 +430,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-relative-" });
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "lc-media-relative-" });
       const root = path.join(directory, "workspace");
       yield* fs.makeDirectory(root);
       for (const relativePath of ["screenshot.png", "../recording.mp4"]) {
@@ -445,7 +456,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-draft-media-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "lc-draft-media-" });
       for (const [name, mimeType] of [
         ["video.mp4", "video/mp4"],
         ["audio.wav", "audio/wav"],
@@ -493,7 +504,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-draft-boundary-" });
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "lc-draft-boundary-" });
         const root = path.join(directory, "workspace");
         yield* fs.makeDirectory(root);
         for (const name of ["video.mp4", "audio.wav", "secret.txt"]) {
@@ -527,7 +538,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-linked-folder-" });
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "lc-linked-folder-" });
         const root = path.join(directory, "workspace");
         const outside = path.join(directory, "files");
         yield* fs.makeDirectory(root);
@@ -571,7 +582,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-home-" });
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "lc-media-home-" });
         const home = path.join(directory, "var", "home", "alice");
         const filePath = path.join(home, "Downloads", "repro.mp4");
         yield* fs.makeDirectory(path.dirname(filePath), { recursive: true });
@@ -661,7 +672,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-validation-" });
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "lc-media-validation-" });
         for (const name of ["report.md", "secret.txt", "secret.%70ng", "secret.png#private.txt"]) {
           const filePath = path.join(root, name);
           yield* fs.writeFileString(filePath, "not media");
@@ -699,7 +710,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "t3-link-" }));
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "lc-link-" }));
         yield* fs.writeFileString(path.join(root, "page.xhtml"), "<html/>");
         yield* fs.writeFileString(path.join(root, "real.pdf"), "%PDF-1.4");
         const link = path.join(root, "report.pdf");
@@ -742,7 +753,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       yield* fs.makeDirectory(config.secretsDir, { recursive: true });
       yield* fs.writeFile(stateFile, new Uint8Array(32).fill(7));
       yield* fs.writeFileString(config.dbPath, "SQLite format 3");
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-state-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "lc-media-state-" });
       const alias = path.join(root, "alias");
       yield* fs.symlink(stateFile, alias);
       const threadId = ThreadId.make("thread-1");
@@ -790,7 +801,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-symlink-" });
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "lc-media-symlink-" });
         const filePath = path.join(root, "actual.svg");
         const aliasPath = path.join(root, "alias.png");
         const replacementPath = path.join(root, "other.svg");
@@ -822,7 +833,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-open-file-" });
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "lc-media-open-file-" });
         const filePath = path.join(root, "recording.mp4");
         const savedPath = path.join(root, "saved.mp4");
         const secretPath = path.join(root, "secret.txt");
@@ -859,7 +870,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-revision-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "lc-media-revision-" });
       const filePath = path.join(root, "recording.mp4");
       const firstTime = DateTime.toDateUtc(DateTime.makeUnsafe(1_000_000));
       const secondTime = DateTime.toDateUtc(DateTime.makeUnsafe(2_000_000));
@@ -898,7 +909,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-replacement-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "lc-media-replacement-" });
       const filePath = path.join(root, "recording.mp4");
       yield* fs.writeFileString(filePath, "original");
       const input = {
@@ -1007,7 +1018,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-asset-workspace-",
+        prefix: "lc-asset-workspace-",
       });
       const htmlPath = path.join(root, "report.html");
       const cssPath = path.join(root, "report.css");
@@ -1142,7 +1153,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-asset-revision-" });
+      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-asset-revision-" });
       const pages = path.join(root, "pages");
       yield* fileSystem.makeDirectory(pages);
       // Coarse kernel clocks can stamp two quick same-size writes alike, so each edit gets its own mtime.
@@ -1238,10 +1249,10 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-asset-root-",
+        prefix: "lc-asset-root-",
       });
       const outside = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-asset-outside-",
+        prefix: "lc-asset-outside-",
       });
       const htmlPath = path.join(outside, "report.html");
       yield* fileSystem.writeFileString(htmlPath, "<p>outside</p>");
@@ -1271,8 +1282,9 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-asset-deep-" });
-      const directory = path.join(root, ...Array.from({ length: 16 }, () => "d".repeat(200)));
+      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-asset-deep-" });
+      // JSON escaping expands the URL while the real path stays below macOS PATH_MAX.
+      const directory = path.join(root, ...Array.from({ length: 4 }, () => "\u0001".repeat(180)));
       yield* fileSystem.makeDirectory(directory, { recursive: true });
       const filePath = path.join(directory, "diagram.png");
       yield* fileSystem.writeFileString(filePath, "png bytes");
@@ -1280,6 +1292,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
         resource: { _tag: "workspace-file", threadId: "thread-1", path: filePath },
       });
       const result = yield* issueAssetUrl({ ...input, workspaceRoot: root });
+      expect(result.relativeUrl.length).toBeGreaterThan(4096);
       yield* decodeCreateUrlResult(result);
     }).pipe(Effect.provide(layerTest)),
   );
@@ -1289,7 +1302,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-asset-image-workspace-",
+        prefix: "lc-asset-image-workspace-",
       });
       const assetsDirectory = path.join(root, "assets");
       yield* fileSystem.makeDirectory(assetsDirectory, { recursive: true });
@@ -1521,7 +1534,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-asset-favicon-",
+        prefix: "lc-asset-favicon-",
       });
       const faviconPath = path.join(root, "favicon.svg");
       const initialFavicon = "<svg>a</svg>";
@@ -2028,6 +2041,51 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
         expect(unchanged.headers.get("etag")).toBe(etag);
         expect(unchanged.headers.get("vary")).toBe("Accept-Encoding");
         expect(yield* Effect.promise(() => unchanged.text())).toBe("");
+        const { sessions, owner, sql, policy } = yield* Effect.all({
+          sessions: SessionStore.SessionStore,
+          owner: WorkspaceOwner.WorkspaceOwner,
+          sql: SqlClient.SqlClient,
+          policy: CoordinatorPolicy.CoordinatorPolicy,
+        }).pipe(Effect.provide(shared));
+        const previousPolicy = yield* policy.status;
+        yield* Effect.addFinalizer(() =>
+          sql`INSERT INTO coordinator_policy (singleton, enabled, epoch, revision, changed_at)
+          VALUES (1, ${previousPolicy.enabled ? 1 : 0}, ${previousPolicy.epoch}, ${previousPolicy.revision}, ${previousPolicy.changedAt})
+          ON CONFLICT(singleton) DO UPDATE SET enabled = excluded.enabled, epoch = excluded.epoch, revision = excluded.revision, changed_at = excluded.changed_at`.pipe(
+            Effect.andThen(policy.reload),
+            Effect.orDie,
+          ),
+        );
+        const caller = yield* sessions.issue({
+          audience: "client",
+          scopes: AuthAdministrativeClientScopes,
+        });
+        yield* owner.claim(caller);
+        yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+        yield* policy.reload;
+        const protectedGrant = yield* issueAssetUrl({
+          caller,
+          resource: {
+            _tag: "tool-output-image",
+            threadId: screenshotItem.threadId,
+            itemId: screenshotItem.id,
+            index: 0,
+          },
+        }).pipe(Effect.provide(shared));
+        const protectedUrl = `http://localhost${protectedGrant.relativeUrl}`;
+        const protectedResponse = yield* Effect.promise(() => handler(new Request(protectedUrl)));
+        expect(protectedResponse.headers.get("cache-control")).toBe("private, no-store");
+        yield* Effect.promise(() => protectedResponse.arrayBuffer());
+        yield* sessions.revoke(caller.sessionId);
+        for (const target of [url, protectedUrl]) {
+          for (const headers of [{ "if-none-match": etag! }, { range: "bytes=0-3" }]) {
+            const denied = yield* Effect.promise(() => handler(new Request(target, { headers })));
+            expect(denied.status).toBe(404);
+          }
+        }
+        yield* sql`DELETE FROM coordinator_policy`;
+        yield* policy.reload.pipe(Effect.result);
+        expect((yield* Effect.promise(() => handler(new Request(protectedUrl)))).status).toBe(404);
       }),
     ),
   );
@@ -2044,7 +2102,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
           const workspaceRoot = yield* fs.makeTempDirectoryScoped({
-            prefix: "t3-asset-preview-dep-",
+            prefix: "lc-asset-preview-dep-",
           });
           const htmlPath = path.join(workspaceRoot, "report.html");
           const cssPath = path.join(workspaceRoot, "report.css");
@@ -2111,3 +2169,196 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       ).pipe(Effect.provide(NodeServices.layer)),
   );
 });
+
+it.effect.each(["unbind", "expiry", "role-change", "off-role-change", "off-unbind"] as const)(
+  "binds protected URLs to the original session, binding and policy (%s)",
+  (invalidation) =>
+    Effect.gen(function* () {
+      const sessions = yield* SessionStore.SessionStore;
+      const owner = yield* WorkspaceOwner.WorkspaceOwner;
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      const sql = yield* SqlClient.SqlClient;
+      const caller = yield* sessions.issue({
+        audience: "client",
+        scopes: AuthAdministrativeClientScopes,
+      });
+      const other = yield* sessions.issue({
+        audience: "client",
+        scopes: AuthAdministrativeClientScopes,
+      });
+      yield* owner.claim(caller);
+      yield* owner.bindSession(
+        caller,
+        other.sessionId,
+        invalidation.includes("role-change") ? "controller" : "owner",
+      );
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped();
+      yield* fs.writeFileString(`${root}/page.html`, "<img src='./nested.png'>");
+      yield* fs.writeFile(`${root}/nested.png`, screenshotPng);
+      const input = {
+        resource: { _tag: "draft-workspace-file" as const, cwd: root, path: "page.html" },
+        workspaceRoot: root,
+      };
+      const legacy = yield* issueAssetUrl(input);
+      const tokenOf = (url: string) => url.slice(`${ASSET_ROUTE_PREFIX}/`.length).split("/")[0]!;
+      expect(yield* resolveAsset(tokenOf(legacy.relativeUrl), "page.html")).not.toBeNull();
+      yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+      yield* policy.reload;
+      expect(yield* resolveAsset(tokenOf(legacy.relativeUrl), "page.html")).toBeNull();
+      if (invalidation.startsWith("off-")) {
+        yield* sql`UPDATE coordinator_policy SET enabled = 0, revision = revision + 1`;
+        yield* policy.reload;
+      }
+      const issued = yield* issueAssetUrl({ ...input, caller: other });
+      expect(issued.protected).toBe(true);
+      expect(yield* resolveAsset(tokenOf(issued.relativeUrl), "nested.png")).not.toBeNull();
+      const reading = yield* Deferred.make<void>();
+      const held = yield* resolveAsset(tokenOf(issued.relativeUrl), "nested.png").pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          realPath: (path) =>
+            path.endsWith("nested.png")
+              ? Deferred.succeed(reading, undefined).pipe(Effect.andThen(Effect.never))
+              : fs.realPath(path),
+        }),
+        Effect.forkChild,
+      );
+      yield* Deferred.await(reading);
+      if (invalidation === "expiry") yield* TestClock.adjust("2 hours");
+      else if (invalidation.includes("role-change"))
+        yield* owner.bindSession(caller, other.sessionId, "viewer");
+      else yield* owner.unbindSession(caller, other.sessionId);
+      expect(yield* Fiber.join(held)).toBeNull();
+      if (invalidation === "expiry") yield* owner.unbindSession(caller, other.sessionId);
+      yield* owner.bindSession(caller, other.sessionId);
+      expect(yield* resolveAsset(tokenOf(issued.relativeUrl), "nested.png")).toBeNull();
+      const rebound = yield* issueAssetUrl({ ...input, caller: other });
+      yield* sessions.revoke(other.sessionId);
+      expect(yield* resolveAsset(tokenOf(rebound.relativeUrl), "page.html")).toBeNull();
+      yield* sql`UPDATE coordinator_policy SET enabled = 0, revision = revision + 1`;
+      yield* policy.reload;
+      expect(yield* resolveAsset(tokenOf(issued.relativeUrl), "nested.png")).toBeNull();
+    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(layerTest, layerOrchestrator))),
+);
+
+it.effect.each([
+  "stream-revoke",
+  "stream-expiry",
+  "network-setup",
+  "file-setup",
+  "final-read",
+] as const)("protects the actual asset HTTP lifetime at %s", (boundary) =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const shared = yield* Layer.build(
+      Layer.mergeAll(layerTest, Layer.succeed(Orchestrator.OrchestratorV2, orchestrator)),
+    );
+    yield* Effect.gen(function* () {
+      const sessions = yield* SessionStore.SessionStore;
+      const owner = yield* WorkspaceOwner.WorkspaceOwner;
+      const caller = yield* sessions.issue({
+        audience: "client",
+        scopes: AuthAdministrativeClientScopes,
+      });
+      yield* owner.claim(caller);
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+      yield* (yield* CoordinatorPolicy.CoordinatorPolicy).reload;
+      const entered = yield* Deferred.make<void>();
+      const cancelled = yield* Deferred.make<void>();
+      const gate = yield* AssetAuthority.sessionReadGate();
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped();
+      yield* fs.writeFile(`${root}/held.png`, screenshotPng);
+      let bodyChunks = 0;
+      const held = Deferred.succeed(entered, undefined).pipe(
+        Effect.andThen(Effect.never),
+        Effect.ensuring(Deferred.succeed(cancelled, undefined)),
+      );
+      const drivers = BuiltInDrivers.fromInstances([
+        fakeSourceControlDriverInstance(gitHubMedia.kind, {
+          pullRequests: null,
+          fetchMedia: (request) =>
+            Effect.gen(function* () {
+              if (boundary === "network-setup") return yield* held;
+              if (boundary === "final-read") yield* gate.arm;
+              const response = HttpClientResponse.fromWeb(
+                HttpClientRequest.get(request.url),
+                new Response(null, { headers: { "content-type": "image/png" } }),
+              );
+              Object.defineProperty(response, "stream", {
+                value: Stream.make(screenshotPng).pipe(
+                  Stream.tap(() =>
+                    Effect.sync(() => {
+                      bodyChunks++;
+                    }),
+                  ),
+                  Stream.concat(Stream.fromEffect(held)),
+                ),
+              });
+              return response;
+            }),
+        }),
+      ]);
+      const resource =
+        boundary === "file-setup"
+          ? { _tag: "draft-workspace-file" as const, cwd: root, path: "held.png" }
+          : {
+              _tag: SOURCE_CONTROL_MEDIA_ASSET,
+              url: "https://raw.githubusercontent.com/owner/repo/main/shot.png",
+              cwd: root,
+            };
+      const issued = yield* issueAssetUrl({ caller, resource, workspaceRoot: root }).pipe(
+        Effect.provideService(BuiltInDrivers.SourceControlDrivers, drivers),
+      );
+      const requestContext = shared.pipe(
+        Context.add(BuiltInDrivers.SourceControlDrivers, drivers),
+        Context.add(WorkspaceOwner.WorkspaceOwner, gate.owner),
+        Context.add(FileSystem.FileSystem, {
+          ...fs,
+          realPath: (path) =>
+            boundary === "file-setup" && path.endsWith("held.png") ? held : fs.realPath(path),
+        }),
+      );
+      const { handler, dispose } = HttpRouter.toWebHandler(
+        layerAssetRoute.pipe(Layer.provideMerge(Layer.succeedContext(requestContext))),
+        { disableLogger: true },
+      );
+      yield* Effect.addFinalizer(() => Effect.promise(dispose));
+      const pending = yield* Effect.promise(() =>
+        handler(new Request(`http://localhost${issued.relativeUrl}`)),
+      ).pipe(Effect.forkChild);
+      if (boundary === "stream-revoke" || boundary === "stream-expiry") {
+        const response = yield* Fiber.join(pending);
+        expect(response.status).toBe(200);
+        expect(response.headers.get("cache-control")).toBe("private, no-store");
+        const reader = response.body!.getReader();
+        const first = yield* Effect.promise(() => reader.read());
+        expect(first.value).toEqual(screenshotPng);
+        const next = yield* Effect.promise(() =>
+          reader.read().then(
+            (result) => (result.done ? "ended" : "unexpected bytes"),
+            () => "ended",
+          ),
+        ).pipe(Effect.forkChild);
+        yield* Deferred.await(entered);
+        if (boundary === "stream-expiry") {
+          yield* TestClock.adjust("2 hours");
+          // Only the URL expired; the owner session remains authorized.
+          yield* owner.requireOwner(caller);
+        } else yield* sessions.revoke(caller.sessionId);
+        expect(yield* Fiber.join(next)).toBe("ended");
+        yield* Deferred.await(cancelled);
+        expect(bodyChunks).toBe(1);
+      } else {
+        yield* boundary === "final-read" ? gate.entered : Deferred.await(entered);
+        yield* sessions.revoke(caller.sessionId);
+        expect((yield* Fiber.join(pending)).status).toBe(404);
+        if (boundary === "final-read") yield* gate.release;
+        else yield* Deferred.await(cancelled);
+        expect(bodyChunks).toBe(0);
+      }
+    }).pipe(Effect.provide(shared));
+  }).pipe(Effect.scoped, Effect.provide(layerOrchestrator)),
+);

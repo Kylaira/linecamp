@@ -12,7 +12,7 @@ import {
   type ExecutionEnvironmentDescriptor,
   ProviderInstanceId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -28,6 +28,8 @@ import { Toolkit } from "effect/ai";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
+import * as Sqlite from "../persistence/Sqlite.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -58,7 +60,7 @@ const serveBox = (descriptor: ExecutionEnvironmentDescriptor = box) =>
 /** The laptop: its links, its own clients, and what answers a client asking to pair with a link. */
 const makeLaptop = Effect.gen(function* () {
   const linking = yield* Layer.build(layerLinkingEnvironment(laptop));
-  const authContext = yield* Layer.build(layerEnvironmentAuth("t3-peer-link-here-auth-"));
+  const authContext = yield* Layer.build(layerEnvironmentAuth("lc-peer-link-here-auth-"));
   const auth = Context.get(authContext, EnvironmentAuth.EnvironmentAuth);
   const pairing = yield* PeerClientPairing.layer.pipe(
     Layer.provide(Layer.succeedContext(linking)),
@@ -202,6 +204,7 @@ it.effect("only a full-access link's own session reaches the box's pairing route
 
       // An agent's thread credential, which a link-started agent holds too, is not a session.
       const registry = yield* McpSessionRegistry.layer.pipe(
+        Layer.provide(CoordinatorPolicy.layer.pipe(Layer.provide(Sqlite.layerMemory))),
         Layer.provide(
           Layer.succeed(ServerEnvironment.ServerEnvironment, {
             getEnvironmentId: Effect.succeed(box.environmentId),

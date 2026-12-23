@@ -1,10 +1,10 @@
-import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
+import * as AcpRegistryRuntimeCoordinator from "@linecamp/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import {
   defaultProviderContinuationIdentity,
   type ProviderInstance,
-} from "@t3tools/provider-core/server/driver";
-import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
-import { fromRunner } from "@t3tools/provider-core/server/textGenerationOperations";
+} from "@linecamp/provider-core/server/driver";
+import { makeManualOnlyProviderMaintenanceCapabilities } from "@linecamp/provider-core/server/maintenanceResolver";
+import { fromRunner } from "@linecamp/provider-core/server/textGenerationOperations";
 import { assert, it } from "@effect/vitest";
 import {
   AcpRegistryOperationError,
@@ -18,7 +18,7 @@ import {
   ThreadId,
   type OrchestrationV2DomainEvent,
   type ServerProvider,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -246,7 +246,7 @@ it.effect(
         disableProvider: unsupported,
       });
 
-      const baseLayer = makeMcpTestBaseLayer({ prefix: "t3-acp-sessions-" });
+      const baseLayer = makeMcpTestBaseLayer({ prefix: "lc-acp-sessions-" });
       const depsLayer = Layer.mergeAll(
         AcpRegistryRuntimeCoordinator.layer,
         Layer.succeed(
@@ -302,7 +302,7 @@ it.effect(
         const pending = yield* seedAcpThread("pending", { imported: false, ran: false });
         const complete = yield* seedAcpThread("complete", { imported: true, ran: false });
         const ran = yield* seedAcpThread("ran", { imported: false, ran: true });
-        const owned = yield* seedAcpThread("existing-t3-thread", {
+        const owned = yield* seedAcpThread("existing-lc-thread", {
           imported: false,
           ran: true,
           nativeId: "owned-session",
@@ -357,7 +357,7 @@ it.effect(
           })
           .pipe(Effect.flip);
         assert.strictEqual(ownershipRefusal._tag, "AcpRegistryOperationError");
-        assert.include(ownershipRefusal.message, "Delete the imported T3 thread");
+        assert.include(ownershipRefusal.message, "Delete the imported LineCamp thread");
         assert.deepEqual(deleted, []);
 
         const unownedDeletion = yield* acpSessions.deleteSession({

@@ -1,4 +1,4 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey } from "@linecamp/client-runtime/environment";
 import {
   COMPOSER_CONTEXT_MAX_RECORDS,
   type ComposerContextId,
@@ -7,21 +7,21 @@ import {
   ReviewCommentContextRecord,
   type ScopedThreadRef,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   formatComposerContextReference,
   reidentifyComposerContext,
-} from "@t3tools/shared/composerContextReferences";
+} from "@linecamp/shared/composerContextReferences";
 import {
   buildReviewCommentContextRecord,
   relocateReviewComment,
   type ReviewCommentTarget,
-} from "@t3tools/shared/reviewCommentFormat";
+} from "@linecamp/shared/reviewCommentFormat";
 import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 
 import { clearWhenEnvironmentRemoved } from "../connection/environmentOwnedData.ts";
-import { randomUUID, t3Platform } from "../platform/native.ts";
+import { randomUUID, lcPlatform } from "../platform/native.ts";
 import { appAtomRegistry } from "./registry.ts";
 
 /** A review comment waiting in the thread's draft: its chip and the record the chip names. */
@@ -101,7 +101,7 @@ function mergePendingComments(
 
 function load(): Promise<void> {
   loading ??= Promise.resolve()
-    .then(() => t3Platform().readCacheFile(COMMENTS_FILE))
+    .then(() => lcPlatform().readCacheFile(COMMENTS_FILE))
     .catch(() => undefined)
     .then((raw) => {
       const document = raw === undefined ? undefined : decodeDocument(raw);
@@ -139,7 +139,7 @@ function save(): Promise<void> {
           items.length === 0 ? [] : [[key, items.map((item) => item.record)] as const],
         ),
       );
-      return t3Platform().writeCacheFile(COMMENTS_FILE, encodeDocument({ version: 1, comments }));
+      return lcPlatform().writeCacheFile(COMMENTS_FILE, encodeDocument({ version: 1, comments }));
     })
     // A failed write leaves the comments in memory; the next edit writes again.
     .catch(() => undefined);

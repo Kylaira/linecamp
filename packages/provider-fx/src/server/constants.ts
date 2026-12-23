@@ -3,11 +3,11 @@ import {
   type OrchestrationV2ProviderCapabilities,
   type ProviderOptionDescriptor,
   type RuntimeMode,
-} from "@t3tools/contracts";
-import { AcpProviderCapabilities } from "@t3tools/provider-acp/server/capabilities";
+} from "@linecamp/contracts";
+import { AcpProviderCapabilities } from "@linecamp/provider-acp/server/capabilities";
 
 export const FX_DRIVER_KIND = ProviderDriverKind.make("fx");
-/** T3's slug for "Default": the model `fx status` reports, never an fx model id. */
+/** LineCamp's slug for "Default": the model `fx status` reports, never an fx model id. */
 export const FX_DEFAULT_MODEL_SLUG = "default";
 export const FX_MODE_CONFIG_ID = "mode";
 export const FX_EFFORT_CONFIG_ID = "effort";

@@ -1,6 +1,6 @@
-import type { CommandOutputView } from "@t3tools/client-runtime/state/command-output";
-import type { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts";
-import { TERMINAL_PALETTES, terminalOutputSpans } from "@t3tools/shared/terminalOutput";
+import type { CommandOutputView } from "@linecamp/client-runtime/state/command-output";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@linecamp/contracts";
+import { TERMINAL_PALETTES, terminalOutputSpans } from "@linecamp/shared/terminalOutput";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { T, Var, useGT } from "gt-react";
@@ -55,7 +55,7 @@ export function CommandOutputPanel(props: {
   const text = data?.output.text ?? "";
   const { resolvedTheme } = useTheme();
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pins the output scroller's scrollTop to the bottom after each commit while the user follows
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- pins the output scroller's scrollTop to the bottom after each commit while the user follows
   useLayoutEffect(() => {
     const element = scrollRef.current;
     if (element && followRef.current) element.scrollTop = element.scrollHeight;
@@ -142,7 +142,7 @@ function OutputResizeHandle({
   const maxHeight = Math.min(MAX_OUTPUT_HEIGHT, Math.floor(viewport.height * 0.6));
   const resize = (next: number) => onResize(Math.max(minHeight, Math.min(maxHeight, next)));
   const label = gt`Resize command output`;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- track the actual panel size, including any horizontal scrollbar, for keyboard resizing
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- track the actual panel size, including any horizontal scrollbar, for keyboard resizing
   useLayoutEffect(() => {
     const log = output.current;
     if (!log) return;

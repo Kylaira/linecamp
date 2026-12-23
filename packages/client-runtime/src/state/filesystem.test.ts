@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { AuthFilesystemReadScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
+import { AuthFilesystemReadScope, AuthOrchestrationReadScope } from "@linecamp/contracts";
 
 import {
   createBrowseNavigationCoordinator,
@@ -12,6 +12,16 @@ import {
 const SPLIT_SCOPES_SERVER = { serverUpdateScope: "environment:maintain" } as const;
 
 describe("filesystem read access", () => {
+  it("refuses cached file grants after explicit coordinator access loss", () => {
+    expect(
+      resolveFilesystemReadAccess({
+        isCatalogReady: true,
+        connection: { phase: "error", error: "lost", coordinatorAccess: { status: "blocked" } },
+        session: { authenticated: true, scopes: [AuthFilesystemReadScope] },
+        sessionError: null,
+      }),
+    ).toMatchObject({ accessLost: true, canReadFiles: false, isPending: false });
+  });
   it.each([true])(
     "preserves a cached file grant offline with catalog ready=%s",
     (isCatalogReady) => {
@@ -60,10 +70,10 @@ describe("filesystem read access", () => {
 
 describe("filesystem browse model", () => {
   it("derives the browse target and navigation state", () => {
-    expect(getFilesystemBrowsePath("~/projects/t3")).toEqual({
+    expect(getFilesystemBrowsePath("~/projects/linecamp")).toEqual({
       isBrowsing: true,
       directoryPath: "~/projects/",
-      filterQuery: "t3",
+      filterQuery: "linecamp",
       parentPath: "~/",
       canBrowseUp: true,
     });
@@ -104,8 +114,10 @@ describe("filesystem browse model", () => {
     });
     expect(getFilesystemBrowseTabCompletion([], "x")).toBeNull();
     // The list also shows substring and fuzzy matches; Tab completes only the typed name.
-    expect(getFilesystemBrowseTabCompletion([entry("t3code"), entry("my-t3code")], "t3")).toEqual({
-      name: "t3code",
+    expect(
+      getFilesystemBrowseTabCompletion([entry("linecamp"), entry("my-linecamp")], "linecamp"),
+    ).toEqual({
+      name: "linecamp",
       isComplete: true,
     });
     expect(
@@ -114,7 +126,7 @@ describe("filesystem browse model", () => {
         "op",
       ),
     ).toEqual({ name: "Open", isComplete: false });
-    expect(getFilesystemBrowseTabCompletion([entry("t3code")], "tcd")).toBeNull();
+    expect(getFilesystemBrowseTabCompletion([entry("linecamp")], "tcd")).toBeNull();
     // A decomposed and a composed name share their composed prefix.
     expect(
       getFilesystemBrowseTabCompletion([entry("e\u0301clair"), entry("\u00e9cole")], "\u00e9"),
@@ -186,17 +198,19 @@ describe("browse navigation", () => {
 });
 
 describe("browse entry filtering", () => {
-  const entries = ["my-t3code", "t3code", "cotton", "T3Code-old", ".t3", "docs"].map((name) => ({
-    name,
-    fullPath: `~/code/${name}`,
-  }));
+  const entries = ["my-linecamp", "linecamp", "cotton", "LineCamp-old", ".linecamp", "docs"].map(
+    (name) => ({
+      name,
+      fullPath: `~/code/${name}`,
+    }),
+  );
   const names = (query: string) =>
     filterFilesystemBrowseEntries(entries, query).visibleEntries.map((entry) => entry.name);
 
   it("matches substrings and subsequences, best match first", () => {
-    expect(names("code")).toEqual(["t3code", "T3Code-old", "my-t3code"]);
-    expect(names("t3c")).toEqual(["t3code", "T3Code-old", "my-t3code"]);
-    expect(names("tcd")).toEqual(["t3code", "T3Code-old", "my-t3code"]);
+    expect(names("camp")).toEqual(["linecamp", "LineCamp-old", "my-linecamp"]);
+    expect(names("lcp")).toEqual(["linecamp", "LineCamp-old", "my-linecamp"]);
+    expect(names("nca")).toEqual(["linecamp", "LineCamp-old", "my-linecamp"]);
     expect(names("xyz")).toEqual([]);
   });
 

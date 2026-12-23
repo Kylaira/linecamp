@@ -1,16 +1,17 @@
+import { CoordinatorAccessGate } from "../../ui/CoordinatorAccessGate.tsx";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import {
   isLinkedThreadWorking,
   type LinkedThreadFailure,
   type LinkedThreadTarget,
   linkedThreadFailure,
-} from "@t3tools/client-runtime/linked-thread";
+} from "@linecamp/client-runtime/linked-thread";
 import {
   buildThreadFeed,
   createThreadFeedCache,
   type ThreadFeedEntry,
-} from "@t3tools/client-runtime/work-log/thread-feed";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/work-log/thread-feed";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import { msg } from "gt-i18n";
 import { useState } from "react";
@@ -117,7 +118,7 @@ export type LinkedThreadInspectorProps = DetailRoutes["LinkedThread"] & {
  * apps/mobile's LinkedThreadSheet: a linked environment's thread, read through the environment
  * this app is connected to. The app never connects to the linked one, so the view only reads.
  */
-export function LinkedThreadScreen(props?: { readonly inspector?: LinkedThreadInspectorProps }) {
+function LinkedThreadContent(props?: { readonly inspector?: LinkedThreadInspectorProps }) {
   const locale = useLocale();
   const theme = useTheme();
   const m = useMessages();
@@ -269,5 +270,15 @@ export function LinkedThreadScreen(props?: { readonly inspector?: LinkedThreadIn
         </Text>
       </GlassSurface>
     </View>
+  );
+}
+
+export function LinkedThreadScreen(props?: { readonly inspector?: LinkedThreadInspectorProps }) {
+  const routeParams = useRoute().params as DetailRoutes["LinkedThread"];
+  const environmentId = EnvironmentId.make((props?.inspector ?? routeParams).viaEnvironmentId);
+  return (
+    <CoordinatorAccessGate environmentId={environmentId}>
+      <LinkedThreadContent {...props} />
+    </CoordinatorAccessGate>
   );
 }

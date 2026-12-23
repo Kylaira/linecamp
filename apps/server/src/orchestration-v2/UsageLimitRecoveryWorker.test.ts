@@ -10,9 +10,9 @@ import {
   ThreadId,
   TurnItemId,
   type OrchestrationV2DomainEvent,
-} from "@t3tools/contracts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
+} from "@linecamp/contracts";
+import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
+import { checkpointWorkspace } from "@linecamp/provider-testing/replayWorkspace";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -232,7 +232,7 @@ describe("limitRecoveryCommand arming", () => {
         });
         const sweeps = new Map<string, Effect.Effect<void>>();
         const base = McpToolkitSupport.makeMcpTestBaseLayer({
-          prefix: "t3-task-cancel-usage-limit-",
+          prefix: "lc-task-cancel-usage-limit-",
           name: "task-cancel-usage-limit",
           adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
           settings: { autoResumeLimitedThreads: true },

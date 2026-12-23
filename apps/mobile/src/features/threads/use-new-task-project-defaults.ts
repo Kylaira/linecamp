@@ -1,10 +1,10 @@
-import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { ProjectReadFileResult } from "@t3tools/contracts";
-import { DEFAULT_SERVER_SETTINGS, T3_PROJECT_FILE_NAME } from "@t3tools/contracts";
-import { resolveNewThreadEnvMode, resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
+import { resolveFilesystemReadAccess } from "@linecamp/client-runtime/state/filesystem";
+import { isScratchProject } from "@linecamp/client-runtime/state/projects";
+import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
+import type { ProjectReadFileResult } from "@linecamp/contracts";
+import { DEFAULT_SERVER_SETTINGS, LINECAMP_PROJECT_FILE_NAME } from "@linecamp/contracts";
+import { resolveNewThreadEnvMode, resolveProjectSettings } from "@linecamp/shared/projectSettings";
+import { parseLCProjectFile } from "@linecamp/shared/lcProjectFile";
 
 import { useMessages } from "gt-react-native";
 
@@ -16,7 +16,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { environmentSession } from "../../state/session";
 
 /**
- * A project's new-task defaults: server settings merged with its t3.json. The
+ * A project's new-task defaults: server settings merged with its linecamp.json. The
  * new-task flow and the home pending-drafts list both read the default
  * workspace mode here, so a draft that never picked one shows what it sends.
  * Every read is a shared per-environment or per-project atom.
@@ -41,28 +41,28 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
     m,
   );
   const fileAccessPending = hasWorkspace && fileAccess.isPending;
-  const t3ProjectFileQuery = useEnvironmentQuery(
+  const lcProjectFileQuery = useEnvironmentQuery(
     fileAccess.canReadFiles && hasWorkspace
       ? projectEnvironment.readFile({
           environmentId: project.environmentId,
           input: {
             cwd: project.workspaceRoot,
-            relativePath: T3_PROJECT_FILE_NAME,
+            relativePath: LINECAMP_PROJECT_FILE_NAME,
             allowMissing: true,
           },
         })
       : null,
   );
-  const t3ProjectFileData = t3ProjectFileQuery.data as ProjectReadFileResult | null;
-  const t3ProjectFile =
-    t3ProjectFileData === null || t3ProjectFileData.exists === false || t3ProjectFileData.truncated
+  const lcProjectFileData = lcProjectFileQuery.data as ProjectReadFileResult | null;
+  const lcProjectFile =
+    lcProjectFileData === null || lcProjectFileData.exists === false || lcProjectFileData.truncated
       ? null
-      : parseT3ProjectFile(t3ProjectFileData.contents);
+      : parseLCProjectFile(lcProjectFileData.contents);
   const projectSettings = resolveProjectSettings(
     serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS,
     project?.id ?? null,
     project,
-    t3ProjectFile,
+    lcProjectFile,
   );
   const projectHasThreads = useProjectHasThreads(project);
   const defaultWorkspaceMode = isScratch
@@ -73,13 +73,13 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
         newProjectsRoot: serverConfig?.newProjectsRoot,
         projectHasThreads,
       });
-  // While t3.json loads, the environment default is provisional; t3.json may replace it.
+  // While linecamp.json loads, the environment default is provisional; linecamp.json may replace it.
   const defaultWorkspaceModeSettled =
     projectSettings.sources.defaultThreadEnvMode !== "environment" ||
-    (!t3ProjectFileQuery.isPending && !fileAccessPending);
+    (!lcProjectFileQuery.isPending && !fileAccessPending);
   const retryFailedProjectFile = () => {
-    if (t3ProjectFileQuery.error !== null && !t3ProjectFileQuery.isPending) {
-      t3ProjectFileQuery.refresh();
+    if (lcProjectFileQuery.error !== null && !lcProjectFileQuery.isPending) {
+      lcProjectFileQuery.refresh();
     }
   };
   return {

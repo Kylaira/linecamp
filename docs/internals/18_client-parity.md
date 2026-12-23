@@ -1,6 +1,6 @@
 # Client parity
 
-T3 Code is one product on every client. The most common defect in this repo is a change that reaches one client and leaves the others behind: a feature built on web that mobile never gets, or a bug fixed in one client's copy of some logic while the other copies keep it. This page is what authors and reviewers (AGENTS.md, the `Surface Parity` check, CodeRabbit) hold changes to.
+LineCamp is one product on every client. The most common defect in this repo is a change that reaches one client and leaves the others behind: a feature built on web that mobile never gets, or a bug fixed in one client's copy of some logic while the other copies keep it. This page is what authors and reviewers (AGENTS.md, the `Surface Parity` check, CodeRabbit) hold changes to.
 
 ## Clients
 
@@ -9,6 +9,8 @@ T3 Code is one product on every client. The most common defect in this repo is a
 - **`apps/mobile-nitro`**, the Nitro UI client that will supersede `apps/mobile`. Every mobile change lands there too, not only in `apps/mobile`.
 
 A new feature, or a change to something a user does or sees, ships on every client in the same PR. A follow-up, "deferred", "later", "separate PR", "next PR in the stack" or "out of scope" is not a way to leave a client out: if the work is too large for one PR, the PR is too large, not the client optional.
+
+The phone apps are not released yet. Until they are, a new feature may leave them out. Say so in the pull request, and put the logic in `packages/client-runtime` so they can pick it up later. The rest of this page describes the rule once they ship.
 
 ## What may stay on one client
 

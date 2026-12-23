@@ -5,7 +5,7 @@ import {
   type EnvironmentId,
   type ServerConfig,
   type ServerProvider,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -77,7 +77,14 @@ function sameConnection(
   left: EnvironmentConnectionPresentation,
   right: EnvironmentConnectionPresentation,
 ): boolean {
-  return left.phase === right.phase && left.error === right.error && left.traceId === right.traceId;
+  return (
+    left.authenticationRequired === right.authenticationRequired &&
+    left.initializing === right.initializing &&
+    left.coordinatorAccess === right.coordinatorAccess &&
+    left.phase === right.phase &&
+    left.error === right.error &&
+    left.traceId === right.traceId
+  );
 }
 
 function sameRouteIds(left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean {
@@ -132,7 +139,7 @@ export function createEnvironmentPresentationAtoms<E>(input: {
         entry.unsupportedReason !== undefined
           ? { phase: "unsupported", error: entry.unsupportedReason, traceId: null }
           : state === AVAILABLE_CONNECTION_STATE && entry.enabled
-            ? { phase: "connecting", error: null, traceId: null }
+            ? { phase: "connecting", error: null, traceId: null, initializing: true }
             : presentConnectionState(state);
       const next = {
         entry,
@@ -140,10 +147,13 @@ export function createEnvironmentPresentationAtoms<E>(input: {
           previous !== null && sameConnection(previous.connection, connection)
             ? previous.connection
             : connection,
-        serverConfig: withoutProviders(
-          get(input.serverConfigValueAtom(environmentId)),
-          previous?.serverConfig ?? null,
-        ),
+        serverConfig:
+          state.coordinatorAccess !== undefined && state.coordinatorAccess.status !== "allowed"
+            ? null
+            : withoutProviders(
+                get(input.serverConfigValueAtom(environmentId)),
+                previous?.serverConfig ?? null,
+              ),
         refusedRouteIds:
           previous !== null && sameRouteIds(previous.refusedRouteIds, state.refusedRouteIds)
             ? previous.refusedRouteIds

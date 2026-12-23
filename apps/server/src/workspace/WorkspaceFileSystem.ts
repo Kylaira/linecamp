@@ -10,12 +10,12 @@ import type {
   ProjectReadFileResult,
   ProjectWriteFileInput,
   ProjectWriteFileResult,
-} from "@t3tools/contracts";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { isNetworkPath } from "@t3tools/shared/path";
+} from "@linecamp/contracts";
+import { expandHomePath } from "@linecamp/provider-core/server/pathExpansion";
+import { fileContentRevision } from "@linecamp/shared/fileContentRevision";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import * as KeyedLock from "@linecamp/shared/KeyedLock";
+import { isNetworkPath } from "@linecamp/shared/path";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -59,7 +59,7 @@ const realpathWithFallback = (target: string) =>
   });
 
 export const Realpath = Context.Reference<(target: string) => Promise<string>>(
-  "t3/workspace/WorkspaceFileSystem/Realpath",
+  "linecamp/workspace/WorkspaceFileSystem/Realpath",
   {
     defaultValue: () => realpathWithFallback,
   },
@@ -175,7 +175,7 @@ export class WorkspaceFileSystem extends Context.Service<
       | KnownWorkspaces.UnknownWorkspaceError
     >;
   }
->()("t3/workspace/WorkspaceFileSystem") {}
+>()("linecamp/workspace/WorkspaceFileSystem") {}
 
 const UTF8_BOM = "\uFEFF";
 

@@ -5,7 +5,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { createUuidV7Mint } from "@muse-code/sdk";
-import type { ProviderReplayEntry, ProviderReplayTranscript } from "@t3tools/contracts";
+import type { ProviderReplayEntry, ProviderReplayTranscript } from "@linecamp/contracts";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -24,14 +24,14 @@ import {
   museRecordLabel,
   MuseOrchestratorReplayHarness,
 } from "../src/orchestration-v2/Adapters/MuseAdapter.testkit.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
 import {
   makeMuseEnvironment,
   museLaunch,
   museServeArgs,
   museWorkspaceRoot,
   parseMuseVersion,
-} from "@t3tools/provider-muse/testing";
+} from "@linecamp/provider-muse/testing";
 import { provideDeterministicTestRuntime } from "../testkit/DeterministicRuntime.ts";
 import { ORCHESTRATOR_REPLAY_FIXTURES } from "../testkit/fixtures/index.ts";
 import { materializeFixtureInput } from "../testkit/fixtures/shared.ts";
@@ -42,7 +42,7 @@ import {
 import {
   checkpointWorkspace,
   makeCheckpointWorkspace,
-} from "@t3tools/provider-testing/replayWorkspace";
+} from "@linecamp/provider-testing/replayWorkspace";
 
 const CLOCK_TICK = Duration.millis(20);
 
@@ -61,8 +61,8 @@ if (fixture === undefined || variant === undefined) {
   throw new Error(`Pass --scenario with a fixture that registers Muse: ${names.join(", ")}`);
 }
 
-const museBinary = process.env.T3_MUSE_BIN ?? "muse";
-// Match T3's launch so Windows needs no T3_MUSE_BIN for `muse.cmd`.
+const museBinary = process.env.LINECAMP_MUSE_BIN ?? "muse";
+// Match LineCamp's launch so Windows needs no LINECAMP_MUSE_BIN for `muse.cmd`.
 const museStart = Effect.runSync(museLaunch(museBinary));
 const home = process.env.HOME ?? "";
 

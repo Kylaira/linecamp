@@ -2,12 +2,18 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Layer from "effect/Layer";
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProviderInstanceId, ThreadId } from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Scope from "effect/Scope";
+import * as Exit from "effect/Exit";
 import { HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as Sqlite from "../persistence/Sqlite.ts";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 
@@ -33,7 +39,12 @@ const makeRegistry = (now: (() => number) | undefined, httpServer = fakeHttpServ
     .pipe(
       Effect.provideService(HttpServer.HttpServer, httpServer),
       Effect.provideService(ServerEnvironment.ServerEnvironment, fakeEnvironment),
-      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      Effect.provide(
+        CoordinatorPolicy.layer.pipe(
+          Layer.provide(Sqlite.layerMemory),
+          Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+        ),
+      ),
     );
 
 it.effect("stores only a token hash, resolves the bearer token, and revokes by thread", () =>
@@ -260,4 +271,162 @@ it.effect.each(["provider-session", "thread", "all"] as const)(
       yield* registry.touch(threadId);
       expect(yield* registry.resolve(token)).toBeUndefined();
     }),
+);
+
+it.effect(
+  "never revives credentials across coordinator epochs, including mode-off credentials",
+  () =>
+    Effect.gen(function* () {
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      const sql = yield* SqlClient.SqlClient;
+      const registry = yield* McpSessionRegistry.__testing.make({ now: () => 1_000 });
+      const threadId = ThreadId.make("epoch-thread");
+      const issue = registry.issue({
+        threadId,
+        providerInstanceId: ProviderInstanceId.make("codex"),
+      });
+      const off = yield* issue;
+      const externalAdmission = yield* registry.admitExternal;
+      const externalEnd = yield* externalAdmission.awaitInvalidation.pipe(Effect.forkChild);
+      const token = (credential: typeof off) => credential.config.authorizationHeader.slice(7);
+      expect(yield* registry.resolve(token(off))).toBeDefined();
+      yield* sql`INSERT INTO coordinator_activation(singleton, proposed_epoch, requested_pid, blockers_json) VALUES (1, 'proposal', 1, '[]')`;
+      yield* sql`UPDATE coordinator_policy SET revision = revision + 1`;
+      yield* policy.reload;
+      expect((yield* Effect.exit(issue))._tag).toBe("Failure");
+      expect(yield* registry.resolve(token(off))).toBeUndefined();
+      expect((yield* registry.admitExternal.pipe(Effect.result))._tag).toBe("Failure");
+      yield* sql`DELETE FROM coordinator_activation`;
+      yield* sql`UPDATE coordinator_policy SET enabled = 1, epoch = 'epoch-one', revision = 3`;
+      yield* policy.reload;
+      yield* Fiber.join(externalEnd);
+      expect((yield* registry.admitExternal.pipe(Effect.result))._tag).toBe("Failure");
+      expect(yield* registry.resolve(token(off))).toBeUndefined();
+      const active = yield* issue;
+      const original = yield* registry.resolve(token(active));
+      yield* policy.reload;
+      yield* registry.touch(threadId);
+      expect(yield* registry.resolve(token(active))).toEqual(original);
+      yield* sql`UPDATE coordinator_policy SET enabled = 0, revision = 4`;
+      yield* policy.reload;
+      expect(yield* registry.resolve(token(active))).toBeUndefined();
+      expect(yield* registry.resolve(token(off))).toBeUndefined();
+      yield* sql`UPDATE coordinator_policy SET enabled = 1, epoch = 'epoch-two', revision = 5`;
+      yield* policy.reload;
+      yield* registry.touch(threadId);
+      expect(yield* registry.resolve(token(active))).toBeUndefined();
+      expect(yield* registry.resolve(token(yield* issue))).toBeDefined();
+      const persistedPolicy = yield* policy.status;
+      const restarted = yield* McpSessionRegistry.__testing.make({ now: () => 1_000 });
+      expect(yield* policy.status).toEqual(persistedPolicy);
+      expect(yield* restarted.resolve(token(active))).toBeUndefined();
+      const replacement = yield* restarted.issue({
+        threadId,
+        providerInstanceId: ProviderInstanceId.make("codex"),
+      });
+      expect((yield* restarted.resolve(token(replacement)))?.thread.threadId).toBe(threadId);
+    }).pipe(
+      Effect.provideService(HttpServer.HttpServer, fakeHttpServer),
+      Effect.provideService(ServerEnvironment.ServerEnvironment, fakeEnvironment),
+      Effect.provide(
+        CoordinatorPolicy.layer.pipe(
+          Layer.provideMerge(Sqlite.layerMemory),
+          Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+        ),
+      ),
+    ),
+);
+
+it.effect.each(["provider-session", "thread", "all"] as const)(
+  "invalidates a retained admission on %s revocation",
+  (kind) =>
+    Effect.gen(function* () {
+      const registry = yield* makeRegistry(undefined);
+      const threadId = ThreadId.make("admission-thread");
+      const issued = yield* registry.issue({
+        threadId,
+        providerInstanceId: ProviderInstanceId.make("codex"),
+      });
+      const token = issued.config.authorizationHeader.slice(7);
+      const admission = yield* registry.admit(token);
+      const waiting = yield* admission.awaitInvalidation.pipe(Effect.forkChild);
+      if (kind === "provider-session")
+        yield* registry.revokeProviderSession(issued.config.providerSessionId);
+      else if (kind === "thread") yield* registry.revokeThread(threadId);
+      else yield* registry.revokeAll;
+      yield* Fiber.join(waiting);
+      yield* registry.touch(threadId);
+      expect((yield* admission.assertCurrent.pipe(Effect.result))._tag).toBe("Failure");
+    }),
+);
+
+it.effect(
+  "expiry watchers do not refresh tokens, and trusted touch never reopens an old admission",
+  () =>
+    Effect.gen(function* () {
+      const registry = yield* makeRegistry(undefined);
+      const threadId = ThreadId.make("expiry-admission");
+      const issued = yield* registry.issue({
+        threadId,
+        providerInstanceId: ProviderInstanceId.make("codex"),
+      });
+      const token = issued.config.authorizationHeader.slice(7);
+      const admission = yield* registry.admit(token);
+      const waiting = yield* admission.awaitInvalidation.pipe(Effect.forkChild);
+      yield* TestClock.adjust(80);
+      yield* registry.touch(threadId);
+      yield* TestClock.adjust(80);
+      yield* admission.assertCurrent;
+      yield* TestClock.adjust(21);
+      yield* Fiber.join(waiting);
+      yield* registry.touch(threadId);
+      expect((yield* admission.assertCurrent.pipe(Effect.result))._tag).toBe("Failure");
+      yield* (yield* registry.admit(token)).assertCurrent;
+    }),
+);
+
+it.effect(
+  "registry shutdown terminates admissions and a replacement cannot resolve their tokens",
+  () =>
+    Effect.gen(function* () {
+      const scope = yield* Scope.make();
+      const registry = yield* makeRegistry(undefined).pipe(
+        Effect.provideService(Scope.Scope, scope),
+      );
+      const issued = yield* registry.issue({
+        threadId: ThreadId.make("shutdown"),
+        providerInstanceId: ProviderInstanceId.make("codex"),
+      });
+      const token = issued.config.authorizationHeader.slice(7);
+      const admission = yield* registry.admit(token);
+      const waiting = yield* admission.awaitInvalidation.pipe(Effect.forkChild);
+      yield* Scope.close(scope, Exit.void);
+      yield* Fiber.join(waiting);
+      expect((yield* admission.assertCurrent.pipe(Effect.result))._tag).toBe("Failure");
+      const replacement = yield* makeRegistry(undefined);
+      expect(yield* replacement.resolve(token)).toBeUndefined();
+    }),
+);
+
+it.effect("identity admissions do not refresh liveness and cannot survive renewal", () =>
+  Effect.gen(function* () {
+    let now = 1000;
+    const registry = yield* makeRegistry(() => now);
+    const issued = yield* registry.issue({
+      threadId: ThreadId.make("upload"),
+      providerInstanceId: ProviderInstanceId.make("codex"),
+    });
+    const id = issued.config.providerSessionId;
+    const first = yield* registry.admitIdentity(id);
+    now += 80;
+    yield* registry.admitIdentity(id);
+    now += 30;
+    expect((yield* registry.admitIdentity(id).pipe(Effect.flip))._tag).toBe("McpAdmissionDenied");
+    now -= 50;
+    expect((yield* registry.admitIdentity(id).pipe(Effect.flip))._tag).toBe("McpAdmissionDenied");
+    yield* registry.touch(ThreadId.make("upload"));
+    const next = yield* registry.admitIdentity(id);
+    expect(next.generation).toBeGreaterThan(first.generation);
+    expect((yield* first.assertCurrent.pipe(Effect.flip))._tag).toBe("McpAdmissionDenied");
+  }).pipe(Effect.scoped),
 );

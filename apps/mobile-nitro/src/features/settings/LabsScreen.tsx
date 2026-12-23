@@ -1,13 +1,13 @@
-import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
+import { backgroundCompactionDescription } from "@linecamp/client-runtime/contract-labels";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentServerConfig } from "@linecamp/client-runtime/connection";
+import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
 import {
   AuthSettingsWriteScope,
   type EnvironmentId,
   isManagedSettingPath,
   type ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 import { Text, View } from "nitro-ui-renderer";
@@ -28,7 +28,7 @@ import { Icon } from "../../ui/Icon.tsx";
 import { useFloatingBottom } from "../../ui/bottomInsets.ts";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { Note, SettingsPage, ToggleRow } from "./controls.tsx";
+import { ActionRow, ChoiceRow, Note, SettingsPage, ToggleRow } from "./controls.tsx";
 
 interface LabsEnvironment {
   readonly environmentId: EnvironmentId;
@@ -213,7 +213,7 @@ function LabsSettings() {
           title={m(msg`Beta: ${{ feature: m(msg("Fast worktree checkout")) }}`)}
           footer={m(
             msg(
-              "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+              "On a Mac, clone new worktrees from a checkout cached in the LineCamp home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
             ),
           )}
         >
@@ -247,7 +247,7 @@ function LabsSettings() {
           title={m(msg`Beta: ${{ feature: m(msg("MCP gateway")) }}`)}
           footer={m(
             msg(
-              "T3 Code handles HTTP MCP sign-in. Sign in again here if you signed in elsewhere. Once T3 Code knows the tools, Claude starts command servers on first use. To start a server every session, use Settings → Tools. Changes apply when the agent restarts.",
+              "LineCamp handles HTTP MCP sign-in. Sign in again here if you signed in elsewhere. Once LineCamp knows the tools, Claude starts command servers on first use. To start a server every session, use Settings → Tools. Changes apply when the agent restarts.",
             ),
           )}
         >
@@ -288,5 +288,94 @@ function MachineBetaRow(props: {
       disabled={managed || !writable}
       onChange={(value) => updateSettings(environment.environmentId, { [setting]: value })}
     />
+  );
+}
+
+export function ThreadGroupingSettings() {
+  const m = useMessages();
+  const preferences = useAtomValue(preferencesAtom);
+  const threadGroups = useConnectedEnvironments().filter(
+    (entry) => entry.config.environment.capabilities.threadGroups,
+  );
+  return (
+    <>
+      <GroupedSection
+        title={m(msg("Sidebar"))}
+        footer={m(
+          msg(
+            "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
+          ),
+        )}
+      >
+        <ToggleRow
+          title={m(msg("Group by project"))}
+          value={preferences.boringSidebarEnabled}
+          onChange={(value) => void savePreferences({ boringSidebarEnabled: value })}
+        />
+      </GroupedSection>
+      <Note>
+        {m(
+          msg("Named groups organize threads manually. Name one after an agent, such as Reviewer."),
+        )}
+      </Note>
+      {threadGroups.length === 0 ? null : (
+        <GroupedSection
+          key="groups"
+          title={m(msg("Thread groups"))}
+          footer={m(
+            Platform.OS === "ios"
+              ? msg(
+                  "Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.",
+                )
+              : msg(
+                  "Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.",
+                ),
+          )}
+        >
+          {threadGroups.map((entry) => (
+            <MachineBetaRow
+              key={entry.environmentId}
+              environment={entry}
+              setting="threadGroupsEnabled"
+            />
+          ))}
+        </GroupedSection>
+      )}
+      <GroupedSection
+        title={m(msg("Automatically clear settled threads"))}
+        footer={m(
+          msg("Hide settled threads from this device’s sidebar. History and workspaces are kept."),
+        )}
+      >
+        {([null, 7, 30] as const).map((days) => (
+          <ChoiceRow
+            key={String(days)}
+            title={m(
+              days === null ? msg("Off") : days === 7 ? msg("After 7 days") : msg("After 30 days"),
+            )}
+            selected={preferences.sidebarSettledAutoClearDays === days}
+            onPress={() => void savePreferences({ sidebarSettledAutoClearDays: days })}
+          />
+        ))}
+        <ActionRow
+          icon="checkmark.circle"
+          title={m(msg("Clear all settled"))}
+          onPress={() =>
+            void savePreferences({ sidebarSettledClearedThrough: new Date().toISOString() })
+          }
+        />
+        <ActionRow
+          icon="arrow.counterclockwise"
+          title={m(msg("Show all settled"))}
+          onPress={() =>
+            void savePreferences({
+              sidebarSettledClearedThrough: null,
+              sidebarSettledAutoClearDays: null,
+            })
+          }
+        />
+      </GroupedSection>
+      <Note>{m(msg("Show cleared settled threads and turn automatic clearing off."))}</Note>
+    </>
   );
 }

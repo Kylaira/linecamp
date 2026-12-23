@@ -1,6 +1,7 @@
+import { CLI_NAME, distribution, sourceRevision } from "../distribution.ts";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
@@ -19,7 +20,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import { hostShellWord } from "./invocation.ts";
 
 // Remote and local updates pass the same arguments. Only the server's own request runs here
-// with its launcher's context and no agent thread. T3 terminals and most agents name their thread.
+// with its launcher's context and no agent thread. LineCamp terminals and most agents name their thread.
 // CLIs that clear the context for a local update need no thread id; older ones pass it on.
 export const trialUnderLauncher = Effect.fn("cli.service_preflight.trial")(function* (
   databasePath: string,
@@ -32,12 +33,12 @@ export const trialUnderLauncher = Effect.fn("cli.service_preflight.trial")(funct
   // one still running: a committed update repoints it without restarting the launcher.
   if (launcher.waitsForMigrations) return undefined;
   const available = yield* HostProcess.AvailableMemoryBytes;
-  // The server's database is in <T3 home>/userdata. Always pass --base-dir so an outside shell's
-  // T3CODE_HOME cannot redirect the update away from this service.
+  // The server's database is in <LineCamp home>/userdata. Always pass --base-dir so an outside shell's
+  // LINECAMP_HOME cannot redirect the update away from this service.
   const path = yield* Path.Path;
   const baseDir = path.dirname(path.dirname(databasePath));
   return {
-    updateCommand: `t3 update --yes --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`,
+    updateCommand: `${CLI_NAME} update --yes --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`,
     launcherVersion:
       launcherProtocol === 3
         ? yield* installedLauncherVersion().pipe(Effect.provide(ProcessRunner.layer))
@@ -56,7 +57,13 @@ export const servicePreflightCommand = Command.make("__service-preflight", {
   Command.withHandler(({ databasePath, launcherProtocol }) =>
     trialUnderLauncher(databasePath, launcherProtocol).pipe(
       Effect.flatMap((trial) =>
-        Console.log(JSON.stringify(runServicePreflight({ databasePath, launcherProtocol, trial }))),
+        Console.log(
+          JSON.stringify({
+            ...runServicePreflight({ databasePath, launcherProtocol, trial }),
+            distribution: distribution.id,
+            sourceRevision,
+          }),
+        ),
       ),
       Effect.asVoid,
     ),

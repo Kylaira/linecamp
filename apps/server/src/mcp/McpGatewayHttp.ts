@@ -1,6 +1,6 @@
 // HTTP routes relay bytes verbatim and add the upstream token on the last hop.
 // Claude command routes use the same session check before bridging JSON-RPC to stdio.
-import { mcpServerVariableRecord, type ThreadId } from "@t3tools/contracts";
+import { mcpServerVariableRecord, type ThreadId } from "@linecamp/contracts";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import {
   FetchHttpClient,
+  HttpBody,
   HttpClient,
   HttpClientRequest,
   HttpRouter,
@@ -126,13 +127,14 @@ const makeHandler = Effect.gen(function* () {
     // Only a provider session's own credential: outside MCP clients and linked environments
     // authenticate to /mcp, never to a user's upstreams.
     const bearer = parseBearerToken(request) ?? "";
-    const scope = yield* registry.resolve(bearer);
+    const admission = yield* registry.admit(bearer).pipe(Effect.option);
+    const scope = Option.getOrUndefined(admission)?.scope;
     if (scope === undefined) {
       yield* Effect.logWarning("mcp-gateway.refused", { server: name, reason: "credential" });
       return HttpServerResponse.jsonUnsafe(
         {
           error: "invalid_mcp_credential",
-          message: "A valid T3 Code MCP credential is required.",
+          message: "A valid LineCamp MCP credential is required.",
         },
         {
           status: 401,
@@ -143,12 +145,46 @@ const makeHandler = Effect.gen(function* () {
         },
       );
     }
+    if (Option.isNone(admission)) return HttpServerResponse.empty({ status: 401 });
+    const lifetime = admission.value;
+    let routeEnded: Effect.Effect<void> = Effect.never;
+    let routeActive: Effect.Effect<boolean> = Effect.succeed(true);
+    const protect = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+      lifetime.assertCurrent.pipe(
+        Effect.andThen(
+          routeActive.pipe(
+            Effect.flatMap((active) =>
+              active ? Effect.void : Effect.fail(new McpSessionRegistry.McpAdmissionDenied({})),
+            ),
+          ),
+        ),
+        Effect.andThen(work),
+        Effect.tap(() => lifetime.assertCurrent),
+        Effect.tap(() =>
+          routeActive.pipe(
+            Effect.flatMap((active) =>
+              active ? Effect.void : Effect.fail(new McpSessionRegistry.McpAdmissionDenied({})),
+            ),
+          ),
+        ),
+        Effect.raceFirst(
+          Effect.raceFirst(
+            lifetime.awaitInvalidation,
+            Effect.suspend(() => routeEnded),
+          ).pipe(Effect.andThen(new McpSessionRegistry.McpAdmissionDenied({}))),
+        ),
+      );
     const { threadId, providerSessionId } = scope.thread;
     const route = name.startsWith("~")
-      ? (yield* gateway.stdio(threadId, providerSessionId))?.get(name)
-      : yield* gateway.upstream(scope, name);
+      ? (yield* protect(gateway.stdio(threadId, providerSessionId)))?.get(name)
+      : yield* protect(gateway.upstream(scope, name));
+    if (route !== undefined) {
+      routeEnded = route.ended;
+      routeActive = route.active;
+    }
     const allowed =
-      route && (yield* stillAllowed(threadId, "upstream" in route ? route.upstream : route));
+      route &&
+      (yield* protect(stillAllowed(threadId, "upstream" in route ? route.upstream : route)));
     if (route === undefined || !allowed) {
       yield* Effect.logWarning("mcp-gateway.refused", {
         threadId: scope.thread.threadId,
@@ -169,7 +205,7 @@ const makeHandler = Effect.gen(function* () {
     if (method === "POST") {
       const declared = Number(request.headers["content-length"] ?? "0");
       if (declared > MAX_REQUEST_BYTES) return HttpServerResponse.empty({ status: 413 });
-      const read = yield* readBounded(request).pipe(
+      const read = yield* protect(readBounded(request)).pipe(
         Effect.asSome,
         Effect.catchTags({ RequestTooLarge: () => Effect.succeedNone }),
       );
@@ -178,15 +214,33 @@ const makeHandler = Effect.gen(function* () {
     }
 
     if ("handle" in route) {
-      const current = yield* registry.resolve(bearer);
-      if (
-        current?.thread.threadId !== threadId ||
-        current.thread.providerSessionId !== providerSessionId ||
-        (yield* gateway.stdio(threadId, providerSessionId))?.get(name) !== route ||
-        !(yield* stillAllowed(threadId, route))
-      )
-        return HttpServerResponse.empty({ status: 404 });
-      return yield* route.handle(method, sessionId, body);
+      const authorized = yield* protect(
+        Effect.gen(function* () {
+          const current = yield* registry.resolve(bearer);
+          return (
+            current?.thread.threadId === threadId &&
+            current.thread.providerSessionId === providerSessionId &&
+            (yield* gateway.stdio(threadId, providerSessionId))?.get(name) === route &&
+            (yield* stillAllowed(threadId, route))
+          );
+        }),
+      );
+      if (!authorized) return HttpServerResponse.empty({ status: 404 });
+      const response = yield* protect(route.handle(method, sessionId, body));
+      const responseBody = response.body;
+      return responseBody._tag === "Stream"
+        ? HttpServerResponse.setBody(
+            response,
+            HttpBody.stream(
+              responseBody.stream.pipe(
+                Stream.mapEffect((chunk) => lifetime.assertCurrent.pipe(Effect.as(chunk))),
+                Stream.interruptWhen(Effect.raceFirst(lifetime.awaitInvalidation, route.ended)),
+              ),
+              responseBody.contentType,
+              responseBody.contentLength,
+            ),
+          )
+        : response;
     }
     const { upstream } = route;
     const forwarded: Record<string, string> = {};
@@ -227,25 +281,29 @@ const makeHandler = Effect.gen(function* () {
      * Authorization as of now, checked right before anything goes upstream: the credential still
      * resolves to this session, the route is still current, and settings still allow it.
      */
-    const authorized = Effect.gen(function* () {
-      const current = yield* registry.resolve(bearer);
-      return (
-        current?.thread.providerSessionId === scope.thread.providerSessionId &&
-        current.thread.threadId === scope.thread.threadId &&
-        (yield* route.active) &&
-        (yield* stillAllowed(scope.thread.threadId, upstream))
-      );
-    });
+    const authorized = protect(
+      Effect.gen(function* () {
+        const current = yield* registry.resolve(bearer);
+        return (
+          current?.thread.providerSessionId === scope.thread.providerSessionId &&
+          current.thread.threadId === scope.thread.threadId &&
+          (yield* route.active) &&
+          (yield* stillAllowed(scope.thread.threadId, upstream))
+        );
+      }),
+    );
     const revokedResponse = HttpServerResponse.empty({ status: 404 });
     /** Runs `work` unless the route ends first; undefined when it did. */
     const whileRouted = <A, E, R>(work: Effect.Effect<A, E, R>) =>
-      Effect.raceFirst(
-        route.active.pipe(
-          Effect.flatMap((active) =>
-            active ? work.pipe(Effect.map((value) => ({ value }))) : Effect.undefined,
+      protect(
+        Effect.raceFirst(
+          route.active.pipe(
+            Effect.flatMap((active) =>
+              active ? work.pipe(Effect.map((value) => ({ value }))) : Effect.undefined,
+            ),
           ),
+          route.ended.pipe(Effect.as(undefined)),
         ),
-        route.ended.pipe(Effect.as(undefined)),
       );
 
     const signInRequired = whileRouted(
@@ -258,7 +316,7 @@ const makeHandler = Effect.gen(function* () {
         return refuse(
           401,
           "mcp_sign_in_required",
-          `Sign in to ${name} in T3 Code, then try again.`,
+          `Sign in to ${name} in LineCamp, then try again.`,
         );
       }),
     ).pipe(Effect.map((result) => result?.value ?? revokedResponse));
@@ -290,6 +348,8 @@ const makeHandler = Effect.gen(function* () {
       });
       return refuse(502, "mcp_upstream_redirect", `${name} answered with a redirect.`);
     }
+    if (!(yield* authorized)) return revokedResponse;
+    yield* lifetime.assertCurrent;
     if (!(yield* route.active)) return revokedResponse;
     const issued = response.headers[SESSION_HEADER];
     if (issued !== undefined && response.status < 300) route.claimSession(issued);
@@ -306,7 +366,10 @@ const makeHandler = Effect.gen(function* () {
     }
     return HttpServerResponse.stream(
       // Revoking the credential or changing settings ends a stream already open.
-      response.stream.pipe(Stream.interruptWhen(route.ended)),
+      response.stream.pipe(
+        Stream.mapEffect((chunk) => lifetime.assertCurrent.pipe(Effect.as(chunk))),
+        Stream.interruptWhen(Effect.raceFirst(route.ended, lifetime.awaitInvalidation)),
+      ),
       {
         status: response.status,
         headers,
@@ -314,6 +377,9 @@ const makeHandler = Effect.gen(function* () {
       },
     );
   }).pipe(
+    Effect.catchTags({
+      McpAdmissionDenied: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+    }),
     Effect.catch((cause) =>
       Effect.logWarning("mcp-gateway.upstream-failed", {
         cause:

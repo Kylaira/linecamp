@@ -1,5 +1,11 @@
-import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
-import { describe, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
+import * as Stream from "effect/Stream";
+import * as Option from "effect/Option";
+import { presentConnectionState } from "../src/connection/presentation.ts";
+import { EnvironmentServers } from "../src/state/environmentServers.ts";
+import * as Effect from "effect/Effect";
+import { ORCHESTRATION_PROTOCOL_VERSION, WS_METHODS } from "@linecamp/contracts";
+import { describe, it, expect } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";
 
@@ -931,3 +937,687 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
     );
   });
 });
+
+describe("Coordinator bootstrap", () => {
+  const protectedHost = (id: string) =>
+    Story.Host.define(id, {
+      label: "Coordinator",
+      httpBaseUrl: "https://coordinator.test",
+      capabilities: { repositoryIdentity: true, coordinatorBootstrap: true },
+    });
+  const sessionResponse = (auth: unknown, enforcement: "off" | "enabled", allowed = true) =>
+    Response.json({
+      authenticated: true,
+      auth,
+      sessionId: "own-session",
+      coordinatorBootstrap: {
+        enforcement,
+        policyRevision: 1,
+        accessAllowed: allowed,
+        ownerClaimed: enforcement === "enabled",
+        currentSessionIsOwner: false,
+        requiresFreshPairing: false,
+      },
+    });
+
+  for (const failure of ["open", "config"] as const) {
+    it.effect(
+      `preserves authenticated off proof after ${failure} failure and offline restart`,
+      () => {
+        const host = protectedHost("off-failed-transport");
+        return Story.make({ name: `off-${failure}-failure`, hosts: [host] })(
+          Connection.seedServerConfigCache(host),
+          Story.do("allow off mode but fail transport", (state) => {
+            const fake = state.host(host);
+            fake.setHttpHandler("/api/auth/session", () =>
+              Effect.succeed(sessionResponse(fake.serverConfig.auth, "off")),
+            );
+            if (failure === "config")
+              fake.setRpcHandler(WS_METHODS.subscribeServerConfig, ({ socket }) =>
+                Effect.sync(() => socket.serverClose(1012)),
+              );
+          }),
+          ...(failure === "open" ? [Connection.setEndpoint(host, { failSocketOpen: true })] : []),
+          Story.Client.registerBearer(host),
+          Story.Client.awaitPhase(host, "backoff"),
+          Story.do("fresh off proof survives setup failure", (state) =>
+            Effect.gen(function* () {
+              expect(
+                (yield* state.currentState(host.environmentId))?.coordinatorAccess,
+              ).toBeUndefined();
+              expect(
+                state.storage.queryCache.get(`${host.environmentId}::coordinator-protected`),
+              ).toBe("false");
+            }),
+          ),
+          Story.Network.setStatus("offline"),
+          Story.Client.awaitPhase(host, "offline"),
+          Story.Client.restart(),
+          Story.Client.awaitPhase(host, "offline"),
+          Story.do("cached config remains readable", (state) =>
+            Effect.gen(function* () {
+              expect(
+                (yield* state.currentState(host.environmentId))?.coordinatorAccess,
+              ).toBeUndefined();
+              const servers = yield* EnvironmentServers.pipe(
+                Effect.provide(state.runtimeContext()),
+              );
+              expect(
+                yield* Stream.runHead(
+                  servers
+                    .config(host.environmentId)
+                    .pipe(Stream.filter((config) => config !== null)),
+                ),
+              ).toEqual(Option.some(state.host(host).serverConfig));
+            }),
+          ),
+        );
+      },
+    );
+  }
+
+  for (const previouslyProtected of [false, true]) {
+    it.effect(
+      `preserves offline caches after authenticated off mode (previously protected: ${previouslyProtected})`,
+      () => {
+        const host = protectedHost("coordinator-off");
+        return Story.make({ name: "coordinator-off-offline", hosts: [host] })(
+          Story.do("set initial enforcement", (state) => {
+            const fake = state.host(host);
+            fake.setHttpHandler("/api/auth/session", () =>
+              Effect.succeed(
+                sessionResponse(fake.serverConfig.auth, previouslyProtected ? "enabled" : "off"),
+              ),
+            );
+          }),
+          Story.Client.registerBearer(host),
+          Story.Client.awaitConnected(host),
+          ...(previouslyProtected
+            ? [
+                Story.Client.setEnabled(host, false),
+                Story.Client.awaitPhase(host, "available"),
+                Story.do("turn enforcement off explicitly", (state) => {
+                  const fake = state.host(host);
+                  fake.setHttpHandler("/api/auth/session", () =>
+                    Effect.succeed(sessionResponse(fake.serverConfig.auth, "off")),
+                  );
+                }),
+                Story.Client.setEnabled(host, true),
+                Story.Client.awaitConnected(host, { minGeneration: 2 }),
+              ]
+            : []),
+          Connection.seedServerConfigCache(host),
+          Story.Network.setStatus("offline"),
+          Story.Host.dropSockets(host, { code: 1012 }),
+          Story.Client.awaitPhase(host, "offline"),
+          Story.Client.restart(),
+          Story.Client.awaitPhase(host, "offline"),
+          Story.do("read ordinary offline projection after restart", (state) =>
+            Effect.gen(function* () {
+              expect(
+                (yield* state.currentState(host.environmentId))?.coordinatorAccess,
+              ).toBeUndefined();
+              expect(
+                state.storage.queryCache.get(`${host.environmentId}::coordinator-protected`),
+              ).toBe("false");
+              const servers = yield* EnvironmentServers.pipe(
+                Effect.provide(state.runtimeContext()),
+              );
+              expect(
+                yield* Stream.runHead(
+                  servers
+                    .config(host.environmentId)
+                    .pipe(Stream.filter((config) => config !== null)),
+                ),
+              ).toEqual(Option.some(state.host(host).serverConfig));
+            }),
+          ),
+        );
+      },
+    );
+  }
+
+  it.effect(
+    "carries an advertised bootstrap requirement into metadata-absent fallback routes",
+    () =>
+      Effect.gen(function* () {
+        const firstPreflight = yield* Deferred.make<void>();
+        const host = Story.Host.define("coordinator-fallback", {
+          label: "Coordinator",
+          httpBaseUrl: "http://192.168.1.51:3773",
+          aliasOrigins: ["http://192.168.1.52:3773"],
+          capabilities: { repositoryIdentity: true, coordinatorBootstrap: true },
+        });
+        return yield* Story.make({
+          name: "coordinator-sticky-route-requirement",
+          initialNetworkStatus: "offline",
+          hosts: [host],
+        })(
+          Story.do("first advertised refusal precedes a metadata-absent fallback", (state) => {
+            const fake = state.host(host);
+            fake.setHttpHandler("/.well-known/linecamp/environment", ({ url }) =>
+              url.hostname.endsWith(".51")
+                ? Effect.succeed(Response.json(fake.descriptor))
+                : Deferred.await(firstPreflight).pipe(
+                    Effect.as(
+                      Response.json({
+                        ...fake.descriptor,
+                        capabilities: { repositoryIdentity: true },
+                      }),
+                    ),
+                  ),
+            );
+            fake.setHttpHandler("/api/auth/session", ({ url }) =>
+              url.hostname.endsWith(".51")
+                ? Deferred.succeed(firstPreflight, undefined).pipe(
+                    Effect.as(sessionResponse(fake.serverConfig.auth, "enabled", false)),
+                  )
+                : Effect.succeed(
+                    Response.json({ authenticated: true, auth: fake.serverConfig.auth }),
+                  ),
+            );
+          }),
+          Story.Client.registerBearer(host, {
+            connectionId: "first",
+            httpBaseUrl: "http://192.168.1.51:3773",
+          }),
+          Story.Client.registerBearer(host, {
+            connectionId: "second",
+            httpBaseUrl: "http://192.168.1.52:3773",
+          }),
+          Story.Client.awaitPhase(host, "offline"),
+          Story.Client.retryNow(host),
+          Story.Client.awaitPhase(host, "blocked"),
+          Connection.expectTransport(host, {
+            socketCount: 0,
+            httpRequests: { pathname: "/api/auth/session", count: 2 },
+          }),
+        );
+      }),
+  );
+
+  it.effect(
+    "preflights wake replacements and never resumes cached access from a healthy old socket after denial",
+    () =>
+      Effect.gen(function* () {
+        const started = yield* Deferred.make<void>();
+        const answer = yield* Deferred.make<void>();
+        const host = protectedHost("coordinator-wake");
+        return yield* Story.make({ name: "coordinator-replacement-ownership", hosts: [host] })(
+          Story.do("allow initial connection", (state) => {
+            const fake = state.host(host);
+            fake.setHttpHandler("/api/auth/session", () =>
+              Effect.succeed(sessionResponse(fake.serverConfig.auth, "enabled")),
+            );
+          }),
+          Story.Client.registerBearer(host),
+          Story.Client.awaitConnected(host),
+          Story.do("withhold replacement answer and remove advertised metadata", (state) => {
+            const fake = state.host(host);
+            fake.descriptor = { ...fake.descriptor, capabilities: { repositoryIdentity: true } };
+            fake.setHttpHandler("/api/auth/session", () =>
+              Deferred.succeed(started, undefined).pipe(
+                Effect.andThen(Deferred.await(answer)),
+                Effect.as(sessionResponse(fake.serverConfig.auth, "enabled", false)),
+              ),
+            );
+          }),
+          Story.Host.setProbeBehavior(host, { mode: "ok", delay: "1 second" }),
+          Story.Network.wakeup("application-active-probe"),
+          Story.advance("200 millis"),
+          Story.do("replacement checking hides cached projection before opening", (state) =>
+            Effect.gen(function* () {
+              yield* Deferred.await(started);
+              expect(
+                (yield* state.currentState(host.environmentId))?.coordinatorAccess?.status,
+              ).toBe("checking");
+              const servers = yield* EnvironmentServers.pipe(
+                Effect.provide(state.runtimeContext()),
+              );
+              expect(yield* Stream.runHead(servers.config(host.environmentId))).toEqual(
+                Option.some(null),
+              );
+              yield* Deferred.succeed(answer, undefined);
+            }),
+          ),
+          Story.settle(),
+          Story.do("replacement denial remains masked while old lease is live", (state) =>
+            Effect.gen(function* () {
+              const current = (yield* state.currentState(host.environmentId))!;
+              expect(current.phase).toBe("connected");
+              expect(presentConnectionState(current).coordinatorAccess).toMatchObject({
+                status: "blocked",
+                sessionId: "own-session",
+              });
+              expect(state.host(host).sockets).toHaveLength(1);
+            }),
+          ),
+          Story.advance("1 second"),
+          Story.Client.awaitPhase(host, "blocked"),
+          Connection.expectTransport(host, { socketCount: 1 }),
+          Story.do("allow a fresh retry", (state) => {
+            const fake = state.host(host);
+            fake.setHttpHandler("/api/auth/session", () =>
+              Effect.succeed(sessionResponse(fake.serverConfig.auth, "enabled")),
+            );
+          }),
+          Story.Client.retryNow(host),
+          Story.Client.awaitConnected(host, { minGeneration: 2 }),
+          Story.Host.setProbeBehavior(host, { mode: "ok", delay: "5 seconds" }),
+          Story.Network.wakeup("application-active-probe"),
+          Story.advance("200 millis"),
+          Story.Client.awaitConnected(host, { minGeneration: 3 }),
+          Story.do("only adopted allowed replacement restores access", (state) =>
+            Effect.gen(function* () {
+              expect(
+                (yield* state.currentState(host.environmentId))?.coordinatorAccess?.status,
+              ).toBe("allowed");
+              expect(state.host(host).sockets).toHaveLength(3);
+            }),
+          ),
+        );
+      }),
+  );
+
+  it.effect.each(["old", "replacement"] as const)(
+    "revocation on %s supersedes an off proof from a replacement still synchronizing",
+    (revoked) =>
+      Effect.gen(function* () {
+        const config = yield* Deferred.make<void>();
+        const offSeen = yield* Deferred.make<void>();
+        const host = protectedHost("off-proof-revoked");
+        return yield* Story.make({ name: "off-proof-revoked", hosts: [host] })(
+          Story.do("allow protected initial lease", (state) => {
+            const fake = state.host(host);
+            fake.setHttpHandler("/api/auth/session", () =>
+              Effect.succeed(sessionResponse(fake.serverConfig.auth, "enabled")),
+            );
+          }),
+          Story.Client.registerBearer(host),
+          Story.Client.awaitConnected(host),
+          Story.do("replacement receives off proof before config", (state) => {
+            const fake = state.host(host);
+            fake.setDeferInitialConfig(config);
+            fake.setHttpHandler("/api/auth/session", () =>
+              Deferred.succeed(offSeen, undefined).pipe(
+                Effect.as(sessionResponse(fake.serverConfig.auth, "off")),
+              ),
+            );
+          }),
+          Story.Host.setProbeBehavior(host, { mode: "ok", delay: "5 seconds" }),
+          Story.Network.wakeup("application-active-probe"),
+          Story.advance("200 millis"),
+          Story.do("await off response", () => Deferred.await(offSeen)),
+          Story.settle(),
+          Story.do(
+            "off proof is authoritative before transport success then gets revoked",
+            (state) =>
+              Effect.gen(function* () {
+                expect(
+                  (yield* state.currentState(host.environmentId))?.coordinatorAccess,
+                ).toBeUndefined();
+                expect(
+                  state.storage.queryCache.get(`${host.environmentId}::coordinator-protected`),
+                ).toBe("false");
+                const sockets = state.host(host).sockets;
+                const socket = (revoked === "old" ? sockets[0] : sockets.at(-1))!;
+                socket.sendExitFail(socket.sentRequests(WS_METHODS.subscribeServerConfig)[0]!.id, {
+                  _tag: "CoordinatorTransportError",
+                  reason: "access_denied",
+                });
+              }),
+          ),
+          Story.settle(),
+          Story.do("denial masks content", (state) =>
+            Effect.gen(function* () {
+              expect(
+                (yield* state.currentState(host.environmentId))?.coordinatorAccess?.status,
+              ).toBe("blocked");
+              expect(
+                state.storage.queryCache.get(`${host.environmentId}::coordinator-protected`),
+              ).toBe("true");
+            }),
+          ),
+          Story.do("release obsolete config", () => Deferred.succeed(config, undefined)),
+          Story.settle(),
+          Story.do("newer revocation wins", (state) =>
+            Effect.gen(function* () {
+              expect(
+                (yield* state.currentState(host.environmentId))?.coordinatorAccess?.status,
+              ).toBe("blocked");
+              expect(
+                state.storage.queryCache.get(`${host.environmentId}::coordinator-protected`),
+              ).toBe("true");
+            }),
+          ),
+          Story.Network.setStatus("offline"),
+          Story.Client.restart(),
+          Story.Client.awaitPhase(host, "offline"),
+          Story.do("restart retains the access mask", (state) =>
+            Effect.gen(function* () {
+              expect(
+                (yield* state.currentState(host.environmentId))?.coordinatorAccess?.status,
+              ).toBe("checking");
+              expect(
+                state.storage.queryCache.get(`${host.environmentId}::coordinator-protected`),
+              ).toBe("true");
+            }),
+          ),
+        );
+      }),
+  );
+
+  for (const end of ["healthy-probe", "revocation"] as const) {
+    it.effect(`discards an obsolete off-mode replacement after ${end}`, () =>
+      Effect.gen(function* () {
+        const started = yield* Deferred.make<void>();
+        const staleResponse = yield* Deferred.make<void>();
+        const cancelled = yield* Deferred.make<void>();
+        const host = protectedHost("coordinator-obsolete");
+        return yield* Story.make({ name: `coordinator-obsolete-${end}`, hosts: [host] })(
+          Story.do("allow initial lease", (state) => {
+            const fake = state.host(host);
+            fake.setHttpHandler("/api/auth/session", () =>
+              Effect.succeed(sessionResponse(fake.serverConfig.auth, "enabled")),
+            );
+          }),
+          Story.Client.registerBearer(host),
+          Story.Client.awaitConnected(host),
+          Story.do("hold a now obsolete off response", (state) => {
+            const fake = state.host(host);
+            let first = true;
+            fake.setHttpHandler("/api/auth/session", () => {
+              if (!first)
+                return Effect.succeed(sessionResponse(fake.serverConfig.auth, "enabled", false));
+              first = false;
+              return Deferred.succeed(started, undefined).pipe(
+                Effect.andThen(Deferred.await(staleResponse)),
+                Effect.as(sessionResponse(fake.serverConfig.auth, "off")),
+                Effect.onInterrupt(() => Deferred.succeed(cancelled, undefined)),
+              );
+            });
+          }),
+          Story.Host.setProbeBehavior(host, { mode: "ok", delay: "500 millis" }),
+          Story.Network.wakeup("application-active-probe"),
+          Story.advance("200 millis"),
+          Story.do("await held replacement", () => Deferred.await(started)),
+          ...(end === "healthy-probe"
+            ? [Story.advance("500 millis")]
+            : [
+                Story.do("revoke old lease", (state) => {
+                  const socket = state.host(host).sockets[0]!;
+                  socket.sendExitFail(
+                    socket.sentRequests(WS_METHODS.subscribeServerConfig)[0]!.id,
+                    {
+                      _tag: "CoordinatorTransportError",
+                      reason: "access_denied",
+                    },
+                  );
+                }),
+              ]),
+          Story.Client.awaitPhase(host, "blocked"),
+          Story.do("late off result cannot restore access", (state) =>
+            Effect.gen(function* () {
+              yield* Deferred.await(cancelled);
+              yield* Deferred.succeed(staleResponse, undefined);
+              expect(
+                (yield* state.currentState(host.environmentId))?.coordinatorAccess?.status,
+              ).toBe("blocked");
+              expect(
+                state.storage.queryCache.get(`${host.environmentId}::coordinator-protected`),
+              ).toBe("true");
+              expect(state.host(host).sockets).toHaveLength(1);
+              const servers = yield* EnvironmentServers.pipe(
+                Effect.provide(state.runtimeContext()),
+              );
+              expect(yield* Stream.runHead(servers.config(host.environmentId))).toEqual(
+                Option.some(null),
+              );
+            }),
+          ),
+        );
+      }),
+    );
+  }
+
+  it.effect("opens no protected transport until an explicit retry receives access", () => {
+    const host = Story.Host.define("env-coordinator", {
+      label: "Coordinator",
+      httpBaseUrl: "https://coordinator.test",
+      capabilities: { repositoryIdentity: true, coordinatorBootstrap: true },
+    });
+    return Story.make({ name: "coordinator-bootstrap-retry", hosts: [host] })(
+      Story.do("deny the authenticated session", (state) => {
+        const fake = state.host(host);
+        fake.setHttpHandler("/api/auth/session", () =>
+          Effect.succeed(
+            Response.json({
+              authenticated: true,
+              auth: fake.serverConfig.auth,
+              sessionId: "own-session",
+              coordinatorBootstrap: {
+                enforcement: "enabled",
+                policyRevision: 1,
+                accessAllowed: false,
+                ownerClaimed: true,
+                currentSessionIsOwner: false,
+                requiresFreshPairing: false,
+              },
+            }),
+          ),
+        );
+      }),
+      Connection.seedServerConfigCache(host),
+      Story.Client.registerBearer(host),
+      Story.Client.awaitPhase(host, "blocked"),
+      Story.do("denial opens no socket and retains own session", (state) =>
+        Effect.gen(function* () {
+          expect(state.host(host).sockets).toHaveLength(0);
+          const servers = yield* EnvironmentServers.pipe(Effect.provide(state.runtimeContext()));
+          expect(yield* Stream.runHead(servers.config(host.environmentId))).toEqual(
+            Option.some(null),
+          );
+          expect(yield* Stream.runHead(servers.workspaceSnapshots(host.environmentId))).toEqual(
+            Option.some([]),
+          );
+
+          expect((yield* state.currentState(host.environmentId))?.coordinatorAccess).toEqual({
+            status: "blocked",
+            enforcement: "enabled",
+            sessionId: "own-session",
+          });
+          const fake = state.host(host);
+          fake.setHttpHandler("/api/auth/session", () =>
+            Effect.sync(() => {
+              expect(fake.sockets).toHaveLength(0);
+              return Response.json({
+                authenticated: true,
+                auth: fake.serverConfig.auth,
+                sessionId: "own-session",
+                coordinatorBootstrap: {
+                  enforcement: "enabled",
+                  policyRevision: 2,
+                  accessAllowed: true,
+                  ownerClaimed: true,
+                  currentSessionIsOwner: true,
+                  requiresFreshPairing: false,
+                },
+              });
+            }),
+          );
+        }),
+      ),
+      Story.Client.retryNow(host),
+      Story.Client.awaitConnected(host),
+      Connection.expectTransport(host, { socketCount: 1 }),
+      Story.do("replace the device session", (state) => {
+        const fake = state.host(host);
+        fake.setHttpHandler("/api/auth/session", () =>
+          Effect.succeed(
+            Response.json({
+              authenticated: true,
+              auth: fake.serverConfig.auth,
+              sessionId: "new-unbound-session",
+              coordinatorBootstrap: {
+                enforcement: "enabled",
+                policyRevision: 3,
+                accessAllowed: false,
+                ownerClaimed: true,
+                currentSessionIsOwner: false,
+                requiresFreshPairing: false,
+              },
+            }),
+          ),
+        );
+      }),
+      Story.do("revoke the established coordinator transport", (state) => {
+        const socket = state.host(host).sockets[0]!;
+        const config = socket.sentRequests(WS_METHODS.subscribeServerConfig)[0]!;
+        socket.sendExitFail(config.id, {
+          _tag: "CoordinatorTransportError",
+          reason: "access_denied",
+        });
+      }),
+      Story.Client.awaitPhase(host, "blocked"),
+      Story.do("revocation masks cached config", (state) =>
+        Effect.gen(function* () {
+          expect((yield* state.currentState(host.environmentId))?.coordinatorAccess?.status).toBe(
+            "blocked",
+          );
+          const servers = yield* EnvironmentServers.pipe(Effect.provide(state.runtimeContext()));
+          expect(yield* Stream.runHead(servers.config(host.environmentId))).toEqual(
+            Option.some(null),
+          );
+        }),
+      ),
+      Story.Client.retryNow(host),
+      Story.Client.awaitPhase(host, "blocked"),
+      Connection.expectTransport(host, { socketCount: 1 }),
+      Story.do("remember protection across restart", (state) => {
+        expect(state.storage.queryCache.get(`${host.environmentId}::coordinator-protected`)).toBe(
+          "true",
+        );
+      }),
+      Story.Client.restart(),
+      Story.Client.awaitPhase(host, "blocked"),
+      Story.do("new session must obtain its own grant", (state) =>
+        Effect.gen(function* () {
+          expect((yield* state.currentState(host.environmentId))?.coordinatorAccess).toEqual({
+            status: "blocked",
+            enforcement: "enabled",
+            sessionId: "new-unbound-session",
+          });
+          expect(state.host(host).sockets).toHaveLength(1);
+        }),
+      ),
+    );
+  });
+
+  for (const response of ["missing", "malformed", "forbidden", "timeout"] as const) {
+    it.effect(`fails closed for ${response} bootstrap`, () =>
+      Effect.gen(function* () {
+        const started = yield* Deferred.make<void>();
+        const host = Story.Host.define(`env-coordinator-${response}`, {
+          label: "Coordinator",
+          httpBaseUrl: "https://coordinator.test",
+          capabilities: { repositoryIdentity: true, coordinatorBootstrap: true },
+        });
+        return yield* Story.make({ name: `coordinator-${response}`, hosts: [host] })(
+          Story.do("configure invalid response", (state) => {
+            const fake = state.host(host);
+            fake.setHttpHandler("/api/auth/session", () =>
+              response === "timeout"
+                ? Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never))
+                : Effect.succeed(
+                    Response.json(
+                      {
+                        authenticated: true,
+                        auth: fake.serverConfig.auth,
+                        ...(response === "malformed"
+                          ? { coordinatorBootstrap: { accessAllowed: true } }
+                          : {}),
+                      },
+                      { status: response === "forbidden" ? 403 : 200 },
+                    ),
+                  ),
+            );
+          }),
+          Story.Client.registerBearer(host),
+          ...(response === "timeout"
+            ? [
+                Story.do("await bootstrap request", () => Deferred.await(started)),
+                Story.advance("6 seconds"),
+              ]
+            : []),
+          Story.Client.awaitPhase(host, "blocked"),
+          Connection.expectTransport(host, { socketCount: 0 }),
+        );
+      }),
+    );
+  }
+});
+
+for (const credential of ["cookie", "dpop"] as const) {
+  it.effect(`preflights coordinator access with ${credential} credentials`, () => {
+    const host = Story.Host.define(`coordinator-${credential}`, {
+      label: "Coordinator",
+      httpBaseUrl: "https://coordinator.test",
+      capabilities: { repositoryIdentity: true, coordinatorBootstrap: true },
+    });
+    return Story.make({
+      name: `coordinator-${credential}`,
+      hosts: [host],
+      initialCloudAccount: { accountId: "test-account" },
+    })(
+      Story.do("check authenticated request precedes socket", (state) => {
+        const fake = state.host(host);
+        fake.setHttpHandler("/api/auth/session", ({ headers }) =>
+          Effect.sync(() => {
+            expect(fake.sockets).toHaveLength(0);
+            if (credential === "dpop") {
+              expect(headers.get("authorization")?.startsWith("DPoP ")).toBe(true);
+              expect(headers.has("dpop")).toBe(true);
+            } else expect(headers.has("authorization")).toBe(false);
+            return Response.json({
+              authenticated: true,
+              auth: fake.serverConfig.auth,
+              coordinatorBootstrap: {
+                enforcement: "off",
+                policyRevision: 1,
+                accessAllowed: true,
+                ownerClaimed: false,
+                currentSessionIsOwner: false,
+                requiresFreshPairing: false,
+              },
+            });
+          }),
+        );
+      }),
+      ...(credential === "cookie"
+        ? [Story.Client.setPlatformPrimary(host)]
+        : [Story.Relay.linkHost(host), Story.Client.registerRelay(host)]),
+      Story.Client.awaitConnected(host),
+      Connection.expectTransport(host, { socketCount: 1 }),
+      Story.do("expire the authenticated session", (state) => {
+        const fake = state.host(host);
+        fake.setHttpHandler("/api/auth/session", () =>
+          Effect.succeed(Response.json({ authenticated: false, auth: fake.serverConfig.auth })),
+        );
+      }),
+      Story.Host.dropSockets(host, { code: 1012 }),
+      Story.Client.retryNow(host),
+      Story.Client.awaitPhase(host, "blocked"),
+      Story.do("use the ordinary sign-in-required path", (state) =>
+        Effect.gen(function* () {
+          const current = (yield* state.currentState(host.environmentId))!;
+          expect(current.lastFailure?.reason).toBe("authentication");
+          expect(presentConnectionState(current)).toMatchObject({
+            error: "Sign in to continue.",
+            authenticationRequired: true,
+            coordinatorAccess: { status: "checking" },
+          });
+        }),
+      ),
+    );
+  });
+}

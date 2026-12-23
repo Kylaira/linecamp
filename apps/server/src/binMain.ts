@@ -6,7 +6,7 @@ import { enableCliCompileCache } from "./cliCompileCache.ts";
 export async function runCliCommand() {
   const command = process.argv[2];
   if (process.argv.length === 3 && (command === "--version" || command === "-v")) {
-    // SSH setup probes the installed version; it needs neither the socket guards nor Effect.
+    // Packaging and SSH probe the version without starting a server on this platform.
     const { printCliVersion } = await import("./cliVersion.ts");
     printCliVersion();
     return;
@@ -63,7 +63,7 @@ export async function runCliCommand() {
   } else if (command === "__cursor-sdk-worker") {
     const [NodeServices, { runCursorSdkWorker }] = await Promise.all([
       import("@effect/platform-node/NodeServices"),
-      import("@t3tools/provider-cursor/server/worker"),
+      import("@linecamp/provider-cursor/server/worker"),
     ]);
     await runCursorSdkWorker(NodeServices.layer);
   } else {
@@ -73,7 +73,7 @@ export async function runCliCommand() {
     attachConsoleStdin();
     const importStart = performance.now();
     const { runCli } = await import("./binCli.ts");
-    if (process.env.T3CODE_STARTUP_PROFILE_DIR) {
+    if (process.env.LINECAMP_STARTUP_PROFILE_DIR) {
       performance.measure("server.import.binCli", { start: importStart });
     }
     runCli();

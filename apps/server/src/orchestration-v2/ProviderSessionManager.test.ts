@@ -20,7 +20,7 @@ import {
   type McpServerProjectOverrides,
   missingWorkspaceMessage,
   type ServerSettings as ServerSettingsType,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -33,19 +33,21 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 import { HttpServer } from "effect/http";
 
 import { applyOrchestrationV2ProjectionEvent } from "../../../../packages/client-runtime/src/state/orchestrationV2Projection.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
+import * as LCProjectFileLoader from "../project/LCProjectFileLoader.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
-import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import * as McpProviderSession from "@linecamp/provider-core/server/mcpSession";
+import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -57,7 +59,7 @@ import { normalizeCodexThreadLoadModelSelection } from "./Adapters/CodexAdapter.
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
@@ -71,7 +73,7 @@ import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as ThreadViewers from "./ThreadViewers.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 
 const layerTestDatabase = SqlitePersistence.layerMemory;
 const layerTestStores = Layer.merge(EventStore.layer, ProjectionStore.layer).pipe(
@@ -804,7 +806,7 @@ function layerTest(input: {
       : layerPausingMcpRegistry(input.pauseResolve);
   const layerProjectMetadata = ProjectEnrichmentService.layer.pipe(
     Layer.provide(RepositoryIdentityResolver.layer),
-    Layer.provide(ProjectFaviconResolver.layer.pipe(Layer.provide(T3ProjectFileLoader.layer))),
+    Layer.provide(ProjectFaviconResolver.layer.pipe(Layer.provide(LCProjectFileLoader.layer))),
     Layer.provideMerge(WorkspacePaths.layer),
   );
   const layerTestProjectService = RuntimeLayer.layerProjectService.pipe(
@@ -812,6 +814,7 @@ function layerTest(input: {
     Layer.provide(layerRealGit),
     Layer.provide(ServerSettings.layerTest()),
     Layer.provideMerge(ProjectStore.layer),
+    Layer.provide(CoordinatorPolicy.layer),
     Layer.provide(layerTestDatabase),
   );
   const layerProviderEventIngestorTest = ProviderEventIngestor.layer.pipe(
@@ -836,7 +839,6 @@ function layerTest(input: {
     layerTestProjectService,
     EffectOutbox.layer.pipe(Layer.provide(layerTestDatabase)),
     IdAllocator.layer,
-    layerConfiguredMcpRegistry,
     McpProviderSessions.layer,
     ThreadCommandExecutor.layer,
     ProviderSessionManager.layerWithOptions({
@@ -850,7 +852,6 @@ function layerTest(input: {
           layerConfiguredEventSink,
           IdAllocator.layer,
           layerProviderEventIngestorTest,
-          layerConfiguredMcpRegistry,
           layerTestStores,
           input.installationGateLayer ?? ProviderInstallationGate.layer,
           ThreadCommandExecutor.layer,
@@ -864,6 +865,7 @@ function layerTest(input: {
       ),
     ),
   ).pipe(
+    Layer.provideMerge(layerConfiguredMcpRegistry),
     Layer.provideMerge(ThreadViewers.layer),
     Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
@@ -883,6 +885,7 @@ const layerTestMcpRegistry = Layer.effect(
   McpSessionRegistry.McpSessionRegistry,
   McpSessionRegistry.__testing.make(),
 ).pipe(
+  Layer.provideMerge(CoordinatorPolicy.layer.pipe(Layer.provideMerge(layerTestDatabase))),
   Layer.provide(Layer.succeed(HttpServer.HttpServer, fakeHttpServer)),
   Layer.provide(Layer.succeed(ServerEnvironment.ServerEnvironment, fakeEnvironment)),
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -908,7 +911,7 @@ const layerPausingMcpRegistry = (pause: {
           ),
       });
     }),
-  ).pipe(Layer.provide(layerTestMcpRegistry));
+  ).pipe(Layer.provideMerge(layerTestMcpRegistry));
 
 const seedBrowserAccessProject = (projectId: ProjectId) =>
   Effect.gen(function* () {
@@ -2165,6 +2168,59 @@ it.effect(
           }),
         ),
       );
+    }),
+);
+
+it.effect(
+  "ProviderSessionManagerV2 releases credential reservations after policy resolution defects",
+  () =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      const effect = Effect.gen(function* () {
+        const eventSink = yield* EventSink.EventSinkV2;
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const registry = yield* McpSessionRegistry.McpSessionRegistry;
+        const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+        const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+        const sql = yield* SqlClient.SqlClient;
+        const originalPolicy = yield* policy.status;
+        const now = yield* DateTime.now;
+        const threadId = ThreadId.make("thread-policy-resolution-defect");
+        yield* eventSink.write({
+          events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+        });
+        const first = yield* idAllocator.allocate.providerSession({
+          providerInstanceId: modelSelection.instanceId,
+          threadId,
+        });
+        const second = yield* idAllocator.allocate.providerSession({
+          providerInstanceId: modelSelection.instanceId,
+          threadId,
+        });
+        yield* manager.open({ threadId, providerSessionId: first, modelSelection, runtimePolicy });
+        const credential = yield* mcpSessions.read(threadId);
+        assert.isDefined(credential);
+        const token = credential!.authorizationHeader.replace(/^Bearer\s+/, "");
+        assert.isDefined(yield* registry.resolve(token));
+
+        yield* sql`UPDATE coordinator_policy SET changed_at = ''`;
+        yield* policy.reload.pipe(Effect.flip);
+        const failed = yield* manager
+          .open({ threadId, providerSessionId: second, modelSelection, runtimePolicy })
+          .pipe(Effect.exit);
+        assert.isTrue(Exit.isFailure(failed) && Cause.hasDies(failed.cause));
+        assert.equal((yield* Ref.get(state)).openCount, 1);
+        yield* sql`UPDATE coordinator_policy SET changed_at = ${originalPolicy.changedAt}`;
+        yield* policy.reload;
+        assert.deepEqual(yield* policy.status, originalPolicy);
+        assert.isDefined(yield* registry.resolve(token));
+
+        yield* manager.closeInstance(modelSelection.instanceId);
+        assert.isUndefined(yield* registry.resolve(token));
+        assert.isUndefined(yield* mcpSessions.read(threadId));
+      });
+      yield* effect.pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 60_000 })));
     }),
 );
 

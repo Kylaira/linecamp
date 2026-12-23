@@ -6,7 +6,7 @@ import {
   ProjectId,
   ThreadId,
   TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Base64Url from "effect/encoding/Base64Url";
@@ -15,6 +15,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { McpSchema, type McpServer } from "effect/ai";
 
+import * as McpRequestAuthorization from "../mcp/McpRequestAuthorization.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as MilestoneHub from "./MilestoneHub.ts";
@@ -76,6 +77,18 @@ export const make = Effect.gen(function* () {
   const sessions = yield* Effect.serviceOption(SessionStore.SessionStore);
   // A webhook subscription outlives its request, so it ends itself when the client's session does.
   const untilRevoked = Effect.fnUntraced(function* <A>(items: Stream.Stream<A>) {
+    const admission = yield* Effect.serviceOption(McpRequestAuthorization.McpRequestAuthorization);
+    if (Option.isSome(admission)) {
+      const revoked = admission.value.awaitInvalidation.pipe(
+        Effect.andThen(
+          new McpSchema.Forbidden({
+            message: "Access revoked",
+            data: { reason: "Access revoked" },
+          }),
+        ),
+      );
+      return items.pipe(Stream.interruptWhen(revoked));
+    }
     const scope = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
     const sessionId = Option.getOrUndefined(scope)?.client?.sessionId;
     if (sessionId === undefined || Option.isNone(sessions)) return items;

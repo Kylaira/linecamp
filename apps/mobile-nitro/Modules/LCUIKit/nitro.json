@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "lcuikit"],
+  "apple": {
+    "moduleName": "LCUIKit"
+  },
+  "android": {
+    "namespace": ["app", "lcuikit"],
+    "cxxLibName": "LCUIKit"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

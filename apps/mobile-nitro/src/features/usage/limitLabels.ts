@@ -1,6 +1,6 @@
-import type { ServerProviderUsageWindow } from "@t3tools/contracts";
-import { resetCountdown } from "@t3tools/shared/usageLimits";
-import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
+import type { ServerProviderUsageWindow } from "@linecamp/contracts";
+import { resetCountdown } from "@linecamp/shared/usageLimits";
+import { formatDuration } from "@linecamp/shared/usageLimitsCopy";
 import { msg } from "gt-i18n";
 
 import type { MessageResolver } from "../../i18n/messages.ts";

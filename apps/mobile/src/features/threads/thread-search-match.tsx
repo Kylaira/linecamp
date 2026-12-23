@@ -1,6 +1,6 @@
-import { findSearchTokenRanges, splitSearchText } from "@t3tools/shared/paletteSearch";
-import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@t3tools/shared/textDirection";
-import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
+import { findSearchTokenRanges, splitSearchText } from "@linecamp/shared/paletteSearch";
+import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@linecamp/shared/textDirection";
+import type { EnvironmentThreadSearchMatch } from "@linecamp/client-runtime/state/thread-search";
 
 import { useGT } from "gt-react-native";
 
@@ -34,7 +34,7 @@ export function ThreadSearchMatchExcerpt(props: {
     >
       <Text
         className={cn(
-          props.compact ? "text-sm font-t3-medium" : "text-xs font-t3-medium",
+          props.compact ? "text-sm font-lc-medium" : "text-xs font-lc-medium",
           props.selected
             ? "text-thread-selected-foreground"
             : isUser
@@ -53,7 +53,7 @@ export function ThreadSearchMatchExcerpt(props: {
         <Text
           className={cn(
             props.compact ? "text-sm" : "text-xs",
-            part.highlighted && "font-t3-bold",
+            part.highlighted && "font-lc-bold",
             props.selected
               ? "text-thread-selected-foreground"
               : part.highlighted

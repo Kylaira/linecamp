@@ -1,1 +1,3 @@
-export const PRIVACY_POLICY_URL = "https://t3.codes/privacy-policy";
+import { projectDocUrl } from "@linecamp/contracts/homepage";
+
+export const PRIVACY_URL = projectDocUrl("user/telemetry.md");

@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "lcclerk"],
+  "apple": {
+    "moduleName": "LCClerk"
+  },
+  "android": {
+    "namespace": ["app", "lcclerk"],
+    "cxxLibName": "LCClerk"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

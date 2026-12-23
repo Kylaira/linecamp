@@ -1,5 +1,5 @@
-import type { ServerConfig } from "@t3tools/contracts";
-import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
+import type { ServerConfig } from "@linecamp/contracts";
+import { isLocalLoopbackHost } from "@linecamp/shared/hostClassification";
 import * as Option from "effect/Option";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -19,6 +19,9 @@ export type EnvironmentConnectionPhase =
   | "unsupported";
 
 export interface EnvironmentConnectionPresentation {
+  readonly initializing?: boolean;
+  readonly authenticationRequired?: boolean;
+  readonly coordinatorAccess?: import("./model.ts").CoordinatorAccessState;
   readonly phase: EnvironmentConnectionPhase;
   readonly error: string | null;
   /** `error` as marked text, when the failure carries it. Read both through `connectionErrorText`. */
@@ -59,6 +62,29 @@ function failureError(
 export function presentConnectionState(
   state: SupervisorConnectionState,
 ): EnvironmentConnectionPresentation {
+  if (state.coordinatorAccess !== undefined && state.coordinatorAccess.status !== "allowed") {
+    if (state.lastFailure?.reason === "authentication") {
+      return {
+        phase: "error",
+        ...failureError(state.lastFailure),
+        coordinatorAccess: state.coordinatorAccess,
+        authenticationRequired: true,
+      };
+    }
+    const text =
+      state.coordinatorAccess.status === "checking"
+        ? msg("Checking LineCamp access...")
+        : state.coordinatorAccess.enforcement === "pending"
+          ? msg("Activation is pending. Restart the host to inspect recorded work.")
+          : msg("Waiting for a LineCamp owner to grant this device access.");
+    return {
+      phase: "error",
+      error: mSource(text),
+      i18nError: [text],
+      traceId: null,
+      coordinatorAccess: state.coordinatorAccess,
+    };
+  }
   if (
     (state.phase === "connecting" || state.phase === "backoff") &&
     state.lastFailure?.reason === "approval-pending"
@@ -110,6 +136,12 @@ export function connectionStatusText(
   resolve: M = mSource,
 ): string {
   const error = connectionErrorText(connection, resolve);
+  if (connection.coordinatorAccess !== undefined) {
+    const sessionId = connection.coordinatorAccess.sessionId;
+    return sessionId === undefined
+      ? (error ?? "")
+      : resolve(msg`${{ status: error ?? "" }} Device session: ${{ sessionId }}`);
+  }
   switch (connection.phase) {
     case "available":
       return resolve(msg({ context: "connection status" })`Available`);
@@ -149,7 +181,7 @@ export function connectionStatusTitle(
 }
 
 /**
- * The T3 Connect address wins whenever it is known: it works for agents anywhere, while the
+ * The LineCamp Connect address wins whenever it is known: it works for agents anywhere, while the
  * connected route is often a LAN or loopback address. SSH routes ride a local forward that
  * disappears with the client, so they have no stable address.
  */

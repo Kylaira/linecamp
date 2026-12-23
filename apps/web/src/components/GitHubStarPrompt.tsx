@@ -1,4 +1,4 @@
-import { AuthSettingsWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthSettingsWriteScope, type EnvironmentId } from "@linecamp/contracts";
 import {
   asksAfterPrompts,
   GITHUB_STAR_PROMPT_DISMISSED_KEY,
@@ -10,8 +10,8 @@ import {
   isWaitingForServerSettings,
   starPromptServersToStamp,
   type StarPromptServer,
-} from "@t3tools/client-runtime/github-star-prompt";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+} from "@linecamp/client-runtime/github-star-prompt";
+import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -171,7 +171,7 @@ function showStarPrompt(environmentId: EnvironmentId, m: M) {
       toastManager.update(id, {
         type: "success",
         title: m(msg("Thanks for the star!")),
-        description: m(msg("It really helps T3 Code grow.")),
+        description: m(msg("It really helps LineCamp grow.")),
         timeout: 5_000,
         actionProps: undefined,
         data: {},
@@ -187,7 +187,7 @@ function showStarPrompt(environmentId: EnvironmentId, m: M) {
     });
   };
   const id = toastManager.add({
-    title: m(msg("Enjoying T3 Code?")),
+    title: m(msg("Enjoying LineCamp?")),
     description: m(msg("Give us a star on GitHub to let us know!")),
     timeout: 0,
     onClose: () => {

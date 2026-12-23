@@ -4,7 +4,7 @@ import type {
   OrchestrationV2ThreadProjection,
   OrchestrationV2TurnItem,
   ScheduledTaskId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 
 import { cancelledBeforeStart } from "./RestartBackgroundNote.ts";
 

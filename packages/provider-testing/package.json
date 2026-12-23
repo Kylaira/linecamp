@@ -1,5 +1,5 @@
 {
-  "name": "@t3tools/provider-testing",
+  "name": "@linecamp/provider-testing",
   "private": true,
   "type": "module",
   "exports": {
@@ -37,9 +37,9 @@
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
-    "@t3tools/contracts": "workspace:*",
-    "@t3tools/provider-core": "workspace:*",
-    "@t3tools/shared": "workspace:*",
+    "@linecamp/contracts": "workspace:*",
+    "@linecamp/provider-core": "workspace:*",
+    "@linecamp/shared": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

@@ -1,3 +1,4 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as NodeUtil from "node:util";
 
 import { assert, it } from "@effect/vitest";
@@ -14,7 +15,7 @@ import {
   SecretRef,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -1844,4 +1845,93 @@ it.effect(
         );
       }).pipe(Effect.provide(layer));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
+it.effect("rechecks automatic policy before retrying a moved bound thread", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const projectId = ProjectId.make("project:policy-retry");
+    const threadId = ThreadId.make("thread:policy-retry");
+    const entered = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
+    const sends = yield* Ref.make(0);
+    const runDueWork = yield* Ref.make<Effect.Effect<void>>(Effect.void);
+    const layer = makeScheduledTaskServiceLayer({
+      sql,
+      scheduler: {
+        register: (name, work) =>
+          name !== "scheduled-tasks"
+            ? Effect.void
+            : Effect.context<Effect.Services<typeof work>>().pipe(
+                Effect.flatMap((context) =>
+                  Ref.set(runDueWork, work.pipe(Effect.provideContext(context), Effect.ignore)),
+                ),
+              ),
+      },
+      decorateThreadManagement: (real) => ({
+        ...real,
+        sendToThread: (input) =>
+          Ref.update(sends, (n) => n + 1).pipe(
+            Effect.andThen(
+              Effect.fail(
+                new ThreadManagementService.ThreadManagementThreadNotFoundError({
+                  projectId: input.projectId,
+                  threadId: input.threadId,
+                }),
+              ),
+            ),
+          ),
+        getThreadShell: (id) =>
+          real
+            .getThreadShell(id)
+            .pipe(
+              Effect.flatMap((shell) =>
+                Ref.get(sends).pipe(
+                  Effect.flatMap((n) =>
+                    n === 0 || shell === null
+                      ? Effect.succeed(shell)
+                      : Deferred.succeed(entered, undefined).pipe(
+                          Effect.andThen(Deferred.await(release)),
+                          Effect.as({ ...shell, projectId: ProjectId.make("project:moved") }),
+                        ),
+                  ),
+                ),
+              ),
+            ),
+      }),
+    });
+    yield* Effect.gen(function* () {
+      yield* seedThread(threadId, projectId);
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      yield* service.upsert({
+        title: "Policy retry",
+        prompt: "Check progress",
+        enabled: true,
+        schedule: { type: "interval", everyMs: 60_000 },
+        projectId,
+        threadId,
+        workspaceStrategy: { type: "root" },
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      });
+      yield* TestClock.adjust("61 seconds");
+      const polling = yield* Effect.flatten(Ref.get(runDueWork)).pipe(Effect.forkChild);
+      yield* Deferred.await(entered);
+      yield* sql`UPDATE coordinator_policy SET enabled = 1`;
+      yield* policy.reload;
+      yield* Deferred.succeed(release, undefined);
+      yield* Fiber.join(polling);
+      yield* service.subscribeList().pipe(
+        Stream.filter(({ tasks }) => tasks[0]?.lastRunStatus === "failed"),
+        Stream.runHead,
+      );
+      assert.equal(yield* Ref.get(sends), 1);
+      assert.include(
+        (yield* service.list()).tasks[0]!.lastRunError!,
+        "Automatic root work is disabled",
+      );
+    }).pipe(Effect.provide(layer));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

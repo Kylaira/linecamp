@@ -3,7 +3,7 @@ import {
   type ProviderDriverKind,
   type ProviderInstanceId,
   TextGenerationError,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Cache from "effect/Cache";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

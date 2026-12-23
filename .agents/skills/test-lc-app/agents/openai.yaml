@@ -1,0 +1,4 @@
+interface:
+  display_name: "LineCamp App Testing"
+  short_description: "Test web and desktop in the app's Browser panel"
+  default_prompt: "Use $test-lc-app to verify the affected web or desktop flow through the app's Browser panel."

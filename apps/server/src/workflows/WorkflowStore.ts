@@ -1,3 +1,4 @@
+import { AGENT_ASSIGNMENT_WORKFLOW } from "@linecamp/contracts";
 import {
   type MilestoneEvent,
   MilestoneId,
@@ -9,7 +10,7 @@ import {
   WorkflowRunStatus,
   type WorkflowRunSubject,
   WorkflowStep,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -19,10 +20,10 @@ import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@linecamp/shared/graphemes";
 
 export { WorkflowRun, WorkflowRunStatus, WorkflowStep };
 
@@ -75,6 +76,7 @@ export interface RunRow extends RunSummaryRow {
   readonly input_json: string | null;
 }
 const CANCEL_STOP_PASS = "engine/cancel-stop-pass";
+const REMOTE_LAUNCH = "engine/remote-launch/";
 
 interface RunningThread {
   readonly name: string;
@@ -427,6 +429,10 @@ export class WorkflowStore extends Context.Service<
       environment: string | null,
       turnId: string,
     ) => Effect.Effect<void>;
+    /** Undefined if ended; otherwise whether an earlier launch still needs reconciliation. */
+    readonly beginRemoteLaunch: (runId: string, name: string) => Effect.Effect<boolean | undefined>;
+    readonly clearRemoteLaunch: (runId: string, name: string) => Effect.Effect<void>;
+    readonly remoteLaunchPending: (runId: string) => Effect.Effect<boolean>;
     /** The threads of agent steps still running in this run, with each step's own turn. */
     readonly runningThreads: (runId: string) => Effect.Effect<ReadonlyArray<RunningThread>>;
     readonly waitAt: (address: SignalAddress) => Effect.Effect<WaitRow | undefined>;
@@ -576,7 +582,7 @@ export class WorkflowStore extends Context.Service<
      */
     readonly placesUnwoken: Effect.Effect<ReadonlyArray<PlaceRow>>;
   }
->()("t3/workflows/WorkflowStore") {}
+>()("linecamp/workflows/WorkflowStore") {}
 
 /** A place in a pool as it was given: `state` is what it was before, `queued` or `returning`. */
 export interface PlaceRow {
@@ -753,11 +759,25 @@ export const make = Effect.gen(function* () {
       FROM workflow_pool_places p JOIN workflow_runs r ON r.run_id = p.run_id
       WHERE p.state != 'away' ORDER BY p.seq
     `;
+    const caps = places.some((place) => place.pool.startsWith("agent-profile:"))
+      ? yield* sql<{
+          pool: string;
+          cap: number | bigint;
+        }>`SELECT pool, cap FROM workflow_pool_caps`
+      : [];
+    const authoritative = new Map(caps.map((row) => [row.pool, Number(row.cap)]));
     /** Per pool, how many places are held and the smallest limit among them. */
     const inside = new Map<string, { n: number; limit: number }>();
     const room = (pool: string, n: number, limit: number) => {
       const now = inside.get(pool);
-      return (now?.n ?? 0) + n <= Math.min(now?.limit ?? Infinity, limit);
+      return (
+        (now?.n ?? 0) + n <=
+        Math.min(
+          now?.limit ?? Infinity,
+          limit,
+          authoritative.get(pool) ?? (pool.startsWith("agent-profile:") ? 0 : Infinity),
+        )
+      );
     };
     const enter = (pool: string, n: number, limit: number) => {
       const now = inside.get(pool);
@@ -1325,7 +1345,7 @@ export const make = Effect.gen(function* () {
       // Named, or SQLite picks the status index and reads every skipped run's row.
       const workflows = yield* sql<{ workflow: string }>`
         SELECT DISTINCT workflow FROM workflow_runs INDEXED BY workflow_runs_skipped
-        WHERE status = 'skipped' AND parent_run_id IS NULL
+        WHERE status = 'skipped' AND workflow != ${AGENT_ASSIGNMENT_WORKFLOW} AND parent_run_id IS NULL
       `;
       let deleted = 0;
       let last: string | undefined;
@@ -1507,15 +1527,47 @@ export const make = Effect.gen(function* () {
       CROSS JOIN workflow_runs c ON c.parent_run_id = w.run_id AND c.parent_wait = w.name
       WHERE w.signalled_at IS NULL AND c.ended_at IS NOT NULL
     `.pipe(Effect.orDie),
+    beginRemoteLaunch: Effect.fn("WorkflowStore.beginRemoteLaunch")((runId, name) =>
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const active =
+              yield* sql`SELECT 1 FROM workflow_runs WHERE run_id=${runId} AND ended_at IS NULL`;
+            if (active.length === 0) return undefined;
+            const prior =
+              yield* sql`SELECT 1 FROM workflow_marks WHERE run_id=${runId} AND name=${REMOTE_LAUNCH + name}`;
+            yield* sql`INSERT INTO workflow_marks(run_id,name,count) VALUES(${runId},${REMOTE_LAUNCH + name},1) ON CONFLICT DO NOTHING`;
+            return prior.length > 0;
+          }),
+        )
+        .pipe(Effect.orDie),
+    ),
+    clearRemoteLaunch: Effect.fn("WorkflowStore.clearRemoteLaunch")((runId, name) =>
+      sql`DELETE FROM workflow_marks WHERE run_id=${runId} AND name=${REMOTE_LAUNCH + name}`.pipe(
+        Effect.orDie,
+        Effect.asVoid,
+      ),
+    ),
+    remoteLaunchPending: Effect.fn("WorkflowStore.remoteLaunchPending")((runId) =>
+      sql`SELECT 1 FROM workflow_marks WHERE run_id=${runId} AND name LIKE ${REMOTE_LAUNCH + "%"} LIMIT 1`.pipe(
+        Effect.orDie,
+        Effect.map((rows) => rows.length > 0),
+      ),
+    ),
     stepThread: Effect.fn("WorkflowStore.stepThread")(
       function* (runId, name, threadId, environment, turnId) {
         yield* write(
           runId,
-          sql`
+          sql.withTransaction(
+            Effect.gen(function* () {
+              yield* sql`
           UPDATE workflow_steps
           SET thread_id = ${threadId}, environment_id = ${environment}, turn_id = ${turnId}
           WHERE run_id = ${runId} AND name = ${name}
-        `,
+        `;
+              yield* sql`DELETE FROM workflow_marks WHERE run_id=${runId} AND name=${REMOTE_LAUNCH + name}`;
+            }),
+          ),
         );
       },
     ),
@@ -1659,15 +1711,22 @@ export const make = Effect.gen(function* () {
     ),
     stepResult: Effect.fn("WorkflowStore.stepResult")(function* (runId, name, value, said) {
       const full = jsonText(value);
-      const kept = full.length <= STEP_RESULT_KEPT ? full : jsonText(stepResultCut(full));
+      // Room answers are user-visible messages, so their committed step must retain the full text.
+      const roomReply =
+        full.length > STEP_RESULT_KEPT && name.startsWith("reply/")
+          ? (yield* sql`SELECT 1 FROM room_conversations c,json_each(c.receipt_json,'$.profiles') p WHERE c.workflow_run_id=${runId} AND ${name}='reply/' || p.key`)
+              .length > 0
+          : false;
+      const kept =
+        full.length <= STEP_RESULT_KEPT || roomReply ? full : jsonText(stepResultCut(full));
       const words = said?.trim() ?? "";
       const keptSaid =
         words === "" ? null : words.length <= STEP_RESULT_KEPT ? words : stepResultCut(words);
       yield* sql`
         UPDATE workflow_steps SET result_json = ${kept}, said = ${keptSaid}
         WHERE run_id = ${runId} AND name = ${name}
-      `.pipe(Effect.orDie);
-    }),
+      `;
+    }, Effect.orDie),
     stepDetail: Effect.fn("WorkflowStore.stepDetail")(function* (runId, name, detail) {
       yield* write(
         runId,
@@ -1887,7 +1946,7 @@ export const make = Effect.gen(function* () {
                 UNION ALL
                 SELECT * FROM (
                   SELECT ${columns}, rowid AS start_order FROM workflow_runs
-                  WHERE status = 'skipped' AND parent_run_id IS NULL
+                  WHERE status = 'skipped' AND workflow != ${AGENT_ASSIGNMENT_WORKFLOW} AND parent_run_id IS NULL
                   ORDER BY started_at DESC, rowid DESC LIMIT 500
                 )
                 UNION

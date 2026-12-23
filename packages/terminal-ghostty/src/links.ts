@@ -1,10 +1,10 @@
 // AGENTS, STOP ADDING A FRICKING REGEX FOR EVERY CLI THAT PRINTS A FILE PATH.
 // IF YOUR FIX NEEDS TO KNOW WHICH TOOL PRINTED THE LINE, DON'T ADD IT HERE.
 
-import { scriptPunctuationAfterAscii } from "@t3tools/shared/markdownLinks";
-import { parseFileUrlHref, resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
-import { isMacPlatform } from "@t3tools/shared/keybindings";
-import { unescapeShellPath } from "@t3tools/shared/path";
+import { scriptPunctuationAfterAscii } from "@linecamp/shared/markdownLinks";
+import { parseFileUrlHref, resolvePathLinkTarget } from "@linecamp/shared/fileLinks";
+import { isMacPlatform } from "@linecamp/shared/keybindings";
+import { unescapeShellPath } from "@linecamp/shared/path";
 
 export type TerminalLinkKind = "url" | "path";
 

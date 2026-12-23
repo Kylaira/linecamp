@@ -12,7 +12,7 @@ import type {
   ProviderApprovalDecision,
   ProviderRequestKind,
   RuntimeRequestId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { Atom } from "effect/reactivity";
 import { parseThreadKey, threadKey } from "./entities.ts";
 import {
@@ -62,14 +62,20 @@ export interface ThreadPendingApproval {
   readonly requestKind: ProviderRequestKind;
   readonly createdAt: string;
   readonly detail?: string;
+  readonly similarPendingCount?: number;
   readonly reason?: string;
   readonly fullAccessOverride?: ProviderApprovalFullAccessOverride;
   readonly appName?: string;
-  /** Set when T3 Code itself asks to run a repository's push hooks; `detail` is the same in one sentence. */
+  /** Set when LineCamp itself asks to run a repository's push hooks; `detail` is the same in one sentence. */
   readonly pushHooks?: ProviderApprovalPushHooks;
   readonly options?: ReadonlyArray<ProviderApprovalOption>;
   readonly responseCapability: "live" | "not_resumable";
   readonly supportsFeedback?: boolean;
+}
+
+/** Similar visible text is a warning only; each request still needs its own decision. */
+export function similarPendingApprovalWarning(count: number, m: M): string {
+  return m(msg`Similar pending actions: ${{ count }}. Review each request before approving.`);
 }
 
 export interface ApprovalTextPart {
@@ -331,7 +337,7 @@ export function fullAccessOverrideExplanation(
       )
     : resolve(
         msg(
-          "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. T3 Code can't turn these off, so check the request and approve it if it's what you expect.",
+          "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. LineCamp can't turn these off, so check the request and approve it if it's what you expect.",
         ),
       );
 }
@@ -549,6 +555,8 @@ export function derivePendingThreadRequests(
 ): PendingThreadRequests {
   const approvals: ThreadPendingApproval[] = [];
   const userInputs: ThreadPendingUserInput[] = [];
+  const similarityKeys = new Map<RuntimeRequestId, string>();
+  const similarityCounts = new Map<string, number>();
 
   for (const request of projection.runtimeRequests) {
     if (request.status !== "pending") continue;
@@ -579,6 +587,19 @@ export function derivePendingThreadRequests(
     const item = projection.turnItems.findLast(
       (candidate) => candidate.type === "approval_request" && candidate.requestId === request.id,
     );
+    if (item?.type === "approval_request" && item.prompt && responseCapability === "live") {
+      const key = JSON.stringify([
+        item.threadId,
+        item.runId,
+        item.providerThreadId,
+        request.providerTurnId,
+        request.kind,
+        item.title,
+        item.prompt,
+      ]);
+      similarityKeys.set(request.id, key);
+      similarityCounts.set(key, (similarityCounts.get(key) ?? 0) + 1);
+    }
     approvals.push({
       requestId: request.id,
       requestKind: request.kind,
@@ -600,7 +621,14 @@ export function derivePendingThreadRequests(
     });
   }
 
-  return { approvals, userInputs };
+  return {
+    approvals: approvals.map((approval) => {
+      const key = similarityKeys.get(approval.requestId);
+      const count = key === undefined ? 0 : (similarityCounts.get(key) ?? 0);
+      return count > 1 ? { ...approval, similarPendingCount: count } : approval;
+    }),
+    userInputs,
+  };
 }
 
 export function createQuestionHistoryProjector<

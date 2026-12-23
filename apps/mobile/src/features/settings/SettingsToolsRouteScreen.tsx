@@ -5,21 +5,21 @@ import {
   GATEWAY_OFF_MESSAGES,
   gatewayOffImpact,
   groupMcpServers,
-  isAgentMcpServerInT3,
+  isAgentMcpServerInLC,
   configOf,
   MCP_SERVER_GROUP_LABELS,
   mcpServerNote,
   mcpServerNoteCopy,
   mcpServerStartup,
   sortAgentMcpServers,
-} from "@t3tools/client-runtime/tools-settings";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+} from "@linecamp/client-runtime/tools-settings";
+import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
+} from "@linecamp/client-runtime/state/runtime";
+import { writeAgentMcpServerOff } from "@linecamp/client-runtime/state/server";
 import {
   type AgentMcpServer,
   AuthSettingsWriteScope,
@@ -27,8 +27,8 @@ import {
   mcpServerTransportSummary,
   type McpGatewayServer,
   type McpServerConfig,
-} from "@t3tools/contracts";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+} from "@linecamp/contracts";
+import { isAgentMcpServerOff } from "@linecamp/shared/agentTools";
 import { useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
@@ -50,7 +50,7 @@ import { SettingsSection } from "./components/SettingsSection";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 
 /**
- * Settings → Tools, as on web: each environment's own MCP servers with the sign-ins T3 holds for
+ * Settings → Tools, as on web: each environment's own MCP servers with the sign-ins LineCamp holds for
  * them, and the servers its agents load from their own configs. Adding and editing a server stay
  * on web and desktop.
  */
@@ -305,8 +305,8 @@ function McpServerRow(props: {
       title: gt`Remove ${{ server: server.name }}?`,
       message:
         config?.transport.type === "http"
-          ? gt`T3 Code signs out unless another configuration uses this sign-in.`
-          : gt`Agents stop getting it from T3 Code.`,
+          ? gt`LineCamp signs out unless another configuration uses this sign-in.`
+          : gt`Agents stop getting it from LineCamp.`,
       confirmText: gt`Remove`,
       destructive: true,
       onConfirm: () =>
@@ -367,7 +367,7 @@ function McpServerRow(props: {
         <RowAction
           key="turn-on"
           label={gt({ context: "lets agents load an MCP server again" })`Turn on`}
-          accessibilityLabel={gt`Turn ${{ server: server.name }} back on for agents in T3 Code`}
+          accessibilityLabel={gt`Turn ${{ server: server.name }} back on for agents in LineCamp`}
           disabled={busy || !props.canEdit}
           onPress={() =>
             void run(() =>
@@ -385,7 +385,7 @@ function McpServerRow(props: {
         <RowAction
           key="remove"
           label={gt`Remove`}
-          accessibilityLabel={gt`Remove ${{ server: server.name }} from T3 Code`}
+          accessibilityLabel={gt`Remove ${{ server: server.name }} from LineCamp`}
           tone="danger"
           disabled={busy || !props.canEdit}
           onPress={remove}
@@ -455,13 +455,13 @@ function AgentMcpServerSection(props: {
   const turnOnAction = (name: string) => (
     <RowAction
       label={gt({ context: "lets agents load an MCP server again" })`Turn on`}
-      accessibilityLabel={gt`Turn ${{ server: name }} back on for agents in T3 Code`}
+      accessibilityLabel={gt`Turn ${{ server: name }} back on for agents in LineCamp`}
       disabled={!props.canSwitch}
       onPress={() => void turnOn(name)}
     />
   );
   const footer = [
-    gt`Servers from your agents' own configs. Add one to T3 Code from web or desktop.`,
+    gt`Servers from your agents' own configs. Add one to LineCamp from web or desktop.`,
     props.lockedReason,
   ]
     .filter((line) => line !== undefined)
@@ -492,7 +492,7 @@ function AgentMcpServerSection(props: {
     );
   }
   const servers = sortAgentMcpServers(query.data.servers, settings.mcpServers);
-  // A disabled server may come from a file T3 doesn't read, such as a plugin's.
+  // A disabled server may come from a file LineCamp doesn't read, such as a plugin's.
   const found = new Set(query.data.servers.map((server) => server.name));
   const unlisted = settings.disabledAgentMcpServers.filter(
     (name) => isOff(name) && !found.has(name),
@@ -506,7 +506,7 @@ function AgentMcpServerSection(props: {
         />
       ) : null}
       {servers.map((server, index) => {
-        const added = isAgentMcpServerInT3(server, settings.mcpServers);
+        const added = isAgentMcpServerInLC(server, settings.mcpServers);
         const off = isOff(server.name);
         const summary =
           server.transport === undefined
@@ -527,7 +527,7 @@ function AgentMcpServerSection(props: {
               off
                 ? undefined
                 : added
-                  ? gt({ context: "agent MCP server already added to T3 Code" })`Added`
+                  ? gt({ context: "agent MCP server already added to LineCamp" })`Added`
                   : server.transport === undefined
                     ? gt({ context: "agent MCP server uses unsupported transport" })`Unsupported`
                     : undefined
@@ -649,7 +649,7 @@ function RowAction(props: {
       onPress={props.onPress}
     >
       <Text
-        className={`text-sm font-t3-medium ${props.tone === "danger" ? "text-danger-foreground" : "text-primary-text"}`}
+        className={`text-sm font-lc-medium ${props.tone === "danger" ? "text-danger-foreground" : "text-primary-text"}`}
       >
         {props.label}
       </Text>

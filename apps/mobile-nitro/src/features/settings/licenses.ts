@@ -1,4 +1,4 @@
-import { foldSearchText } from "@t3tools/shared/path";
+import { foldSearchText } from "@linecamp/shared/path";
 import { msg, type Msg } from "gt-i18n";
 
 import type { MessageResolver } from "../../i18n/messages.ts";
@@ -58,6 +58,14 @@ function oflNotice(copyright: string): string {
 
 export const NITRO_LICENSES: ReadonlyArray<LicenseEntry> = [
   {
+    key: "t3-code",
+    name: "T3 Code",
+    version: "c227f08438",
+    license: "MIT",
+    source: "https://github.com/pingdotgg/t3code",
+    noticeText: mitNotice("Copyright (c) 2026 T3 Tools Inc."),
+  },
+  {
     key: "nitro-ui@0.6.1",
     name: "NitroUI (renderer, runtime, navigation, networking, glass, CLI)",
     version: "0.6.1",
@@ -99,11 +107,11 @@ export const NITRO_LICENSES: ReadonlyArray<LicenseEntry> = [
   },
   {
     key: "react-native-enriched-markdown@1.2.0-t3.20",
-    name: "react-native-enriched-markdown (T3 fork, native renderer only)",
+    name: "react-native-enriched-markdown (LineCamp fork, native renderer only)",
     version: "1.2.0-t3.20",
     license: "MIT",
     source: "https://github.com/juliusmarminge/enriched-markdown",
-    noticeText: mitNotice("Copyright (c) Software Mansion and T3 Code contributors"),
+    noticeText: mitNotice("Copyright (c) Software Mansion and LineCamp contributors"),
   },
   {
     key: "tree-sitter",
@@ -114,9 +122,9 @@ export const NITRO_LICENSES: ReadonlyArray<LicenseEntry> = [
     noticeText: mitNotice("Copyright (c) Max Brunsfeld and tree-sitter contributors"),
   },
   {
-    key: "apple-speech-t3voice",
+    key: "apple-speech-lcvoice",
     name: "Apple Speech engine (adapted from @react-native-ai/apple)",
-    version: msg`vendored in ${{ module: "T3Voice" }}`,
+    version: msg`vendored in ${{ module: "LCVoice" }}`,
     license: "MIT",
     source: "https://github.com/callstackincubator/ai",
     noticeText: mitNotice("Copyright (c) Callstack"),

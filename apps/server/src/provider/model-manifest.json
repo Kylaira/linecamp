@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-21T19:30:00Z",
+  "updatedAt": "2026-12-23T17:30:00Z",
   "compatibility": [
     {
       "driver": "codex",
-      "t3CodeRange": ">=0.0.44",
+      "lineCampRange": ">=0.1.0",
       "recommendedRange": ">=0.159.0",
       "ranges": [
         { "range": ">=0.156.0", "status": "supported" },
@@ -13,18 +13,8 @@
       ]
     },
     {
-      "driver": "codex",
-      "t3CodeRange": ">=0.0.42 <0.0.44",
-      "recommendedRange": ">=0.156.0",
-      "ranges": [
-        { "range": ">=0.156.0", "status": "supported" },
-        { "range": ">=0.149.0 <0.156.0", "status": "unsupported" },
-        { "range": "<0.149.0", "status": "broken" }
-      ]
-    },
-    {
       "driver": "claudeAgent",
-      "t3CodeRange": ">=0.0.42",
+      "lineCampRange": ">=0.1.0",
       "recommendedRange": ">=2.1.301",
       "ranges": [
         { "range": ">=2.1.280", "status": "supported" },
@@ -34,7 +24,7 @@
     },
     {
       "driver": "cursor",
-      "t3CodeRange": ">=0.0.42",
+      "lineCampRange": ">=0.1.0",
       "versionPattern": "^(\\d{4}\\.\\d{2}\\.\\d{2})-[a-f0-9]+$",
       "recommendedRange": ">=2026.05.09",
       "ranges": [
@@ -44,18 +34,7 @@
     },
     {
       "driver": "opencode",
-      "t3CodeRange": ">=0.0.42 <0.0.46",
-      "recommendedRange": ">=1.14.19 <2.0.0",
-      "recommendedVersion": "1.14.19",
-      "ranges": [
-        { "range": ">=2.0.0", "status": "broken" },
-        { "range": ">=1.14.19 <2.0.0", "status": "supported" },
-        { "range": "<1.14.19", "status": "broken" }
-      ]
-    },
-    {
-      "driver": "opencode",
-      "t3CodeRange": ">=0.0.46",
+      "lineCampRange": ">=0.1.0",
       "versionPattern": "^(\\d+\\.\\d+\\.\\d+)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$",
       "recommendedRange": ">=2.0.18",
       "ranges": [
@@ -67,19 +46,7 @@
     },
     {
       "driver": "antigravity",
-      "t3CodeRange": ">=0.0.42 <0.1.10",
-      "versionPattern": "^(?:agy_acp_server_)?(\\d+\\.\\d+\\.\\d+)(?:-[0-9A-Za-z.-]+)?$",
-      "recommendedRange": "=1.4.5 || =1.4.1",
-      "ranges": [
-        { "range": "=1.4.5", "status": "supported" },
-        { "range": "=1.4.1", "status": "supported" },
-        { "range": "=1.3.0", "status": "supported" },
-        { "range": "=1.1.1", "status": "supported" }
-      ]
-    },
-    {
-      "driver": "antigravity",
-      "t3CodeRange": ">=0.1.10",
+      "lineCampRange": ">=0.1.0",
       "versionPattern": "^(?:agy_acp_server_)?(\\d+\\.\\d+\\.\\d+)(?:-[0-9A-Za-z.-]+)?$",
       "recommendedRange": ">=1.5.22 <2",
       "ranges": [
@@ -89,13 +56,13 @@
     },
     {
       "driver": "kiro",
-      "t3CodeRange": ">=0.0.46",
+      "lineCampRange": ">=0.1.0",
       "recommendedRange": ">=2.27.0",
       "ranges": [{ "range": ">=2.27.0", "status": "supported" }]
     },
     {
       "driver": "pi",
-      "t3CodeRange": ">=0.0.46",
+      "lineCampRange": ">=0.1.0",
       "recommendedRange": ">=1.0.0",
       "ranges": [
         { "range": ">=0.84.3", "status": "supported" },
@@ -104,7 +71,7 @@
     },
     {
       "driver": "muse",
-      "t3CodeRange": ">=0.0.46",
+      "lineCampRange": ">=0.1.0",
       "versionPattern": "^(\\d+\\.\\d+\\.\\d+)-R\\d+(?:\\.\\d+)?$",
       "recommendedRange": ">=1.4.2",
       "ranges": [
@@ -114,7 +81,7 @@
     },
     {
       "driver": "fx",
-      "t3CodeRange": ">=0.0.46",
+      "lineCampRange": ">=0.1.0",
       "recommendedRange": ">=0.0.13",
       "ranges": [
         { "range": ">=0.0.13", "status": "supported" },

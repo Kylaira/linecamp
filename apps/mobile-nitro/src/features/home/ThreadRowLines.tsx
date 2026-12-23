@@ -1,16 +1,16 @@
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { ThreadRowProviderInstance } from "@t3tools/client-runtime/state/thread-provider-instance";
+import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
+import type { ThreadRowProviderInstance } from "@linecamp/client-runtime/state/thread-provider-instance";
 import {
   resolveSidebarRowLines,
   type SidebarRowLayout,
   type SidebarRowToken,
-} from "@t3tools/client-runtime/thread-row-layout";
-import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/thread-row-layout";
+import type { EnvironmentId, EnvironmentMachineKind } from "@linecamp/contracts";
 import {
   findSearchTokenRanges,
   splitSearchText,
   type SearchTextPart,
-} from "@t3tools/shared/paletteSearch";
+} from "@linecamp/shared/paletteSearch";
 import type { ReactNode } from "react";
 import { Platform } from "nitro-ui-core";
 import { Text, View } from "nitro-ui-renderer";

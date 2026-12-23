@@ -1,9 +1,9 @@
 import * as NodeNet from "node:net";
 
 import { it as effectIt } from "@effect/vitest";
-import { ThreadId, type DiscoveredLocalServer } from "@t3tools/contracts";
+import { ThreadId, type DiscoveredLocalServer } from "@linecamp/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -961,7 +961,7 @@ effectIt.effect.each(
   "does not pin a session on a stdio MCP server Codex starts outside its group ($platform, $cli)",
   ({ platform, cli }) => {
     // `codex app-server` starts each stdio MCP server as the leader of a new process group, with
-    // the thread id T3 Code passes in its env. The server opens a loopback port for itself.
+    // the thread id LineCamp passes in its env. The server opens a loopback port for itself.
     const thread = ThreadId.make("thread-agent");
     const missing = FileSystem.makeNoop({});
     // From npm, `codex` is a Node launcher that runs the binary in its own group.

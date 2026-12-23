@@ -1,3 +1,4 @@
+import { maskCoordinatorStream } from "./environmentStreams.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 import {
@@ -9,7 +10,7 @@ import {
   type OrchestrationV2ThreadShell,
   type ThreadId,
   type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
@@ -1340,12 +1341,13 @@ export class EnvironmentShells extends Context.Service<
     /** The environment's shell state, then each change, for as long as the stream runs. */
     readonly changes: (environmentId: EnvironmentId) => Stream.Stream<EnvironmentShellState>;
   }
->()("@t3tools/client-runtime/state/environmentShells") {}
+>()("@linecamp/client-runtime/state/environmentShells") {}
 
 // A reader that leaves and returns within this time keeps the sync instead of reloading it.
 const IDLE_TIME_TO_LIVE = "30 seconds";
 
 const make = Effect.gen(function* () {
+  const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
   const states = yield* RcMap.make({
     lookup: Effect.fn("EnvironmentShells.sync")(function* (environmentId: EnvironmentId) {
       const state = yield* SubscriptionRef.make(EMPTY_SHELL_STATE);
@@ -1363,7 +1365,12 @@ const make = Effect.gen(function* () {
   });
   return EnvironmentShells.of({
     changes: (environmentId) =>
-      Stream.unwrap(Effect.map(RcMap.get(states, environmentId), SubscriptionRef.changes)),
+      maskCoordinatorStream(
+        registry,
+        environmentId,
+        Stream.unwrap(Effect.map(RcMap.get(states, environmentId), SubscriptionRef.changes)),
+        EMPTY_SHELL_STATE,
+      ),
   });
 });
 

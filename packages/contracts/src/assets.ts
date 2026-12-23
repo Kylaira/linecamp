@@ -93,6 +93,7 @@ export const AssetImageDimensions = Schema.Struct({
 export type AssetImageDimensions = typeof AssetImageDimensions.Type;
 
 export const AssetCreateUrlResult = Schema.Struct({
+  protected: Schema.optionalKey(Schema.Literal(true)),
   // The signed token carries the workspace root and path, base64-encoded.
   relativeUrl: TrimmedNonEmptyString.check(
     Schema.isMaxLength(16_384),
@@ -158,6 +159,14 @@ export const AttachmentDeleteInput = Schema.Struct({
   attachmentId: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
 });
 export type AttachmentDeleteInput = typeof AttachmentDeleteInput.Type;
+
+export class AssetGrantDenied extends Schema.TaggedError<AssetGrantDenied>()("AssetGrantDenied", {
+  cause: Schema.Defect(),
+}) {
+  override get message(): string {
+    return "Asset access is no longer authorized.";
+  }
+}
 
 export class AttachmentUploadSigningKeyError extends Schema.TaggedError<AttachmentUploadSigningKeyError>()(
   "AttachmentUploadSigningKeyError",
@@ -342,6 +351,7 @@ export class AssetSourceControlMediaUrlValidationError extends Schema.TaggedErro
 }
 
 export const AssetAccessError = Schema.Union([
+  AssetGrantDenied,
   AssetWorkspaceContextNotFoundError,
   AssetWorkspaceContextResolutionError,
   AssetWorkspaceRootNormalizationError,

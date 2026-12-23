@@ -1,14 +1,16 @@
-import { foldSearchText } from "@t3tools/shared/path";
+import { RoomsNavigationRow } from "../workflows/RoomsNavigationRow";
+import { foldSearchText } from "@linecamp/shared/path";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@linecamp/client-runtime/state/shell";
 import {
   buildThreadListItems,
   buildThreadListRowItems,
   getThreadListOrderedSection,
   resolveOlderSettledScopes,
+  settledSidebarCutoff,
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
   threadGroupHeadingPermissions,
@@ -19,9 +21,9 @@ import {
   type ThreadListGroupHeading,
   type ThreadListProjectFolders,
   type ThreadListThreadRow,
-} from "@t3tools/client-runtime/state/thread-list";
-import { toggleThreadGroupCollapse } from "@t3tools/client-runtime/state/thread-groups";
-import { computeThreadMoveAvailability } from "@t3tools/client-runtime/state/thread-order";
+} from "@linecamp/client-runtime/state/thread-list";
+import { toggleThreadGroupCollapse } from "@linecamp/client-runtime/state/thread-groups";
+import { computeThreadMoveAvailability } from "@linecamp/client-runtime/state/thread-order";
 import {
   areAllVisibleThreadsSelected,
   beginThreadSelectionDelete,
@@ -35,7 +37,7 @@ import {
   toggleSelectAllThreads,
   toggleThreadSelection,
   type ThreadSelectionState,
-} from "@t3tools/client-runtime/state/thread-selection";
+} from "@linecamp/client-runtime/state/thread-selection";
 import {
   filterSearchableThreads,
   groupProjectIdsByEnvironment,
@@ -44,11 +46,11 @@ import {
   threadSearchSubject,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
-} from "@t3tools/client-runtime/state/thread-search";
+} from "@linecamp/client-runtime/state/thread-search";
 import {
   deriveHomeEmptyState,
   workspaceConnectionStatusPresentation,
-} from "@t3tools/client-runtime/state/workspace";
+} from "@linecamp/client-runtime/state/workspace";
 import {
   buildBoringProjectFolderScopes,
   buildHomeProjectScopes,
@@ -58,24 +60,24 @@ import {
   sortHomeProjectScopes,
   toProjectFolderGroups,
   type HomeProjectScope,
-} from "@t3tools/client-runtime/state/home-project-scopes";
+} from "@linecamp/client-runtime/state/home-project-scopes";
 import {
   pickableProjectGroups,
   sameProjects,
-} from "@t3tools/client-runtime/state/project-grouping";
-import { createThreadRowProviderInstanceResolver } from "@t3tools/client-runtime/state/thread-provider-instance";
+} from "@linecamp/client-runtime/state/project-grouping";
+import { createThreadRowProviderInstanceResolver } from "@linecamp/client-runtime/state/thread-provider-instance";
 import {
   MOBILE_DEFAULT_STORED_LAYOUT,
   resolveSidebarRowLayout,
   withoutSidebarRowItem,
-} from "@t3tools/client-runtime/thread-row-layout";
+} from "@linecamp/client-runtime/thread-row-layout";
 import {
   type EnvironmentId,
   type EnvironmentMachineKind,
   type ProjectId,
   THREAD_JUMP_KEYBINDING_COMMANDS,
-} from "@t3tools/contracts";
-import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
+} from "@linecamp/contracts";
+import { foldSearchQuery, rankMessageMatches } from "@linecamp/shared/paletteSearch";
 import { msg } from "gt-i18n";
 import {
   useCallback,
@@ -806,6 +808,7 @@ function ChatsContent() {
 
   const now = useThreadListNow(threads, focused);
   const layoutTime = threadListLayoutTime({ threads, now, searchQuery: query });
+  const settledClearBefore = settledSidebarCutoff(preferences, now);
   const workingShelfEnabled = preferences.workingShelfEnabled;
   const boringSidebarEnabled = preferences.boringSidebarEnabled;
   const activeReorderDisabled = workingShelfEnabled || boringSidebarEnabled;
@@ -903,6 +906,7 @@ function ChatsContent() {
   );
   const olderSettledShelf = useOlderSettledShelf({
     scopes: olderSettledScopes,
+    settledClearBefore,
     expanded: settledShelfExpanded,
     // A search lists only matches, so the shelf would page forever; loaded pages stay.
     visibleCount: searchQuery.length === 0 ? settledVisibleCount : 0,
@@ -937,6 +941,8 @@ function ChatsContent() {
           ? {}
           : { environmentLabelById: searchEnvironmentLabelById }),
         settledLimit: settledVisibleCount,
+        settledClearBefore,
+        settledVisibilityNow: now,
         now: layoutTime,
         workingShelfEnabled,
         workingShelfExpanded,
@@ -961,6 +967,8 @@ function ChatsContent() {
       searchEnvironmentLabelById,
       selectedThreadKey,
       settledVisibleCount,
+      settledClearBefore,
+      now,
       layoutTime,
       workingShelfEnabled,
       workingShelfExpanded,
@@ -1741,8 +1749,7 @@ function ChatsContent() {
       {focused ? null : <HiddenInboxObserver searching={searching} />}
       <NavigationBar
         title={{
-          text: "T3 Code",
-          brand: true,
+          text: "LineCamp",
           ...(connectionStatus === null
             ? {}
             : {
@@ -1777,6 +1784,15 @@ function ChatsContent() {
             }
           : {})}
         railCompose
+      />
+      <RoomsNavigationRow
+        onOpen={(environmentId, create) =>
+          selectSplitDetail<DetailRoutes, "Rooms">(stackNavigation, splitRole, "Rooms", {
+            environmentId,
+            create,
+            request: Date.now(),
+          })
+        }
       />
       {hasAnyThreads ? (
         chatsList

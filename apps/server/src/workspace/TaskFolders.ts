@@ -1,3 +1,4 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import {
   GitCommandError,
   isRuntimeModeAbove,
@@ -18,20 +19,20 @@ import {
   type VcsCreateWorktreeResult,
   type WorkspaceLayoutCommandsResult,
   type WorktreeLayoutCommandKind,
-  T3_PROJECT_FILE_NAME,
+  LINECAMP_PROJECT_FILE_NAME,
   trimAsciiWhitespace,
-} from "@t3tools/contracts";
-import { isNetworkPath, isSameOrInsideProjectPath, isWslSharePath } from "@t3tools/shared/path";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+} from "@linecamp/contracts";
+import { isNetworkPath, isSameOrInsideProjectPath, isWslSharePath } from "@linecamp/shared/path";
+import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
 import {
   flattenTemporaryWorktreeBranchName,
   isTemporaryWorktreeBranch,
   resolveBranchNameSuffix,
-} from "@t3tools/shared/git";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
+} from "@linecamp/shared/git";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import { windowsSystem32Path } from "@linecamp/shared/windowsSystem";
+import * as KeyedLock from "@linecamp/shared/KeyedLock";
+import { parseLCProjectFile } from "@linecamp/shared/lcProjectFile";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -176,6 +177,11 @@ export class TaskFolders extends Context.Service<
        */
       readonly projectCommands: ProjectCommandsNow;
       readonly projectProgress?: GitVcsDriver.CreateWorktreeProgress;
+      /** Internal create-to-bind rollback. Never returned through a wire result. Release after binding. */
+      readonly onRollbackReady?: (
+        rollback: Effect.Effect<void, TaskFolderError>,
+        release: Effect.Effect<void>,
+      ) => Effect.Effect<void>;
       /** As soon as the folder is recorded, so a cancelled caller knows what to remove. */
       readonly onClaimed?: (taskFolder: TaskFolder, branch: string) => Effect.Effect<void>;
       readonly onRepository?: (progress: {
@@ -279,12 +285,12 @@ export class TaskFolders extends Context.Service<
       readonly branch: string;
       readonly recreate: (checkout: TaskFolderCheckout) => Effect.Effect<void, E>;
     }) => Effect.Effect<void, TaskFolderError | TaskFolderCheckoutBlockedError | E>;
-    /** The project's layout commands as its `t3.json` holds them now, and whether each is approved. */
+    /** The project's layout commands as its `linecamp.json` holds them now, and whether each is approved. */
     readonly layoutCommands: (
       projectId: ProjectId,
     ) => Effect.Effect<WorkspaceLayoutCommandsResult, TaskFolderError>;
   }
->()("t3/workspace/TaskFolders") {}
+>()("linecamp/workspace/TaskFolders") {}
 
 const isTaskFolderError = Schema.is(TaskFolderError);
 
@@ -316,7 +322,7 @@ export type ProjectCommands = "permitted" | "request-not-permitted" | "agent-bel
 export type ProjectCommandsNow = ProjectCommands | Effect.Effect<ProjectCommands>;
 
 /**
- * A layout command is the project owner's own code. A link paired below full access grants T3's
+ * A layout command is the project owner's own code. A link paired below full access grants LineCamp's
  * tools only (see `mcp/linkOrigin.ts`), so work it started never runs one.
  */
 export const projectCommandsForLink = (
@@ -348,7 +354,7 @@ export const projectCommandsForAgent = (
 };
 
 /** Only `layoutCommand` makes one, so nothing runs that was not checked there. */
-const cleared: unique symbol = Symbol("t3/workspace/TaskFolders/cleared");
+const cleared: unique symbol = Symbol("linecamp/workspace/TaskFolders/cleared");
 interface ClearedLayoutCommand {
   readonly [cleared]: true;
   readonly text: string;
@@ -359,7 +365,7 @@ interface ClearedLayoutCommand {
 }
 
 const layoutRefusedDetail = (refusal: string) =>
-  `This project lays out its worktrees with its own command (worktreeLayout in ${T3_PROJECT_FILE_NAME}), ${refusal}`;
+  `This project lays out its worktrees with its own command (worktreeLayout in ${LINECAMP_PROJECT_FILE_NAME}), ${refusal}`;
 
 /**
  * The bindings whose path is `worktreePath` or inside it, as written or once both sides are
@@ -446,6 +452,24 @@ const normalizeBaseBranch = (baseBranch: string | undefined): string | undefined
 const isGitCommandError = Schema.is(GitCommandError);
 
 const make = Effect.gen(function* () {
+  const coordinatorPolicy = yield* CoordinatorPolicy.CoordinatorPolicy;
+  const admitLayout = Effect.fn("TaskFolders.admitLayout")(function* (
+    operation: TaskFolderError["operation"],
+    acceptedCleanup = false,
+  ) {
+    if (acceptedCleanup && !(yield* coordinatorPolicy.executionParked)) return;
+    yield* coordinatorPolicy.requireNewWorkAllowed.pipe(
+      Effect.mapError(
+        (cause) =>
+          new TaskFolderError({
+            operation,
+            detail: "Coordinator activation requires a restart before new workspace work.",
+            cause,
+          }),
+      ),
+    );
+  });
+
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const digest = yield* Digest.Digest;
@@ -516,10 +540,10 @@ const make = Effect.gen(function* () {
     (cause: unknown): TaskFolderError =>
       new TaskFolderError({ operation, detail: `${prefix}: ${failureDetail(cause)}`, cause });
 
-  // A project that lays its own thread folder out says so in its `t3.json`.
+  // A project that lays its own thread folder out says so in its `linecamp.json`.
   const projectFile = (projectRoot: string) =>
-    fileSystem.readFileString(path.join(projectRoot, T3_PROJECT_FILE_NAME)).pipe(
-      Effect.map(parseT3ProjectFile),
+    fileSystem.readFileString(path.join(projectRoot, LINECAMP_PROJECT_FILE_NAME)).pipe(
+      Effect.map(parseLCProjectFile),
       Effect.orElseSucceed(() => null),
     );
   const worktreeLayout = (projectRoot: string) =>
@@ -591,10 +615,12 @@ const make = Effect.gen(function* () {
      * longer wanted: it is then left unrun.
      */
     inItsTurn: Effect.Effect<(() => void) | null, TaskFolderError> = Effect.succeed(() => {}),
+    acceptedCleanup = false,
   ) =>
     layoutLocks.withLock(
       taskFolder.projectRoot,
       Effect.gen(function* () {
+        yield* admitLayout(operation, acceptedCleanup);
         const noteStart = yield* inItsTurn;
         if (noteStart === null) return null;
         // The wait for a turn can be long: who asked, the file and the approval are read again
@@ -611,6 +637,7 @@ const make = Effect.gen(function* () {
             ),
           });
         }
+        yield* admitLayout(operation, acceptedCleanup);
         noteStart();
         return yield* processes
           .run({
@@ -623,12 +650,12 @@ const make = Effect.gen(function* () {
               ...hostEnvironment,
               // A `GIT_DIR` the server inherited would point the command's Git at another repository.
               ...VcsProcess.unsetInheritedRepositoryEnv(hostEnvironment, hostPlatform),
-              T3_PROJECT_ROOT: taskFolder.projectRoot,
-              T3_WORKTREE_ROOT: taskFolder.root,
-              T3_WORKTREE_PROJECT_PATH: taskFolder.projectPath,
-              T3_WORKTREE_BRANCH: branch,
-              T3_WORKTREE_BASE: baseBranch ?? "",
-              T3_WORKTREE_REPOSITORIES: repositories.join("\n"),
+              LINECAMP_PROJECT_ROOT: taskFolder.projectRoot,
+              LINECAMP_WORKTREE_ROOT: taskFolder.root,
+              LINECAMP_WORKTREE_PROJECT_PATH: taskFolder.projectPath,
+              LINECAMP_WORKTREE_BRANCH: branch,
+              LINECAMP_WORKTREE_BASE: baseBranch ?? "",
+              LINECAMP_WORKTREE_REPOSITORIES: repositories.join("\n"),
             },
             timeoutMs: LAYOUT_COMMAND_TIMEOUT_MS,
           })
@@ -1057,6 +1084,7 @@ const make = Effect.gen(function* () {
 
   // A launch can retry an incomplete rollback. It must respect the same teardown and branch
   // ownership decisions until the folder is forgotten.
+  const creationRollbacks = new Map<string, object>();
   const failedCreations = new Map<
     string,
     { readonly layoutStarted: boolean; readonly hadBranch: ReadonlySet<string> }
@@ -1066,8 +1094,10 @@ const make = Effect.gen(function* () {
     taskFolder: TaskFolder,
     input: Omit<Parameters<TaskFolders["Service"]["remove"]>[0], "root"> & {
       readonly checkUnused?: Effect.Effect<void, TaskFolderError>;
+      readonly acceptedCleanup?: boolean;
     },
   ) {
+    yield* admitLayout("remove", input.acceptedCleanup);
     const failed = failedCreations.get(taskFolder.root);
     const laidOut = failed?.layoutStarted ?? true;
     const keepBranchIn = failed?.hadBranch ?? new Set<string>();
@@ -1113,6 +1143,7 @@ const make = Effect.gen(function* () {
           // The wait for a turn can be long: a checkout that gained work during it is looked at
           // again, and the command stays unrun when one is now kept.
           Effect.map(allGo, (go) => (go ? () => {} : null)),
+          input.acceptedCleanup,
         ).pipe(Effect.ignoreCause({ log: true }));
       }
     }
@@ -1228,6 +1259,7 @@ const make = Effect.gen(function* () {
       } else if (input.forget) {
         yield* store.remove(taskFolder.root);
         failedCreations.delete(taskFolder.root);
+        creationRollbacks.delete(taskFolder.root);
       }
     }
     return { removed, kept } satisfies TaskFolderRemoval;
@@ -1323,6 +1355,7 @@ const make = Effect.gen(function* () {
 
   const create: TaskFolders["Service"]["create"] = Effect.fn("TaskFolders.create")(
     function* (input) {
+      yield* admitLayout("create");
       const taskPlan = input.plan;
       const listFailed = fail("create", "Could not list branches");
       const names = yield* branchNames(
@@ -1344,6 +1377,7 @@ const make = Effect.gen(function* () {
       const root = yield* allocateRoot(taskPlan, branch);
       // A failed store removal can leave rollback state behind after the directory is gone.
       failedCreations.delete(root);
+      creationRollbacks.delete(root);
       const baseBranch = normalizeBaseBranch(input.baseBranch);
       const empty: TaskFolder = {
         root,
@@ -1608,6 +1642,59 @@ const make = Effect.gen(function* () {
           skippedRepositories: leftOut,
         };
       }).pipe(
+        Effect.tap((result) => {
+          if (input.onRollbackReady === undefined) return Effect.void;
+          const identity = {};
+          creationRollbacks.set(root, identity);
+          let used = false;
+          const release = Effect.sync(() => {
+            if (creationRollbacks.get(root) === identity) creationRollbacks.delete(root);
+          });
+          const checkUnused = Effect.gen(function* () {
+            yield* admitLayout("remove", true);
+            if (
+              creationRollbacks.get(root) !== identity ||
+              (yield* store.findContaining(root))?.root !== root
+            ) {
+              return yield* new TaskFolderError({
+                operation: "remove",
+                detail: "The creation rollback no longer owns this folder.",
+              });
+            }
+            if ((yield* worktreeThreadIds(root)).length > 0) {
+              return yield* new TaskFolderError({
+                operation: "remove",
+                detail: "The worktree is still used by a thread.",
+              });
+            }
+          });
+          const rollback = locked(
+            result.taskFolder,
+            Effect.gen(function* () {
+              if (used)
+                return yield* new TaskFolderError({
+                  operation: "remove",
+                  detail: "The creation rollback was already used.",
+                });
+              used = true;
+              yield* checkUnused;
+              yield* removeLocked(result.taskFolder, {
+                acceptedCleanup: true,
+                checkUnused,
+                force: true,
+                forget: true,
+                deleteBranch: branch,
+                deleteBranchIn: new Set(
+                  result.laidOutByProject
+                    ? checkedOutFrom.filter((cwd) => !hadBranch.has(cwd))
+                    : branchMadeIn,
+                ),
+                projectCommands: input.projectCommands,
+              });
+            }),
+          ).pipe(Effect.asVoid, Effect.ensuring(release));
+          return input.onRollbackReady(rollback, release);
+        }),
         Effect.onError(() =>
           // Recorded first: a checkout the rollback cannot remove must still be known afterwards.
           Effect.sync(() => failedCreations.set(root, { layoutStarted, hadBranch })).pipe(
@@ -1615,6 +1702,7 @@ const make = Effect.gen(function* () {
             Effect.ignoreCause({ log: true }),
             Effect.andThen(
               removeLocked(current(), {
+                acceptedCleanup: true,
                 force: true,
                 forget: true,
                 deleteBranch: branch,
@@ -1634,7 +1722,12 @@ const make = Effect.gen(function* () {
               layoutStarted
                 ? Effect.forEach(
                     checkedOutFrom,
-                    (cwd) => git.pruneWorktrees({ cwd }).pipe(Effect.ignoreCause({ log: true })),
+                    (cwd) =>
+                      admitLayout("remove", true).pipe(
+                        Effect.andThen(
+                          git.pruneWorktrees({ cwd }).pipe(Effect.ignoreCause({ log: true })),
+                        ),
+                      ),
                     { concurrency: REPOSITORY_CONCURRENCY, discard: true },
                   )
                 : Effect.void,
@@ -1644,10 +1737,17 @@ const make = Effect.gen(function* () {
               Effect.forEach(
                 branchMadeIn,
                 (cwd) =>
-                  git.deleteLocalBranch({ cwd, refName: branch, force: true }).pipe(Effect.ignore),
+                  admitLayout("remove", true).pipe(
+                    Effect.andThen(
+                      git
+                        .deleteLocalBranch({ cwd, refName: branch, force: true })
+                        .pipe(Effect.ignore),
+                    ),
+                  ),
                 { concurrency: REPOSITORY_CONCURRENCY, discard: true },
               ),
             ),
+            Effect.ignoreCause({ log: true }),
           ),
         ),
         Effect.mapError((cause) =>
@@ -1672,6 +1772,7 @@ const make = Effect.gen(function* () {
   const createForProjectFolder: TaskFolders["Service"]["createForProjectFolder"] = Effect.fn(
     "TaskFolders.createForProjectFolder",
   )(function* (input, { projectCommands }) {
+    yield* admitLayout("create");
     if (input.path !== null || input.newRefName === undefined) return null;
     const project = yield* projects
       .findActiveByWorkspaceRoot(input.cwd)
@@ -1695,6 +1796,7 @@ const make = Effect.gen(function* () {
   const addRepository: TaskFolders["Service"]["addRepository"] = Effect.fn(
     "TaskFolders.addRepository",
   )(function* (input) {
+    yield* admitLayout("add-repository");
     const refuse = (detail: string) => new TaskFolderError({ operation: "add-repository", detail });
     const thread = yield* projections
       .getThreadShell(input.threadId)
@@ -1712,6 +1814,7 @@ const make = Effect.gen(function* () {
     return yield* locked(
       found,
       Effect.gen(function* () {
+        yield* admitLayout("add-repository");
         // Read again under the lease: the thread may have been deleted or moved while waiting.
         const currentThread = yield* projections
           .getThreadShell(input.threadId)
@@ -1856,6 +1959,7 @@ const make = Effect.gen(function* () {
   });
 
   const remove: TaskFolders["Service"]["remove"] = Effect.fnUntraced(function* (input) {
+    yield* admitLayout("remove");
     const taskFolder = yield* store.findContaining(input.root);
     if (taskFolder === null || taskFolder.root !== input.root) return { removed: [], kept: [] };
     return yield* removeLocked(taskFolder, input);
@@ -1886,6 +1990,7 @@ const make = Effect.gen(function* () {
     target: string,
     initialFound: TaskFolder | null,
   ) {
+    yield* admitLayout("remove");
     // Read again under the lease: another add or remove may have changed the folder.
     const found = initialFound === null ? null : yield* store.findContaining(target);
     const taskFolder =
@@ -1978,6 +2083,7 @@ const make = Effect.gen(function* () {
     input: Parameters<TaskFolders["Service"]["renameBranch"]>[0],
     found: TaskFolder,
   ) {
+    yield* admitLayout("create");
     const taskFolder = yield* requireTaskFolder("create", found.root);
     const checkouts: ReadonlyArray<TaskFolderCheckout> = [
       ...(taskFolder.projectIsWorktree
@@ -1997,6 +2103,7 @@ const make = Effect.gen(function* () {
             list.filter((existing) => existing !== input.oldBranch),
           ),
         );
+        yield* admitLayout("create");
         const renamed: string[] = [];
         yield* Effect.forEach(
           cwds,
@@ -2041,6 +2148,7 @@ const make = Effect.gen(function* () {
     projectCommands,
     recreate,
   }) {
+    yield* admitLayout("create");
     const restoreFailed = fail("create", "Could not restore the worktrees");
     // A project that lays its own folder out rebuilds it; whatever is still missing after that
     // comes back as a plain checkout below.
@@ -2116,6 +2224,7 @@ const make = Effect.gen(function* () {
       yield* fileSystem
         .makeDirectory(path.dirname(checkout.worktreePath), { recursive: true })
         .pipe(Effect.ignore);
+      yield* admitLayout("create");
       yield* recreate(checkout);
     });
     if (taskFolder.projectIsWorktree) {

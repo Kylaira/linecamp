@@ -1,4 +1,4 @@
-import { RunId, ThreadId } from "@t3tools/contracts";
+import { RunId, ThreadId } from "@linecamp/contracts";
 import { describe, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";
@@ -40,7 +40,7 @@ describe("Spec: Thread Detail State, History Paging, and Deferred Turn Resolutio
         Thread.unmount(box, THREAD_ID),
         Thread.awaitSubClosed(box),
         Thread.mount(box, THREAD_ID),
-        Thread.expect(box, THREAD_ID, { sameProjectionAs: "before-remount" }),
+        Thread.await(box, THREAD_ID, { status: "live", sameProjectionAs: "before-remount" }),
         Thread.acceptSub(box, { match: { afterSequence: 8 } }),
         Thread.expectHost(box, {
           boundedRequests: 0,

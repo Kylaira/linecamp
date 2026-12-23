@@ -20,24 +20,24 @@ import {
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ProviderTurn,
   type ProviderReplayEntry,
-} from "@t3tools/contracts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+} from "@linecamp/contracts";
+import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
+import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
+import * as ProviderContinuationRequests from "@linecamp/provider-core/server/ProviderContinuationRequests";
+import { buildRuntimeInstructions } from "@linecamp/provider-core/server/runtimeInstructions";
 import {
   OPENCODE_2_STILL_STOPPING,
   OPENCODE_PROVIDER,
-  t3McpServerName,
-} from "@t3tools/provider-opencode/testing";
-import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
-import { makeProviderReplayGate } from "@t3tools/provider-testing/replayGate";
-import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
+  lcMcpServerName,
+} from "@linecamp/provider-opencode/testing";
+import * as AdapterHarness from "@linecamp/provider-testing/adapterHarness";
+import { makeProviderReplayGate } from "@linecamp/provider-testing/replayGate";
+import { LINECAMP_MCP_TOOL_NAMES } from "@linecamp/shared/lcMcpToolPresentation";
 import {
   htmlRenderFromToolItem,
   sentMessageFromToolItem,
   toolOutputImages,
-} from "@t3tools/shared/toolOutput";
+} from "@linecamp/shared/toolOutput";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -63,8 +63,8 @@ const instanceId = ProviderInstanceId.make("opencode");
 const threadId = ThreadId.make("thread:opencode2-adapter");
 const providerSessionId = ProviderSessionId.make("provider-session:opencode2-adapter");
 const STEER_MSG_ID = MessageId.make(`message:${threadId}:steer:1`);
-const STEER_ID = `msg_t3_steer_${SESSION}:${STEER_MSG_ID}`;
-const turnNativeId = (n: number) => `msg_t3_turn_${SESSION}:attempt:${threadId}:${n}`;
+const STEER_ID = `msg_lc_steer_${SESSION}:${STEER_MSG_ID}`;
+const turnNativeId = (n: number) => `msg_lc_turn_${SESSION}:attempt:${threadId}:${n}`;
 const bigPickle: ModelSelection = { instanceId, model: "opencode/big-pickle" };
 const defaultModel = { id: "big-pickle", providerID: "opencode", variant: "default" };
 const testLayer = AdapterHarness.testLayer();
@@ -117,11 +117,11 @@ const ev = (
 });
 
 const mcpRules = [
-  rule("t3-code-*", "*", "deny"),
-  rule("t3-code-c26f2f1fb6fbbcc2_*", "*", "allow"),
-  rule("t3u-*", "*", "deny"),
+  rule("linecamp-*", "*", "deny"),
+  rule("linecamp-c26f2f1fb6fbbcc2_*", "*", "allow"),
+  rule("lcu-*", "*", "deny"),
 ];
-const t3Rules = [rule("*", "*", "allow"), ...mcpRules];
+const lcRules = [rule("*", "*", "allow"), ...mcpRules];
 const buildPaths = [
   rule("external_directory", "/home/.local/share/opencode/tool-output/*", "allow"),
 ];
@@ -135,7 +135,7 @@ const supervisedRules = [
 const sessionInfo = (ov: Record<string, unknown> = {}) => ({
   id: SESSION,
   title: TITLE,
-  permissions: t3Rules,
+  permissions: lcRules,
   projectID: "global",
   model: defaultModel,
   cost: 0,
@@ -374,7 +374,7 @@ const withInstructions = (
         ...entries.slice(0, at),
         ...req("session.instructions.entry.put", {
           sessionID: SESSION,
-          key: "t3-code",
+          key: "linecamp",
           value: "<any>",
         }),
         ...entries.slice(at),
@@ -814,7 +814,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             { sessionID: SESSION },
             sessionInfo({ permissions: planRules }),
           ),
-          ...req("session.update", { sessionID: SESSION, permissions: t3Rules }),
+          ...req("session.update", { sessionID: SESSION, permissions: lcRules }),
           ...req("session.switchAgent", { sessionID: SESSION, agent: "build" }),
           ...promptSeq(),
           execOk(),
@@ -1709,42 +1709,171 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  it.effect("moves session on worktree change and forgets thread when deleted outside T3", () =>
-    Effect.gen(function* () {
-      const target = "/work/opencode2-feature";
-      const h = yield* openHarness(
-        withInstructions([
-          ...opening,
-          ...dirModels(target),
-          ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
-          ...openRequests(),
-          ...req("session.move", { sessionID: SESSION, directory: target }),
-          ...req(
-            "session.prompt",
-            { sessionID: SESSION, text: "<any>" },
-            {
-              status: 404,
-              body: {
-                _tag: "SessionNotFoundError",
-                sessionID: SESSION,
-                message: `Session not found: ${SESSION}`,
+  it.effect(
+    "moves session on worktree change and forgets thread when deleted outside LineCamp",
+    () =>
+      Effect.gen(function* () {
+        const target = "/work/opencode2-feature";
+        const h = yield* openHarness(
+          withInstructions([
+            ...opening,
+            ...dirModels(target),
+            ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
+            ...openRequests(),
+            ...req("session.move", { sessionID: SESSION, directory: target }),
+            ...req(
+              "session.prompt",
+              { sessionID: SESSION, text: "<any>" },
+              {
+                status: 404,
+                body: {
+                  _tag: "SessionNotFoundError",
+                  sessionID: SESSION,
+                  message: `Session not found: ${SESSION}`,
+                },
               },
+            ),
+          ]),
+        );
+        const thread = yield* h.ensureThread({
+          existingProviderThread: baseProviderThread(yield* DateTime.now),
+          runtimePolicy: policy("full-access", target),
+        });
+        yield* thread.startTurn("hi").pipe(Effect.ignore);
+        assert.deepInclude(yield* h.awaitEventOf("turn.terminal"), {
+          status: "failed",
+          threadDisposition: "broken",
+        });
+        const again = yield* thread.startTurn("hi").pipe(Effect.flip);
+        assert.equal(again._tag, "ProviderAdapterProtocolError");
+        assert.include(again.message, "not registered");
+      }),
+  );
+
+  it.effect.each(["LineCamp", "native"] as const)(
+    "keeps scoped approvals independent across %s replies and suppresses replays",
+    (replySource) =>
+      Effect.gen(function* () {
+        const child = "ses_f0e5aa64cffelFnoQRL0DAA9BH";
+        const second = { ...shellAsk, id: "per_0eb7c4d7e002Pyt8o50Vi4KrOO" };
+        const { harness, thread } = yield* openResumed(
+          [
+            ...promptSeq(),
+            ev(
+              "session.created",
+              childCreated(child, { title: "Echo", permissions: supervisedRules }),
+            ),
+            ev("permission.asked", shellAsk),
+            ev("permission.asked", shellAsk),
+            ev("permission.asked", { ...shellAsk, sessionID: child }),
+            ...(replySource === "native"
+              ? [
+                  ev("permission.replied", {
+                    sessionID: child,
+                    requestID: shellAsk.id,
+                    reply: "reject",
+                  }),
+                ]
+              : []),
+            ev("permission.asked", second),
+            ...permReply(shellAsk.id),
+            ev("permission.asked", shellAsk),
+            ...(replySource === "LineCamp" ? permReply(shellAsk.id, child, "reject") : []),
+            ev("permission.asked", { ...shellAsk, sessionID: child }),
+            ...permReply(second.id),
+            ev("permission.asked", second),
+            execOk(),
+          ],
+          { supervised: true },
+        );
+        const turn = yield* thread.startTurn("hi", { runtimePolicy: policy("approval-required") });
+        const first = yield* turn.awaitRequest();
+        const childRequest = yield* turn.awaitRequest((r) => r.id !== first.id);
+        const other = yield* turn.awaitRequest(
+          (r) => r.id !== first.id && r.id !== childRequest.id,
+        );
+        assert.equal(harness.requests().length, 3);
+        yield* turn.respond({ requestId: first.id, decision: "accept" });
+        if (replySource === "LineCamp")
+          yield* turn.respond({ requestId: childRequest.id, decision: "cancel" });
+        else
+          assert.equal(
+            harness.requests().find((request) => request.id === childRequest.id)?.status,
+            "cancelled",
+          );
+        yield* turn.respond({ requestId: other.id, decision: "accept" });
+        assert.equal((yield* turn.awaitTerminal()).status, "completed");
+        assert.equal(harness.requests().length, 3);
+      }),
+  );
+
+  it.effect("recovers an unpublished approval after request ID allocation fails", () =>
+    Effect.gen(function* () {
+      const ids = yield* IdAllocator.IdAllocatorV2;
+      let failAllocation = true;
+      const { harness, thread } = yield* openResumed(
+        [
+          ...promptSeq("<any>", PROMPT_ID),
+          ev("permission.asked", shellAsk),
+          ...reconnected({ [SESSION]: { type: "running" } }).slice(1),
+          ...openRequests([shellAsk]),
+          ...permReply(shellAsk.id),
+          ev("permission.asked", shellAsk),
+          execOk(),
+        ],
+        {
+          supervised: true,
+          idAllocator: {
+            ...ids,
+            allocate: {
+              ...ids.allocate,
+              runtimeRequest: (input) =>
+                Effect.suspend(() => {
+                  if (!failAllocation) return ids.allocate.runtimeRequest(input);
+                  failAllocation = false;
+                  return Effect.fail(
+                    new IdAllocator.IdAllocatorV2AllocationError({
+                      kind: "runtime_request",
+                      input,
+                    }),
+                  );
+                }),
             },
-          ),
-        ]),
+          },
+        },
       );
-      const thread = yield* h.ensureThread({
-        existingProviderThread: baseProviderThread(yield* DateTime.now),
-        runtimePolicy: policy("full-access", target),
-      });
-      yield* thread.startTurn("hi").pipe(Effect.ignore);
-      assert.deepInclude(yield* h.awaitEventOf("turn.terminal"), {
-        status: "failed",
-        threadDisposition: "broken",
-      });
-      const again = yield* thread.startTurn("hi").pipe(Effect.flip);
-      assert.equal(again._tag, "ProviderAdapterProtocolError");
-      assert.include(again.message, "not registered");
+      const turn = yield* thread.startTurn("hi", { runtimePolicy: policy("approval-required") });
+      const request = yield* turn.awaitRequest();
+      assert.equal(request.nativeRequestRef?.nativeId, shellAsk.id);
+      yield* turn.respond({ requestId: request.id, decision: "accept" });
+      assert.equal((yield* turn.awaitTerminal()).status, "completed");
+      assert.equal(harness.requests().length, 1);
+    }),
+  );
+
+  it.effect("does not restore a settled approval from a stale reconnect inventory", () =>
+    Effect.gen(function* () {
+      const second = { ...shellAsk, id: "per_0eb7c4d7e002Pyt8o50Vi4KrOO" };
+      const { harness, thread } = yield* openResumed(
+        [
+          ...promptSeq("<any>", PROMPT_ID),
+          ev("permission.asked", shellAsk),
+          ...permReply(shellAsk.id),
+          ...reconnected({ [SESSION]: { type: "running" } }),
+          ...openRequests([shellAsk, second]),
+          ...permReply(second.id),
+          execOk(),
+        ],
+        { supervised: true },
+      );
+      const turn = yield* thread.startTurn("hi", { runtimePolicy: policy("approval-required") });
+      const first = yield* turn.awaitRequest();
+      yield* turn.respond({ requestId: first.id, decision: "accept" });
+      const next = yield* turn.awaitRequest((request) => request.id !== first.id);
+      assert.equal(next.nativeRequestRef?.nativeId, second.id);
+      yield* turn.respond({ requestId: next.id, decision: "accept" });
+      assert.equal((yield* turn.awaitTerminal()).status, "completed");
+      assert.equal(harness.requests().length, 2);
     }),
   );
 
@@ -1785,7 +1914,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       assert.equal(ended.status, "failed");
       assert.equal(
         ended.failure?.message,
-        "OpenCode is waiting on a request T3 Code couldn't answer.",
+        "OpenCode is waiting on a request LineCamp couldn't answer.",
       );
       assert.equal(response._tag, s.outcome);
     }),
@@ -2171,7 +2300,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     (delivery) =>
       Effect.gen(function* () {
         const nextId = MessageId.make(`message:${threadId}:steer:2`);
-        const nextInbox = `msg_t3_steer_${SESSION}:${nextId}`;
+        const nextInbox = `msg_lc_steer_${SESSION}:${nextId}`;
         const reconnect = reconnected(
           {},
           "succeeded",
@@ -2553,11 +2682,11 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       }),
   );
 
-  it.effect.each(["html_preview", "mcp__acme__edit_document", "t3u-1a2b3c4d-github_search_issues"])(
+  it.effect.each(["html_preview", "mcp__acme__edit_document", "lcu-1a2b3c4d-github_search_issues"])(
     "keeps MCP %s as a dynamic tool through its lifecycle",
     (toolName) =>
       Effect.gen(function* () {
-        const name = toolName === "html_preview" ? `t3-code-web_${toolName}` : toolName;
+        const name = toolName === "html_preview" ? `linecamp-web_${toolName}` : toolName;
         const input = { html: "<p>Preview</p>" };
         const { harness, thread } = yield* openResumed([
           ...promptSeq(),
@@ -2693,7 +2822,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       Effect.gen(function* () {
         const mcp = yield* McpProviderSessions.McpProviderSessions;
         yield* Effect.addFinalizer(() => mcp.clear(threadId));
-        const server = "t3-code-c26f2f1fb6fbbcc2";
+        const server = "linecamp-c26f2f1fb6fbbcc2";
         const pages = [
           { html: "<p>orbits</p>", title: "Orbits", height: 480 },
           { html: "<p>scale</p>", title: "Scale", height: 1490 },
@@ -2770,7 +2899,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
                 tc("search", { query: "html" }),
                 tc(`${server}.html_preview`, { html: pages[0]!.html, width: 728 }),
                 tc(`${server}.html_render`, pages[0]!),
-                tc("t3-code-thread_other.html_render", pages[1]!),
+                tc("linecamp-thread_other.html_render", pages[1]!),
                 tc(`${server}.html_render`, pages[1]!),
               ],
               truncated: false,
@@ -2904,14 +3033,14 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
   );
 
   it.effect(
-    "re-registers T3 MCP each turn, drops instructions on failure, and names servers within limits",
+    "re-registers LineCamp MCP each turn, drops instructions on failure, and names servers within limits",
     () =>
       Effect.gen(function* () {
         const mcp = yield* McpProviderSessions.McpProviderSessions;
         yield* Effect.addFinalizer(() => mcp.clear(threadId));
         yield* setMcpSession(mcp);
-        const server = "t3-code-c26f2f1fb6fbbcc2";
-        const addT3 = out("mcp.add", {
+        const server = "linecamp-c26f2f1fb6fbbcc2";
+        const addLC = out("mcp.add", {
           server,
           "location[directory]": WORK,
           config: {
@@ -2924,15 +3053,15 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         const prompts: Array<unknown> = [];
         const { thread } = yield* openResumed(
           [
-            addT3,
+            addLC,
             reply("mcp.add", null),
             ...promptSeq(),
             execOk(),
-            addT3,
+            addLC,
             reply("mcp.add", { status: 500, body: { message: "MCP unavailable" } }),
             ...req("session.instructions.entry.put", {
               sessionID: SESSION,
-              key: "t3-code",
+              key: "linecamp",
               value: buildRuntimeInstructions({ harness: "OpenCode", model: bigPickle.model }),
             }),
             ...promptSeq(),
@@ -2955,14 +3084,14 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           "thread:project:ce04e4e2-6c29-4ff0-a1d7-b089dd63e258:d3b2d715-c4a1-4b63-bb65-1634c3a3a8c5",
           "d4ecfe87-382d-47a5-80cc-e86859fc985e",
         ];
-        const names = yield* Effect.forEach(ids, t3McpServerName);
+        const names = yield* Effect.forEach(ids, lcMcpServerName);
         for (const name of names) {
-          assert.match(name, /^t3-code-[0-9a-f]{16}$/);
-          for (const tool of T3_MCP_TOOL_NAMES) assert.isAtMost(`${name}_${tool}`.length, 64);
+          assert.match(name, /^linecamp-[0-9a-f]{16}$/);
+          for (const tool of LINECAMP_MCP_TOOL_NAMES) assert.isAtMost(`${name}_${tool}`.length, 64);
         }
         assert.equal(new Set(names).size, ids.length);
-        assert.equal(names[0], "t3-code-63abb5df2b188bdd");
-        assert.equal(yield* t3McpServerName(threadId), server);
+        assert.equal(names[0], "linecamp-63abb5df2b188bdd");
+        assert.equal(yield* lcMcpServerName(threadId), server);
       }),
   );
 
@@ -2970,7 +3099,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     Effect.gen(function* () {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
-      const uMcp = (s: string) => `t3u-c26f2f1f-${s}`;
+      const uMcp = (s: string) => `lcu-c26f2f1f-${s}`;
       const setTools = (servers: ReadonlyArray<string>, disabledSkills: ReadonlyArray<string>) =>
         setMcpSession(mcp, {
           servers: servers.map((name) => ({
@@ -2988,7 +3117,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         req("session.update", {
           sessionID: SESSION,
           permissions: [
-            ...t3Rules,
+            ...lcRules,
             ...[
               ...servers.map((s) => rule(`${uMcp(s)}_*`, "*", "allow")),
               ...stale.map((s) => rule(`${uMcp(s)}_*`, "*", "deny")),
@@ -3018,12 +3147,12 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ...addMcp("docs"),
           ...addMcp("docs_wiki"),
           ...listMcp(uMcp("docs"), "disabled"),
-          // Still up from before T3 restarted. Connecting it would restart it.
+          // Still up from before LineCamp restarted. Connecting it would restart it.
           ...listMcp(uMcp("docs_wiki"), "connected"),
           ...req("mcp.connect", { server: uMcp("docs"), "location[directory]": WORK }),
           ...req("session.instructions.entry.put", {
             sessionID: SESSION,
-            key: "t3-code",
+            key: "linecamp",
             value: "<any>",
           }),
           ...promptSeq(),
@@ -3068,7 +3197,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       Effect.gen(function* () {
         const mcp = yield* McpProviderSessions.McpProviderSessions;
         yield* Effect.addFinalizer(() => mcp.clear(threadId));
-        const uMcp = (s: string) => `t3u-c26f2f1f-${s}`;
+        const uMcp = (s: string) => `lcu-c26f2f1f-${s}`;
         const servers = ["alpha", "beta", "gamma"];
         yield* setMcpSession(mcp, {
           servers: servers.map((name) => ({
@@ -3093,7 +3222,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             ...req("session.update", {
               sessionID: SESSION,
               permissions: [
-                ...t3Rules,
+                ...lcRules,
                 ...servers
                   .map((s) => rule(`${uMcp(s)}_*`, "*", "allow"))
                   .toSorted((x, y) => x.action.length - y.action.length),
@@ -3107,7 +3236,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             ...req("mcp.connect", target("gamma")),
             ...req("session.instructions.entry.put", {
               sessionID: SESSION,
-              key: "t3-code",
+              key: "linecamp",
               value: "<any>",
             }),
             ...promptSeq(),
@@ -3123,7 +3252,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           {
             external: true,
             beforeResponse: (path) =>
-              path.endsWith("/t3u-c26f2f1f-alpha") ? Deferred.await(addAlpha) : Effect.void,
+              path.endsWith("/lcu-c26f2f1f-alpha") ? Deferred.await(addAlpha) : Effect.void,
           },
         );
         const thread = yield* harness.ensureThread({
@@ -3147,7 +3276,9 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     (external) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const attachmentsDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3 oc2 #images-" });
+        const attachmentsDir = yield* fs.makeTempDirectoryScoped({
+          prefix: "linecamp oc2 #images-",
+        });
         const [screenshot, chart, missing, unsupported] = [
           imgAttach("12345678", "screen shot.png"),
           imgAttach("abcdefab", "chart.webp", "image/webp"),
@@ -3229,7 +3360,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const attachmentsDir = yield* fs.makeTempDirectoryScoped({
-          prefix: "t3-oc2-stopped-image-",
+          prefix: "lc-oc2-stopped-image-",
         });
         const image = imgAttach("12345678", "screen.png");
         const path = resolveAttachmentPath({ attachmentsDir, attachment: image })!;
@@ -3335,7 +3466,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
   it.effect("does not prompt after Stop when a steer waits on the adapter lock", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const attachmentsDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-oc2-stop-lock-" });
+      const attachmentsDir = yield* fs.makeTempDirectoryScoped({ prefix: "lc-oc2-stop-lock-" });
       const image = imgAttach("12345678", "screen.png");
       const path = resolveAttachmentPath({ attachmentsDir, attachment: image })!;
       yield* fs.writeFileString(path, "data");
@@ -3613,7 +3744,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     () =>
       Effect.gen(function* () {
         const now = yield* DateTime.now;
-        const dropped = "msg_t3_turn_run-attempt:dropped:1";
+        const dropped = "msg_lc_turn_run-attempt:dropped:1";
         const rollbackHeld = yield* Deferred.make<void>();
         const releaseRollback = yield* Deferred.make<void>();
         let listCount = 0;
@@ -3720,8 +3851,8 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     Effect.gen(function* () {
       const now = yield* DateTime.now;
       const [tFirst, tSecond] = [
-        `msg_t3_turn_${SESSION}:attempt:first`,
-        `msg_t3_turn_${SESSION}:attempt:second`,
+        `msg_lc_turn_${SESSION}:attempt:first`,
+        `msg_lc_turn_${SESSION}:attempt:second`,
       ];
       const harness = yield* openHarness([
         ...opening,
@@ -3801,7 +3932,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         ...promptSeq("<any>", "msg_recorded_turn_a", SESSION),
         ...req("session.instructions.entry.put", {
           sessionID: OTHER,
-          key: "t3-code",
+          key: "linecamp",
           value: "<any>",
         }),
         ...promptSeq("<any>", "msg_recorded_turn_b", OTHER),
@@ -3842,9 +3973,9 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             sessionID: FORK,
             permissions: [
               rule("*", "*", "allow"),
-              rule("t3-code-*", "*", "deny"),
-              rule("t3-code-7c81f4ba96860743_*", "*", "allow"),
-              rule("t3u-*", "*", "deny"),
+              rule("linecamp-*", "*", "deny"),
+              rule("linecamp-7c81f4ba96860743_*", "*", "allow"),
+              rule("lcu-*", "*", "deny"),
             ],
           }),
           ...req("session.move", { sessionID: FORK, directory: target }),
@@ -3914,7 +4045,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           sessionID: SESSION,
           item: { type: "user", payload: { text, files: [] }, delivery: "steer" },
         });
-      const late = `msg_t3_turn_${SESSION}:attempt:late`;
+      const late = `msg_lc_turn_${SESSION}:attempt:late`;
       const { harness, thread } = yield* openResumed([
         inboxPrompt(late, "mine"),
         inboxPrompt("msg_external_a", "first?"),

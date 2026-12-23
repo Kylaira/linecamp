@@ -74,7 +74,9 @@ export function ScrollPage(props: {
    * text fields, since a List is the only scroller KeyboardInset lifts above the keyboard.
    */
   readonly lazy?: boolean;
+  readonly keyboardInset?: boolean;
 }) {
+  const Container = props.keyboardInset === false ? View : KeyboardInset;
   const safeInsets = useSafeArea("left", "right");
   const insets = props.safeArea === false ? { left: 0, right: 0 } : safeInsets;
   // A ScrollView renders the whole page in the screen's own commit. A List renders each block
@@ -104,7 +106,7 @@ export function ScrollPage(props: {
 
   if (eager || rows === null) {
     return (
-      <KeyboardInset layout={{ flex: 1 }}>
+      <Container layout={{ flex: 1 }}>
         <ScrollView
           layout={{ flex: 1 }}
           {...(props.background === undefined ? {} : { style: { background: props.background } })}
@@ -122,12 +124,12 @@ export function ScrollPage(props: {
           </ScrollViewContent>
         </ScrollView>
         <View layout={{ height: 0 }} />
-      </KeyboardInset>
+      </Container>
     );
   }
 
   return (
-    <KeyboardInset layout={{ flex: 1 }}>
+    <Container layout={{ flex: 1 }}>
       <List
         dataSource={rows}
         renderers={renderers}
@@ -144,6 +146,6 @@ export function ScrollPage(props: {
       />
       {/* KeyboardInset rides its last child on the keyboard; an empty one leaves only the inset. */}
       <View layout={{ height: 0 }} />
-    </KeyboardInset>
+    </Container>
   );
 }

@@ -1,7 +1,7 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 
-import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
-import { AUTH_SCOPE_OPTIONS as PAIRING_SCOPE_OPTIONS } from "@t3tools/shared/authScopeOptions";
+import { managedCapabilityDenial } from "@linecamp/client-runtime/contract-labels";
+import { AUTH_SCOPE_OPTIONS as PAIRING_SCOPE_OPTIONS } from "@linecamp/shared/authScopeOptions";
 import { CheckIcon, PlugIcon, PlusIcon, QrCodeIcon } from "lucide-react";
 import { type ReactNode, memo, useId, useRef, useState } from "react";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
@@ -20,11 +20,11 @@ import {
   type AuthPairingCredentialResult,
   type AdvertisedEndpoint,
   type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@linecamp/client-runtime/state/runtime";
 
 import { useBroadcastModeEnabled } from "../../hooks/useBroadcastMode";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -55,7 +55,6 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { QRCodeSvg } from "../ui/qr-code";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
-import { Textarea } from "../ui/textarea";
 import {
   type ServerClientSessionRecord,
   type ServerPairingLinkRecord,
@@ -75,7 +74,6 @@ import {
   endpointDefaultPreferenceKey,
   resolveAdvertisedEndpointPairingUrl,
   resolveCurrentOriginPairingUrl,
-  isHostedAppPairingUrl,
   endpointShareHint,
 } from "./ConnectionsSettings.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -140,6 +138,55 @@ function endpointRowClassName(isAvailable: boolean) {
   );
 }
 
+function PairingField({
+  label,
+  value,
+  copyLabel,
+  copied,
+  onCopy,
+}: {
+  label: string;
+  value: string;
+  copyLabel: string;
+  copied: boolean;
+  onCopy: (input: HTMLInputElement) => void;
+}) {
+  const gt = useGT();
+  const input = useRef<HTMLInputElement>(null);
+  const id = useId();
+  return (
+    <div className="min-w-0 space-y-1">
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-xs font-medium" htmlFor={id}>
+          {label}
+        </label>
+        <Button
+          size="xs"
+          variant="outline"
+          className="shrink-0"
+          onClick={() => {
+            if (input.current) onCopy(input.current);
+          }}
+        >
+          {copied ? <CheckIcon aria-hidden /> : null}
+          {copied ? gt`Copied` : copyLabel}
+        </Button>
+      </div>
+      <Input
+        ref={input}
+        id={id}
+        readOnly
+        data-broadcast-field
+        value={value}
+        className="min-w-0"
+        font="mono"
+        onFocus={(event) => event.currentTarget.select()}
+        onClick={(event) => event.currentTarget.select()}
+      />
+    </div>
+  );
+}
+
 type PairingLinkListRowProps = {
   pairingLink: ServerPairingLinkRecord;
   credential: string | undefined;
@@ -199,6 +246,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
       readonly preferenceKey: string;
       readonly label: string;
       readonly url: string;
+      readonly host: string;
       readonly detail: string;
       readonly qrShareable: boolean;
     }> = [];
@@ -212,6 +260,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
         id: endpoint.id,
         preferenceKey: endpointDefaultPreferenceKey(endpoint),
         label: endpoint.label,
+        host: new URL(endpoint.httpBaseUrl).origin,
         url,
         detail: endpointShareHint(endpoint, url, m),
         qrShareable: isQrShareableEndpoint(endpoint),
@@ -226,12 +275,6 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
       : servedByEnvironment
         ? currentOriginPairingUrl
         : null);
-  const [failedCopyValue, setFailedCopyValue] = useState<string | null>(null);
-  const revealValue = failedCopyValue ?? shareablePairingUrl ?? credential ?? "";
-  const isRevealValueUrl = revealValue !== credential;
-  const isRevealValueHostedAppPairingUrl = isRevealValueUrl && isHostedAppPairingUrl(revealValue);
-  const isRevealValueQrShareable =
-    endpointCopyOptions.find((option) => option.url === revealValue)?.qrShareable ?? true;
   const canCopyToClipboard =
     typeof window !== "undefined" &&
     window.isSecureContext &&
@@ -240,42 +283,28 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   const [copiedValue, setCopiedValue] = useState<string | null>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard<{
     value: string;
-    kind: "code" | "hosted-link" | "link";
+    input?: HTMLInputElement;
   }>({
     onCopy: ({ value }) => setCopiedValue(value),
-    onError: (error, { value, kind }) => {
-      // Captured per attempt so concurrent copies cannot make the dialog
-      // reveal a different value than the one that failed.
-      setFailedCopyValue(value);
-      setIsRevealDialogOpen(true);
+    onError: (error, { value, input }) => {
+      if (input) {
+        if (!input.isConnected || input.value !== value) return;
+        input.focus();
+        input.select();
+      } else {
+        setIsRevealDialogOpen(true);
+      }
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: canCopyToClipboard
-            ? kind === "hosted-link"
-              ? gt`Could not copy hosted app link`
-              : kind === "link"
-                ? gt`Could not copy pairing URL`
-                : gt`Could not copy pairing code`
-            : gt`Clipboard copy unavailable`,
-          description: canCopyToClipboard
-            ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Showing the full value instead.`,
+          title: gt`Clipboard copy unavailable`,
+          description: thrownErrorMessage(error, m) ?? error.message,
         }),
       );
     },
   });
-
-  const copyPairingValue = (value: string, kind: "code" | "hosted-link" | "link") => {
-    copyToClipboard(value, { value, kind });
-  };
-
-  const copyKindForUrl = (url: string): "hosted-link" | "link" =>
-    isHostedAppPairingUrl(url) ? "hosted-link" : "link";
-
-  const handleCopyCode = () => {
-    if (credential) copyPairingValue(credential, "code");
-  };
+  const copyField = (input: HTMLInputElement) =>
+    copyToClipboard(input.value, { value: input.value, input });
   const isCodeCopied = isCopied && copiedValue === credential;
 
   const expiresAbsolute = formatAccessTimestamp(pairingLink.expiresAt, timestampFormat);
@@ -287,7 +316,34 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
     defaultEndpointKey,
   );
   const qrPairingUrl = selectedQrOption?.url ?? shareablePairingUrl;
-  const isLinkCopied = isCopied && copiedValue === qrPairingUrl;
+  // Only the QR carries the full link. A hosted QR may use a different origin than the server.
+  const host =
+    selectedQrOption?.host ??
+    (endpointUrl
+      ? new URL(endpointUrl).origin
+      : currentOriginPairingUrl && servedByEnvironment
+        ? window.location.origin
+        : null);
+  const pairingFields = credential ? (
+    <div className="min-w-0 space-y-3">
+      {host ? (
+        <PairingField
+          label={gt`Host`}
+          value={host}
+          copyLabel={gt`Copy URL`}
+          copied={isCopied && copiedValue === host}
+          onCopy={copyField}
+        />
+      ) : null}
+      <PairingField
+        label={gt`Pairing code`}
+        value={credential}
+        copyLabel={gt`Copy code`}
+        copied={isCodeCopied}
+        onCopy={copyField}
+      />
+    </div>
+  ) : null;
   const canRenderQrForSelection = selectedQrOption?.qrShareable ?? true;
   if (expiresAtMs <= nowMs) {
     return null;
@@ -341,14 +397,15 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
           ) : null}
           <Dialog
             open={credential !== undefined && isRevealDialogOpen}
-            onOpenChange={(open) => {
-              setIsRevealDialogOpen(open);
-              if (!open) setFailedCopyValue(null);
-            }}
+            onOpenChange={setIsRevealDialogOpen}
           >
             {!credential ? null : canCopyToClipboard ? (
               shareablePairingUrl ? null : (
-                <Button size="xs" variant="outline" onClick={handleCopyCode}>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() => copyToClipboard(credential, { value: credential })}
+                >
                   {isCodeCopied ? <CheckIcon aria-hidden /> : null}
                   {isCodeCopied ? gt`Copied` : gt`Copy code`}
                 </Button>
@@ -360,34 +417,17 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
             )}
             <DialogPopup className="max-w-md">
               <DialogHeader>
-                <DialogTitle>
-                  {isRevealValueUrl
-                    ? isRevealValueHostedAppPairingUrl
-                      ? gt`Hosted app pairing link`
-                      : gt`Pairing link`
-                    : gt`Pairing code`}
-                </DialogTitle>
+                <DialogTitle>{host ? gt`Pairing link` : gt`Pairing code`}</DialogTitle>
                 <DialogDescription>
-                  {isRevealValueUrl
-                    ? isRevealValueHostedAppPairingUrl
-                      ? gt`Clipboard copy is unavailable here. Open or manually copy this hosted app link on the device you want to connect.`
-                      : gt`Clipboard copy is unavailable here. Open or manually copy this full pairing URL on the device you want to connect.`
-                    : gt`Clipboard copy is unavailable here. Manually copy this code into another client.`}
+                  <T>Select a field to copy it manually.</T>
                 </DialogDescription>
               </DialogHeader>
               <DialogPanel>
-                <Textarea
-                  data-broadcast-field
-                  readOnly
-                  value={revealValue}
-                  rows={isRevealValueUrl ? 4 : 3}
-                  onFocus={(event) => event.currentTarget.select()}
-                  onClick={(event) => event.currentTarget.select()}
-                />
-                {isRevealValueUrl && isRevealValueQrShareable ? (
-                  <div className="flex justify-center rounded-xl border border-border/60 bg-muted/30 p-4">
+                {pairingFields}
+                {qrPairingUrl && canRenderQrForSelection ? (
+                  <div className="mt-4 flex justify-center rounded-xl border border-border/60 bg-muted/30 p-4">
                     <QRCodeSvg
-                      value={revealValue}
+                      value={qrPairingUrl}
                       size={132}
                       level="M"
                       marginSize={2}
@@ -400,12 +440,6 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                 <Button variant="outline" onClick={() => setIsRevealDialogOpen(false)}>
                   <T>Done</T>
                 </Button>
-                {canCopyToClipboard ? (
-                  <Button variant="outline" onClick={handleCopyCode}>
-                    {isCodeCopied ? <CheckIcon aria-hidden /> : null}
-                    {isCodeCopied ? gt`Copied` : gt`Copy code`}
-                  </Button>
-                ) : null}
               </DialogFooter>
             </DialogPopup>
           </Dialog>
@@ -466,32 +500,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                 })}
               </div>
             ) : null}
-            <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5">
-              <SharedTooltipTrigger
-                render={
-                  <code
-                    data-broadcast-private
-                    className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground"
-                  >
-                    {qrPairingUrl}
-                  </code>
-                }
-                label={qrPairingUrl}
-              />
-              <Button
-                size="xs"
-                variant="ghost"
-                className="shrink-0"
-                onClick={() => copyPairingValue(qrPairingUrl, copyKindForUrl(qrPairingUrl))}
-              >
-                {isLinkCopied ? <CheckIcon aria-hidden /> : null}
-                {isLinkCopied ? gt`Copied` : gt`Copy link`}
-              </Button>
-            </div>
-            <Button size="xs" variant="ghost" onClick={handleCopyCode}>
-              {isCodeCopied ? <CheckIcon aria-hidden /> : null}
-              {isCodeCopied ? gt`Copied` : gt`Copy code only`}
-            </Button>
+            {pairingFields}
           </div>
           {canRenderQrForSelection ? (
             <div className="w-fit shrink-0 self-center rounded-xl bg-white p-3 sm:self-start">

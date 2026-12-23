@@ -1,30 +1,31 @@
+import { ComposerSurface, RoundButton } from "../../ui/ConversationComposerChrome";
 import { useAtomValue } from "@effect/atom-react";
 import {
   formatComposerModelMention,
   type ComposerModelMentionOccurrence,
-} from "@t3tools/client-runtime/composer-model-mentions";
+} from "@linecamp/client-runtime/composer-model-mentions";
 import {
   isProviderSkillUserInvocable,
   providerSkillInstructions,
   resolveProviderSkillsForCwd,
-} from "@t3tools/client-runtime/providerSkills";
-import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+} from "@linecamp/client-runtime/providerSkills";
+import { executeAtomQuery } from "@linecamp/client-runtime/state/runtime";
 import {
   type ActiveTurnComposerAction,
   composerRunsDraftLocally,
   FORK_UNAVAILABLE,
-} from "@t3tools/client-runtime/state/composer-dispatch";
+} from "@linecamp/client-runtime/state/composer-dispatch";
 import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
-} from "@t3tools/client-runtime/state/thread-requests";
-import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
+} from "@linecamp/client-runtime/state/thread-requests";
+import { parseCodexFeedbackCommand } from "@linecamp/client-runtime/state/threads";
 import {
   pastedTextDisposition,
   replaceTextSelection,
   wouldTextPasteExceedLimit,
   PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES,
-} from "@t3tools/client-runtime/text-paste";
+} from "@linecamp/client-runtime/text-paste";
 import {
   type AssistantCitation,
   AuthOrchestrationOperateScope,
@@ -34,22 +35,22 @@ import {
   type OrchestrationV2PromptSuggestion,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   collectAssistantCitations,
   serializeAssistantCitation,
   withAssistantCitationComment,
-} from "@t3tools/shared/assistantCitations";
+} from "@linecamp/shared/assistantCitations";
 import {
   collectComposerContextReferences,
   isInsideMarkdownCode,
   restoreAttachmentOnlyBootstrapPrompt,
-} from "@t3tools/shared/composerContextReferences";
+} from "@linecamp/shared/composerContextReferences";
 import {
   collectComposerInlineTokens,
   resolveComposerChipRange,
   type ComposerInlineToken,
-} from "@t3tools/shared/composerInlineTokens";
+} from "@linecamp/shared/composerInlineTokens";
 import {
   type ComposerTrigger,
   detectComposerTrigger,
@@ -58,10 +59,10 @@ import {
   isTriggerAtPromptStart,
   parseSideChatCommand,
   replaceTextRange,
-} from "@t3tools/shared/composerTrigger";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
-import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
-import { trimMessageText } from "@t3tools/shared/model";
+} from "@linecamp/shared/composerTrigger";
+import { voiceMessageDuration } from "@linecamp/shared/speech";
+import { isUsageLimitsCommand } from "@linecamp/shared/usageLimits";
+import { trimMessageText } from "@linecamp/shared/model";
 import { msg } from "gt-i18n";
 import * as Cause from "effect/Cause";
 import { Atom } from "effect/reactivity";
@@ -77,7 +78,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Platform } from "nitro-ui-core";
-import { LiquidGlassView } from "nitro-ui-glass";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 
@@ -159,7 +159,6 @@ import {
 import { useAppearanceTypography } from "../../ui/fonts.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { MenuOverlay } from "../../ui/MenuButton.tsx";
-import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { showAlert } from "../../ui/uikit.ts";
@@ -172,7 +171,7 @@ import {
   pastedSecretReferenceFiles,
   pastedSecretsInEdit,
   secretRequestPrivacyNote,
-} from "@t3tools/client-runtime/secret-request";
+} from "@linecamp/client-runtime/secret-request";
 import {
   assistantCitationDraftWithinLimit,
   openAssistantCitationSheet,
@@ -240,80 +239,6 @@ function sameTrigger(a: ComposerTrigger | null, b: ComposerTrigger | null): bool
   );
 }
 
-function RoundButton(props: {
-  readonly icon: string;
-  readonly onPress: () => void;
-  readonly filled: boolean;
-  readonly large?: boolean;
-  readonly enabled?: boolean;
-  /** A spinner in place of the icon; presses do nothing. */
-  readonly busy?: boolean;
-  readonly tone?: "danger";
-  /** A native menu over the button, opened by a long press. */
-  readonly menu?: React.ReactNode;
-}) {
-  const theme = useTheme();
-  const busy = props.busy === true;
-  const enabled = (props.enabled ?? true) && !busy;
-  const danger = props.tone === "danger";
-  const sendSize = props.large ? 42 : 30;
-  const sendIconSize = props.large ? 19 : 15;
-  const iconSize = props.large ? 20 : 18;
-  return (
-    <Pressable
-      onPress={() => {
-        if (enabled) props.onPress();
-      }}
-      layout={{
-        width: props.filled && props.large ? 52 : BUTTON,
-        height: BUTTON,
-        justifyContent: "center",
-        alignItems: "center",
-      }}
-    >
-      {props.filled ? (
-        <View
-          layout={{
-            width: sendSize,
-            height: sendSize,
-            justifyContent: "center",
-            alignItems: "center",
-          }}
-          style={{
-            background:
-              !enabled && !busy
-                ? theme.composerSendDisabled
-                : danger
-                  ? theme.dangerBackground
-                  : theme.primary,
-            cornerRadius: sendSize / 2,
-          }}
-        >
-          {busy ? (
-            <ActivityIndicator layout={{ width: sendIconSize, height: sendIconSize }} />
-          ) : (
-            <Icon
-              name={props.icon}
-              size={sendIconSize}
-              color={!enabled ? theme.tertiary : danger ? theme.danger : theme.primaryForeground}
-            />
-          )}
-        </View>
-      ) : busy ? (
-        <ActivityIndicator layout={{ width: iconSize, height: iconSize }} />
-      ) : (
-        <Icon
-          name={props.icon}
-          size={iconSize}
-          color={enabled ? theme.foreground : theme.tertiary}
-        />
-      )}
-      {props.menu}
-    </Pressable>
-  );
-}
-
-/** Send, with apps/mobile's long-press menu of follow-up modes while a turn runs. */
 function SendButton(props: {
   readonly presentation: ComposerSendPresentation;
   readonly large?: boolean;
@@ -351,41 +276,6 @@ function SendButton(props: {
         ) : null
       }
     />
-  );
-}
-
-/** apps/mobile's surface: untinted glass on iOS; elevated card surface + border on Android. */
-function ComposerSurface(props: { readonly radius: number; readonly children: React.ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View
-      style={{
-        cornerRadius: props.radius,
-        ...(Platform.OS === "android"
-          ? {
-              background: theme.composerSurface,
-              borderWidth: 1,
-              borderColor: theme.composerBorder,
-            }
-          : {
-              boxShadow: [{ offsetX: 0, offsetY: 6, blurRadius: 28, color: theme.composerShadow }],
-            }),
-      }}
-    >
-      <View style={{ cornerRadius: props.radius }} layout={{ overflow: "hidden" }}>
-        {/* Rounded itself so UIKit draws the glass rim along the pill; a square glass
-            clipped by its parent loses the rim and reads as a flat fill. */}
-        {Platform.OS === "android" ? null : (
-          <LiquidGlassView
-            interactive={false}
-            isUserInteractionEnabled={false}
-            style={{ cornerRadius: props.radius }}
-            layout={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-          />
-        )}
-        {props.children}
-      </View>
-    </View>
   );
 }
 

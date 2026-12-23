@@ -1,12 +1,12 @@
-import { findProjectOnChangeRequestHost } from "@t3tools/client-runtime/change-request-links";
+import { findProjectOnChangeRequestHost } from "@linecamp/client-runtime/change-request-links";
 import {
   mergePullRequestLists,
   type MergedPullRequestList,
-} from "@t3tools/client-runtime/pull-request-list-merge";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+} from "@linecamp/client-runtime/pull-request-list-merge";
+import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
+import { scopeProjectRef } from "@linecamp/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import {
   applyPullRequestSummaryEdits,
   acceptsObservedMergeability,
@@ -18,7 +18,7 @@ import {
   pullRequestPendingEditsFor,
   pullRequestHostAnswer,
   type PullRequestPendingEdit,
-} from "@t3tools/client-runtime/state/pull-requests";
+} from "@linecamp/client-runtime/state/pull-requests";
 
 export { newestPullRequestSummary };
 import {
@@ -38,12 +38,12 @@ import {
   type PullRequestSummary,
   type RepositoryIdentity,
   type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   resolveThreadPullRequestBadge,
   threadPullRequestKeyOf,
   visibleThreadPullRequests,
-} from "@t3tools/client-runtime/thread-pull-requests";
+} from "@linecamp/client-runtime/thread-pull-requests";
 import { useMessages } from "gt-react";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -351,9 +351,9 @@ function snapshotStorage(): Storage | undefined {
 
 type ListAnswerStorage = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 
-const LIST_SCOPE_INDEX_KEY = "t3.pullRequests.listScopes";
-const LIST_SCOPE_KEY_PREFIX = "t3.pullRequests.listScope:";
-const LEGACY_SNAPSHOT_KEY_PREFIX = "t3.pullRequests.list:";
+const LIST_SCOPE_INDEX_KEY = "lc.pullRequests.listScopes";
+const LIST_SCOPE_KEY_PREFIX = "lc.pullRequests.listScope:";
+const LEGACY_SNAPSHOT_KEY_PREFIX = "lc.pullRequests.list:";
 const LIST_ANSWER_MAX_ENTRIES = 99;
 /**
  * A scope holds a page of rows per environment, so only the scopes visited most recently are

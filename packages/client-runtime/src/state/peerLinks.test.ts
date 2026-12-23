@@ -6,7 +6,7 @@ import {
   type OrchestrationV2ThreadStreamItem,
   type PeerLinkSubscribeThreadInput,
   type PeerLinkSummary,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -18,6 +18,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { TestClock } from "effect/testing";
+import { AVAILABLE_CONNECTION_STATE } from "../connection/model.ts";
 import { EnvironmentRegistry } from "../connection/registry.ts";
 import { EnvironmentSupervisor } from "../connection/supervisor.ts";
 import type { LinkedThreadView } from "../linkedThread.ts";
@@ -79,13 +80,27 @@ it.effect(
         environmentId: EnvironmentId.make("via"),
         input: { environmentId: EnvironmentId.make("linked"), threadId: v2ThreadId },
       };
+      const state = yield* SubscriptionRef.make<
+        import("../connection/model.ts").SupervisorConnectionState
+      >({ ...AVAILABLE_CONNECTION_STATE, phase: "connected" });
+      const otherState = yield* SubscriptionRef.make<
+        import("../connection/model.ts").SupervisorConnectionState
+      >({ ...AVAILABLE_CONNECTION_STATE, phase: "connected" });
+      const session = yield* SubscriptionRef.make(Option.some({ client }));
       const supervisor = EnvironmentSupervisor.of({
+        state,
         target: { environmentId: target.environmentId, label: "Via" },
-        session: yield* SubscriptionRef.make(Option.some({ client })),
+        session,
       } as unknown as EnvironmentSupervisor["Service"]);
       const environment = EnvironmentRegistry.of({
-        followStream: (_id, stream) =>
-          Stream.provideService(stream, EnvironmentSupervisor, supervisor),
+        followStream: (environmentId, stream) =>
+          Stream.provideService(
+            stream,
+            EnvironmentSupervisor,
+            environmentId === target.environmentId
+              ? supervisor
+              : { ...supervisor, state: otherState },
+          ),
       } as Pick<EnvironmentRegistry["Service"], "followStream"> as EnvironmentRegistry["Service"]);
       const links = createPeerLinkEnvironmentAtoms(
         Atom.runtime(Layer.succeed(EnvironmentRegistry, environment)),
@@ -149,6 +164,39 @@ it.effect(
       const refreshed = yield* Queue.take(views);
       expect(visibleMessages(refreshed)).toEqual([recent.sourceItemId]);
       expect(refreshed.thread.historyCursor).toBe("new-window");
+
+      const otherTarget = { ...target, environmentId: EnvironmentId.make("other-via") };
+      const otherViews = yield* Queue.unbounded<LinkedThreadView>();
+      registry.subscribe(links.threadView(otherTarget), (result) => {
+        if (AsyncResult.isSuccess(result)) Queue.offerUnsafe(otherViews, result.value);
+      });
+      const otherSubscription = yield* Queue.take(subscriptions);
+      yield* Queue.offer(otherSubscription.items, snapshot("other-window"));
+      const otherView = yield* Queue.take(otherViews);
+      for (const status of ["checking", "blocked"] as const) {
+        yield* SubscriptionRef.set(state, {
+          ...AVAILABLE_CONNECTION_STATE,
+          phase: "connected",
+          coordinatorAccess: { status },
+        });
+        yield* TestClock.adjust(0);
+        expect(AsyncResult.value(registry.get(links.threadView(target)))).toEqual(Option.none());
+        expect(registry.get(links.lastThreadView(target))).toBeNull();
+        expect(AsyncResult.getOrElse(registry.get(links.threadView(otherTarget)), () => null)).toBe(
+          otherView,
+        );
+        expect(Option.isSome(yield* SubscriptionRef.get(session))).toBe(true);
+      }
+      yield* SubscriptionRef.set(state, {
+        ...AVAILABLE_CONNECTION_STATE,
+        phase: "connected",
+        coordinatorAccess: { status: "allowed" },
+      });
+      yield* TestClock.adjust(0);
+      expect(
+        AsyncResult.getOrElse(registry.get(links.threadView(target)), () => null)?.thread,
+      ).toBe(refreshed.thread);
+      expect(registry.get(links.lastThreadView(target))?.thread).toBe(refreshed.thread);
     }).pipe(Effect.scoped),
 );
 

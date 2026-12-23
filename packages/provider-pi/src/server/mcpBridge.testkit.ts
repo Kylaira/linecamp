@@ -3,13 +3,13 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import * as NodeVM from "node:vm";
-import { PI_T3_MCP_EXTENSION_SOURCE } from "./mcpExtensionSource.ts";
+import { PI_LINECAMP_MCP_EXTENSION_SOURCE } from "./mcpExtensionSource.ts";
 
-// Only stub modules supplied by Pi and Node. A leftover T3 import must fail here.
-const source = NodeModule.stripTypeScriptTypes(PI_T3_MCP_EXTENSION_SOURCE)
+// Only stub modules supplied by Pi and Node. A leftover LineCamp import must fail here.
+const source = NodeModule.stripTypeScriptTypes(PI_LINECAMP_MCP_EXTENSION_SOURCE)
   .replace(/^import [^;]+ from "(?:node:[^"]+|@earendil-works\/pi-coding-agent|typebox)";/gm, "")
   .replace("export default async function", "async function");
-export const mcpExtensionScript = new NodeVM.Script(`${source}\nt3McpExtension(pi)`);
+export const mcpExtensionScript = new NodeVM.Script(`${source}\nlcMcpExtension(pi)`);
 
 interface RegisteredTool {
   readonly name: string;
@@ -19,12 +19,6 @@ interface RegisteredTool {
   readonly exposure?: string;
   readonly promptSnippet?: string;
   readonly promptGuidelines?: ReadonlyArray<string>;
-  readonly prepareLoadout?: (loadout: {
-    readonly declared: ReadonlyArray<RegisteredTool>;
-    readonly callable: ReadonlyArray<RegisteredTool>;
-    readonly registered: ReadonlyArray<RegisteredTool>;
-    readonly getExposure: (name: string) => string;
-  }) => { readonly hiddenDeclarations?: ReadonlyArray<string> } | undefined;
   readonly execute: (
     id: string,
     args: Record<string, unknown>,
@@ -53,9 +47,7 @@ type AgentStartHook = (
 ) => Promise<{ systemPrompt: string } | undefined>;
 
 function activatesOnRegistration(tool: RegisteredTool) {
-  return (
-    tool.exposure === undefined || tool.exposure === "direct" || tool.exposure === "model-only"
-  );
+  return tool.exposure === undefined || tool.exposure === "direct";
 }
 
 export async function loadMcpBridge(
@@ -65,7 +57,7 @@ export async function loadMcpBridge(
     readonly result?: unknown;
     readonly toolSearchAvailable?: boolean;
     readonly toolSearchDisabled?: boolean;
-    // Pi activates direct and model-only tools when they are registered.
+    // Pi activates direct tools when they are registered.
     readonly activatesOnRegistration?: boolean;
     readonly allowsTool?: (name: string) => boolean;
     readonly runtimeMode?: string;
@@ -76,7 +68,7 @@ export async function loadMcpBridge(
   const tools: RegisteredTool[] = [];
   const requests: Array<{ readonly method: string; readonly params?: unknown }> = [];
   let activeTools = ["read"];
-  let bridgeSourcePath = "/fixture/pi-t3-extension.ts";
+  let bridgeSourcePath = "/fixture/pi-lc-extension.ts";
   const transports: Array<{
     readonly url: string;
     readonly authorization: string;
@@ -104,11 +96,11 @@ export async function loadMcpBridge(
   await mcpExtensionScript.runInNewContext({
     process: {
       env: {
-        T3_MCP_BROWSER_TOOLS: options.browserToolsAvailable ? "1" : "0",
-        T3_MCP_URL: "http://fixture.invalid/mcp",
-        T3_MCP_BEARER_TOKEN: "fixture-token",
-        T3_PI_MCP_EXTENSION_PATH: "/fixture/pi-t3-extension.ts",
-        T3_PI_RUNTIME_MODE: options.runtimeMode,
+        LINECAMP_MCP_BROWSER_TOOLS: options.browserToolsAvailable ? "1" : "0",
+        LINECAMP_MCP_URL: "http://fixture.invalid/mcp",
+        LINECAMP_MCP_BEARER_TOKEN: "fixture-token",
+        LINECAMP_PI_MCP_EXTENSION_PATH: "/fixture/pi-lc-extension.ts",
+        LINECAMP_PI_RUNTIME_MODE: options.runtimeMode,
       },
     },
     AbortSignal,
@@ -185,45 +177,10 @@ export async function loadMcpBridge(
   // Pi resolves model tool calls against the active, non-hidden tools only.
   const modelTools = () =>
     tools.filter((tool) => activeTools.includes(tool.name) && exposureOf(tool.name) !== "hidden");
-  // Pi's ctx.executeTool() catalog, which codemode scripts search and list.
-  const callableTools = () =>
-    tools.filter(
-      (tool) =>
-        ["codemode", "deferred"].includes(exposureOf(tool.name)) ||
-        (exposureOf(tool.name) === "direct" && activeTools.includes(tool.name)),
-    );
-  const projectDeclarations = (names: readonly string[]) => {
-    const active = modelTools();
-    const loadout = {
-      declared: active,
-      callable: callableTools(),
-      registered: tools,
-      getExposure: exposureOf,
-    };
-    const hidden = new Set(
-      active.flatMap((tool) => tool.prepareLoadout?.(loadout)?.hiddenDeclarations ?? []),
-    );
-    return names.filter((name) => !hidden.has(name));
-  };
   return {
     handlers,
     tools,
-    declaredTools: () => projectDeclarations(modelTools().map((tool) => tool.name)),
-    projectDeclarations,
-    callableTools: () => callableTools().map((tool) => tool.name),
-    callModelTool: async (requestedName: string, args: Record<string, unknown>) => {
-      // Pi executes the tool calls of the message its message_end handlers return.
-      const message = { role: "assistant", content: [{ type: "toolCall", name: requestedName }] };
-      const messageEnd = handlers.get("message_end") as unknown as
-        | ((event: { message: typeof message }) => { message?: typeof message } | undefined)
-        | undefined;
-      const name = messageEnd?.({ message })?.message?.content[0]?.name ?? message.content[0]!.name;
-      const tool = modelTools().find((candidate) => candidate.name === name);
-      if (tool === undefined) {
-        return { content: [{ type: "text", text: `Tool ${name} not found` }], isError: true };
-      }
-      return tool.execute("model-call", args);
-    },
+    declaredTools: () => modelTools().map((tool) => tool.name),
     setBridgeSourcePath: (path: string) => {
       bridgeSourcePath = path;
     },

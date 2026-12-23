@@ -642,7 +642,17 @@ export class TerminalProcessChangedError extends Schema.TaggedError<TerminalProc
   {},
 ) {}
 
+export class TerminalExecutionUnavailableError extends Schema.TaggedError<TerminalExecutionUnavailableError>()(
+  "TerminalExecutionUnavailableError",
+  { cause: Schema.Defect() },
+) {
+  override get message() {
+    return "Terminal execution is unavailable during coordinator activation.";
+  }
+}
+
 export const TerminalError = Schema.Union([
+  TerminalExecutionUnavailableError,
   TerminalCwdError,
   TerminalHistoryError,
   TerminalSessionLookupError,

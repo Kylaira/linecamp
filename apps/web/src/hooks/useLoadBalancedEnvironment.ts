@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { chooseLoadBalancedEnvironment } from "@t3tools/client-runtime/load-balancing";
-import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { chooseLoadBalancedEnvironment } from "@linecamp/client-runtime/load-balancing";
+import { executeAtomQuery } from "@linecamp/client-runtime/state/runtime";
+import type { EnvironmentId } from "@linecamp/contracts";
 import { Atom } from "effect/reactivity";
 import { useContext } from "react";
 

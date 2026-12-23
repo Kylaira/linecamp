@@ -36,7 +36,7 @@ import { NOT_AVAILABLE_YET } from "./controls.tsx";
 import { useSettingsEnvironmentMenu } from "./EnvironmentPicker.tsx";
 import { NAVIGATION_TAB_ICONS } from "./NavigationTabsScreen.tsx";
 import { filterSettingsSections } from "./settingsSearch.ts";
-import { openAccount } from "./T3ConnectProfilePage.tsx";
+import { openAccount } from "./LCConnectProfilePage.tsx";
 
 type Navigation = StackNavigationProp<SettingsRoutes>;
 
@@ -102,6 +102,8 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "VoiceModels":
     case "CloudVoice":
       return "voice";
+    case "Agents":
+      return "agents";
     case "Providers":
       return "providers";
     case "ServerSettings":
@@ -186,7 +188,7 @@ function settingsSections(input: {
         {
           id: "account",
           icon: "person.crop.circle",
-          title: m(msg("T3 Account")),
+          title: m(msg("LineCamp Account")),
           detail: input.accountLabel,
           disabled: !input.accountLoaded,
           terms: [
@@ -368,8 +370,15 @@ function settingsSections(input: {
       ],
     },
     {
-      title: m(msg("Agents")),
+      title: m(msg("Agents and rooms")),
       rows: [
+        {
+          id: "agents",
+          icon: "person.2",
+          title: m(msg("Agents and rooms")),
+          disabled: noServer,
+          open: openPage("Agents"),
+        },
         {
           id: "providers",
           icon: "person.crop.circle",
@@ -621,7 +630,7 @@ export function SettingsScreen() {
   const page = (
     <View layout={{ flex: 1 }}>
       <NavigationBar
-        title={showsBrandHeader ? { text: "T3 Code", brand: true } : { text: m(msg("Settings")) }}
+        title={showsBrandHeader ? { text: "LineCamp" } : { text: m(msg("Settings")) }}
         railCompose
         search={{ placeholder: m(msg("Search settings")), onChange: setQuery }}
         {...(environmentMenu.filters === null ? {} : { filters: environmentMenu.filters })}

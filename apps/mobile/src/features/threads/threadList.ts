@@ -3,7 +3,7 @@ import {
   threadGroupIcons,
   groupRowsEqual,
   type ThreadGroupRow,
-} from "@t3tools/client-runtime/state/thread-groups";
+} from "@linecamp/client-runtime/state/thread-groups";
 import { type M, mSource, msg, plural, part as gtPart } from "gt-react-native";
 import {
   canSnooze,
@@ -15,20 +15,21 @@ import {
   snoozeWakeLabel,
   threadWokeAt,
   type SnoozePreset,
-} from "@t3tools/client-runtime/state/thread-settled";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
+} from "@linecamp/client-runtime/state/thread-settled";
+import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
+import { resolveThreadProviderStack } from "@linecamp/client-runtime/state/models";
 import {
   filterSearchableThreads,
   threadSearchMatchKey,
-} from "@t3tools/client-runtime/state/thread-search";
-import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
-import { createInboxReturnTracker } from "@t3tools/client-runtime/state/thread-inbox";
+} from "@linecamp/client-runtime/state/thread-search";
+import { foldSearchQuery } from "@linecamp/shared/paletteSearch";
+import { createInboxReturnTracker } from "@linecamp/client-runtime/state/thread-inbox";
 import {
   buildProjectFolderSections,
   createMemoizedSettledThreadSorter,
   createThreadListTimeLabelResolver,
   deriveThreadListShelves,
+  filterClearedSettledThreads,
   filterVisibleThreadListThreads,
   layoutThreadGroupSection,
   layoutThreadListRowMenuActions,
@@ -50,19 +51,19 @@ import {
   type ThreadListProjectFolderMoreListItem,
   type ThreadListProjectFolders,
   type ThreadListVariant,
-} from "@t3tools/client-runtime/state/thread-list";
+} from "@linecamp/client-runtime/state/thread-list";
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
   resolveThreadListStatus,
   type ThreadListStatus,
-} from "@t3tools/client-runtime/state/thread-status";
+} from "@linecamp/client-runtime/state/thread-status";
 import {
   sortActiveThreadsByOrderKey,
   sortPinnedThreadsByOrderKey,
-} from "@t3tools/client-runtime/state/thread-sort";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
+} from "@linecamp/client-runtime/state/thread-sort";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts";
+import type { SnoozePresetSetting } from "@linecamp/contracts/settings";
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
 import type { ThreadMoveAvailability } from "./threadOrder";
@@ -672,6 +673,8 @@ export function buildThreadListItems(input: {
   readonly projectTitleByKey?: ReadonlyMap<string, string>;
   readonly environmentLabelById?: ReadonlyMap<EnvironmentId, string>;
   readonly settledLimit?: number;
+  readonly settledClearBefore?: number | null;
+  readonly settledVisibilityNow?: string;
   readonly now: string;
   readonly workingShelfEnabled?: boolean;
   readonly workingShelfExpanded?: boolean;
@@ -787,10 +790,15 @@ export function buildThreadListItems(input: {
           true,
         );
   const selectedThreadKey = input.selectedThreadKey ?? null;
+  const visibleSettled = filterClearedSettledThreads(
+    partition.settledThreads,
+    input.settledClearBefore ?? null,
+    input.settledVisibilityNow ?? now,
+  );
   const shelves = deriveThreadListShelves({
     workingThreads: partition.workingThreads,
     snoozedThreads: partition.snoozedThreads,
-    settledThreads: partition.settledThreads,
+    settledThreads: visibleSettled,
     workingShelfExpanded: input.workingShelfExpanded === true,
     snoozedShelfExpanded: input.snoozedShelfExpanded === true,
     settledShelfExpanded: input.settledShelfExpanded !== false,
@@ -876,7 +884,7 @@ export function buildThreadListItems(input: {
     "settled",
     shelves.renderedSettledThreads,
     { variant: "slim", snoozed: false, pinned: false },
-    input.settledShelfExpanded !== false ? partition.settledThreads : null,
+    input.settledShelfExpanded !== false ? visibleSettled : null,
   );
   const last = items.at(-1);
   if (last) {

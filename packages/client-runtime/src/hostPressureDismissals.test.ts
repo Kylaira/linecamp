@@ -4,7 +4,7 @@ import {
   EnvironmentId,
   type HostPressure,
   severeHostPressureKinds,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { hideHostPressure, shownHostPressureKinds } from "./hostPressureDismissals.ts";

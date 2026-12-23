@@ -1,20 +1,21 @@
-import { foldSearchText } from "@t3tools/shared/path";
+import { foldSearchText } from "@linecamp/shared/path";
 import {
   buildBoringProjectFolderScopes,
   resolveProjectFolderNewThreadProject,
   toProjectFolderGroups,
   type HomeProjectScope,
-} from "@t3tools/client-runtime/state/home-project-scopes";
+} from "@linecamp/client-runtime/state/home-project-scopes";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@linecamp/client-runtime/state/shell";
 import {
   resolveOlderSettledScopes,
+  settledSidebarCutoff,
   type ThreadListProjectFolders,
-} from "@t3tools/client-runtime/state/thread-list";
-import type { EnvironmentId } from "@t3tools/contracts";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
+} from "@linecamp/client-runtime/state/thread-list";
+import type { EnvironmentId } from "@linecamp/contracts";
+import type { SnoozePresetSetting } from "@linecamp/contracts/settings";
 import { useLocale, useMessages } from "gt-react-native";
 import { useMemo, useState, useSyncExternalStore } from "react";
 
@@ -181,6 +182,7 @@ export function useThreadList(input: {
   readonly activeReorderEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly queuedThreadKeys: ReadonlySet<string>;
   readonly settledLimit: number;
+  readonly settledVisibility?: Parameters<typeof settledSidebarCutoff>[0];
   readonly now: string;
   readonly pendingOrder: LayoutInput["pendingOrder"];
   readonly shelfPreferencesLoaded: boolean;
@@ -195,11 +197,16 @@ export function useThreadList(input: {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
   const messages = useMessages();
   const { threads, workingShelfEnabled, projectFolders = null } = input;
+  const settledClearBefore =
+    input.settledVisibility === undefined
+      ? null
+      : settledSidebarCutoff(input.settledVisibility, input.now);
   const activeReorderDisabled = workingShelfEnabled || projectFolders !== null;
   const layoutTime = useMemo(
     () => threadListLayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
     [threads, input.now, input.searchQuery],
   );
+  const settledVisibilityNow = input.settledVisibility === undefined ? layoutTime : input.now;
   // A thread can stop working when the threads change, or when its exit grace expires.
   const inboxVersion = useSyncExternalStore(
     threadListInboxReturns.subscribe,
@@ -285,6 +292,7 @@ export function useThreadList(input: {
   const olderSettledShelf = useOlderSettledShelf({
     scopes,
     expanded: input.settledShelfExpanded,
+    settledClearBefore,
     // A search lists only matches, so the shelf would page forever; loaded pages stay.
     visibleCount: input.searchQuery.trim().length === 0 ? input.settledLimit : 0,
   });
@@ -306,6 +314,8 @@ export function useThreadList(input: {
           : { environmentLabelById: input.environmentLabelById }),
         queuedThreadKeys: input.queuedThreadKeys,
         settledLimit: input.settledLimit,
+        settledClearBefore,
+        settledVisibilityNow,
         now: layoutTime,
         workingShelfEnabled,
         workingShelfExpanded: input.workingShelfExpanded,
@@ -340,6 +350,8 @@ export function useThreadList(input: {
       input.environmentLabelById,
       input.queuedThreadKeys,
       input.settledLimit,
+      settledClearBefore,
+      settledVisibilityNow,
       layoutTime,
       workingShelfEnabled,
       input.workingShelfExpanded,

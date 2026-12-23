@@ -1,25 +1,25 @@
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import {
   resolveHandoffEndpoints,
   resolveModelSwitchLabel,
   type HandoffEndpoints,
-} from "@t3tools/client-runtime/handoff";
-import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
+} from "@linecamp/client-runtime/handoff";
+import { resolveModelShortName } from "@linecamp/client-runtime/provider-clients";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
   shouldShowInstanceBadge,
-} from "@t3tools/client-runtime/state/provider-instance-display";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/state/provider-instance-display";
+import { resolveEnvironmentMachineKind } from "@linecamp/contracts";
 import type {
   EnvironmentId,
   OrchestrationV2ModelSwitch,
   OrchestrationV2ProjectedTurnItem,
   ProviderInstanceId,
   ServerProvider,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { Atom } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { useMemo } from "react";
@@ -76,7 +76,7 @@ export function ThreadMovedDivider(props: {
         size={12}
         tintColorClassName="accent-foreground-muted"
       />
-      <Text numberOfLines={1} className="shrink font-t3-medium text-xs text-foreground-muted">
+      <Text numberOfLines={1} className="shrink font-lc-medium text-xs text-foreground-muted">
         {environment.label}
       </Text>
     </View>

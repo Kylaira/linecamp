@@ -8,11 +8,11 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
-import { IssueTrackerKind, type ProjectId } from "@t3tools/contracts";
+import { IssueTrackerKind, type ProjectId } from "@linecamp/contracts";
 import {
   IssueTrackerError,
   type StandaloneIssueTrackerApi,
-} from "@t3tools/source-control-core/server/IssueTracker";
+} from "@linecamp/source-control-core/server/IssueTracker";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -90,7 +90,7 @@ describe("IssueTrackerConnections", () => {
             ),
     };
     const configLayer = ServerConfig.layerTest(process.cwd(), {
-      prefix: "t3-issue-tracker-connections-test-",
+      prefix: "lc-issue-tracker-connections-test-",
     });
     const layer = IssueTrackerConnections.layer.pipe(
       Layer.provideMerge(IssueTrackerBindings.layer),

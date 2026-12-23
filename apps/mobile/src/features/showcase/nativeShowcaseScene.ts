@@ -26,7 +26,7 @@ interface NativeShowcaseControls {
 }
 
 function nativeShowcaseControls(): NativeShowcaseControls | null {
-  return requireOptionalNativeModule<NativeShowcaseControls>("T3NativeControls");
+  return requireOptionalNativeModule<NativeShowcaseControls>("LCNativeControls");
 }
 
 export function getNativeShowcasePairingUrls(): ReadonlyArray<string> {

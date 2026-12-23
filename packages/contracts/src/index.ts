@@ -52,7 +52,7 @@ export * from "./threadPullRequest.ts";
 export * from "./threadSearch.ts";
 export * from "./threadTags.ts";
 export * from "./threadTitle.ts";
-export * from "./t3ProjectFile.ts";
+export * from "./lcProjectFile.ts";
 export * from "./editor.ts";
 export * from "./project.ts";
 export * from "./workspaceFolders.ts";
@@ -83,3 +83,15 @@ export * from "./settingsSecretValue.ts";
 export * from "./clientRpcPermissions.ts";
 
 export * from "./readAloud.ts";
+
+export * from "./verifiedTasks.ts";
+
+export * from "./workspaceOwner.ts";
+export * from "./agentProfile.ts";
+export * from "./agentAssignment.ts";
+
+export * from "./coordinatorAuthorization.ts";
+
+export * from "./room.ts";
+
+export * from "./coordinatorSetup.ts";

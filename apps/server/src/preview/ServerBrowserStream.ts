@@ -1,3 +1,4 @@
+import { CLI_NAME } from "../distribution.ts";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import {
   AuthOrchestrationReadScope,
@@ -5,7 +6,7 @@ import {
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
   PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE,
   PreviewStreamHostSetup,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -143,6 +144,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
       // pending writes in the socket buffer we bound below, not a zlib queue.
       delete incoming.headers["sec-websocket-extensions"];
       const transport = incoming.socket;
+      yield* session.media.check;
       const socket = yield* request.upgrade;
       const reader = yield* socket.reader;
       const writer = yield* socket.writer;
@@ -167,7 +169,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
             PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE,
             Buffer.byteLength(attached.message) <= 123
               ? attached.message
-              : "T3's headless browser is not available.",
+              : "LineCamp's headless browser is not available.",
           ),
         );
         return HttpServerResponse.empty();
@@ -278,7 +280,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
         // replies and takeover can unblock an action already waiting on the page.
         if (!isAck(message))
           return yield* canOperate
-            ? viewer.input(message).pipe(Effect.forkScoped, Effect.asVoid)
+            ? session.media.run(viewer.input(message)).pipe(Effect.forkScoped, Effect.asVoid)
             : Effect.void;
         const now = yield* Clock.currentTimeMillis;
         const ack = window.acked(now) === "frame" ? held.shift() : null;
@@ -306,14 +308,16 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
     }),
     Effect.orElseSucceed(() => HttpServerResponse.empty()),
   );
-  return yield* Effect.raceFirst(
-    stream,
-    sessions.awaitInvalidation(session.sessionId).pipe(
-      Effect.as(HttpServerResponse.empty()),
-      Effect.catchTags({
-        SessionCredentialVerificationError: (error) =>
-          failEnvironmentInternal("internal_error", error),
-      }),
+  return yield* session.media.response(
+    Effect.raceFirst(
+      stream,
+      sessions.awaitInvalidation(session.sessionId).pipe(
+        Effect.as(HttpServerResponse.empty()),
+        Effect.catchTags({
+          SessionCredentialVerificationError: (error) =>
+            failEnvironmentInternal("internal_error", error),
+        }),
+      ),
     ),
   );
 });
@@ -340,7 +344,10 @@ const closeReason = (setup: PreviewStreamHostSetup) => {
   const reason = encodeHostSetup(setup);
   return Buffer.byteLength(reason) <= 123
     ? reason
-    : encodeHostSetup({ need: setup.need, command: "sudo npx t3 browser setup" });
+    : encodeHostSetup({
+        need: setup.need,
+        command: `sudo env "PATH=$PATH" ${CLI_NAME} browser setup`,
+      });
 };
 
 // The request span already covers this download route.
@@ -348,22 +355,27 @@ const serveDownload = Effect.fnUntraced(function* (
   browser: ServerBrowser.ServerBrowser["Service"],
   params: URLSearchParams,
 ) {
-  yield* authenticateMediaRequest(AuthOrchestrationReadScope);
-  const download = yield* browser.openDownload({
-    threadId: params.get("threadId") ?? "",
-    tabId: params.get("tabId") ?? "",
-    downloadId: params.get("id") ?? "",
-  });
-  if (Option.isNone(download)) return HttpServerResponse.text("Not Found", { status: 404 });
-  return yield* HttpServerResponse.file(download.value.path, {
-    headers: assetResponseHeaders(download.value.path, {
-      download: true,
-      fileName: download.value.fileName,
+  const session = yield* authenticateMediaRequest(AuthOrchestrationReadScope);
+  return yield* session.media.response(
+    Effect.gen(function* () {
+      const download = yield* browser.openDownload({
+        threadId: params.get("threadId") ?? "",
+        tabId: params.get("tabId") ?? "",
+        downloadId: params.get("id") ?? "",
+      });
+      yield* session.media.check;
+      if (Option.isNone(download)) return HttpServerResponse.text("Not Found", { status: 404 });
+      return yield* HttpServerResponse.file(download.value.path, {
+        headers: assetResponseHeaders(download.value.path, {
+          download: true,
+          fileName: download.value.fileName,
+        }),
+      }).pipe(
+        Effect.catchReason("PlatformError", "NotFound", () =>
+          Effect.succeed(HttpServerResponse.text("Not Found", { status: 404 })),
+        ),
+      );
     }),
-  }).pipe(
-    Effect.catchReason("PlatformError", "NotFound", () =>
-      Effect.succeed(HttpServerResponse.text("Not Found", { status: 404 })),
-    ),
   );
 });
 
@@ -373,42 +385,47 @@ const UPLOAD_MAX_FILES = 20;
 // The request span already covers this upload route.
 const receiveUpload = Effect.fnUntraced(
   function* (browser: ServerBrowser.ServerBrowser["Service"], params: URLSearchParams) {
-    yield* authenticateMediaRequest(AuthPreviewOperateScope);
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    const fs = yield* FileSystem.FileSystem;
-    const parts = yield* request.multipart.pipe(
-      Effect.provideContext(
-        Multipart.limitsServices({
-          maxParts: UPLOAD_MAX_FILES,
-          maxFileSize: UPLOAD_MAX_FILE_BYTES,
-          maxTotalSize: UPLOAD_MAX_FILE_BYTES,
-          // By default a JSON part is read as a field, which would drop an uploaded `.json` file.
-          fieldMimeTypes: [],
-        }),
-      ),
+    const session = yield* authenticateMediaRequest(AuthPreviewOperateScope);
+    return yield* session.media.response(
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const fs = yield* FileSystem.FileSystem;
+        const parts = yield* request.multipart.pipe(
+          Effect.provideContext(
+            Multipart.limitsServices({
+              maxParts: UPLOAD_MAX_FILES,
+              maxFileSize: UPLOAD_MAX_FILE_BYTES,
+              maxTotalSize: UPLOAD_MAX_FILE_BYTES,
+              // By default a JSON part is read as a field, which would drop an uploaded `.json` file.
+              fieldMimeTypes: [],
+            }),
+          ),
+        );
+        const files = yield* Effect.forEach(
+          Object.values(parts).flatMap((value) =>
+            Array.isArray(value) ? value.filter(Multipart.isPersistedFile) : [],
+          ),
+          (file) =>
+            fs.readFile(file.path).pipe(
+              Effect.map((bytes) => ({
+                name: file.name,
+                mimeType: file.contentType,
+                buffer: Buffer.from(bytes),
+              })),
+            ),
+        );
+        yield* session.media.check;
+        const answered = yield* browser.answerFileChooser({
+          threadId: params.get("threadId") ?? "",
+          tabId: params.get("tabId") ?? "",
+          chooserId: params.get("chooser") ?? "",
+          files,
+        });
+        return answered
+          ? HttpServerResponse.empty({ status: 204 })
+          : HttpServerResponse.text("The page's file picker is no longer open.", { status: 409 });
+      }),
     );
-    const files = yield* Effect.forEach(
-      Object.values(parts).flatMap((value) =>
-        Array.isArray(value) ? value.filter(Multipart.isPersistedFile) : [],
-      ),
-      (file) =>
-        fs.readFile(file.path).pipe(
-          Effect.map((bytes) => ({
-            name: file.name,
-            mimeType: file.contentType,
-            buffer: Buffer.from(bytes),
-          })),
-        ),
-    );
-    const answered = yield* browser.answerFileChooser({
-      threadId: params.get("threadId") ?? "",
-      tabId: params.get("tabId") ?? "",
-      chooserId: params.get("chooser") ?? "",
-      files,
-    });
-    return answered
-      ? HttpServerResponse.empty({ status: 204 })
-      : HttpServerResponse.text("The page's file picker is no longer open.", { status: 409 });
   },
   (effect, _browser, _params) => effect.pipe(Effect.scoped),
 );

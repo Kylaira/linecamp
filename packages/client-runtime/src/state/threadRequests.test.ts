@@ -11,7 +11,7 @@ import {
   RuntimeRequestId,
   TurnItemId,
   type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
 import * as Cause from "effect/Cause";
@@ -293,6 +293,59 @@ const projection: OrchestrationV2ThreadProjection = {
     },
   ],
 };
+
+describe("similar pending approvals", () => {
+  it("counts matching pending actions within their scope without combining requests", () => {
+    const ids = [
+      "first",
+      "second",
+      "different-scope",
+      "different-title",
+      "resolved",
+      "unavailable",
+    ].map((id) => RuntimeRequestId.make(id));
+    const runtimeRequests = ids.map((id, index) => ({
+      ...projection.runtimeRequests[0]!,
+      id,
+      kind: "command" as const,
+      status: index === 4 ? ("resolved" as const) : ("pending" as const),
+      responseCapability:
+        index === 5
+          ? { type: "not_resumable" as const, reason: "Process stopped" }
+          : {
+              type: "live" as const,
+              providerSessionId: ProviderSessionId.make("session"),
+            },
+    }));
+    const baseItem = projection.turnItems[0]!;
+    if (baseItem.type !== "user_input_request") throw new Error("Expected question fixture");
+    const turnItems = ids.map((id, index) => ({
+      ...baseItem,
+      id: TurnItemId.make(id),
+      requestId: id,
+      type: "approval_request" as const,
+      requestKind: "command" as const,
+      threadId: index === 2 ? ThreadId.make("other-thread") : projection.thread.id,
+      title: index === 3 ? "another tool" : "shell",
+      prompt: "echo FIRST",
+    }));
+    const result = derivePendingThreadRequests({ runtimeRequests, turnItems }).approvals;
+    expect(result.map((approval) => [approval.requestId, approval.similarPendingCount])).toEqual([
+      [ids[0], 2],
+      [ids[1], 2],
+      [ids[2], undefined],
+      [ids[3], undefined],
+      [ids[5], undefined],
+    ]);
+    const settled = derivePendingThreadRequests({
+      runtimeRequests: runtimeRequests.map((request, index) =>
+        index === 0 ? { ...request, status: "resolved" as const } : request,
+      ),
+      turnItems,
+    }).approvals;
+    expect(settled.every((approval) => approval.similarPendingCount === undefined)).toBe(true);
+  });
+});
 
 describe("pending v2 questions", () => {
   it("keeps message responses available after the originating runtime exits", () => {

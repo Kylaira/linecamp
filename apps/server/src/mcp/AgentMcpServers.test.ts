@@ -1,7 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { ProjectId, ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { ProjectId, ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -185,9 +185,9 @@ it.effect("reads each enabled provider instance's own home, not the default one"
       path.join(home, ".codex", "config.toml"),
       '[mcp_servers.codex-default]\ncommand = "echo"\n',
     );
-    yield* fs.makeDirectory(path.join(home, ".codex-t3-native"));
+    yield* fs.makeDirectory(path.join(home, ".codex-lc-native"));
     yield* fs.writeFileString(
-      path.join(home, ".codex-t3-native", "config.toml"),
+      path.join(home, ".codex-lc-native", "config.toml"),
       '[mcp_servers.codex-native]\ncommand = "echo"\n',
     );
     const agentServers = yield* AgentMcpServers.AgentMcpServers;
@@ -216,7 +216,7 @@ it.effect("reads each enabled provider instance's own home, not the default one"
               },
               [ProviderInstanceId.make("codex")]: {
                 driver: ProviderDriverKind.make("codex"),
-                config: { homePath: "~/.codex-t3-native" },
+                config: { homePath: "~/.codex-lc-native" },
               },
             },
           }),

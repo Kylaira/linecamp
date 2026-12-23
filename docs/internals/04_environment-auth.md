@@ -1,7 +1,7 @@
 # Environment authentication
 
 The environment issues its own sessions and enforces their capabilities. Cloud identity and relay
-credentials belong to a separate trust boundary, described in [T3 Connect](./06_t3-connect.md). A relay
+credentials belong to a separate trust boundary, LineCamp Connect, which this fork does not run. A relay
 token is never an environment login. See [SECURITY.md](../../SECURITY.md) for the overall threat
 model.
 
@@ -13,9 +13,9 @@ model.
   returns a credential to the caller requires `access:write` and every scope that credential
   carries: a pairing link, an MCP sign-in approval, a link code from a linked environment, and a
   guest link (which reads a thread). Revoking is not capped by the caller's scopes. Admitting a
-  T3 Connect device is not delegation; see [T3 Connect](./06_t3-connect.md).
+  LineCamp Connect device is not delegation.
 - **Why the default grant includes management scopes.** `terminal:operate` and
-  `orchestration:operate` already grant OS-user execution (which can invoke `t3 auth session issue`),
+  `orchestration:operate` already grant OS-user execution (which can invoke `linecamp auth session issue`),
   so withholding access or relay management from the default grant would not be a real boundary.
   Narrower clients receive explicit scopes.
 - **No recoverable secrets in read models.** Only the creation response returns a raw pairing
@@ -23,7 +23,7 @@ model.
 - **DPoP binding.** Browser cookies, bearer tokens, and DPoP tokens share the scoped session model.
   DPoP binds tokens to a client proof key; an invalid proof must fail rather than fall back to
   bearer auth. Plain paired DPoP sessions renew in place so live sockets and Sharing & access rows
-  stay stable; T3 Connect, CLI, and desktop sessions never self-renew so revoking/unlinking cuts
+  stay stable; LineCamp Connect, CLI, and desktop sessions never self-renew so revoking/unlinking cuts
   them off.
 - **WebSocket tickets and per-RPC authorization.** Bearer and DPoP clients mint short-lived tickets
   over authenticated HTTP so long-lived tokens never appear in socket URLs. DPoP RPC tickets stay
@@ -43,12 +43,62 @@ model.
   Stored grants are never expanded when scopes split. Auth responses preserve legacy `scopes`
   alongside exact `permissions` so older clients and servers stay compatible.
 
+## Session provenance
+
+Stored session and pairing-grant audiences record the server issuance path, not whether a
+person is physically present. Normal authentication remains scope-based. Owner-only features
+must additionally require an exact active session row with `client` provenance; labels,
+subjects, and proof-key successor sessions cannot establish that provenance. Existing rows
+remain `unknown` after migration. Fresh local pairing, desktop bootstrap, and verified Connect
+issuance establish client credentials. Remote pairing preserves its caller's audience, so an
+agent or unknown credential cannot become a client by exchanging another pairing code.
+
+## Workspace device roles
+
+Workspace access binds an exact live client session to the workspace principal and an Owner,
+Controller or Viewer role. Existing bindings migrate as Owner; a new pairing or proof-key successor
+inherits no role. Only an Owner (or the explicit host-local owner recovery path) can change roles.
+Legacy sessions without an audience remain denied until paired again, unless a host-local administrator
+explicitly confirms that exact historical session with `auth owner recover --confirm-legacy-client`.
+That attestation adopts only the named active session as a client, transactionally with its role grant;
+it preserves credentials, expiry and scopes and cannot reclassify known agent or peer sessions.
+The last active Owner cannot be removed or demoted. Role changes advance the binding revision and
+end its existing transports and protected viewing grants, including when coordinator policy is off.
+
+A role caps the session's existing scopes; it never adds scopes. Viewers read threads, rooms,
+results, files and terminal output. Controllers can additionally post/manage rooms and operate
+tasks, terminals, files, source control and previews. Neither delegated role can change access,
+providers, named-agent definitions, server settings, maintenance or private-mode policy. Controllers
+are trusted code-execution operators; these application permissions are not OS-user isolation.
+Accepted tasks retain their recorded execution authority when a controller disconnects or loses
+its role; new work and subsequent control requests require current authority.
+
+## Coordinator setup and recovery
+
+Coordinator policy defaults off and loads before recovery and workers. Owner claim is separate from
+activation. Setup mutations require the exact live owner binding and both access management and
+orchestration operation scopes. Host-local administrative provenance permits inspection and reversal,
+never activation; the local CLI uses the existing authenticated RunningServer recovery path.
+
+Activation persists pending intent before requesting the existing supervised graceful restart.
+Unsupervised hosts stay available and report that a restart is required. Before recovery, the next
+process checks recorded work and commits the proposed epoch only when quiescent. Blocked startup
+serves recovery without executing that work. Reversal also requires restart; it never releases a
+parked runtime in place. Lost responses are reconciled by status and revision, not automatic mutation
+replay. Linked relay work cannot currently be inspected authoritatively and therefore blocks activation.
+
+Private mode refuses autonomous root schedules, webhook starts and PR-watch wakeups. Accepted tasks
+retain internal repair, children and recovery. Detailed setup state is owner-only or host-local
+recovery; preconnection bootstrap exposes no blocker, project, provider, path or other-device details.
+Same-OS execution remains trusted, not sandboxed. Rendered-client and deployment qualification are
+separate from these service boundaries.
+
 ## Non-standard principals
 
 - **Guest links are not sessions.** [GuestShareService](../../apps/server/src/guest/GuestShareService.ts)
   issues HMAC tokens bound to one share in the thread projection—never `SessionStore` rows—so no
   RPC, WebSocket, or MCP route can accept one. Closing, replacing, or archiving the share revokes
-  every token. Guest routes also require T3 Connect to still serve the link's hostname (never rely
+  every token. Guest routes also require LineCamp Connect to still serve the link's hostname (never rely
   on the request `Host` header alone).
 - **MCP clients (`mcp-client`) are a separate audience.** Outside agents authenticate on `/mcp` via
   PKCE OAuth ([McpOAuth](../../apps/server/src/auth/McpOAuth.ts)), with stateless client
@@ -65,11 +115,11 @@ model.
   gateway routes. Worktrees of the same project share discovery replies on disk. Keep credentials,
   command arguments and environment settings out of those files.
 - **A project's worktree layout commands run only as a person approved them.** The commands come
-  from the project folder's `t3.json` and run as the server's OS user, so each runs only after a
+  from the project folder's `linecamp.json` and run as the server's OS user, so each runs only after a
   client session holding `terminal:operate` approved its exact text for that project.
   [`TaskFolders`](../../apps/server/src/workspace/TaskFolders.ts) is the only place they run and
   checks the approval, managed policy, and who asked at every run. Recording an approval is a
-  client RPC only: `t3code/no-layout-command-approval-writes` keeps the write side out of every
+  client RPC only: `linecamp/no-layout-command-approval-writes` keeps the write side out of every
   other module, MCP tools included. For an agent's own worktree request, a thread below Full access
   gets neither these commands nor the project's setup script, approved or not. The asking thread's
   modes are read when each is about to run, a thread recorded above the administrator's
@@ -115,7 +165,7 @@ model.
   (`McpClientInput.answered`): a decline pushes nothing, whatever the hooks are by then. A call
   asks at most three times; the request's state carries the count, so it holds across a
   sessionless client's calls. A client that cannot be asked gets the push with hooks off.
-  The Claude and Codex adapters never answer a request T3 Code's own tool made, whatever the
+  The Claude and Codex adapters never answer a request LineCamp's own tool made, whatever the
   turn's runtime mode and whatever was allowed for the session: it always reaches the person.
   In those threads the approval is the person's answer in the app, not the client's reply. The
   request is kept with the thread's MCP session under an id of its own and the state it was
@@ -124,15 +174,15 @@ model.
   request the reply names (by the id in its state) holds an approval for that state. That reads
   the request once and ends it. A reply of "accept" for a request the person did not approve,
   or one that is gone because the server restarted or the thread's session was replaced, pushes
-  nothing: the tool fails saying T3 Code has no approval from the person, and the next call
+  nothing: the tool fails saying LineCamp has no approval from the person, and the next call
   asks again. A decline or cancel in the reply pushes nothing whatever the app recorded.
-  For a client T3 Code shows no request for (an outside MCP client that declared elicitation,
+  For a client LineCamp shows no request for (an outside MCP client that declared elicitation,
   or a provider whose adapter does not pass on the person's answer), the client's reply is all
   there is and is taken as the person's answer.
   What those files go on to run, such as a package script or a file they source, is not part of
   the digest, so an approval is for the named files and not for everything the push executes.
 - **Peer-link client pairing.** Only a full-access peer link may mint a one-time client pairing on
-  the linked environment (since full-access agents can already run `t3 auth pairing create`). The
+  the linked environment (since full-access agents can already run `linecamp auth pairing create`). The
   linked side enforces this itself, and the operation stays a human-triggered RPC/HTTP route rather
   than an MCP tool. The same route mints a code that links another environment at a chosen access
   level, and the linking side's RPC requires the caller to hold that level's scopes.
@@ -145,7 +195,7 @@ The [Vite plugin](../../apps/web/vite/desktopFrontend.ts) keeps its signing key 
 
 ### Reusable dev credential
 
-Web development servers can accept a fixed `T3CODE_DEV_AUTH_TOKEN` across worktrees and ports on one
+Web development servers can accept a fixed `LINECAMP_DEV_AUTH_TOKEN` across worktrees and ports on one
 hostname (see the [development runbook](../operations/00_development.md#reusable-dev-credential)). It
 grants administrative access and is ignored by desktop and non-development servers.
 
@@ -165,5 +215,14 @@ identity on serve ([`AssetAccess.ts`](../../apps/server/src/assets/AssetAccess.t
 grant access to sibling files, with one exception: the URL of an HTML page opened from a workspace
 also serves the files that page loads (styles, scripts, images, media, fonts and other pages) from
 the page's own folder and the folders below it. It serves no hidden file, and no file that a link
-in that folder points to outside it. Because `filesystem:read` is checked only at mint time, an
-issued URL remains valid until it expires even if the session or grant is revoked.
+in that folder points to outside it. Outside coordinator enforcement, `filesystem:read` is checked only at mint time, so an
+ordinary URL remains valid until it expires even if the session or grant is revoked.
+
+## Coordinator asset and upload grants
+
+Protected viewing URLs are minted by a role-bound workspace client and retain that exact session, binding
+revision and policy epoch/revision. Provider uploads instead retain the original MCP registry
+admission; invocation metadata and pending-upload ownership are not endpoint authority. Registry
+identity validation never refreshes liveness. Turning enforcement off does not convert protected
+URLs to ordinary URLs. Protected responses are not cached and their streams end on invalidation;
+bytes already delivered and operations already committed cannot be recalled.

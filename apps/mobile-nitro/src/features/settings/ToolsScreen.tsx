@@ -3,9 +3,9 @@ import {
   type AtomCommandResult,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
+} from "@linecamp/client-runtime/state/runtime";
+import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
+import { writeAgentMcpServerOff } from "@linecamp/client-runtime/state/server";
 import {
   classifyMcpServerGroup,
   configOf,
@@ -13,13 +13,13 @@ import {
   GATEWAY_OFF_MESSAGES,
   gatewayOffImpact,
   groupMcpServers,
-  isAgentMcpServerInT3,
+  isAgentMcpServerInLC,
   MCP_SERVER_GROUP_LABELS,
   mcpServerNote,
   mcpServerNoteCopy,
   mcpServerStartup,
   sortAgentMcpServers,
-} from "@t3tools/client-runtime/tools-settings";
+} from "@linecamp/client-runtime/tools-settings";
 import {
   type AgentMcpServer,
   AuthSettingsWriteScope,
@@ -29,8 +29,8 @@ import {
   type McpServerConfig,
   mcpServerTransportSummary,
   type ServerSettingsPatch,
-} from "@t3tools/contracts";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+} from "@linecamp/contracts";
+import { isAgentMcpServerOff } from "@linecamp/shared/agentTools";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { type ReactNode, useState } from "react";
@@ -78,7 +78,7 @@ const quiet = { reportFailure: false, reportDefect: false } as const;
 
 /**
  * apps/mobile's Settings → Tools, as on web: each environment's own MCP servers with the sign-ins
- * T3 holds for them, and the servers its agents load from their own configs. Adding and editing a
+ * LineCamp holds for them, and the servers its agents load from their own configs. Adding and editing a
  * server stay on web and desktop.
  */
 export function ToolsScreen() {
@@ -352,8 +352,8 @@ function McpServerRow(props: {
     const confirmed = await confirmAlert({
       title: m(msg`Remove ${{ server: server.name }}?`),
       message: http
-        ? m(msg("T3 Code signs out unless another configuration uses this sign-in."))
-        : m(msg("Agents stop getting it from T3 Code.")),
+        ? m(msg("LineCamp signs out unless another configuration uses this sign-in."))
+        : m(msg("Agents stop getting it from LineCamp.")),
       confirmTitle: m(msg("Remove")),
       destructive: true,
     });
@@ -484,7 +484,7 @@ function AgentMcpServerSection(props: {
     />,
   ];
   const footer = [
-    m(msg("Servers from your agents' own configs. Add one to T3 Code from web or desktop.")),
+    m(msg("Servers from your agents' own configs. Add one to LineCamp from web or desktop.")),
     props.lockedReason,
   ]
     .filter((line) => line !== undefined)
@@ -514,7 +514,7 @@ function AgentMcpServerSection(props: {
     );
   }
   const servers = sortAgentMcpServers(query.data.servers, settings.mcpServers);
-  // A disabled server may come from a file T3 doesn't read, such as a plugin's.
+  // A disabled server may come from a file LineCamp doesn't read, such as a plugin's.
   const found = new Set(query.data.servers.map((server) => server.name));
   const unlisted = settings.disabledAgentMcpServers.filter(
     (name) => isAgentMcpServerOff(settings, name) && !found.has(name),
@@ -537,7 +537,7 @@ function AgentMcpServerSection(props: {
     <GroupedSection title={props.title} footer={footer}>
       {[
         ...servers.map((server) => {
-          const added = isAgentMcpServerInT3(server, settings.mcpServers);
+          const added = isAgentMcpServerInLC(server, settings.mcpServers);
           const off = isAgentMcpServerOff(settings, server.name);
           return (
             <ToolRow
@@ -557,7 +557,7 @@ function AgentMcpServerSection(props: {
                 off
                   ? undefined
                   : added
-                    ? m(msg({ context: "agent MCP server already added to T3 Code" })`Added`)
+                    ? m(msg({ context: "agent MCP server already added to LineCamp" })`Added`)
                     : server.transport === undefined
                       ? m(
                           msg({

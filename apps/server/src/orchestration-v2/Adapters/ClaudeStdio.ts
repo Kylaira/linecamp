@@ -6,10 +6,10 @@ import {
   type McpServerConfig,
   type Settings,
 } from "@anthropic-ai/claude-agent-sdk";
-import { mcpServerVariableRecord, type McpStdioTransport } from "@t3tools/contracts";
-import type { McpProviderSessionConfig } from "@t3tools/provider-core/server/mcpSession";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import { mcpServerVariableRecord, type McpStdioTransport } from "@linecamp/contracts";
+import type { McpProviderSessionConfig } from "@linecamp/provider-core/server/mcpSession";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import { resolveSpawnCommand } from "@linecamp/shared/shell";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -87,7 +87,7 @@ const trivialEnvValue = /^(?:0|1|true|false|trace|debug|info|warn|error|off)$/i;
 const credentialName =
   /(?:TOKEN|KEY|PASSWORD|SECRET|AUTH|AUTHORIZATION|AUTH_CONFIG|DATABASE_URL|CONNECTION_STRING|DSN)$/i;
 const volatileName =
-  /^(?:PWD|OLDPWD|SHLVL|_|JOURNAL_STREAM|INVOCATION_ID|SYSTEMD_EXEC_PID|T3CODE_(?:THREAD_ID|CLAUDE_CLI)|CLAUDE_PROJECT_DIR|CLAUDE_CODE_(?:SESSION_ID|TASK_LIST_ID|PROMPT_CACHE_TTL|RESUME_REASON|RESUME_INTERRUPTED_TURN)|MCP_CONNECTION_NONBLOCKING)$/i;
+  /^(?:PWD|OLDPWD|SHLVL|_|JOURNAL_STREAM|INVOCATION_ID|SYSTEMD_EXEC_PID|LINECAMP_(?:THREAD_ID|CLAUDE_CLI)|CLAUDE_PROJECT_DIR|CLAUDE_CODE_(?:SESSION_ID|TASK_LIST_ID|PROMPT_CACHE_TTL|RESUME_REASON|RESUME_INTERRUPTED_TURN)|MCP_CONNECTION_NONBLOCKING)$/i;
 
 const hasPolicy = (s: Record<string, unknown>) =>
   s.allowedMcpServers !== undefined ||
@@ -120,7 +120,7 @@ const claudeCommands = Effect.fn("ClaudeAdapter.claudeCommands")(function* (
   }
   // The SDK resolves managed files, drop-ins, remote settings and OS policy in CLI order.
   const resolved = yield* Effect.tryPromise({
-    // The CLI may use a different home from the T3 process. Read its user files below.
+    // The CLI may use a different home from the LineCamp process. Read its user files below.
     try: () =>
       resolveSettings({
         cwd,
@@ -330,7 +330,7 @@ export const prepareClaudeStdio = Effect.fn("ClaudeAdapter.prepareStdio")(
         ...source.environment,
         CLAUDE_CODE_SESSION_ID: options.sessionId ?? options.resume,
         ...mcpServerVariableRecord(transport.env),
-        ...(input.cliMarker && { T3CODE_CLAUDE_CLI: input.cliMarker }),
+        ...(input.cliMarker && { LINECAMP_CLAUDE_CLI: input.cliMarker }),
       };
       // Account, backend and tool selection can depend on arbitrary inherited variables.
       const variables = Object.keys(environment)
@@ -378,7 +378,7 @@ export const prepareClaudeStdio = Effect.fn("ClaudeAdapter.prepareStdio")(
                   ? [
                       "-c",
                       joinScope,
-                      "t3-mcp",
+                      "lc-mcp",
                       String(input.pid()),
                       unit,
                       command.command,

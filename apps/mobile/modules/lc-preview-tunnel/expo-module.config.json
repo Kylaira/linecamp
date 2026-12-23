@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["LCPreviewTunnelModule"] },
+  "android": { "modules": ["expo.modules.lcpreviewtunnel.LCPreviewTunnelModule"] }
+}

@@ -1,4 +1,5 @@
-import type { ProjectId, TaskFolderError, WorktreeLayoutCommandKind } from "@t3tools/contracts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import type { ProjectId, TaskFolderError, WorktreeLayoutCommandKind } from "@linecamp/contracts";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -22,9 +23,10 @@ export class LayoutCommandApprovalWrites extends Context.Service<
       readonly command: string | null;
     }) => Effect.Effect<void, TaskFolderError>;
   }
->()("t3/workspace/LayoutCommandApprovalWrites") {}
+>()("linecamp/workspace/LayoutCommandApprovalWrites") {}
 
 const make = Effect.gen(function* () {
+  const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
   const sql = yield* SqlClient.SqlClient;
   const digest = yield* Digest.Digest;
 
@@ -36,8 +38,10 @@ const make = Effect.gen(function* () {
         `.pipe(Effect.mapError(failed));
         return;
       }
+      yield* policy.requireNewWorkAllowed.pipe(Effect.mapError(failed));
       const hash = yield* commandHash(digest, command);
       const approvedAt = DateTime.formatIso(yield* DateTime.now);
+      yield* policy.requireNewWorkAllowed.pipe(Effect.mapError(failed));
       yield* sql`
         INSERT INTO layout_command_approvals (project_id, kind, command_hash, approved_at)
         VALUES (${projectId}, ${kind}, ${hash}, ${approvedAt})

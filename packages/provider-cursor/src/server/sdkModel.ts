@@ -3,8 +3,8 @@ import type {
   ModelParameterValue,
   SDKModel,
 } from "@cursor/sdk";
-import type { ModelSelection, ServerProviderModel } from "@t3tools/contracts";
-import { getProviderOptionCurrentValue } from "@t3tools/shared/model";
+import type { ModelSelection, ServerProviderModel } from "@linecamp/contracts";
+import { getProviderOptionCurrentValue } from "@linecamp/shared/model";
 
 const CURSOR_SDK_PARAMETER_TO_PROVIDER_OPTION: Readonly<Record<string, string>> = {
   context: "contextWindow",
@@ -70,7 +70,7 @@ export function cursorContextWindowTokens(
   return Number.isSafeInteger(tokens) && tokens > 0 ? tokens : undefined;
 }
 
-// The SDK infers Max Mode from a model list it never refreshes, so pass it from T3's fresher catalog.
+// The SDK infers Max Mode from a model list it never refreshes, so pass it from LineCamp's fresher catalog.
 function cursorSdkMaxMode(
   sdkModel: SDKModel | undefined,
   params: ReadonlyArray<ModelParameterValue>,
@@ -95,7 +95,7 @@ export function cursorSdkModelSelection(
   const explicit = modelSelection.options ?? [];
   const descriptors =
     findCursorModel(models, modelSelection.model)?.capabilities?.optionDescriptors ?? [];
-  // Some Cursor plans reject runs that leave a catalog parameter unset; T3 keeps Fast off until picked.
+  // Some Cursor plans reject runs that leave a catalog parameter unset; LineCamp keeps Fast off until picked.
   const defaults = descriptors.flatMap((descriptor) => {
     if (explicit.some((option) => option.id === descriptor.id)) return [];
     const value = descriptor.id === "fastMode" ? false : getProviderOptionCurrentValue(descriptor);

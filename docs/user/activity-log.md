@@ -10,7 +10,7 @@ The activity log shows what an agent is doing during a turn—shell commands, fi
 
 ## Hide tool calls
 
-Configure **Settings → Chat → Tool calls in chat** (web and desktop) or **Settings → Appearance → Tool calls in chat** (mobile) to reduce noise in the conversation. This setting applies per device or browser.
+Configure **Settings → Chat → Tool calls in chat** to reduce noise in the conversation. This setting applies per device or browser.
 
 | Mode                   | Behavior                                                                                                                                                  |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -19,11 +19,11 @@ Configure **Settings → Chat → Tool calls in chat** (web and desktop) or **Se
 | **Hide all**           | Hides every tool call and shows **Thinking** while the agent works.                                                                                       |
 | **Zen**                | Also hides intermediate agent messages, showing only your prompt and the agent's final reply once the turn ends (plus any reply finished before a steer). |
 
-Approvals, questions, and errors are always shown. On web and desktop, opening Find temporarily reveals hidden intermediate messages.
+Approvals, questions, and errors are always shown. opening Find temporarily reveals hidden intermediate messages.
 
 ## Screen reader announcements
 
-On web and desktop, configure **Settings → Chat → Screen reader announcements** to hear turn progress for the open thread (per device/browser):
+configure **Settings → Chat → Screen reader announcements** to hear turn progress for the open thread (per device/browser):
 
 - **Status only**: Announces when a turn starts, needs approval or input, and finishes.
 - **Status and messages**: Also reads intermediate agent messages once complete (long messages are truncated). The final reply is not read automatically so you can read it yourself after hearing **Done**.

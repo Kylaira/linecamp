@@ -1,4 +1,4 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 
 import { useMessages, T, useGT } from "gt-react";
 import { useState } from "react";
@@ -25,6 +25,7 @@ export function LocalEnvironmentSetting() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const setEnabled = window.desktopBridge?.setLocalEnvironmentEnabled;
+  const localSupported = window.desktopBridge?.getClientPlatform() === "linux";
   const [enabled] = useState(() => !isLocalEnvironmentDisabled());
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -32,6 +33,7 @@ export function LocalEnvironmentSetting() {
   if (!setEnabled) return null;
 
   const applyChange = async () => {
+    if (!enabled && !localSupported) return;
     setIsUpdating(true);
     setError(null);
     try {
@@ -51,14 +53,16 @@ export function LocalEnvironmentSetting() {
       <SettingsRow
         {...searchableSetting("local-environment")}
         description={
-          enabled
-            ? gt`Run agents on this computer. Turn off to use T3 Code only with remote environments.`
-            : gt`Turned off. Agents only run in remote environments.`
+          !localSupported
+            ? gt`Local agents require a Linux host. Connect this app to your LineCamp server.`
+            : enabled
+              ? gt`Run agents on this computer. Turn off to use LineCamp only with remote environments.`
+              : gt`Turned off. Agents only run in remote environments.`
         }
         control={
           <Switch
             checked={enabled}
-            disabled={isUpdating}
+            disabled={isUpdating || (!localSupported && !enabled)}
             onCheckedChange={() => setConfirmOpen(true)}
             aria-label={gt`Local environment`}
           />
@@ -79,8 +83,8 @@ export function LocalEnvironmentSetting() {
             </AlertDialogTitle>
             <AlertDialogDescription>
               {enabled
-                ? gt`T3 Code will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.`
-                : gt`T3 Code will restart and start running a server on this computer again.`}
+                ? gt`LineCamp will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.`
+                : gt`LineCamp will restart and start running a server on this computer again.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {error ? <p className="px-6 pb-4 text-sm text-destructive">{error}</p> : null}

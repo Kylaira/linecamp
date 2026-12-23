@@ -1,4 +1,4 @@
-import { ORCHESTRATION_V2_WS_METHODS, WS_METHODS, type WsRpcGroup } from "@t3tools/contracts";
+import { ORCHESTRATION_V2_WS_METHODS, WS_METHODS, type WsRpcGroup } from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -293,6 +293,36 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeServerConfig]: "server",
   [WS_METHODS.subscribeServerLifecycle]: "server",
   [WS_METHODS.subscribeAuthAccess]: "auth",
+  [WS_METHODS.agentAssignmentsAccept]: "agentAssignments",
+  [WS_METHODS.agentAssignmentsGet]: "agentAssignments",
+  [WS_METHODS.agentAssignmentsList]: "agentAssignments",
+  [WS_METHODS.agentAssignmentsCancel]: "agentAssignments",
+  [WS_METHODS.agentProfilesList]: "agentProfiles",
+  [WS_METHODS.agentProfilesGet]: "agentProfiles",
+  [WS_METHODS.agentProfilesCreate]: "agentProfiles",
+  [WS_METHODS.agentProfilesUpdate]: "agentProfiles",
+  [WS_METHODS.agentProfilesSetArchived]: "agentProfiles",
+  [WS_METHODS.agentProfilesReadiness]: "agentProfiles",
+  [WS_METHODS.agentProfilesRemoteCatalog]: "agentProfiles",
+  [WS_METHODS.agentProfilesRemoteProjects]: "agentProfiles",
+  [WS_METHODS.coordinatorSetupStatus]: "coordinatorSetup",
+  [WS_METHODS.coordinatorSetupActivate]: "coordinatorSetup",
+  [WS_METHODS.coordinatorSetupReverse]: "coordinatorSetup",
+  [WS_METHODS.roomsList]: "rooms",
+  [WS_METHODS.roomsGet]: "rooms",
+  [WS_METHODS.roomsCreate]: "rooms",
+  [WS_METHODS.roomsPost]: "rooms",
+  [WS_METHODS.roomsHistory]: "rooms",
+  [WS_METHODS.roomsSetArchived]: "rooms",
+  [WS_METHODS.roomsSetMember]: "rooms",
+  [WS_METHODS.workspaceOwnerSubscribeAccess]: "workspaceOwner",
+  [WS_METHODS.workspaceOwnerStatus]: "workspaceOwner",
+  [WS_METHODS.workspaceOwnerClaim]: "workspaceOwner",
+  [WS_METHODS.workspaceOwnerClients]: "workspaceOwner",
+  [WS_METHODS.workspaceOwnerBindings]: "workspaceOwner",
+  [WS_METHODS.workspaceOwnerBindSession]: "workspaceOwner",
+  [WS_METHODS.workspaceOwnerUnbindSession]: "workspaceOwner",
+  [WS_METHODS.tasksStart]: "tasks",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";
@@ -309,7 +339,7 @@ const RPC_METHODS_WITH_TRACING_DISABLED: ReadonlySet<string> = new Set([
 
 /** Add after RpcScopeAuthorization to wrap authorization and record rejected calls. */
 export class RpcInstrumentation extends RpcMiddleware.Service<RpcInstrumentation>()(
-  "t3/server/RpcInstrumentation",
+  "linecamp/server/RpcInstrumentation",
 ) {}
 
 const MAX_USER_AGENT_LENGTH = 256;
@@ -324,7 +354,7 @@ export const makeRpcInstrumentationLayer = (client: {
     ...(client.userAgent
       ? { "user_agent.original": client.userAgent.slice(0, MAX_USER_AGENT_LENGTH) }
       : {}),
-    ...(client.surface === undefined ? {} : { "t3.client.surface": client.surface }),
+    ...(client.surface === undefined ? {} : { "lc.client.surface": client.surface }),
   };
   return Layer.succeed(RpcInstrumentation)((effect, { rpc }) => {
     const method = rpc._tag;

@@ -1,4 +1,4 @@
-import { readHostedPairingRequest } from "@t3tools/shared/remote";
+import { readHostedPairingRequest } from "@linecamp/shared/remote";
 import { msg } from "gt-i18n";
 
 import { m } from "../../i18n/messages.ts";
@@ -7,11 +7,11 @@ import { m } from "../../i18n/messages.ts";
 
 const MOBILE_PAIRING_URL_PARAM = "pairingUrl";
 const MOBILE_PAIRING_DEEP_LINK_PROTOCOLS = new Set([
-  "t3code:",
-  "t3code-dev:",
-  "t3code-preview:",
-  "t3nitro:",
-  "t3nitro-dev:",
+  "linecamp:",
+  "linecamp-dev:",
+  "linecamp-preview:",
+  "lcnitro:",
+  "lcnitro-dev:",
 ]);
 
 function isIpLiteral(host: string): boolean {

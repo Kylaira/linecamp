@@ -1,3 +1,4 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import { expect, it } from "@effect/vitest";
 import {
   EventId,
@@ -5,10 +6,12 @@ import {
   ProviderInstanceId,
   ScheduledTaskUpsertInput,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Logger from "effect/Logger";
+import * as Layer from "effect/Layer";
 import * as Fiber from "effect/Fiber";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Queue from "effect/Queue";
@@ -460,4 +463,182 @@ it.effect("a gate that fails after the clock steps back does not reopen its slot
       );
     }).pipe(Effect.provide(gatedLayer));
   }),
+);
+
+it.effect.each(["gate", "workspace"] as const)(
+  "denies automatic dispatch when policy changes during %s, while manual runs continue",
+  (boundary) =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-11-01T08:00:00.000Z"));
+      const entered = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const block = yield* Ref.make(false);
+      const launches = yield* Ref.make(0);
+      const gates = yield* Ref.make(0);
+      const runDueWork = yield* Ref.make<Effect.Effect<void>>(Effect.void);
+      const pause = Ref.get(block).pipe(
+        Effect.flatMap((on) =>
+          on
+            ? Deferred.succeed(entered, undefined).pipe(Effect.andThen(Deferred.await(release)))
+            : Effect.void,
+        ),
+      );
+      const layer = makeScheduledTaskServiceLayer({
+        scheduler: {
+          register: (name, work) =>
+            name !== "scheduled-tasks"
+              ? Effect.void
+              : Effect.context<Effect.Services<typeof work>>().pipe(
+                  Effect.flatMap((context) =>
+                    Ref.set(runDueWork, work.pipe(Effect.provideContext(context), Effect.ignore)),
+                  ),
+                ),
+        },
+        processRunner: {
+          run: () =>
+            Ref.update(gates, (n) => n + 1).pipe(
+              Effect.andThen(boundary === "gate" ? pause : Effect.void),
+              Effect.as(processRunOutput(0)),
+            ),
+        },
+        decorateLaunch: (real) => ({
+          ...real,
+          isNonGitProject: () =>
+            (boundary === "workspace" ? pause : Effect.void).pipe(Effect.as(false)),
+          launch: () =>
+            Ref.update(launches, (n) => n + 1).pipe(
+              Effect.andThen(Effect.die("synthetic dispatch")),
+            ),
+        }),
+      });
+      yield* Effect.gen(function* () {
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+        const sql = yield* SqlClient.SqlClient;
+        const { task } = yield* service.upsert(
+          yield* decodeInput({
+            ...input,
+            ...(boundary === "gate" ? { gateScript: "test -f ready" } : {}),
+            workspaceStrategy:
+              boundary === "gate"
+                ? { type: "existing_worktree", worktreePath: "/repo" }
+                : { type: "worktree", branch: "policy-test", baseRef: "main" },
+            schedule: { type: "interval", everyMs: 60_000 },
+          }),
+        );
+        yield* Ref.set(block, true);
+        yield* TestClock.adjust("61 seconds");
+        const polling = yield* Effect.flatten(Ref.get(runDueWork)).pipe(Effect.forkChild);
+        yield* Deferred.await(entered);
+        yield* sql`UPDATE coordinator_policy SET enabled = 1`;
+        yield* policy.reload;
+        yield* Deferred.succeed(release, undefined);
+        yield* Fiber.join(polling);
+        yield* service.subscribeList().pipe(
+          Stream.filter(({ tasks }) => tasks[0]?.lastRunStatus === "failed"),
+          Stream.runHead,
+        );
+        expect(yield* Ref.get(launches)).toBe(0);
+        expect((yield* service.list()).tasks[0]?.lastRunError).toContain(
+          "Automatic root work is disabled",
+        );
+        const gatesBefore = yield* Ref.get(gates);
+        yield* TestClock.adjust("61 seconds");
+        yield* Effect.flatten(Ref.get(runDueWork));
+        expect(yield* Ref.get(gates)).toBe(gatesBefore);
+        yield* service.runNow({ id: task.id });
+        expect(yield* Ref.get(launches)).toBe(1);
+      }).pipe(Effect.provide(layer));
+    }),
+);
+
+it.effect("parks due slots without warnings or list invalidations until policy allows them", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-11-01T08:00:00.000Z"));
+    const launched = yield* Deferred.make<void>();
+    const subscribed = yield* Deferred.make<void>();
+    const notifications = yield* Ref.make(0);
+    const warnings: unknown[] = [];
+    const layer = makeScheduledTaskServiceLayer({
+      decorateLaunch: (real) => ({
+        ...real,
+        launch: () =>
+          Deferred.succeed(launched, undefined).pipe(
+            Effect.andThen(Effect.die("synthetic dispatch")),
+          ),
+      }),
+    });
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE coordinator_policy SET enabled = 1`;
+      yield* policy.reload;
+      const { task } = yield* service.upsert(
+        yield* decodeInput({ ...input, schedule: { type: "interval", everyMs: 60_000 } }),
+      );
+      yield* service.subscribeList().pipe(
+        Stream.runForEach(() =>
+          Ref.update(notifications, (n) => n + 1).pipe(
+            Effect.andThen(Deferred.succeed(subscribed, undefined)),
+          ),
+        ),
+        Effect.forkScoped,
+      );
+      yield* Deferred.await(subscribed);
+      // The real scheduler ticks every five seconds; keep the same slot overdue for a minute.
+      yield* TestClock.adjust("125 seconds");
+      expect(yield* Deferred.isDone(launched)).toBe(false);
+      expect(warnings).toEqual([]);
+      expect(yield* Ref.get(notifications)).toBe(1);
+      expect((yield* service.list()).tasks[0]).toEqual(task);
+      yield* sql`UPDATE coordinator_policy SET enabled = 0`;
+      yield* policy.reload;
+      yield* TestClock.adjust("5 seconds");
+      yield* Deferred.await(launched);
+      yield* service.subscribeList().pipe(
+        Stream.filter(({ tasks }) => tasks[0]?.lastRunStatus === "failed"),
+        Stream.runHead,
+      );
+      expect((yield* service.list()).tasks[0]?.runCount).toBe(1);
+    }).pipe(
+      Effect.provide(
+        layer.pipe(
+          Layer.provide(
+            Logger.layer([
+              Logger.make(({ logLevel, message }) => {
+                if (logLevel === "Warn") warnings.push(message);
+              }),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "pending activation refuses manual runs and task edits while preserving inspection and disable",
+  () =>
+    Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      const sql = yield* SqlClient.SqlClient;
+      const saved = yield* decodeInput({
+        ...input,
+        schedule: { type: "interval", everyMs: 60_000 },
+      });
+      const { task } = yield* service.upsert(saved);
+      yield* sql`INSERT INTO coordinator_activation(singleton, proposed_epoch, requested_pid, blockers_json) VALUES (1, 'proposal', 1, '[]')`;
+      yield* sql`UPDATE coordinator_policy SET revision = revision + 1`;
+      yield* policy.reload;
+      const refused = yield* service.runNow({ id: task.id }).pipe(Effect.result);
+      expect(refused._tag).toBe("Failure");
+      expect((yield* service.upsert(saved).pipe(Effect.result))._tag).toBe("Failure");
+      expect(
+        (yield* service.setEnabled({ id: task.id, enabled: true }).pipe(Effect.result))._tag,
+      ).toBe("Failure");
+      yield* service.setEnabled({ id: task.id, enabled: false });
+      expect((yield* service.list()).tasks[0]?.enabled).toBe(false);
+    }).pipe(Effect.provide(failingLaunchLayer), Effect.scoped),
 );

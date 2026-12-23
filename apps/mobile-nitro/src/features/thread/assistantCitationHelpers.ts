@@ -1,11 +1,11 @@
 import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   expandAssistantCitationsForProvider,
   splitsSurrogatePair,
-} from "@t3tools/shared/assistantCitations";
+} from "@linecamp/shared/assistantCitations";
 
 export function assistantCitationDraftWithinLimit(text: string): boolean {
   return (

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@linecamp/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -14,6 +14,10 @@ import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import type { ProjectFaviconTarget } from "../projectFaviconCache.ts";
 import * as AssetUrlMinter from "./assetUrlMinter.ts";
 import { resolveAssetUrl } from "./assetUrlMinter.ts";
+import { connectionChanges } from "./environmentSessions.ts";
+
+export const ACCESS_LOST = "";
+
 import { followStreamInEnvironment } from "./runtime.ts";
 
 /**
@@ -30,7 +34,8 @@ const IDLE_TIME_TO_LIVE = "60 minutes";
 
 /**
  * A project's icon URL in its environment: minted on each new session, renewed on an interval and
- * on `refresh`, resolved against the current HTTP origin. A failed mint keeps the URL shown.
+ * on `refresh`, resolved against the current HTTP origin. Transient failures keep the URL shown;
+ * explicit authority denial clears it until a fresh mint succeeds.
  */
 const makeProjectFaviconUrlChanges = (
   target: ProjectFaviconKey,
@@ -41,9 +46,15 @@ const makeProjectFaviconUrlChanges = (
       const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
       const minter = yield* AssetUrlMinter.AssetUrlMinter;
       const resource = projectFaviconResource(target.cwd, target.faviconPath);
-      const mint = Stream.fromEffect(Effect.option(minter.mint({ resource }))).pipe(
-        Stream.repeat(Schedule.spaced(REFRESH_INTERVAL)),
-      );
+      const mint = Stream.fromEffect(
+        Effect.option(
+          minter.mint({ resource }).pipe(
+            Effect.catchTags({
+              AssetGrantDenied: () => Effect.succeed<typeof ACCESS_LOST>(ACCESS_LOST),
+            }),
+          ),
+        ),
+      ).pipe(Stream.repeat(Schedule.spaced(REFRESH_INTERVAL)));
       const minted = SubscriptionRef.changes(supervisor.session).pipe(
         Stream.map(Option.getOrNull),
         Stream.changes,
@@ -60,6 +71,7 @@ const makeProjectFaviconUrlChanges = (
       return minted.pipe(
         Stream.zipLatest(httpBaseUrls),
         Stream.filterMap(([asset, httpBaseUrl]) => {
+          if (asset === ACCESS_LOST) return Result.succeed(ACCESS_LOST);
           const url = Option.isSome(httpBaseUrl)
             ? resolveAssetUrl(httpBaseUrl.value, asset.relativeUrl)
             : null;
@@ -93,18 +105,26 @@ export class ProjectFaviconUrls extends Context.Service<
     /** Mints the icon's URL again if anything is following it; the next reader mints anyway. */
     readonly refresh: (target: ProjectFaviconTarget) => Effect.Effect<void>;
   }
->()("@t3tools/client-runtime/state/projectFaviconUrls") {}
+>()("@linecamp/client-runtime/state/projectFaviconUrls") {}
 
 const make = Effect.gen(function* () {
   const entries = yield* RcMap.make({
     lookup: Effect.fn("ProjectFaviconUrls.sync")(function* (key: ProjectFaviconKey) {
       const url = yield* SubscriptionRef.make<string | null>(null);
       const refreshes = yield* SubscriptionRef.make(0);
+      let accessLost = false;
+      yield* connectionChanges(key.environmentId).pipe(
+        Stream.runForEach((connection) => {
+          accessLost = connection?.[0].coordinatorAccess?.status === "blocked";
+          return accessLost ? SubscriptionRef.set(url, ACCESS_LOST) : Effect.void;
+        }),
+        Effect.forkScoped,
+      );
       yield* followStreamInEnvironment(
         key.environmentId,
         makeProjectFaviconUrlChanges(key, refreshes),
       ).pipe(
-        Stream.runForEach((next) => SubscriptionRef.set(url, next)),
+        Stream.runForEach((next) => (accessLost ? Effect.void : SubscriptionRef.set(url, next))),
         Effect.forkScoped,
       );
       return { url, refreshes };

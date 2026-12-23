@@ -7,7 +7,7 @@ index 8a3462b185b078a260483635e6d774e2ece6e269..8d493b8f676ee4acb025d875cb67bbd6
          // http://forums.winamp.com/showthread.php?p=3078545
          // TODO: remove workaround when wine is fully upgraded to 11
 -        if ((0, macosVersion_1.isMacOsCatalina)()) {
-+        // T3 Code builds Windows installers on Linux without wine; read the
++        // LineCamp builds Windows installers on Linux without wine; read the
 +        // uninstaller out of the stub the way macOS hosts already do.
 +        if ((0, macosVersion_1.isMacOsCatalina)() || process.platform === "linux") {
              try {
@@ -82,7 +82,7 @@ index 7d08e55f5ddf70e51ebd965803d001561bca6d71..b2c978cf090eb55ebc1fc383a943598d
    ${if} $IsPowerShellAvailable == 0
 -    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "if ((Get-CimInstance -ClassName Win32_Process | ? {$$_.Path -and $$_.Path.StartsWith('$INSTDIR', 'CurrentCultureIgnoreCase')}).Count -gt 0) { exit 0 } else { exit 1 }"`
 +    # @() makes a single match countable: Windows PowerShell 5.1 gives one CimInstance no usable .Count.
-+    # The trailing \ keeps sibling folders such as t3code-tools from matching $INSTDIR.
++    # The trailing \ keeps sibling folders such as linecamp-tools from matching $INSTDIR.
 +    nsExec::Exec /TIMEOUT=${POWERSHELL_TIMEOUT_MS} `"$PowerShellPath" -NoProfile -NonInteractive -C "if (@(Get-CimInstance -ClassName Win32_Process | ? {$$_.Path -and $$_.Path.StartsWith('$INSTDIR\', 'CurrentCultureIgnoreCase')}).Count -gt 0) { exit 0 } else { exit 1 }"`
      Pop ${_RETURN}
 -  ${else}

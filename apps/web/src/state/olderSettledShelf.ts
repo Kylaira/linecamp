@@ -1,14 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/models";
 import {
   isListedSettledThread,
+  olderSettledHasVisibleTail,
   settledShelfFrontier,
   sortOlderSettledScopes,
   unloadedOlderSettledCount,
   wantedOlderSettledPages,
   type OlderSettledScope,
-} from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/state/threads";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts";
 import { useEffect, useState } from "react";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -27,6 +28,7 @@ export function useOlderSettledShelf(input: {
   readonly expanded: boolean;
   /** Rows the shelf shows; pages are read until it lists that many. */
   readonly visibleCount: number;
+  readonly settledClearBefore?: number | null;
 }) {
   const scopes = sortOlderSettledScopes(input.scopes);
   const scopeKey = JSON.stringify(scopes);
@@ -38,7 +40,7 @@ export function useOlderSettledShelf(input: {
   }));
   const shelfKey = JSON.stringify(shelfScopes);
   const shelf = useAtomValue(olderSettledThreads.shelfAtom(shelfScopes));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mounts the requested older settled pages into the thread family registry while shown
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- mounts the requested older settled pages into the thread family registry while shown
   useEffect(() => {
     const releases = (JSON.parse(shelfKey) as typeof shelfScopes).flatMap(({ scope, pages }) =>
       pages === 0
@@ -57,12 +59,16 @@ export function useOlderSettledShelf(input: {
     };
   }, [shelfKey]);
 
-  const olderOf = (environmentId: EnvironmentId) => shelf.get(environmentId)?.older ?? null;
+  const olderOf = (environmentId: EnvironmentId) =>
+    olderSettledHasVisibleTail(shelf.get(environmentId), input.settledClearBefore)
+      ? (shelf.get(environmentId)?.older ?? null)
+      : null;
   const pagesOf = (environmentId: EnvironmentId) => shelf.get(environmentId)?.pages;
   const frontier = settledShelfFrontier([...shelf.values()]);
   const loaded = shelfScopes.filter(({ pages }) => pages > 0);
   return {
     environments: shelf,
+    settledClearBefore: input.settledClearBefore,
     visibleCount: input.expanded ? input.visibleCount : 0,
     pages,
     grow: (next: ReadonlyMap<EnvironmentId, number>) => setRequested({ scopeKey, pages: next }),
@@ -93,9 +99,10 @@ export function useOlderSettledShelfGrowth(
     environments: shelf.environments,
     listedCount: listedSettledThreads.length,
     visibleCount: shelf.visibleCount,
+    settledClearBefore: shelf.settledClearBefore,
   });
   const { grow, pages } = shelf;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- requests more older settled pages when the listed threads cannot fill the visible count
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- requests more older settled pages when the listed threads cannot fill the visible count
   useEffect(() => {
     if (wanted !== pages) grow(wanted);
   }, [wanted, pages, grow]);

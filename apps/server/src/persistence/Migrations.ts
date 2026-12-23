@@ -1,5 +1,5 @@
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as HostProcess from "@linecamp/shared/HostProcess";
+import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import * as Migrator from "effect/sql/Migrator";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -13,7 +13,7 @@ import {
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
   DATABASE_MIGRATIONS_STARTED_MESSAGE,
   formatDatabaseMigrationProgress,
-} from "@t3tools/shared/databaseMigrationLog";
+} from "@linecamp/shared/databaseMigrationLog";
 import {
   reconciledV2PreviewHistory,
   reconcileV2PreviewMigration,
@@ -502,6 +502,17 @@ const migrationEntries = [
     () => import("./Migrations/172_PullRequestWatchCandidateIndex.ts"),
   ],
   [173, "RemoteResultIndex", () => import("./Migrations/173_RemoteResultIndex.ts")],
+  [174, "SessionAudience", () => import("./Migrations/174_SessionAudience.ts")],
+  [175, "WorkspaceOwner", () => import("./Migrations/175_WorkspaceOwner.ts")],
+  [176, "AgentProfiles", () => import("./Migrations/176_AgentProfiles.ts")],
+  [177, "CoordinatorPolicy", () => import("./Migrations/177_CoordinatorPolicy.ts")],
+  [178, "HostLocalAdmin", () => import("./Migrations/178_HostLocalAdmin.ts")],
+  [179, "CoordinatorActivation", () => import("./Migrations/179_CoordinatorActivation.ts")],
+  [180, "Rooms", () => import("./Migrations/180_Rooms.ts")],
+  [181, "AgentAssignments", () => import("./Migrations/181_AgentAssignments.ts")],
+  [182, "RoomAssignmentResults", () => import("./Migrations/182_RoomAssignmentResults.ts")],
+  [183, "WorkspaceRoles", () => import("./Migrations/183_WorkspaceRoles.ts")],
+  [184, "RoomConversations", () => import("./Migrations/184_RoomConversations.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -596,7 +607,7 @@ export function checkMigrationHistory(
   );
   if (unknown) {
     return {
-      reason: `This T3 Code build does not support database migration ${unknown.id}_${unknown.name}. Its latest migration is ${BUILD_MIGRATION_HEAD}. Start the build that wrote the database or update to a release that includes this migration.`,
+      reason: `This LineCamp build does not support database migration ${unknown.id}_${unknown.name}. Its latest migration is ${BUILD_MIGRATION_HEAD}. Start the build that wrote the database or update to a release that includes this migration.`,
     };
   }
 

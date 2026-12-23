@@ -1,0 +1,39 @@
+# Changelog
+
+What changed in each version of LineCamp, newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a new middle number can change how something works, and this page will say so.
+
+## Unreleased
+
+## 0.1.1
+
+The first release you can download, and a beta. It is a server for 64-bit Intel or AMD Linux, and you use it from a web browser. There is no phone app, desktop app, or Mac, Windows or ARM server yet.
+
+It starts from [T3 Code](https://github.com/pingdotgg/t3code) at commit [`c227f08438`](https://github.com/pingdotgg/t3code/commit/c227f08438bd9d1ac7eb06267eb8260e9e10f3d9). The rest of this page is what we added or changed.
+
+### Added
+
+- **Rooms.** Put several agents in one conversation. A plain message reaches everyone in the room, and an @mention reaches only the agents you name.
+- **Named agents.** Save an agent with a name, a model and the computer it runs on, then use it in any room.
+- **Agents on your other computers.** Connect another machine that runs LineCamp and add its agents to a room.
+- **Checked tasks.** Give an agent a task and a test command. The task counts as done only when the server runs the command and it passes. If it fails, the agent gets a limited number of tries to fix it.
+- **Owner, Controller and Viewer.** Choose what each paired device may do. Until you set up a workspace owner, every paired device has full control. After that, a device without a role can only read.
+- **A sidebar that clears itself.** Settled threads leave the sidebar after 7 days. You can choose 30 days, clear them all at once, or turn it off. Nothing is deleted, and search still finds them.
+- **An installer for Linux.** One command installs, updates or removes the server. It checks every download, runs without root, and brings the old version back if an update does not start.
+
+### Changed
+
+- **Its own license.** LineCamp uses the [PolyForm Shield License 1.0.0](LICENSE). You can use it for free, at work and on client projects, host it yourself and change it. You can't offer a product that competes with it, such as reselling it, releasing it under another name or running a competing hosted service. The T3 Code it is built on stays under the [MIT License](LICENSE-T3CODE).
+- **It sends us nothing.** Usage reports are off and have no address to send to.
+- **It keeps to itself.** It has its own folder, command, service and port, so it does not touch other tools on your computer.
+- **It starts private.** A new install accepts connections from the same computer only, until you allow your network.
+- **A pairing link and code you can copy separately.** This helps when you type them in on another device.
+
+### Removed
+
+- The original project's website, hosted docs, relay servers and release jobs, along with the features that need its hosted service.
+
+### Known limits
+
+- People cannot share one server as separate accounts. Every paired device belongs to the same owner, and a Controller can run commands as that owner.
+- Work on another computer needs that computer to be on and connected.
+- Some help pages still mention phone and desktop apps.

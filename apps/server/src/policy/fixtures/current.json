@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "organization": "Example Corp",
-  "supportUrl": "https://it.example/t3",
+  "supportUrl": "https://it.example/linecamp",
   "settings": {
     "addProjectBaseDirectory": { "value": "", "locked": true },
     "agentFeedback": { "value": { "mode": "off" }, "locked": true },
@@ -187,7 +187,7 @@
     },
     "updates": {
       "mode": "auto",
-      "feedUrl": "https://updates.example/t3",
+      "feedUrl": "https://updates.example/linecamp",
       "allowNightly": false
     }
   }

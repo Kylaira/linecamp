@@ -1,11 +1,23 @@
+import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { useMessages } from "gt-react";
 import { createContext, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
-import { type TimestampFormat } from "@t3tools/contracts/settings";
+import { type TimestampFormat } from "@linecamp/contracts/settings";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const MESSAGE_HEADING_LEVEL = 3;
+
+export const USER_MESSAGE_MARKDOWN: MarkdownExtensions = {
+  userMessage: true,
+  leadingWhitespace: true,
+};
+export const USER_MESSAGE_MARKDOWN_CLASS_NAME = "text-message-foreground user-message-markdown";
+
+export const USER_MESSAGE_BUBBLE_CLASS_NAME =
+  "relative min-w-0 max-w-[80%] rounded-2xl text-message-foreground";
+export const MESSAGE_ACTIONS_REVEAL_CLASS_NAME =
+  "items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100";
 
 /** How headings name the thread owner's messages. Unset, the reader is the owner: "You". */
 export const OwnerMessageAuthorContext = createContext<string | undefined>(undefined);

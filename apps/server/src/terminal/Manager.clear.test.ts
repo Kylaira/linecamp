@@ -1,8 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { DEFAULT_TERMINAL_ID, ThreadId } from "@t3tools/contracts";
-import { SpawnExecutableResolution } from "@t3tools/shared/shell";
+import { DEFAULT_TERMINAL_ID, ThreadId } from "@linecamp/contracts";
+import { SpawnExecutableResolution } from "@linecamp/shared/shell";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -10,12 +10,19 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { expect, vi } from "vite-plus/test";
 
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { makeWithOptions } from "./Manager.ts";
 
 const node = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 
-it.layer(Layer.mergeAll(node, ProcessRunner.layer.pipe(Layer.provide(node))), {
+const policy = CoordinatorPolicy.layer.pipe(
+  Layer.provide(SqlitePersistence.layerMemory),
+  Layer.provide(node),
+);
+
+it.layer(Layer.mergeAll(node, policy, ProcessRunner.layer.pipe(Layer.provide(node))), {
   excludeTestServices: true,
 })("TerminalManager clear", (it) => {
   it.effect.each([

@@ -11,14 +11,14 @@ import {
   pinnedThreadsByGroup,
   threadGroupPinTargets,
 } from "./threadGroups.ts";
-import type { EnvironmentId, ProjectId, ScopedProjectRef, ThreadGroup } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ScopedProjectRef, ThreadGroup } from "@linecamp/contracts";
 import {
   sameThreadGroup,
   isListedThreadLineage,
   isProviderNativeSubagentThread,
-} from "@t3tools/contracts";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
-import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
+} from "@linecamp/contracts";
+import type { SnoozePresetSetting } from "@linecamp/contracts/settings";
+import { foldSearchQuery } from "@linecamp/shared/paletteSearch";
 import * as Schema from "effect/Schema";
 import { mSource, msg, type M } from "gt-i18n";
 
@@ -32,6 +32,7 @@ import {
   createMemoizedSettledThreadSorter,
   deriveThreadListShelves,
   filterVisibleThreadListThreads,
+  filterClearedSettledThreads,
   partitionThreadList,
   resolveThreadListSection,
   searchThreadList,
@@ -1259,6 +1260,8 @@ export function buildThreadListItems(input: {
   readonly projectTitleByKey?: ReadonlyMap<string, string>;
   readonly environmentLabelById?: ReadonlyMap<EnvironmentId, string>;
   readonly settledLimit?: number;
+  readonly settledClearBefore?: number | null;
+  readonly settledVisibilityNow?: string;
   readonly now: string;
   readonly workingShelfEnabled?: boolean;
   readonly workingShelfExpanded?: boolean;
@@ -1376,10 +1379,15 @@ export function buildThreadListItems(input: {
           true,
         );
   const selectedThreadKey = input.selectedThreadKey ?? null;
+  const visibleSettled = filterClearedSettledThreads(
+    partition.settledThreads,
+    input.settledClearBefore ?? null,
+    input.settledVisibilityNow ?? now,
+  );
   const shelves = deriveThreadListShelves({
     workingThreads: partition.workingThreads,
     snoozedThreads: partition.snoozedThreads,
-    settledThreads: partition.settledThreads,
+    settledThreads: visibleSettled,
     workingShelfExpanded: input.workingShelfExpanded === true,
     snoozedShelfExpanded: input.snoozedShelfExpanded === true,
     settledShelfExpanded: input.settledShelfExpanded !== false,
@@ -1460,7 +1468,7 @@ export function buildThreadListItems(input: {
     "settled",
     shelves.renderedSettledThreads,
     { variant: "slim", snoozed: false, pinned: false },
-    input.settledShelfExpanded !== false ? partition.settledThreads : null,
+    input.settledShelfExpanded !== false ? visibleSettled : null,
   );
   const last = items.at(-1);
   if (last) {

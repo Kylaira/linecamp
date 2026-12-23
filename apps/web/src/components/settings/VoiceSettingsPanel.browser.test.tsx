@@ -3,14 +3,14 @@ import {
   PrimaryConnectionTarget,
   RelayConnectionTarget,
   type PreparedConnection,
-} from "@t3tools/client-runtime/connection";
+} from "@linecamp/client-runtime/connection";
 import {
   EnvironmentId,
   type EnvironmentSpeechModel,
   type EnvironmentSpeechStatus,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { useState } from "react";
-import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
+import type { VoiceInputState } from "@linecamp/client-runtime/voice-input";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
@@ -38,9 +38,9 @@ vi.mock(import("./SettingsScopeContext"), { spy: true });
 vi.mock("../../connection/runtime", async () => {
   const [{ ManagedRelay }, rpc, { RemoteEnvironmentAuthorization }, { Atom }, Effect, Layer] =
     await Promise.all([
-      import("@t3tools/client-runtime/relay"),
-      import("@t3tools/client-runtime/rpc"),
-      import("@t3tools/client-runtime/authorization"),
+      import("@linecamp/client-runtime/relay"),
+      import("@linecamp/client-runtime/rpc"),
+      import("@linecamp/client-runtime/authorization"),
       import("effect/reactivity"),
       import("effect/Effect"),
       import("effect/Layer"),

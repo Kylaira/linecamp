@@ -1,4 +1,6 @@
-// Agent steps in a linked environment: the same three operations, as that environment's T3 tools.
+import { DispatchModeLimit } from "../orchestration-v2/DispatchModeLimit.ts";
+import { isRuntimeModeAbove, type RuntimeMode } from "@linecamp/contracts";
+// Agent steps in a linked environment: the same three operations, as that environment's LineCamp tools.
 import {
   type EnvironmentId,
   OrchestratorMcpFailure,
@@ -6,12 +8,12 @@ import {
   OrchestratorMcpThreadReadResult,
   OrchestratorMcpThreadSendResult,
   OrchestratorMcpThreadWaitResult,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   fileBasename,
   isWindowsDrivePath,
   normalizeProjectPathForComparison,
-} from "@t3tools/shared/path";
+} from "@linecamp/shared/path";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -31,11 +33,11 @@ import {
   type WorkflowAgents,
 } from "./WorkflowAgents.ts";
 
-// A run acts for whoever owns this environment, not for an agent with modes of its own, so the
-// only ceiling on what it starts there is the access the link was paired with.
+// Ordinary runs use the paired link's policy. Assignment dispatch also supplies a narrower
+// DispatchModeLimit, which is applied to every peer call.
 const LIMITS = { runtimeMode: "full-access", interactionMode: "default" } as const;
 
-// T3 Connect's edge drops a request that is idle for about 100 s, and t3_thread_wait caps at 45 s.
+// LineCamp Connect's edge drops a request that is idle for about 100 s, and lc_thread_wait caps at 45 s.
 const WAIT_PIECE = Duration.seconds(45);
 
 /** The link is gone or the thread is: asking again cannot help. */
@@ -58,19 +60,17 @@ export const make = Effect.gen(function* () {
   const peers = yield* PeerMcpClient.PeerMcpClient;
   const links = yield* PeerLinks.PeerLinks;
 
-  const callPeer = <S extends Schema.Decoder<unknown>>(
-    environment: string,
-    tool: string,
-    success: S,
-    args: Record<string, unknown>,
-  ) =>
-    peers.call({
+  const callPeer = Effect.fn("WorkflowAgentLinks.callPeer")(function* <
+    S extends Schema.Decoder<unknown>,
+  >(environment: string, tool: string, success: S, args: Record<string, unknown>) {
+    return yield* peers.call({
       environmentId: environment as EnvironmentId,
       tool,
       arguments: args,
-      limits: LIMITS,
+      limits: (yield* DispatchModeLimit) ?? LIMITS,
       success,
     });
+  });
 
   const refused = (environment: string, tool: string, error: OrchestratorMcpFailure) =>
     `Environment ${environment} refused ${tool}: ${error.message}`;
@@ -84,7 +84,11 @@ export const make = Effect.gen(function* () {
     callPeer(environment, tool, success, args).pipe(
       Effect.retry(retried),
       Effect.mapError(
-        (error) => new WorkflowAgentError({ reason: refused(environment, tool, error) }),
+        (error) =>
+          new WorkflowAgentError({
+            reason: refused(environment, tool, error),
+            final: isFinal(error),
+          }),
       ),
     );
 
@@ -95,10 +99,10 @@ export const make = Effect.gen(function* () {
     const target = normalizeProjectPathForComparison(path);
     let cursor: number | null = 0;
     while (cursor !== null) {
-      const page: typeof ProjectToolkit.tools.t3_project_list.successSchema.Type = yield* call(
+      const page: typeof ProjectToolkit.tools.lc_project_list.successSchema.Type = yield* call(
         environment,
-        "t3_project_list",
-        ProjectToolkit.tools.t3_project_list.successSchema,
+        "lc_project_list",
+        ProjectToolkit.tools.lc_project_list.successSchema,
         { cursor, limit: 100 },
       );
       const found = page.projects.find(
@@ -126,8 +130,8 @@ export const make = Effect.gen(function* () {
       : (path.split("/").findLast((part) => part.length > 0) ?? path);
     const created = yield* call(
       environment,
-      "t3_project_create",
-      ProjectToolkit.tools.t3_project_create.successSchema,
+      "lc_project_create",
+      ProjectToolkit.tools.lc_project_create.successSchema,
       { title, workspaceRoot: path },
     ).pipe(Effect.result);
     if (Result.isSuccess(created)) return created.success.id;
@@ -142,7 +146,7 @@ export const make = Effect.gen(function* () {
     let last: OrchestratorMcpThreadReadResult["items"][number] | undefined;
     let cursor: { beforePosition?: number; afterPosition?: number } = {};
     while (true) {
-      const read = yield* call(environment, "t3_thread_read", OrchestratorMcpThreadReadResult, {
+      const read = yield* call(environment, "lc_thread_read", OrchestratorMcpThreadReadResult, {
         threadId: turn.threadId,
         view: "messages",
         limit: 100,
@@ -172,7 +176,7 @@ export const make = Effect.gen(function* () {
     let text = last.text ?? "";
     let textOffset = last.textTruncated ? (last.nextTextOffset ?? null) : null;
     while (textOffset !== null) {
-      const rest = yield* call(environment, "t3_thread_read", OrchestratorMcpThreadReadResult, {
+      const rest = yield* call(environment, "lc_thread_read", OrchestratorMcpThreadReadResult, {
         threadId: turn.threadId,
         itemId: last.itemId,
         textOffset,
@@ -200,7 +204,7 @@ export const make = Effect.gen(function* () {
       input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema };
     if (input.thread !== undefined) {
       if (input.launch !== undefined) return yield* launchOnContinue;
-      const sent = yield* call(environment, "t3_thread_send", OrchestratorMcpThreadSendResult, {
+      const sent = yield* call(environment, "lc_thread_send", OrchestratorMcpThreadSendResult, {
         threadId: input.thread,
         message: input.prompt,
         mode: "queue",
@@ -209,20 +213,28 @@ export const make = Effect.gen(function* () {
       });
       return { threadId: sent.threadId, turnId: sent.runId, environment };
     }
-    if (input.project === undefined) {
+    const scratch = input.launch?.scratch === true;
+    if (scratch && (input.project !== undefined || input.launch?.workspace !== undefined))
+      return yield* new WorkflowAgentError({
+        reason: "Scratch launches cannot specify a project or workspace.",
+      });
+    if (!scratch && input.project === undefined) {
       return yield* new WorkflowAgentError({
         reason: "An agent step needs a `project` to start in, or a `thread` to continue.",
       });
     }
-    const projectId = isProjectPath(input.project)
-      ? yield* projectAt(environment, input.project)
-      : input.project;
+    const projectId =
+      input.project === undefined
+        ? undefined
+        : isProjectPath(input.project)
+          ? yield* projectAt(environment, input.project)
+          : input.project;
     const launched = yield* call(
       environment,
-      "t3_thread_launch",
-      ProjectToolkit.tools.t3_thread_launch.successSchema,
+      "lc_thread_launch",
+      ProjectToolkit.tools.lc_thread_launch.successSchema,
       {
-        projectId,
+        ...(scratch ? { scratch: true } : { projectId }),
         title: input.title,
         ...(input.model === undefined ? {} : { modelSelection: input.model }),
         ...(input.launch?.runtimeMode === undefined
@@ -265,7 +277,7 @@ export const make = Effect.gen(function* () {
       let counted = turnId;
       while (true) {
         const piece = Math.min(left, Duration.toMillis(WAIT_PIECE));
-        const waited = yield* call(environment, "t3_thread_wait", OrchestratorMcpThreadWaitResult, {
+        const waited = yield* call(environment, "lc_thread_wait", OrchestratorMcpThreadWaitResult, {
           threadId: turn.threadId,
           runId: turnId,
           untilOutput: true,
@@ -276,7 +288,7 @@ export const make = Effect.gen(function* () {
         if (!waited.timedOut) return Option.none<Schema.Json>();
         left -= piece;
         if (left > 0) continue;
-        const read = yield* call(environment, "t3_thread_read", OrchestratorMcpThreadReadResult, {
+        const read = yield* call(environment, "lc_thread_read", OrchestratorMcpThreadReadResult, {
           threadId: turn.threadId,
           limit: 1,
           runLimit: 1,
@@ -289,7 +301,7 @@ export const make = Effect.gen(function* () {
       }
     });
     while (true) {
-      const waited = yield* call(environment, "t3_thread_wait", OrchestratorMcpThreadWaitResult, {
+      const waited = yield* call(environment, "lc_thread_wait", OrchestratorMcpThreadWaitResult, {
         threadId: turn.threadId,
         runId: turn.turnId,
         timeoutMs: Duration.toMillis(WAIT_PIECE),
@@ -298,7 +310,7 @@ export const make = Effect.gen(function* () {
       // The wait follows restart continuations, so the run it names may be a later one.
       const turnId = waited.runId ?? turn.turnId;
       // The newest activity carries a turn's error, so a failed turn needs no second read.
-      const read = yield* call(environment, "t3_thread_read", OrchestratorMcpThreadReadResult, {
+      const read = yield* call(environment, "lc_thread_read", OrchestratorMcpThreadReadResult, {
         threadId: turn.threadId,
         view: "activity",
         limit: 10,
@@ -344,7 +356,7 @@ export const make = Effect.gen(function* () {
     runId?: string,
     options?: Parameters<Service["interrupt"]>[1],
   ) => {
-    const tool = "t3_thread_interrupt";
+    const tool = "lc_thread_interrupt";
     const request = callPeer(environment, tool, OrchestratorMcpThreadInterruptResult, {
       threadId,
       ...(runId === undefined ? {} : { runId }),
@@ -367,5 +379,45 @@ export const make = Effect.gen(function* () {
     );
   };
 
-  return { start, result, interrupt };
+  const constrained = Effect.fn("WorkflowAgentLinks.constrained")(function* <A, E, R>(
+    body: Effect.Effect<A, E, R>,
+    ceiling: RuntimeMode | undefined,
+  ) {
+    const current = yield* DispatchModeLimit;
+    const runtimeMode =
+      current && (ceiling === undefined || !isRuntimeModeAbove(current.runtimeMode, ceiling))
+        ? current.runtimeMode
+        : (ceiling ?? "full-access");
+    return yield* body.pipe(
+      Effect.provideService(DispatchModeLimit, {
+        runtimeMode,
+        interactionMode: current?.interactionMode ?? "default",
+      }),
+    );
+  });
+  return {
+    start: Effect.fn("WorkflowAgentLinks.startLimited")(function* (
+      ...args: Parameters<typeof start>
+    ) {
+      const mode = args[0].launch?.runtimeMode;
+      const turn = yield* constrained(start(...args), mode);
+      const current = yield* DispatchModeLimit;
+      return {
+        ...turn,
+        runtimeModeCeiling:
+          current && (mode === undefined || !isRuntimeModeAbove(current.runtimeMode, mode))
+            ? current.runtimeMode
+            : (mode ?? "full-access"),
+      };
+    }),
+    result: (turn: AgentTurn, environment: string, options?: Parameters<typeof result>[2]) =>
+      constrained(result(turn, environment, options), turn.runtimeModeCeiling),
+    interrupt: (
+      threadId: string,
+      environment: string,
+      runId?: string,
+      options?: Parameters<typeof interrupt>[3],
+      ceiling?: RuntimeMode,
+    ) => constrained(interrupt(threadId, environment, runId, options), ceiling),
+  };
 });

@@ -4,7 +4,7 @@ import {
   EnvironmentId,
   managedCapabilityDenial,
   type ManagedPolicySummary,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import type { Atom } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -162,16 +162,44 @@ describe("PairingClientsList", () => {
   });
 
   it("confirms only the button whose value was copied", async () => {
-    using _write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    using write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     await using screen = await renderList({
       endpointUrl: "http://192.168.1.5:3773",
       shareOpen: true,
     });
 
-    await screen.getByRole("button", { name: "Copy link" }).click();
+    await expect
+      .element(screen.getByRole("textbox", { name: "Host" }))
+      .toHaveValue("http://192.168.1.5:3773");
+    await expect
+      .element(screen.getByRole("textbox", { name: "Pairing code" }))
+      .toHaveValue("PAIRCODE");
+    await screen.getByRole("button", { name: "Copy URL" }).click();
 
     await expect.element(screen.getByRole("button", { name: "Copied" })).toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Copy code only" })).toBeVisible();
+    expect(write).toHaveBeenCalledWith("http://192.168.1.5:3773");
+    await screen.getByRole("button", { name: "Copy code" }).click();
+    expect(write).toHaveBeenLastCalledWith("PAIRCODE");
+  });
+
+  it("shows separately selectable host and code on HTTP without a clipboard", async () => {
+    using _insecure = vi.spyOn(window, "isSecureContext", "get").mockReturnValue(false);
+    await using screen = await renderList({
+      endpointUrl: "http://192.168.1.5:3773",
+      shareOpen: false,
+    });
+    await screen.getByRole("button", { name: "Show link" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Pairing link" });
+    const host = dialog.getByRole("textbox", { name: "Host" });
+    const code = dialog.getByRole("textbox", { name: "Pairing code" });
+    await expect.element(host).toHaveValue("http://192.168.1.5:3773");
+    await expect.element(code).toHaveValue("PAIRCODE");
+    await code.click();
+    const input = code.element() as HTMLInputElement;
+    expect(input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)).toBe("PAIRCODE");
+    await expect
+      .element(dialog.getByRole("img", { name: "Pairing link. Scan to open on another device" }))
+      .toBeVisible();
   });
 
   it("opens the share panel once a mounted row becomes the new link and copies without the Clipboard API", async () => {
@@ -181,10 +209,10 @@ describe("PairingClientsList", () => {
     using execCommand = vi.spyOn(document, "execCommand").mockReturnValue(true);
     const options = { endpointUrl: "http://192.168.1.5:3773", shareOpen: false };
     await using screen = await renderList(options);
-    await expect.element(screen.getByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Copy URL" })).not.toBeInTheDocument();
 
     await screen.rerender(list({ ...options, shareOpen: true }));
-    await screen.getByRole("button", { name: "Copy link" }).click();
+    await screen.getByRole("button", { name: "Copy URL" }).click();
 
     await expect.element(screen.getByRole("button", { name: "Copied" })).toBeVisible();
     expect(execCommand).toHaveBeenCalledWith("copy");

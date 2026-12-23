@@ -1,4 +1,4 @@
-import { ProjectId, ProviderInstanceId } from "@t3tools/contracts";
+import { ProjectId, ProviderInstanceId } from "@linecamp/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { serializeComposerMessageForServer } from "./composerContext";
@@ -14,7 +14,7 @@ describe("project thread title", () => {
       type: "image" as const,
       name: "photo.png",
       mimeType: "image/png",
-      text: "![photo.png](t3-context://v1/image/photo)",
+      text: "![photo.png](lc-context://v1/image/photo)",
       title: "Attached image",
     },
   ])("titles a $type-only message without changing its data", ({ text, title, ...attachment }) => {

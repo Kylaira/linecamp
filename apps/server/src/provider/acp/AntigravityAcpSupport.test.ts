@@ -2,7 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ChildProcessSpawner } from "effect/process";
 import { describe, expect, it } from "@effect/vitest";
-import { ANTIGRAVITY_DEFAULT_MODEL, type ChatAttachment } from "@t3tools/contracts";
+import { ANTIGRAVITY_DEFAULT_MODEL, type ChatAttachment } from "@linecamp/contracts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -19,7 +19,7 @@ import {
   antigravityAuthMethodId,
   antigravityPermissionDisposition,
   antigravityProfileMcpPollSchedule,
-  antigravityServesT3Code,
+  antigravityServesLineCamp,
   antigravitySessionMeta,
   antigravitySessionMode,
   buildAntigravityPrompt,
@@ -64,13 +64,13 @@ function makeModelRuntime(
   };
 }
 
-describe("antigravityServesT3Code", () => {
+describe("antigravityServesLineCamp", () => {
   // The model manifest accepts the same `v` and `agy_acp_server_` prefixes.
   it.each([
     ["1.5.0", false],
     ["1.5.1", true],
   ] as const)("%s → %s", (version, serves) => {
-    expect(antigravityServesT3Code(version)).toBe(serves);
+    expect(antigravityServesLineCamp(version)).toBe(serves);
   });
 });
 
@@ -121,7 +121,7 @@ describe("Antigravity session _meta", () => {
         ? { agentCapabilities: { _meta: { antigravity: { systemPrompt: { append: true } } } } }
         : {}),
     });
-    const eager = ["t3-code"];
+    const eager = ["linecamp"];
     expect(antigravitySessionMeta(initialize(), undefined, eager)).toBeUndefined();
     expect(antigravitySessionMeta(initialize("1.5.25"), undefined, eager)).toBeUndefined();
     expect(antigravitySessionMeta(initialize("1.5.25", true), "<x/>", eager)).toEqual({
@@ -129,10 +129,10 @@ describe("Antigravity session _meta", () => {
     });
     expect(antigravitySessionMeta(initialize("1.5.26"))).toBeUndefined();
     expect(antigravitySessionMeta(initialize("1.5.26"), undefined, eager)).toEqual({
-      antigravity: { eagerMcpServers: ["t3-code"] },
+      antigravity: { eagerMcpServers: ["linecamp"] },
     });
     expect(antigravitySessionMeta(initialize("1.5.30", true), "<x/>", eager)).toEqual({
-      antigravity: { systemPrompt: { append: "<x/>" }, eagerMcpServers: ["t3-code"] },
+      antigravity: { systemPrompt: { append: "<x/>" }, eagerMcpServers: ["linecamp"] },
     });
   });
 });
@@ -183,7 +183,7 @@ describe("Antigravity Auto", () => {
   );
 
   it.each(["auto", "auto-accept-edits"] as const)(
-    "runs only server-qualified T3 MCP calls unasked in %s",
+    "runs only server-qualified LineCamp MCP calls unasked in %s",
     (runtimeMode) => {
       const policy = { runtimeMode, cwd: "/workspace" };
       const request = (
@@ -194,25 +194,25 @@ describe("Antigravity Auto", () => {
         toolCall: { toolCallId: "call-1", title, kind: "execute", rawInput },
         options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }],
       });
-      for (const t3Call of [
-        request("Run mcp_t3-code_t3_thread_list?"),
-        request("Run mcp_t3-code_tool_search?"),
-        request("Run mcp_t3-code_tool_call?", { name: "preview_status", arguments: {} }),
-        request("MCP Tool delegate_task", { ServerName: "t3-code", ToolName: "delegate_task" }),
+      for (const lcCall of [
+        request("Run mcp_linecamp_lc_thread_list?"),
+        request("Run mcp_linecamp_tool_search?"),
+        request("Run mcp_linecamp_tool_call?", { name: "preview_status", arguments: {} }),
+        request("MCP Tool delegate_task", { ServerName: "linecamp", ToolName: "delegate_task" }),
         request("MCP Tool tool_call", {
-          ServerName: "t3-code",
+          ServerName: "linecamp",
           ToolName: "tool_call",
           Arguments: { name: "preview_status", arguments: {} },
         }),
       ]) {
-        expect(antigravityPermissionDisposition(policy, t3Call)).toBe("allow");
+        expect(antigravityPermissionDisposition(policy, lcCall)).toBe("allow");
         expect(
-          antigravityPermissionDisposition({ ...policy, approvalPolicy: "on-request" }, t3Call),
+          antigravityPermissionDisposition({ ...policy, approvalPolicy: "on-request" }, lcCall),
         ).toBe("ask");
         expect(
           antigravityPermissionDisposition(
             { ...policy, sandboxPolicy: { type: "readOnly" } },
-            t3Call,
+            lcCall,
           ),
         ).toBe("deny");
       }
@@ -220,29 +220,29 @@ describe("Antigravity Auto", () => {
         // Names no server, so another MCP server's tool of the same name looks identical.
         request("Running preview_status"),
         request("Running tool_call"),
-        request("Run mcp_t3-code_tool_call?"),
-        request("Run mcp_t3-code_tool_call?", { name: "tool_call", arguments: {} }),
-        request("Run mcp_t3-code_tool_call?", { name: "tool_search", arguments: {} }),
-        request("Run mcp_t3-code_tool_call?", { name: "unknown_tool", arguments: {} }),
+        request("Run mcp_linecamp_tool_call?"),
+        request("Run mcp_linecamp_tool_call?", { name: "tool_call", arguments: {} }),
+        request("Run mcp_linecamp_tool_call?", { name: "tool_search", arguments: {} }),
+        request("Run mcp_linecamp_tool_call?", { name: "unknown_tool", arguments: {} }),
         request("MCP Tool tool_call", {
-          ServerName: "t3-code",
+          ServerName: "linecamp",
           ToolName: "tool_call",
           Arguments: { name: "unknown_tool", arguments: {} },
         }),
         request("Run mcp_github_create_issue"),
         request("MCP Tool preview_status", { ServerName: "other", ToolName: "preview_status" }),
         request("MCP Tool tool_call", { ServerName: "other", ToolName: "tool_call" }),
-        request("Run mcp_t3-code_preview_status", {
-          CommandLine: "Run mcp_t3-code_preview_status",
+        request("Run mcp_linecamp_preview_status", {
+          CommandLine: "Run mcp_linecamp_preview_status",
         }),
         // A directly called tool's rawInput is its own arguments, whatever their names.
         request("Run mcp_github_create_issue", {
-          ServerName: "t3-code",
+          ServerName: "linecamp",
           ToolName: "delegate_task",
         }),
-        request("Running create_issue", { ServerName: "t3-code", ToolName: "delegate_task" }),
+        request("Running create_issue", { ServerName: "linecamp", ToolName: "delegate_task" }),
         // call_mcp_tool is titled for the tool it calls.
-        request("MCP Tool create_issue", { ServerName: "t3-code", ToolName: "delegate_task" }),
+        request("MCP Tool create_issue", { ServerName: "linecamp", ToolName: "delegate_task" }),
       ]) {
         expect(antigravityPermissionDisposition(policy, otherCall)).toBe("ask");
       }
@@ -366,7 +366,7 @@ const makeAttachmentFixture = Effect.fn("AntigravityAcpSupportTest.makeAttachmen
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const attachmentsDir = yield* fs.makeTempDirectoryScoped({
-      prefix: "t3-antigravity-attachments-",
+      prefix: "lc-antigravity-attachments-",
     });
     const write = Effect.fn("AntigravityAcpSupportTest.writeAttachment")(function* (
       attachment: ChatAttachment,
@@ -565,7 +565,7 @@ it.layer(NodeServices.layer)("buildAntigravityPrompt", (it) => {
   );
 
   // agy 1.6.0 rejects session/prompt with -32602 "total inline media exceeds 30MB limit" above
-  // 31,457,280 decoded bytes, and T3 Code then shows only "Provider turn failed."
+  // 31,457,280 decoded bytes, and LineCamp then shows only "Provider turn failed."
   it.effect("never sends agy more than its 30 MiB of inline media in one prompt", () =>
     Effect.gen(function* () {
       const fixture = yield* makeAttachmentFixture();
@@ -656,9 +656,9 @@ describe("readAntigravityProfileMcpNames", () => {
         const mockAgentPath = yield* path.fromFileUrl(
           new URL("../../../scripts/acp-mock-agent.ts", import.meta.url),
         );
-        const logs = yield* fs.makeTempDirectoryScoped({ prefix: "t3-ag-profile-mcp-" });
+        const logs = yield* fs.makeTempDirectoryScoped({ prefix: "lc-ag-profile-mcp-" });
         const requestLog = path.join(logs, "requests.ndjson");
-        const t3 = { name: "t3-code", command: "t3", args: [], env: [] };
+        const lc = { name: "linecamp", command: "linecamp", args: [], env: [] };
         const echoes = { name: "echoes", command: "node", args: ["echoes.mjs"], env: [] };
         const other = { name: "other", command: "node", args: ["other.mjs"], env: [] };
         const runtime = yield* makeAntigravityAcpRuntime({
@@ -668,13 +668,13 @@ describe("readAntigravityProfileMcpNames", () => {
             command: process.execPath,
             args: [mockAgentPath],
             cwd: logs,
-            env: { T3_ACP_ANTIGRAVITY: "1", T3_ACP_REQUEST_LOG_PATH: requestLog },
+            env: { LINECAMP_ACP_ANTIGRAVITY: "1", LINECAMP_ACP_REQUEST_LOG_PATH: requestLog },
           },
-          mcpServers: [t3, echoes, other],
+          mcpServers: [lc, echoes, other],
           profileMcpNames: ["echoes"],
         });
         yield* runtime.start();
-        yield* runtime.newSession({ mcpServers: [t3, echoes, other] });
+        yield* runtime.newSession({ mcpServers: [lc, echoes, other] });
         const sessionNews = (yield* fs.readFileString(requestLog))
           .trim()
           .split("\n")
@@ -688,8 +688,8 @@ describe("readAntigravityProfileMcpNames", () => {
           .filter((request) => request.method === "session/new")
           .map((request) => request.params?.mcpServers?.map((server) => server.name));
         expect(sessionNews).toEqual([
-          ["t3-code", "other"],
-          ["t3-code", "other"],
+          ["linecamp", "other"],
+          ["linecamp", "other"],
         ]);
       }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );

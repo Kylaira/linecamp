@@ -1,10 +1,18 @@
+import { AuthAdministrativeClientScopes, ProviderInstanceId, ThreadId } from "@linecamp/contracts";
+import * as SessionStore from "../auth/SessionStore.ts";
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
+import * as McpRequestAuthorization from "../mcp/McpRequestAuthorization.ts";
+import * as AssetAuthority from "../../testkit/AssetAuthority.ts";
 import * as AssetSigner from "./AssetSigner.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { ChatAttachmentId, PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
+import { ChatAttachmentId, PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@linecamp/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -31,8 +39,9 @@ import {
 } from "./AttachmentUpload.ts";
 
 const layerTest = AssetSigner.layer.pipe(
+  Layer.provideMerge(AssetAuthority.layer),
   Layer.provideMerge(ServerSecretStore.layer),
-  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-attachment-upload-" })),
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "lc-attachment-upload-" })),
   Layer.provideMerge(
     DocumentText.layer.pipe(
       Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -318,3 +327,171 @@ describe("AttachmentUpload", () => {
     );
   });
 });
+
+it.effect("cancels a held owner upload on revocation and removes its partial file", () =>
+  Effect.gen(function* () {
+    const sessions = yield* SessionStore.SessionStore;
+    const caller = yield* sessions.issue({
+      audience: "client",
+      scopes: AuthAdministrativeClientScopes,
+    });
+    yield* (yield* WorkspaceOwner.WorkspaceOwner).claim(caller);
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+    yield* (yield* CoordinatorPolicy.CoordinatorPolicy).reload;
+    const issued = yield* issueAttachmentUploadUrl(uploadInput, caller);
+    const token = issued.relativeUrl.slice(`${ATTACHMENT_UPLOAD_ROUTE_PREFIX}/`.length);
+    const claims = yield* validateAttachmentUploadToken(token);
+    if (!claims) throw new Error("Expected owner upload");
+    const reading = yield* Deferred.make<void>();
+    const upload = yield* storeAttachmentUpload(
+      claims,
+      Stream.make(new Uint8Array(1)).pipe(
+        Stream.concat(
+          Stream.fromEffect(Deferred.succeed(reading, undefined)).pipe(
+            Stream.flatMap(() => Stream.never),
+          ),
+        ),
+      ),
+    ).pipe(Effect.forkChild);
+    yield* Deferred.await(reading);
+    yield* sessions.revoke(caller.sessionId);
+    expect((yield* Fiber.join(upload)).ok).toBe(false);
+    expect(yield* validateAttachmentUploadToken(token)).toBeNull();
+    const config = yield* ServerConfig.ServerConfig;
+    expect(yield* (yield* FileSystem.FileSystem).readDirectory(config.attachmentsDir)).toEqual([]);
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("provider upload grants expire with their original registry identity", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const registry = yield* McpSessionRegistry.McpSessionRegistry;
+    const external = yield* registry.admitExternal;
+    yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+    yield* (yield* CoordinatorPolicy.CoordinatorPolicy).reload;
+    const refused = yield* issueAttachmentUploadUrl(uploadInput, "provider").pipe(
+      Effect.provideService(McpRequestAuthorization.McpRequestAuthorization, external),
+      Effect.flip,
+    );
+    expect(refused._tag).toBe("AssetGrantDenied");
+    const issued = yield* registry.issue({
+      threadId: ThreadId.make("thread-1"),
+      providerInstanceId: ProviderInstanceId.make("codex"),
+    });
+    const admission = yield* registry.admit(issued.config.authorizationHeader.slice(7));
+    const uploaded = yield* issueAttachmentUploadUrl(uploadInput, "provider").pipe(
+      Effect.provideService(McpRequestAuthorization.McpRequestAuthorization, {
+        ...admission,
+        providerIdentity: admission.scope,
+      }),
+    );
+    const token = uploaded.relativeUrl.slice(`${ATTACHMENT_UPLOAD_ROUTE_PREFIX}/`.length);
+    const claims = yield* validateAttachmentUploadToken(token);
+    if (!claims) throw new Error("Expected provider upload");
+    expect((yield* storeAttachmentUpload(claims, new Uint8Array(uploadInput.sizeBytes))).ok).toBe(
+      true,
+    );
+    const signing = yield* Deferred.make<void>();
+    const signer = yield* AssetSigner.AssetSigner;
+    const pending = yield* issueAttachmentUploadUrl(uploadInput, "provider").pipe(
+      Effect.provideService(McpRequestAuthorization.McpRequestAuthorization, {
+        ...admission,
+        providerIdentity: admission.scope,
+      }),
+      Effect.provideService(AssetSigner.AssetSigner, {
+        ...signer,
+        sign: () => Deferred.succeed(signing, undefined).pipe(Effect.andThen(Effect.never)),
+      }),
+      Effect.flip,
+      Effect.forkChild,
+    );
+    yield* Deferred.await(signing);
+    yield* registry.revokeProviderSession(admission.scope.thread.providerSessionId);
+    expect((yield* Fiber.join(pending))._tag).toBe("AssetGrantDenied");
+    expect(yield* validateAttachmentUploadToken(token)).toBeNull();
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect.each(["publication", "indexing"] as const)(
+  "revocation during the final session read before upload %s prevents the next operation",
+  (boundary) =>
+    Effect.gen(function* () {
+      const sessions = yield* SessionStore.SessionStore;
+      const caller = yield* sessions.issue({
+        audience: "client",
+        scopes: AuthAdministrativeClientScopes,
+      });
+      yield* (yield* WorkspaceOwner.WorkspaceOwner).claim(caller);
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+      yield* (yield* CoordinatorPolicy.CoordinatorPolicy).reload;
+      const grant = yield* issueAttachmentUploadUrl(uploadInput, caller);
+      const claims = yield* validateAttachmentUploadToken(
+        grant.relativeUrl.slice(`${ATTACHMENT_UPLOAD_ROUTE_PREFIX}/`.length),
+      );
+      if (!claims) throw new Error("Expected owner upload");
+      const gate = yield* AssetAuthority.sessionReadGate();
+      const fs = yield* FileSystem.FileSystem;
+      const documents = yield* DocumentText.DocumentText;
+      const config = yield* ServerConfig.ServerConfig;
+      let publications = 0;
+      let indexes = 0;
+      const upload = yield* storeAttachmentUpload(
+        claims,
+        Stream.make(new Uint8Array(uploadInput.sizeBytes)).pipe(
+          Stream.concat(
+            boundary === "publication"
+              ? Stream.fromEffect(gate.arm).pipe(Stream.drain)
+              : Stream.empty,
+          ),
+        ),
+      ).pipe(
+        Effect.provideService(WorkspaceOwner.WorkspaceOwner, gate.owner),
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          link: (from, to) =>
+            Effect.suspend(() => {
+              publications++;
+              return fs
+                .link(from, to)
+                .pipe(Effect.tap(() => (boundary === "indexing" ? gate.arm : Effect.void)));
+            }),
+        }),
+        Effect.provideService(DocumentText.DocumentText, {
+          ...documents,
+          ensure: (...args) =>
+            Effect.suspend(() => {
+              indexes++;
+              return documents.ensure(...args);
+            }),
+        }),
+        Effect.forkChild,
+      );
+      yield* gate.entered;
+      yield* sessions.revoke(caller.sessionId);
+      expect((yield* Fiber.join(upload)).ok).toBe(false);
+      // Releasing a stale read after cancellation must not restart either operation.
+      yield* gate.release;
+      expect(publications).toBe(boundary === "publication" ? 0 : 1);
+      expect(indexes).toBe(0);
+      const files = yield* fs.readDirectory(config.attachmentsDir);
+      expect(files.some((file) => file.endsWith(".part"))).toBe(false);
+      expect(files).toHaveLength(boundary === "publication" ? 0 : 1);
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("pending activation invalidates unbound uploads and refuses new grants", () =>
+  Effect.gen(function* () {
+    const issued = yield* issueAttachmentUploadUrl(uploadInput);
+    const token = issued.relativeUrl.slice(`${ATTACHMENT_UPLOAD_ROUTE_PREFIX}/`.length);
+    expect(yield* validateAttachmentUploadToken(token)).not.toBeNull();
+    const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`INSERT INTO coordinator_activation(singleton, proposed_epoch, requested_pid, blockers_json) VALUES (1, 'proposal', 1, '[]')`;
+    yield* sql`UPDATE coordinator_policy SET revision = revision + 1`;
+    yield* policy.reload;
+    expect(yield* validateAttachmentUploadToken(token)).toBeNull();
+    expect((yield* issueAttachmentUploadUrl(uploadInput).pipe(Effect.result))._tag).toBe("Failure");
+  }).pipe(Effect.provide(layerTest)),
+);

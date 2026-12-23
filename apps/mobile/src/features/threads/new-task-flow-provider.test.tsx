@@ -1,18 +1,24 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentRegistry } from "@t3tools/client-runtime/connection";
-import { createEnvironmentSubscriptionAtomFamily } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
+import {
+  AVAILABLE_CONNECTION_STATE,
+  EnvironmentRegistry,
+  EnvironmentSupervisor,
+} from "@linecamp/client-runtime/connection";
+import { createEnvironmentSubscriptionAtomFamily } from "@linecamp/client-runtime/state/runtime";
 import {
   AuthFilesystemReadScope,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   ProjectId,
   type VcsListRefsResult,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { act, useEffect, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -167,9 +173,19 @@ function setup() {
   let holdStatus = false;
   const emitters = new Map<string, (branch: string, isRepo?: boolean) => void>();
   const runtime = Atom.runtime(
-    Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, {
-      followStream: (_environmentId, source) => source,
-    } as EnvironmentRegistry.EnvironmentRegistry["Service"]),
+    Layer.effect(
+      EnvironmentRegistry.EnvironmentRegistry,
+      Effect.gen(function* () {
+        const supervisor = {
+          state: yield* SubscriptionRef.make({ ...AVAILABLE_CONNECTION_STATE }),
+          session: yield* SubscriptionRef.make(Option.none()),
+        } as unknown as EnvironmentSupervisor.EnvironmentSupervisor["Service"];
+        return {
+          followStream: (_environmentId, source) =>
+            Stream.provideService(source, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+        } as EnvironmentRegistry.EnvironmentRegistry["Service"];
+      }),
+    ),
   );
   const status = createEnvironmentSubscriptionAtomFamily(runtime, {
     label: "test:new-task-status",

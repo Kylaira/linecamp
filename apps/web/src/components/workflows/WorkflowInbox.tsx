@@ -1,3 +1,4 @@
+import { projectDocUrl } from "@linecamp/contracts/homepage";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react";
@@ -5,19 +6,20 @@ import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@linecamp/client-runtime/state/runtime";
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
   listedWorkflowRuns,
   workflowResultLines,
+  workflowDisplayName,
   workflowRunInvolves,
   workflowRunLists,
   type WorkflowQuestionChoice,
   type WorkflowRunNode,
   withWorkflowRun,
-} from "@t3tools/client-runtime/workflows";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+} from "@linecamp/client-runtime/workflows";
+import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import {
   EnvironmentId,
   ThreadId,
@@ -25,7 +27,7 @@ import {
   type WorkflowRunSubject,
   WorkflowRequestError,
   type WorkflowStep,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { useMessages, part, plural, T, useGT, Var } from "gt-react";
 import {
   ArrowLeftIcon,
@@ -43,7 +45,7 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { cn, isMacPlatform } from "../../lib/utils";
-import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { formatRelativeTimeLabel } from "@linecamp/client-runtime/relative-time";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -97,7 +99,7 @@ const workflowReasonsAtom = Atom.family((_environmentId: EnvironmentId) =>
 const EVERY_KIND = "*";
 const EVERY_WORKFLOW = "";
 const SKELETON_ROWS = Array.from({ length: 14 }, (_, index) => index);
-const WORKFLOWS_GUIDE_URL = "https://github.com/pingdotgg/t3code/blob/main/docs/user/workflows.md";
+const WORKFLOWS_GUIDE_URL = projectDocUrl("user/workflows.md");
 
 const isEditable = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -239,6 +241,7 @@ export function WorkflowInbox({
   readonly onOpenDefinitions: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const wide = useMediaQuery("md");
   const live = useEnvironmentQuery(serverEnvironment.workflowsLive({ environmentId, input: {} }));
   const canAnswer = useAtomValue(
@@ -897,7 +900,7 @@ export function WorkflowInbox({
           : null,
     );
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to document keys and focus for the list's shortcuts and their hints
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- subscribes to document keys and focus for the list's shortcuts and their hints
   useEffect(() => {
     // Focus that leaves for another element is told by that element's focusin.
     const later = (event: FocusEvent) => {
@@ -912,7 +915,7 @@ export function WorkflowInbox({
       document.removeEventListener("focusout", later);
     };
   }, []);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- returns DOM focus to what opened a layer once the layer has closed and that element is no longer inert or hidden
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- returns DOM focus to what opened a layer once the layer has closed and that element is no longer inert or hidden
   useEffect(() => {
     const target = refocusUnderLinked.current;
     if (target === null || target.closest("[inert],[hidden]") !== null) return;
@@ -934,7 +937,7 @@ export function WorkflowInbox({
       void list.current.scrollIndexIntoView({ index: currentIndex, animated: false });
     }
   };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the DOM scroller only when the picked row changes
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- moves the DOM scroller only when the picked row changes
   useEffect(scrollToPick);
   const handleListLoad = () => {
     listLoaded.current = true;
@@ -1162,7 +1165,9 @@ export function WorkflowInbox({
                     className="w-auto"
                     aria-label={gt({ context: "picker that filters runs by workflow" })`Workflow`}
                   >
-                    <SelectValue>{section === null ? gt`All workflows` : section.name}</SelectValue>
+                    <SelectValue>
+                      {section === null ? gt`All workflows` : workflowDisplayName(section.name, m)}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectPopup>
                     <SelectItem value={EVERY_WORKFLOW}>
@@ -1172,7 +1177,7 @@ export function WorkflowInbox({
                       <SelectItem key={candidate.name} value={candidate.name}>
                         <span className="flex items-center gap-2">
                           <WorkflowChip name={candidate.name} />
-                          {candidate.name}
+                          {workflowDisplayName(candidate.name, m)}
                         </span>
                       </SelectItem>
                     ))}
@@ -1641,6 +1646,7 @@ function InboxPreview({
   readonly runDetail: ReactNode;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const reason = useAtomValue(workflowReasonsAtom(environmentId)).get(ask.key) ?? "";
   const [reasonFocused, setReasonFocused] = useState(false);
   const { view } = ask;
@@ -1665,7 +1671,7 @@ function InboxPreview({
           </h2>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             <span className="font-medium text-foreground/80">{kindLabel}</span>
-            <span>{run?.workflow}</span>
+            <span>{run === null ? null : workflowDisplayName(run.workflow, m)}</span>
             <span>
               <T>
                 asked{" "}

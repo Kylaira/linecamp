@@ -2,10 +2,10 @@ import {
   createPreviewFramePainter,
   createPreviewStreamClient,
   type PreviewStreamClient,
-} from "@t3tools/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { previewPdfAssetUrl } from "@t3tools/shared/preview";
+} from "@linecamp/client-runtime/preview/server-browser-stream";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import { scopedThreadKey } from "@linecamp/client-runtime/environment";
+import { previewPdfAssetUrl } from "@linecamp/shared/preview";
 import { useSyncExternalStore } from "react";
 
 import { readPreviewStreamAccess } from "~/state/previewStream";

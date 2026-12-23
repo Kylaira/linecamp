@@ -7,7 +7,7 @@ import {
   resolveTerminalLinkTarget,
   type TerminalBufferLineLike,
   type TerminalLinkMatch,
-} from "@t3tools/terminal-ghostty/links";
+} from "@linecamp/terminal-ghostty/links";
 
 function innerTexts(link: TerminalLinkMatch): string[] {
   return (link.inner ?? []).flatMap((path) => [path.text, ...innerTexts(path)]);
@@ -2033,9 +2033,9 @@ describe("extractTerminalLinks", () => {
     ["src/my file.ts:3:7 - error TS2322: x", "src/my file.ts:3:7", ["src/my", "file.ts:3:7"]],
     ["src/my file.ts(3,7): error TS2322: x", "src/my file.ts:3:7", ["src/my", "file.ts:3:7"]],
     [
-      "[@t3tools/web#typecheck] src/a.ts(3,7): error TS2322: x",
-      "[@t3tools/web#typecheck] src/a.ts:3:7",
-      ["@t3tools/web", "src/a.ts:3:7"],
+      "[@linecamp/web#typecheck] src/a.ts(3,7): error TS2322: x",
+      "[@linecamp/web#typecheck] src/a.ts:3:7",
+      ["@linecamp/web", "src/a.ts:3:7"],
     ],
     [
       "web typecheck src/a.ts(3,7): error TS2322: x",

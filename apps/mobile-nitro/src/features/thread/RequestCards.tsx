@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
+import { isPendingUserInputOptionSelected } from "@linecamp/client-runtime/state/pending-user-input";
 import {
   approvalTextParts,
+  similarPendingApprovalWarning,
   FULL_ACCESS_OVERRIDE_QUESTION,
   fullAccessOverrideExplanation,
   PROJECT_APPROVAL_LABEL,
@@ -9,13 +10,13 @@ import {
   pushHooksApprovalRows,
   type ThreadPendingApproval,
   type ThreadPendingUserInput,
-} from "@t3tools/client-runtime/state/thread-requests";
-import { buildPendingUserInputAnswers } from "@t3tools/client-runtime/state/pending-user-input";
+} from "@linecamp/client-runtime/state/thread-requests";
+import { buildPendingUserInputAnswers } from "@linecamp/client-runtime/state/pending-user-input";
 import {
   AuthSettingsWriteScope,
   type ProviderApprovalOption,
   type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { msg, plural, part as gtPart } from "gt-i18n";
 import { isLiquidGlassSupported } from "nitro-ui-glass";
 import { useState } from "react";
@@ -234,6 +235,11 @@ export function PendingApprovalCard(props: {
             </>
           ) : null}
         </>
+      ) : null}
+      {approval.similarPendingCount ? (
+        <Text fontSize={12} lineHeight={18} color={theme.warningForeground}>
+          {similarPendingApprovalWarning(approval.similarPendingCount, m)}
+        </Text>
       ) : null}
       {approval.reason ? (
         <Text fontSize={12} lineHeight={18} color={theme.warningForeground}>

@@ -1,29 +1,30 @@
-import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
+import { CoordinatorAccessGate } from "../../ui/CoordinatorAccessGate.tsx";
+import { resolveThreadRequest } from "@linecamp/client-runtime/state/thread-status";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
   resolveThreadWorkingStartedAt,
   type ThreadStructure,
   threadRuntimeCanArchive,
-} from "@t3tools/client-runtime/state/models";
+} from "@linecamp/client-runtime/state/models";
 import {
   threadCanChangeProject,
   threadHandoffClosesComposer,
-} from "@t3tools/client-runtime/state/peerLinks";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { iosThreadMenuTitle } from "@t3tools/client-runtime/mobile-thread-title";
-import { resolveProjectDisplayTitle } from "@t3tools/client-runtime/state/project-grouping";
-import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
+} from "@linecamp/client-runtime/state/peerLinks";
+import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
+import { scopedThreadKey } from "@linecamp/client-runtime/environment";
+import { iosThreadMenuTitle } from "@linecamp/client-runtime/mobile-thread-title";
+import { resolveProjectDisplayTitle } from "@linecamp/client-runtime/state/project-grouping";
+import { scratchProjectDefaultLabel } from "@linecamp/client-runtime/state/scratch-project-title";
 import {
   executeAtomQuery,
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@linecamp/client-runtime/state/runtime";
 import {
   type EnvironmentProject,
   SYNCING_SHOW_DELAY_MS,
-} from "@t3tools/client-runtime/state/shell";
+} from "@linecamp/client-runtime/state/shell";
 import {
   deriveProviderSubagentStatus,
   deriveRunlessWorkStartedAt,
@@ -32,12 +33,12 @@ import {
   deriveThreadStructureRuntime,
   formatModelSelectionEffort,
   threadRuntimeHasInterruptibleRun,
-} from "@t3tools/client-runtime/state/thread-execution";
+} from "@linecamp/client-runtime/state/thread-execution";
 import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
   threadErrorText,
-} from "@t3tools/client-runtime/state/threads";
-import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
+} from "@linecamp/client-runtime/state/threads";
+import { workspacePreparationRetryRunIds } from "@linecamp/client-runtime/state/turn-item-presentation";
 import {
   buildThreadFeed,
   createThreadFeedCache,
@@ -50,18 +51,18 @@ import {
   type ThreadFeedLatestRun,
   type WorkRowCopyCoordinator,
   threadFeedRunIsUnsettled,
-} from "@t3tools/client-runtime/work-log/thread-feed";
+} from "@linecamp/client-runtime/work-log/thread-feed";
 import {
   AuthOrchestrationOperateScope,
   isProviderNativeSubagentThread,
   type RunId,
   type ScopedThreadRef,
   type ThreadGuestMessage,
-} from "@t3tools/contracts";
-import { imageMimeType } from "@t3tools/shared/image";
-import { formatModelSlugName } from "@t3tools/shared/model";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
-import { videoMimeType } from "@t3tools/shared/video";
+} from "@linecamp/contracts";
+import { imageMimeType } from "@linecamp/shared/image";
+import { formatModelSlugName } from "@linecamp/shared/model";
+import { voiceMessageDuration } from "@linecamp/shared/speech";
+import { videoMimeType } from "@linecamp/shared/video";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
@@ -93,7 +94,7 @@ import { usePromptSuggestion } from "./usePromptSuggestion.ts";
 import { useCanMoveThreads } from "../../state/peerLinks.ts";
 import { useServerBrowserEnabled, useThreadServerBrowserTabCount } from "../../state/preview.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { isScratchProject } from "@linecamp/client-runtime/state/projects";
 import { preferencesAtom, readPreferences, savePreferences } from "../../state/preferences.ts";
 import {
   readEnvironmentScope,
@@ -434,7 +435,7 @@ function useSyncingMessages(threadRef: ScopedThreadRef, hasDetail: boolean) {
   return checkingIn && shown;
 }
 
-export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspectorPreviewProps }) {
+function ThreadScreenContent(props?: { readonly inspectorPreview?: ThreadInspectorPreviewProps }) {
   const theme = useTheme();
   const bottomInset = useBottomInset();
   const contentSides = useThreadContentInsets();
@@ -2091,5 +2092,15 @@ function EmptyThreadPlaceholder(props: { readonly left: number; readonly right: 
         {m(msg("Ask the agent to inspect the repo, run a command, or continue the active thread."))}
       </Text>
     </View>
+  );
+}
+
+export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspectorPreviewProps }) {
+  const routeParams = useRoute().params as DetailRoutes["Thread"];
+  const environmentId = (props?.inspectorPreview ?? routeParams).environmentId;
+  return (
+    <CoordinatorAccessGate environmentId={environmentId}>
+      <ThreadScreenContent {...props} />
+    </CoordinatorAccessGate>
   );
 }

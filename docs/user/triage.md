@@ -1,20 +1,21 @@
 # Triage an issue
 
-Let your own coding agent investigate a T3 Code problem—reading local logs/state, inspecting the source for your installed version, checking known issues, and helping draft a GitHub issue. The agent always asks before applying fixes or posting anything.
+Let your own coding agent look into a LineCamp problem. It reads local logs, checks the source for your version, looks for known issues and helps you write a report. It asks before it changes or posts anything.
 
 ## In the app
 
-Open the command palette (`Cmd/Ctrl+K`) and run **Triage an issue**. A no-project thread opens on the active machine with the triage playbook attached—pick any provider, describe the problem, and send.
+Open the command palette (`Cmd/Ctrl+K`) and run **Triage an issue**. Pick any provider, describe the problem and send.
 
 ## In a terminal
 
-If the app won't start or in-app triage fails, run:
+If the app won't open, run this on the server:
 
 ```sh
-npx t3 triage
-# Or choose a specific CLI agent and model:
-npx t3 triage --agent codex --model <model-id>
-npx t3 triage --agent antigravity
+linecamp triage
+# Or choose the agent and model:
+linecamp triage --agent codex --model <model-id>
 ```
 
-Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; T3's managed ACP runtime does not include the standalone terminal CLI).
+It works with Claude Code, Codex and Antigravity (`agy` on your `PATH`, signed in).
+
+Reports go to the [LineCamp issue list](https://github.com/kylaira/linecamp/issues), which is public. Read the draft before you post it.

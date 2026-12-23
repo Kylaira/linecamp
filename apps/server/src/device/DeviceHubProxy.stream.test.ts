@@ -1,3 +1,10 @@
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Clock from "effect/Clock";
+import * as TestClock from "effect/testing/TestClock";
+import * as CoordinatorAuthorization from "../auth/CoordinatorAuthorization.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import { expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -11,7 +18,7 @@ import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import { HttpRouter, HttpServer } from "effect/http";
 import * as Socket from "effect/socket/Socket";
-import { AuthOrchestrationOperateScope, LOCAL_DEVICE_HOST_ID } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, LOCAL_DEVICE_HOST_ID } from "@linecamp/contracts";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -63,92 +70,123 @@ const makeTestDeviceHost = (origin: string): DeviceHost.DeviceHost["Service"] =>
   });
 };
 
-const layerAuth = EnvironmentAuth.layer.pipe(
+const layerAuth = CoordinatorAuthorization.layer.pipe(
+  Layer.provideMerge(CoordinatorPolicy.layer),
+  Layer.provideMerge(WorkspaceOwner.layer),
+  Layer.provideMerge(EnvironmentAuth.layer),
   Layer.provide(ManagedPolicy.layerTest()),
-  Layer.provide(SqlitePersistence.layerMemory),
+  Layer.provideMerge(SqlitePersistence.layerMemory),
   Layer.provide(ServerSecretStore.layer),
   Layer.provide(ServerEnvironment.layerIdentity),
-  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-device-hub-stream-" })),
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "lc-device-hub-stream-" })),
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
 
-it.effect("preserves binary input and admission frames through the real socket proxy", () =>
-  Effect.gen(function* () {
-    const hub = yield* Effect.acquireRelease(
-      Effect.sync(() => new NodeWS.WebSocketServer({ port: 0 })),
-      (server) =>
-        Effect.promise(
-          () =>
-            new Promise<void>((resolve) => {
-              for (const client of server.clients) client.terminate();
-              server.close(() => resolve());
-            }),
-        ),
-    );
-    if (!hub.address())
-      yield* Effect.promise(() => new Promise<void>((resolve) => hub.once("listening", resolve)));
-    const address = hub.address();
-    if (typeof address !== "object" || !address) throw new Error("Missing hub port");
-    const upstreamClosed = Promise.withResolvers<void>();
-    hub.on("connection", (socket) => {
-      socket.once("close", upstreamClosed.resolve);
-      socket.send(Uint8Array.of(0x83));
-      socket.on("message", (data, binary) => socket.send(data, { binary }));
-    });
-
-    const host = makeTestDeviceHost(`http://127.0.0.1:${address.port}`);
-    const layerDevices = Layer.effect(
-      DeviceService.DeviceService,
-      DeviceService.makeWithHosts(new Map([[host.id, host]])),
-    ).pipe(
-      Layer.provide(ServerSettings.layerTest({ enableDeviceSupport: true })),
-      Layer.provide(NodeCrypto.layer),
-    );
-    const services = yield* Layer.build(
-      HttpRouter.serve(DeviceHubProxy.layer, { disableListenLog: true }).pipe(
-        Layer.provideMerge(NodeHttpServer.layerTest),
-        Layer.provideMerge(layerAuth),
-        Layer.provide(layerDevices),
-      ),
-    );
-
-    const auth = Context.get(services, EnvironmentAuth.EnvironmentAuth);
-    const sessions = Context.get(services, SessionStore.SessionStore);
-    const session = yield* auth.issueSession({ scopes: [AuthOrchestrationOperateScope] });
-    const { ticket } = yield* auth.issueWebSocketTicket(session, { use: "media" });
-
-    const origin = HttpServer.formatAddress(
-      Context.get(services, HttpServer.HttpServer).address,
-    ).replace(/^http/, "ws");
-    const client = yield* Effect.acquireRelease(
-      Effect.sync(
-        () =>
-          new WebSocket(
-            `${origin}/api/device-hub/vendor/serve-sim/helper/ws?device=test&wsTicket=${encodeURIComponent(Redacted.value(ticket))}`,
+it.effect.each(["off", "binding", "policy", "expiry"] as const)(
+  "preserves binary frames and closes device proxy on %s invalidation",
+  (reason) =>
+    Effect.gen(function* () {
+      const clock = yield* Clock.Clock;
+      const hub = yield* Effect.acquireRelease(
+        Effect.sync(() => new NodeWS.WebSocketServer({ port: 0 })),
+        (server) =>
+          Effect.promise(
+            () =>
+              new Promise<void>((resolve) => {
+                for (const client of server.clients) client.terminate();
+                server.close(() => resolve());
+              }),
           ),
-      ),
-      (socket) => Effect.sync(() => socket.close()),
-    );
-    client.binaryType = "arraybuffer";
-    const frames: number[][] = [];
-    const received = Promise.withResolvers<void>();
-    client.addEventListener("error", () => received.reject(new Error("Proxy failed")));
-    client.addEventListener("message", ({ data }) => {
-      frames.push(Array.from(new Uint8Array(data as ArrayBuffer)));
-      if (frames.length === 1) {
-        client.send(Uint8Array.of(0x03, 1));
-        client.send(Uint8Array.of(0x03, 2));
-      } else if (frames.length === 3) received.resolve();
-    });
-    yield* Effect.promise(() => received.promise);
-    expect(frames).toEqual([[0x83], [0x03, 1], [0x03, 2]]);
+      );
+      if (!hub.address())
+        yield* Effect.promise(() => new Promise<void>((resolve) => hub.once("listening", resolve)));
+      const address = hub.address();
+      if (typeof address !== "object" || !address) throw new Error("Missing hub port");
+      const upstreamClosed = Promise.withResolvers<void>();
+      hub.on("connection", (socket) => {
+        socket.once("close", upstreamClosed.resolve);
+        socket.send(Uint8Array.of(0x83));
+        socket.on("message", (data, binary) => socket.send(data, { binary }));
+      });
 
-    const closed = new Promise<void>((resolve) =>
-      client.addEventListener("close", () => resolve(), { once: true }),
-    );
-    yield* sessions.revoke(session.sessionId);
-    yield* Effect.promise(() => Promise.all([closed, upstreamClosed.promise]));
-  }),
+      const host = makeTestDeviceHost(`http://127.0.0.1:${address.port}`);
+      const layerDevices = Layer.effect(
+        DeviceService.DeviceService,
+        DeviceService.makeWithHosts(new Map([[host.id, host]])),
+      ).pipe(
+        Layer.provide(ServerSettings.layerTest({ enableDeviceSupport: true })),
+        Layer.provide(NodeCrypto.layer),
+      );
+      const services = yield* Layer.build(
+        HttpRouter.serve(DeviceHubProxy.layer, { disableListenLog: true }).pipe(
+          Layer.provideMerge(NodeHttpServer.layerTest),
+          Layer.provideMerge(layerAuth),
+          Layer.provideMerge(Layer.succeed(Clock.Clock, clock)),
+          Layer.provide(layerDevices),
+        ),
+      );
+
+      const auth = Context.get(services, EnvironmentAuth.EnvironmentAuth);
+      const sessions = Context.get(services, SessionStore.SessionStore);
+      const owner = Context.get(services, WorkspaceOwner.WorkspaceOwner);
+      const sql = Context.get(services, SqlClient.SqlClient);
+      const policy = Context.get(services, CoordinatorPolicy.CoordinatorPolicy);
+      const controller = yield* sessions.issue({
+        audience: "client",
+        scopes: AuthAdministrativeClientScopes,
+      });
+      const session = yield* sessions.issue({
+        audience: "client",
+        scopes: [AuthOrchestrationOperateScope],
+      });
+      if (reason !== "off") {
+        yield* owner.claim(controller);
+        yield* owner.bindSession(controller, session.sessionId);
+        yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+        yield* policy.reload;
+      }
+      const { ticket } = yield* auth.issueWebSocketTicket(session, { use: "media" });
+
+      const origin = HttpServer.formatAddress(
+        Context.get(services, HttpServer.HttpServer).address,
+      ).replace(/^http/, "ws");
+      const client = yield* Effect.acquireRelease(
+        Effect.sync(
+          () =>
+            new WebSocket(
+              `${origin}/api/device-hub/vendor/serve-sim/helper/ws?device=test&wsTicket=${encodeURIComponent(Redacted.value(ticket))}`,
+            ),
+        ),
+        (socket) => Effect.sync(() => socket.close()),
+      );
+      client.binaryType = "arraybuffer";
+      const frames: number[][] = [];
+      const received = Promise.withResolvers<void>();
+      client.addEventListener("error", () => received.reject(new Error("Proxy failed")));
+      client.addEventListener("message", ({ data }) => {
+        frames.push(Array.from(new Uint8Array(data as ArrayBuffer)));
+        if (frames.length === 1) {
+          client.send(Uint8Array.of(0x03, 1));
+          client.send(Uint8Array.of(0x03, 2));
+        } else if (frames.length === 3) received.resolve();
+      });
+      yield* Effect.promise(() => received.promise);
+      expect(frames).toEqual([[0x83], [0x03, 1], [0x03, 2]]);
+
+      const closed = new Promise<void>((resolve) =>
+        client.addEventListener("close", () => resolve(), { once: true }),
+      );
+      if (reason === "binding") {
+        yield* owner.unbindSession(controller, session.sessionId);
+        yield* owner.bindSession(controller, session.sessionId);
+      } else if (reason === "policy") {
+        yield* sql`UPDATE coordinator_policy SET revision = revision + 1`;
+        yield* policy.reload;
+      } else if (reason === "expiry") {
+        yield* TestClock.adjust("31 days");
+      } else yield* sessions.revoke(session.sessionId);
+      yield* Effect.promise(() => Promise.all([closed, upstreamClosed.promise]));
+    }),
 );
 
 it.live("closes an upstream socket that is still connecting without an unhandled error", () =>

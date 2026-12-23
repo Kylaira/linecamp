@@ -13,8 +13,8 @@ import {
   type WorktreeMcpStatusResult,
   type VcsListRefsInput,
   type VcsListRefsResult,
-} from "@t3tools/contracts";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+} from "@linecamp/contracts";
+import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -53,7 +53,7 @@ export class WorktreeMcpService extends Context.Service<
       },
     ) => Effect.Effect<VcsListRefsResult, GitCommandError | PlatformError.PlatformError>;
   }
->()("t3/mcp/WorktreeMcpService") {}
+>()("linecamp/mcp/WorktreeMcpService") {}
 
 function failure(code: WorktreeMcpFailure["code"], message: string): WorktreeMcpFailure {
   return new WorktreeMcpFailure({ code, message });
@@ -93,7 +93,7 @@ const make = Effect.gen(function* () {
       ? Effect.fail(
           failure(
             "thread_credential_required",
-            "Worktree handoff and status act as the calling T3 thread, so they need an agent running inside T3 Code.",
+            "Worktree handoff and status act as the calling LineCamp thread, so they need an agent running inside LineCamp.",
           ),
         )
       : Effect.succeed(scope as McpThreadInvocationScope);
@@ -290,6 +290,8 @@ const make = Effect.gen(function* () {
     // Mask interruption after worktree creation through setup; binding can detach and interrupt the caller.
     return yield* Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
+        let rollbackTaskFolder: Effect.Effect<void, TaskFolderError> | undefined;
+        let releaseRollback = Effect.void;
         const worktree = yield* restore(
           Effect.suspend(
             (): Effect.Effect<
@@ -318,6 +320,11 @@ const make = Effect.gen(function* () {
                       baseBranch: input.baseRef,
                       startFromOrigin,
                       projectCommands: projectCommandsNow,
+                      onRollbackReady: (rollback, release) =>
+                        Effect.sync(() => {
+                          rollbackTaskFolder = rollback;
+                          releaseRollback = release;
+                        }),
                     })
                     .pipe(
                       Effect.map((created) => {
@@ -366,13 +373,7 @@ const make = Effect.gen(function* () {
                       ),
                     ),
                   )
-              : taskFolders.remove({
-                  root: createdTaskFolder,
-                  force: true,
-                  forget: true,
-                  projectCommands: projectCommandsNow,
-                  deleteBranch: worktree.refName,
-                }),
+              : (rollbackTaskFolder ?? Effect.void),
         ).pipe(withRepositoryHooksNow, Effect.ignoreCause({ log: true }));
 
         const recheckAndBind = Effect.gen(function* () {
@@ -431,7 +432,9 @@ const make = Effect.gen(function* () {
           ),
         );
 
-        const bound = yield* recheckAndBind;
+        const bound = yield* recheckAndBind.pipe(
+          Effect.ensuring(Effect.suspend(() => releaseRollback)),
+        );
         const continuationRun = bound.storedEvents.find(
           ({ event }) =>
             event.type === "run.created" &&

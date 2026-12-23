@@ -1,20 +1,20 @@
 import { expect } from "e2e";
 
-import { IOS, test } from "./t3-mobile.ts";
+import { IOS, test } from "./lc-mobile.ts";
 
 test(
   "The terminal font size uses the German decimal separator",
   IOS,
-  async ({ t3, app, screen, device }) => {
-    const project = await t3.project("demo");
-    await t3.thread({ project, title: "Terminal work", messages: ["hello"] });
+  async ({ lc, app, screen, device }) => {
+    const project = await lc.project("demo");
+    await lc.thread({ project, title: "Terminal work", messages: ["hello"] });
     // A local simulator keeps the last run's language and pairing.
     await app.clearState().catch(() => {});
-    await t3.open();
+    await lc.open();
     await screen.getByText("Terminal work", { exact: false }).first().waitFor({ timeout: 120_000 });
 
     const openSettings = async (page: string) => {
-      await device.openLink(`t3code-dev://settings/${page}`, { app: "com.t3tools.t3code.dev" });
+      await device.openLink(`linecamp-dev://settings/${page}`, { app: "com.kylaira.linecamp.dev" });
       await device.alert("accept").catch(() => {});
     };
     await openSettings("language");

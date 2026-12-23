@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["LCVoiceTranscriptionModule"],
+    "podspecPath": "ios/LCVoiceTranscription.podspec"
+  },
+  "android": {
+    "modules": ["expo.modules.lcvoicetranscription.LCVoiceTranscriptionModule"]
+  }
+}

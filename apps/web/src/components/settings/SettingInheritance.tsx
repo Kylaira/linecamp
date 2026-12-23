@@ -1,4 +1,4 @@
-import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
+import { idleCompactionModeLabel } from "@linecamp/client-runtime/contract-labels";
 import {
   DEFAULT_SERVER_SETTINGS,
   globalIdleCompaction,
@@ -8,7 +8,7 @@ import {
   resolveEnvironmentMachineKind,
   type ServerSettings,
   type WorktreeSubmodules,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { CheckIcon, ChevronRightIcon, LayersIcon } from "lucide-react";
 import * as Equal from "effect/Equal";
 import { mSource, msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
@@ -34,7 +34,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { textDirection } from "../../textDirection";
 
 interface InheritanceLayer {
-  readonly key: "project" | "environment" | "t3.json" | "built-in";
+  readonly key: "project" | "environment" | "linecamp.json" | "built-in";
   readonly label: string;
   readonly value: string;
   readonly effective: boolean;
@@ -216,14 +216,14 @@ export function settingInheritanceLayers(
   });
   if (fileBacked && target.projectId !== null) {
     layers.push({
-      key: "t3.json",
-      label: "t3.json",
+      key: "linecamp.json",
+      label: "linecamp.json",
       value:
-        source === "t3.json"
+        source === "linecamp.json"
           ? formatValue(key, pick(target.settings[key]), resolve)
           : resolve(msg("Inherits")),
-      effective: source === "t3.json",
-      set: source === "t3.json",
+      effective: source === "linecamp.json",
+      set: source === "linecamp.json",
     });
   }
   // File-backed defaults come from the resolver, not the schema's decoded null.

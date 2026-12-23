@@ -1,5 +1,5 @@
-import type { EnvironmentId, SecretReference, UnifiedSettings } from "@t3tools/contracts";
-import { parseUrl } from "@t3tools/shared/url";
+import type { EnvironmentId, SecretReference, UnifiedSettings } from "@linecamp/contracts";
+import { parseUrl } from "@linecamp/shared/url";
 import { T, useGT, Var } from "gt-react";
 import { useId, useState } from "react";
 

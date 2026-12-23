@@ -1,3 +1,4 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -9,7 +10,7 @@ import {
   ThreadId,
   VcsUnsupportedOperationError,
   type ProjectTrackedFolder,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -113,7 +114,7 @@ describe("assertCheckoutIdle", () => {
     const databaseLayer = Layer.fresh(SqlitePersistence.layerMemory);
     const layerPlatform = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
     const layerServerConfig = ServerConfig.layerTest(process.cwd(), {
-      prefix: "t3-shared-guard-",
+      prefix: "lc-shared-guard-",
     }).pipe(Layer.provide(layerPlatform));
     const layerServerSettings = ServerSettings.layerTest();
     const layerVcsDriver = GitVcsDriver.layer.pipe(
@@ -366,8 +367,10 @@ describe("assertCheckoutIdle", () => {
       layerPlatform,
       layerGitWorkflow,
       layerProjects,
-      layerThreadManagement,
       layerTaskFolders,
+    ).pipe(
+      Layer.provideMerge(layerThreadManagement),
+      Layer.provideMerge(CoordinatorPolicy.layer.pipe(Layer.provide(databaseLayer))),
     );
     return seed.pipe(Layer.provideMerge(services));
   };
@@ -500,7 +503,7 @@ describe("assertCheckoutIdle", () => {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const tempRoot = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-shared-guard-test-",
+        prefix: "lc-shared-guard-test-",
       });
       const workspace = path.join(tempRoot, "workspace");
       const otherWorkspace = path.join(tempRoot, "other-workspace");
@@ -516,7 +519,7 @@ describe("assertCheckoutIdle", () => {
         yield* fileSystem.makeDirectory(dir, { recursive: true });
       }
       yield* fileSystem.writeFileString(
-        path.join(workspace, "t3.json"),
+        path.join(workspace, "linecamp.json"),
         JSON.stringify({ ignoreRepositories: ["ignored-repo"] }),
       );
 
@@ -588,7 +591,9 @@ describe("assertCheckoutIdle", () => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-shared-guard-sub-" });
+      const root = yield* fs.realPath(
+        yield* fs.makeTempDirectoryScoped({ prefix: "lc-shared-guard-sub-" }),
+      );
       const repo = path.join(root, "repo");
       const repoSub = path.join(repo, "apps", "web");
       const nestedRepo = path.join(repo, "child");

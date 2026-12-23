@@ -1,4 +1,4 @@
-import { DesktopWslStateSchema } from "@t3tools/contracts";
+import { DesktopWslStateSchema } from "@linecamp/contracts";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -100,7 +100,10 @@ describe("WSL IPC", () => {
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
-          DesktopAppSettings.layerTest(),
+          DesktopAppSettings.layerTest({
+            ...DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS,
+            localEnvironmentEnabled: true,
+          }),
           DesktopWslEnvironment.layerTest({
             isAvailable: true,
             recheckAvailability: () => installed,
@@ -117,6 +120,7 @@ describe("WSL IPC", () => {
     const layer = Layer.mergeAll(
       DesktopAppSettings.layerTest({
         ...DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS,
+        localEnvironmentEnabled: true,
         wslBackendEnabled: false,
         wslOnly: false,
       }),
@@ -154,6 +158,7 @@ describe("WSL IPC", () => {
     const layer = Layer.mergeAll(
       DesktopAppSettings.layerTest({
         ...DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS,
+        localEnvironmentEnabled: true,
         wslBackendEnabled: true,
         wslOnly: true,
       }),

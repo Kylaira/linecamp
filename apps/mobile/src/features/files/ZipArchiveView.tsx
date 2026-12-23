@@ -1,35 +1,38 @@
-import { filePreviewResponseSize, readFilePreviewSize } from "@t3tools/client-runtime/file-preview";
+import {
+  filePreviewResponseSize,
+  readFilePreviewSize,
+} from "@linecamp/client-runtime/file-preview";
 import { FilePasswordPrompt } from "./FilePasswordPrompt";
 import {
   markedTextEnglish,
   type MarkedText,
   errorDisplayMessage,
   Marked,
-} from "@t3tools/client-runtime/errors";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+} from "@linecamp/client-runtime/errors";
+import { formatAttachmentSize } from "@linecamp/client-runtime/state/attachments";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import {
   ARCHIVE_ENTRY_MAX_BYTES,
   ARCHIVE_MAX_BYTES,
   boundedZip,
-} from "@t3tools/client-runtime/zip/bounded-zip";
-import { isZipError } from "@t3tools/client-runtime/zip/error";
-import { zipErrorText } from "@t3tools/client-runtime/zip/error-messages";
+} from "@linecamp/client-runtime/zip/bounded-zip";
+import { isZipError } from "@linecamp/client-runtime/zip/error";
+import { zipErrorText } from "@linecamp/client-runtime/zip/error-messages";
 import {
   buildZipTree,
   flattenZipTree,
   zipFolderLabel,
   type ZipEntry,
   type ZipTreeRow,
-} from "@t3tools/client-runtime/zip/tree";
-import type { EnvironmentId } from "@t3tools/contracts";
-import { filePreviewDelimiter, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
+} from "@linecamp/client-runtime/zip/tree";
+import type { EnvironmentId } from "@linecamp/contracts";
+import { filePreviewDelimiter, parseDelimitedPreview } from "@linecamp/shared/delimitedPreview";
 import {
   decodeFilePreviewText,
   isFilePreviewDecodeError,
   filePreviewKind,
   hostPreviewMimeTypeFromExtension,
-} from "@t3tools/shared/filePreview";
+} from "@linecamp/shared/filePreview";
 import { LegendList } from "@legendapp/list/react-native";
 import * as Schema from "effect/Schema";
 import { fetch } from "expo/fetch";
@@ -230,10 +233,13 @@ function useZipArchive(input: {
   const [loadAnyway, setLoadAnyway] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const { uri, isLocal, sizeBytes } = input;
+  if (uri === null && state.status !== "loading") {
+    setState({ status: "loading", receivedBytes: 0, timeLeft: null });
+  }
   const limit = isLocal || loadAnyway ? Infinity : ARCHIVE_MAX_BYTES;
   // The parent mints a new refresh callback on every render; it must not reload the archive.
   const refresh = useEffectEvent(input.refresh);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Load archive bytes and cancel the stream on cleanup.
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- Load archive bytes and cancel the stream on cleanup.
   useEffect(() => {
     if (!uri) return;
     const abort = new AbortController();
@@ -298,7 +304,8 @@ function useZipArchive(input: {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retry must reload the archive.
   }, [uri, isLocal, sizeBytes, revision, limit]);
   return {
-    state,
+    state:
+      uri === null ? ({ status: "loading", receivedBytes: 0, timeLeft: null } as const) : state,
     unlock: (password: string) => {
       const signal = controller.current?.signal;
       if (state.status !== "locked" || !signal || signal.aborted) return;
@@ -431,7 +438,7 @@ function ZipArchiveProgress(props: {
   const locale = useFormattingLocale();
   return (
     <View className="flex-1 justify-center gap-3 bg-sheet px-8">
-      <Text className="text-xl font-t3-semibold text-foreground">
+      <Text className="text-xl font-lc-semibold text-foreground">
         {props.totalBytes > 0 ? (
           <T>
             <Var>{formatAttachmentSize(props.receivedBytes, messages, locale)}</Var>
@@ -777,9 +784,9 @@ function ZipEntryView(props: {
   const [busy, setBusy] = useState<"save" | "attach" | null>(null);
   const action = useRef<AbortController | null>(null);
   const pendingViewerError = useRef<string | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel a pending save or attach when the entry closes.
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- Cancel a pending save or attach when the entry closes.
   useEffect(() => () => action.current?.abort(), []);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Write the selected entry to a cached file and release it on cleanup.
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- Write the selected entry to a cached file and release it on cleanup.
   useEffect(() => {
     if (tooBig) return;
     const controller = new AbortController();

@@ -1,5 +1,5 @@
-import { AuthOrchestrationOperateScope, EnvironmentId, type EditorId } from "@t3tools/contracts";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import { AuthOrchestrationOperateScope, EnvironmentId, type EditorId } from "@linecamp/contracts";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@linecamp/shared/keybindings";
 import { AsyncResult } from "effect/reactivity";
 import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vite-plus/test";

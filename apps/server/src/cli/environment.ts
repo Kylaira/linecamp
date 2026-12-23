@@ -1,3 +1,4 @@
+import { CLI_NAME } from "../distribution.ts";
 import {
   AuthMcpClientAccess,
   ENVIRONMENT_NAME_MAX_LENGTH,
@@ -5,7 +6,7 @@ import {
   PeerLinkError,
   peerLinkFailureKind,
   type PeerLinkSummary,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -22,6 +23,7 @@ import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as GlobalFlag from "effect/cli/GlobalFlag";
 
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
@@ -71,6 +73,9 @@ const runWithPeerLinks = Effect.fn("environment.runWithPeerLinks")(function* <A,
               ),
             ),
           ),
+        ),
+        Layer.provide(
+          CoordinatorPolicy.layer.pipe(Layer.provide(SqlitePersistence.layerCliConfig)),
         ),
         Layer.provide(ServerConfig.layer(config)),
         Layer.provide(
@@ -211,7 +216,7 @@ const environmentLinkCommand = Command.make("link", {
   ...authLocationFlags,
   url: Argument.String("url").pipe(
     Argument.withDescription(
-      "Where the other environment answers: its T3 Connect, Tailscale, LAN or loopback address.",
+      "Where the other environment answers: its LineCamp Connect, Tailscale, LAN or loopback address.",
     ),
     Argument.optional,
   ),
@@ -220,7 +225,7 @@ const environmentLinkCommand = Command.make("link", {
     Flag.atLeast(0),
   ),
   pairingCode: Flag.String("pairing-code").pipe(
-    Flag.withDescription("A pairing code from the other environment (`t3 pair` there)."),
+    Flag.withDescription(`A pairing code from the other environment (\`${CLI_NAME} pair\` there).`),
     Flag.optional,
   ),
   from: Flag.String("from").pipe(
@@ -237,7 +242,7 @@ const environmentLinkCommand = Command.make("link", {
   ),
 }).pipe(
   Command.withDescription(
-    "Link another T3 Code environment, so agents here can work there. It shows up there under Authorized clients in Settings → Sharing & access, where it can be revoked.",
+    "Link another LineCamp environment, so agents here can work there. It shows up there under Authorized clients in Settings → Sharing & access, where it can be revoked.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -296,7 +301,7 @@ const environmentListCommand = Command.make("list", { ...authLocationFlags, json
 const environmentUnlinkCommand = Command.make("unlink", {
   ...authLocationFlags,
   environmentId: Argument.String("environment-id").pipe(
-    Argument.withDescription("The linked environment's id, from `t3 environment list`."),
+    Argument.withDescription(`The linked environment's id, from \`${CLI_NAME} environment list\`.`),
     Argument.withSchema(Schema.String.pipe(Schema.decodeTo(Schema.toType(EnvironmentId)))),
   ),
 }).pipe(
@@ -388,7 +393,7 @@ const environmentNameCommand = Command.make("name", {
 
 export const environmentCommand = Command.make("environment").pipe(
   Command.withDescription(
-    "Name this environment, or link other T3 Code environments so agents here can work there.",
+    "Name this environment, or link other LineCamp environments so agents here can work there.",
   ),
   Command.withSubcommands([
     environmentNameCommand,

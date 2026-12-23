@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "lcterminal"],
+  "apple": {
+    "moduleName": "LCTerminal"
+  },
+  "android": {
+    "namespace": ["app", "lcterminal"],
+    "cxxLibName": "LCTerminal"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm", "**/Vendor"]
+}

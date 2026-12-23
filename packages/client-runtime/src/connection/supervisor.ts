@@ -1,7 +1,9 @@
-import { WS_METHODS } from "@t3tools/contracts";
+import { EnvironmentQueryStore } from "../platform/environmentQueryStore.ts";
+import type { CoordinatorAccessState } from "./model.ts";
+import { WS_METHODS } from "@linecamp/contracts";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
-import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
+import { withRelayClientTracing } from "@linecamp/shared/relayTracing";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -162,6 +164,7 @@ function setIfChanged<A>(
 }
 
 const sameConnectionState = (current: SupervisorConnectionState, next: SupervisorConnectionState) =>
+  current.coordinatorAccess === next.coordinatorAccess &&
   (Object.keys(next) as Array<keyof SupervisorConnectionState>).every((key) =>
     Object.is(current[key], next[key]),
   );
@@ -354,7 +357,7 @@ export class EnvironmentSupervisor extends Context.Service<
     readonly checkHttpOrigin?: Effect.Effect<void>;
     readonly updateEntry?: (entry: ConnectionCatalogEntry) => Effect.Effect<void>;
   }
->()("@t3tools/client-runtime/connection/supervisor/EnvironmentSupervisor") {}
+>()("@linecamp/client-runtime/connection/supervisor/EnvironmentSupervisor") {}
 
 export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   entry: ConnectionCatalogEntry,
@@ -394,6 +397,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const signals = yield* Queue.unbounded<SupervisorSignal>();
   const resetRetryState = yield* Ref.make(false);
   const probeUnanswered = yield* Ref.make(false);
+  const coordinatorStore = yield* EnvironmentQueryStore;
+  const coordinatorKey = "coordinator-protected";
+  let coordinatorAccess: CoordinatorAccessState | undefined =
+    coordinatorStore !== null &&
+    Option.contains(yield* coordinatorStore.load(target.environmentId, coordinatorKey), "true")
+      ? { status: "checking" }
+      : undefined;
   const state = yield* SubscriptionRef.make<SupervisorConnectionState>(
     !initialIntent.desired
       ? availableState(initialIntent, 0)
@@ -401,6 +411,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         ? offlineState(initialIntent, 0, 0, null)
         : connectingState(initialIntent, 0, 1, null),
   );
+  if (coordinatorAccess !== undefined)
+    yield* SubscriptionRef.update(state, (current) => ({
+      ...current,
+      coordinatorAccess: coordinatorAccess!,
+    }));
   const session = yield* SubscriptionRef.make<Option.Option<RpcSession.RpcSession>>(Option.none());
   const openingSession = yield* SubscriptionRef.make<Option.Option<RpcSession.RpcSession>>(
     Option.none(),
@@ -827,12 +842,32 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   let confirmedResumes = 0;
   // These and `reportProgress` are untraced: they run per event inside the attempt's span, and
   // a traced call captures a stack each time.
-  const setState = (next: SupervisorConnectionState) =>
-    setIfChanged(
+  const setState = Effect.fnUntraced(function* (next: SupervisorConnectionState) {
+    if (
+      (next.phase === "blocked" || next.phase === "backoff") &&
+      next.lastFailure?.failureCause === "coordinator"
+    ) {
+      coordinatorAccess = { ...coordinatorAccess, status: "blocked" };
+      if (coordinatorStore !== null)
+        yield* coordinatorStore.save(target.environmentId, coordinatorKey, "true");
+    }
+    if (
+      coordinatorAccess?.status === "allowed" &&
+      next.phase !== "connected" &&
+      next.phase !== "connecting"
+    ) {
+      coordinatorAccess = { status: "checking" };
+    }
+    yield* setIfChanged(
       state,
-      confirmedResumes === 0 ? next : { ...next, confirmedResumes },
+      {
+        ...next,
+        ...(confirmedResumes === 0 ? {} : { confirmedResumes }),
+        ...(coordinatorAccess === undefined ? {} : { coordinatorAccess }),
+      },
       sameConnectionState,
     );
+  });
   const confirmResume = Effect.suspend(() => {
     confirmedResumes += 1;
     return SubscriptionRef.update(state, (current) => ({ ...current, confirmedResumes }));
@@ -873,7 +908,24 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     lastFailure: ConnectionAttemptError | null,
     progress: ConnectionDriver.ConnectionDriverProgress,
   ) {
-    if ("prepared" in progress) {
+    if (progress.stage === "preparing" && progress.coordinatorAccess !== undefined) {
+      // Authenticated off-mode proof survives a later socket or initial-config failure.
+      coordinatorAccess =
+        progress.coordinatorAccess.status === "allowed"
+          ? progress.coordinatorAccess.enforcement === "off"
+            ? undefined
+            : { status: "checking" }
+          : progress.coordinatorAccess;
+      if (coordinatorStore !== null)
+        yield* coordinatorStore.save(
+          target.environmentId,
+          coordinatorKey,
+          coordinatorAccess === undefined ? "false" : "true",
+        );
+    } else if (progress.stage === "preparing" && coordinatorAccess !== undefined) {
+      coordinatorAccess = { status: "checking" };
+    }
+    if ("prepared" in progress && progress.prepared !== undefined) {
       yield* setLease(prepared, Option.some(progress.prepared));
       yield* setLease(
         openingSession,
@@ -904,6 +956,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           : Effect.void
         ).pipe(Effect.andThen(reportProgress(attempt, nextGeneration, lastFailure, progress))),
       {
+        ...(coordinatorAccess === undefined ? {} : { coordinatorProtected: true }),
         ...(plan.cooledDownRouteIds === undefined
           ? {}
           : { cooledDownRouteIds: plan.cooledDownRouteIds }),
@@ -1048,16 +1101,59 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     ).pipe(Effect.ignore, Effect.timeoutOption(RESUME_HOST_CHECK_LIMIT));
     const scope = yield* Scope.make();
     const cooledDownRouteIds = yield* activeCooldownIds;
-    // Progress is not published, so the live session stays the one on screen.
-    const dial = driver.connect(
-      yield* Ref.get(currentEntry),
-      (progress) =>
-        progress.stage === "synchronizing"
-          ? Ref.update(replacementSynchronizedRoutes, (count) => count + 1)
-          : Effect.void,
-      cooledDownRouteIds === undefined ? undefined : { cooledDownRouteIds },
+    const publishCoordinator = Effect.fnUntraced(function* (
+      progress: ConnectionDriver.ConnectionDriverProgress,
+    ) {
+      if (progress.stage === "synchronizing")
+        yield* Ref.update(replacementSynchronizedRoutes, (count) => count + 1);
+      const current = yield* Ref.get(activeLease);
+      if (Option.isNone(current) || current.value !== lease) return;
+      if (
+        progress.stage === "preparing" &&
+        (coordinatorAccess !== undefined || progress.coordinatorAccess !== undefined)
+      ) {
+        const access = progress.coordinatorAccess;
+        coordinatorAccess =
+          access?.status === "allowed" && access.enforcement === "off"
+            ? undefined
+            : access?.status === "blocked"
+              ? access
+              : { status: "checking" };
+        yield* SubscriptionRef.update(state, ({ coordinatorAccess: _previous, ...current }) => ({
+          ...current,
+          ...(coordinatorAccess === undefined ? {} : { coordinatorAccess }),
+        }));
+        if (coordinatorStore !== null)
+          yield* coordinatorStore.save(
+            target.environmentId,
+            coordinatorKey,
+            coordinatorAccess === undefined ? "false" : "true",
+          );
+      }
+    });
+    const dial = driver.connect(yield* Ref.get(currentEntry), publishCoordinator, {
+      ...(cooledDownRouteIds === undefined ? {} : { cooledDownRouteIds }),
+      ...(coordinatorAccess === undefined ? {} : { coordinatorProtected: true }),
+    });
+    const checkedDial = dial.pipe(
+      Effect.tapError(
+        Effect.fnUntraced(function* (error) {
+          const current = yield* Ref.get(activeLease);
+          if (Option.isNone(current) || current.value !== lease) return;
+          if (coordinatorAccess === undefined && error.failureCause !== "coordinator") return;
+          if (error.failureCause !== "coordinator" && error.reason !== "authentication") return;
+          coordinatorAccess = { ...coordinatorAccess, status: "blocked" };
+          yield* SubscriptionRef.update(state, (current) => ({
+            ...current,
+            lastFailure: error,
+            coordinatorAccess: coordinatorAccess!,
+          }));
+          if (coordinatorStore !== null)
+            yield* coordinatorStore.save(target.environmentId, coordinatorKey, "true");
+        }),
+      ),
     );
-    return yield* traceEstablishment(dial, 1, lease.generation + 1, Option.none()).pipe(
+    return yield* traceEstablishment(checkedDial, 1, lease.generation + 1, Option.none()).pipe(
       Scope.provide(scope),
       Effect.map((established) => ({ ...established, scope })),
       Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))),
@@ -1083,7 +1179,20 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       Effect.forkScoped({ startImmediately: true, uninterruptible: true }),
     );
   }).pipe(Effect.uninterruptible);
-  const keepOrClearLease = Effect.suspend(() => (replacementReady ? Effect.void : clearLease));
+  const keepOrClearLease = Effect.suspend(() => {
+    if (replacementReady) return Effect.void;
+    // Pending policy rejects ordinary sockets; keep only HTTP preparation for owner recovery.
+    if (coordinatorAccess?.status === "blocked" && coordinatorAccess.enforcement === "pending")
+      return Effect.all(
+        [
+          Ref.set(activeLease, Option.none()),
+          setLease(session, Option.none()),
+          setLease(openingSession, Option.none()),
+        ],
+        { discard: true },
+      );
+    return clearLease;
+  });
   const dropReplacement = Effect.suspend(() => {
     const running = replacement;
     // A lease kept for a handover that will not happen is cleared with it.
@@ -1162,7 +1271,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       yield* Ref.set(preferredRouteId, Option.some(next.routeId));
       return "reset" as const;
     }
-    // Only a session over T3 Connect holds the old account's credential.
+    // Only a session over LineCamp Connect holds the old account's credential.
     if (next._tag === "Wakeup" && next.reason === "credentials-changed" && isRelayLease(lease)) {
       yield* logManagedRelayAccountChange;
       return "end" as const;
@@ -1457,6 +1566,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           if (Exit.isSuccess(probeEvent.exit)) {
             yield* Ref.set(probeUnanswered, false);
             yield* cancelLosingReplacement;
+            // A healthy old socket cannot authorize content after replacement revalidation began.
+            if (coordinatorAccess !== undefined && coordinatorAccess.status !== "allowed")
+              return true;
             if (resuming) yield* confirmResume;
           }
           yield* probeEvent.exit;
@@ -1658,6 +1770,18 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     }
     if (options?.followLabel !== undefined) {
       yield* followServerLabel(options.followLabel, connectedLease).pipe(Effect.forkScoped);
+    }
+    if (active.lease.coordinatorAccess !== undefined) {
+      coordinatorAccess =
+        active.lease.coordinatorAccess.enforcement === "off"
+          ? undefined
+          : active.lease.coordinatorAccess;
+      if (coordinatorStore !== null)
+        yield* coordinatorStore.save(
+          target.environmentId,
+          coordinatorKey,
+          coordinatorAccess === undefined ? "false" : "true",
+        );
     }
     yield* setState({
       desired: true,

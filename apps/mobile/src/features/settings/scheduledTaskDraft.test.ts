@@ -5,7 +5,7 @@ import {
   ScheduledTaskId,
   ThreadId,
   type ScheduledTask,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   changeDraftProject,
   editDraft,

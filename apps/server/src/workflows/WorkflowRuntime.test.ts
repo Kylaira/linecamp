@@ -1,7 +1,19 @@
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import CoordinatorActivationMigration from "../persistence/Migrations/179_CoordinatorActivation.ts";
+import CoordinatorPolicyMigration from "../persistence/Migrations/177_CoordinatorPolicy.ts";
+import {
+  VERIFIED_TASK_WORKFLOW,
+  ProjectId,
+  type VerifiedTaskInput,
+  type VerificationReceipt,
+} from "@linecamp/contracts";
+import * as VerifiedTask from "../verifiedTasks/VerifiedTask.ts";
+import * as TaskVerifier from "../verifiedTasks/TaskVerifier.ts";
+import type { WorkflowDefinition } from "./workflow.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -25,18 +37,18 @@ import WorkflowRunSubjectMigration from "../persistence/Migrations/119_WorkflowR
 import WorkflowOpenedRunReceiptsMigration from "../persistence/Migrations/122_WorkflowOpenedRunReceipts.ts";
 import WorkflowRunTagIndexMigration from "../persistence/Migrations/123_WorkflowRunTagIndex.ts";
 import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_WorkflowRunResultPreviews.ts";
-import { type AgentResult, WorkflowAgents } from "./WorkflowAgents.ts";
+import { type AgentResult, WorkflowAgents, WorkflowAgentError } from "./WorkflowAgents.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import * as WorkflowRuntime from "./WorkflowRuntime.ts";
 import * as Workflows from "./Workflows.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 
 /** Waits to be let go. */
-const hold = `T3.workflow("hold", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () =>
-  Effect.map(T3.wait("go", { returns: Schema.String }), (said) => Option.getOrElse(said, () => "nobody")),
+const hold = `LineCamp.workflow("hold", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () =>
+  Effect.map(LineCamp.wait("go", { returns: Schema.String }), (said) => Option.getOrElse(said, () => "nobody")),
 );
 `;
-const greet = (says: string) => `const { workflow } = T3;
+const greet = (says: string) => `const { workflow } = LineCamp;
 workflow("greet", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () =>
   Effect.succeed(${JSON.stringify(says)}),
 );
@@ -92,7 +104,7 @@ const waitForProblem = (
 const makeFolder = Effect.fn("makeFolder")(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-workflow-defs-" });
+  const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-workflow-defs-" });
   const directory = path.join(home, "workflows");
   const at = (name: string) => path.join(directory, name);
   yield* fileSystem.makeDirectory(directory);
@@ -105,6 +117,7 @@ const setup = Effect.fn("setup")(function* (
     readonly wrap?: (fileSystem: FileSystem.FileSystem) => FileSystem.FileSystem;
     readonly agents?: WorkflowAgents["Service"];
     readonly store?: typeof WorkflowStore.layer;
+    readonly builtins?: ReadonlyArray<WorkflowDefinition>;
   } = {},
 ) {
   const { fileSystem, path, home, directory, at } = yield* makeFolder();
@@ -119,6 +132,8 @@ const setup = Effect.fn("setup")(function* (
       Effect.andThen(WorkflowOpenedRunReceiptsMigration),
       Effect.andThen(WorkflowRunTagIndexMigration),
       Effect.andThen(WorkflowRunResultPreviewsMigration),
+      Effect.andThen(CoordinatorPolicyMigration),
+      Effect.andThen(CoordinatorActivationMigration),
     ),
     database,
   );
@@ -126,13 +141,16 @@ const setup = Effect.fn("setup")(function* (
     Effect.succeed((definitions) =>
       WorkflowEngine.layer(definitions, options.store).pipe(
         Layer.provide(Layer.succeed(WorkflowAgents, options.agents ?? makeInMemoryAgents())),
+        Layer.provide(CoordinatorPolicy.layer.pipe(Layer.provide(database))),
         Layer.provide(database),
         Layer.provide(NodeCrypto.layer),
       ),
     ),
     directory,
     Effect.succeed(true),
+    options.builtins,
   ).pipe(
+    Effect.provide(CoordinatorPolicy.layer.pipe(Layer.provide(database))),
     Effect.provideService(
       FileSystem.FileSystem,
       options.wrap ? options.wrap(fileSystem) : fileSystem,
@@ -164,7 +182,7 @@ it.effect(
         yield* workflows.waitFor(held.runId, (run) => run.status === "waiting");
 
         // A file that does not parse is not written, and says where it breaks.
-        const broken = yield* definitions.save("greet.ts", "T3.workflow(\n  'x',\n];\n");
+        const broken = yield* definitions.save("greet.ts", "LineCamp.workflow(\n  'x',\n];\n");
         assert.isFalse(broken.changed);
         assert.deepStrictEqual(
           broken.problems.map((problem) => [problem.file, problem.line]),
@@ -190,27 +208,27 @@ it.effect(
         // Nor one with an option nothing reads, or a time a schedule cannot fire at.
         const misspelt = yield* definitions.save(
           "misspelt.ts",
-          'T3.workflow("misspelt", { version: 1, payload: Schema.Struct({}), retries: 2 }, () => Effect.void);\n',
+          'LineCamp.workflow("misspelt", { version: 1, payload: Schema.Struct({}), retries: 2 }, () => Effect.void);\n',
         );
         assert.include(misspelt.problems[0]?.message ?? "", "does not take `retries`");
         const late = yield* definitions.save(
           "late.ts",
-          'T3.workflow("late", { version: 1, payload: T3.Tick, triggers: [T3.daily("9am")] }, () => Effect.void);\n',
+          'LineCamp.workflow("late", { version: 1, payload: LineCamp.Tick, triggers: [LineCamp.daily("9am")] }, () => Effect.void);\n',
         );
         assert.include(late.problems[0]?.message ?? "", "24-hour time");
         const weekday = yield* definitions.save(
           "weekday.ts",
-          'T3.workflow("weekday", { version: 1, payload: T3.Tick, triggers: [T3.daily("09:00", 1)] }, () => Effect.void);\n',
+          'LineCamp.workflow("weekday", { version: 1, payload: LineCamp.Tick, triggers: [LineCamp.daily("09:00", 1)] }, () => Effect.void);\n',
         );
         assert.include(weekday.problems[0]?.message ?? "", "options must be an object");
         const banana = yield* definitions.save(
           "banana.ts",
-          'T3.workflow("banana", { version: 1, payload: T3.Tick, triggers: [T3.every("banana")] }, () => Effect.void);\n',
+          'LineCamp.workflow("banana", { version: 1, payload: LineCamp.Tick, triggers: [LineCamp.every("banana")] }, () => Effect.void);\n',
         );
         assert.include(banana.problems[0]?.message ?? "", 'Write one such as "5 minutes"');
         const twoHooks = yield* definitions.save(
           "hooks.ts",
-          'T3.workflow("hooks", { version: 1, payload: T3.WebhookRequest, triggers: [T3.webhook("in"), T3.webhook("in")] }, () => Effect.void);\n',
+          'LineCamp.workflow("hooks", { version: 1, payload: LineCamp.WebhookRequest, triggers: [LineCamp.webhook("in"), LineCamp.webhook("in")] }, () => Effect.void);\n',
         );
         assert.include(twoHooks.problems[0]?.message ?? "", 'two hooks named "in"');
         assert.include((yield* definitions.remove("hold.ts")).problems[0]?.message ?? "", "hold@1");
@@ -228,7 +246,7 @@ it.effect(
         );
         // Only that file is held back: another file's change still runs, and the held one says why.
         const other =
-          'T3.workflow("other", { version: 1, payload: Schema.Struct({}) }, () => Effect.void);\n';
+          'LineCamp.workflow("other", { version: 1, payload: Schema.Struct({}) }, () => Effect.void);\n';
         // A file the folder's naming leaves out says so, instead of never running without a word.
         yield* fileSystem.writeFileString(at("my flow.ts"), other);
         assert.deepStrictEqual(yield* definitions.save("other.ts", other), {
@@ -278,7 +296,7 @@ it.effect(
 
         // Someone breaks a file outside the app: its last good version keeps running, and the
         // other files go on changing.
-        yield* writeOutside("greet.ts", "T3.workflow(");
+        yield* writeOutside("greet.ts", "LineCamp.workflow(");
         yield* waitForProblem(workflows, true);
         const read = yield* definitions.read;
         assert.deepStrictEqual(
@@ -393,7 +411,7 @@ it.effect("a definition without a payload is reported and keeps the other files'
     const { fileSystem, at, runtime } = yield* setup();
     yield* fileSystem.writeFileString(
       at("nopayload.ts"),
-      'T3.workflow("nopayload", { version: 1 }, () => Effect.succeed("hi"));\n',
+      'LineCamp.workflow("nopayload", { version: 1 }, () => Effect.succeed("hi"));\n',
     );
     yield* Effect.gen(function* () {
       const workflows = yield* Workflows.Workflows;
@@ -424,7 +442,7 @@ it.live("a file loads again with the current version of the helpers it imports",
     yield* fileSystem.writeFileString(at("_helpers.ts"), 'export const x = "old";\n');
     yield* fileSystem.writeFileString(
       at("demo.ts"),
-      'import { x } from "./_helpers.ts";\nT3.workflow("demo", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () => Effect.succeed(x));\n',
+      'import { x } from "./_helpers.ts";\nLineCamp.workflow("demo", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () => Effect.succeed(x));\n',
     );
     const twice = `
       import * as NodeFS from "node:fs";
@@ -504,7 +522,7 @@ it.live("a load that cannot find a helper counts it among the files it imports",
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     yield* fileSystem.writeFileString(
       at("demo.ts"),
-      'import { value } from "./helpers/value.ts";\nT3.workflow("demo", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () => Effect.succeed(value));\n',
+      'import { value } from "./helpers/value.ts";\nLineCamp.workflow("demo", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () => Effect.succeed(value));\n',
     );
     const twice = `
       import * as NodeFS from "node:fs";
@@ -514,6 +532,8 @@ it.live("a load that cannot find a helper counts it among the files it imports",
       import { loadDefinitions } from ${JSON.stringify(new URL("./WorkflowRuntime.ts", import.meta.url).href)};
       const file = process.argv.at(-1);
       const helpers = NodePath.join(NodePath.dirname(file), "helpers");
+      // Node resolves imports through real paths, including macOS's /var alias.
+      const directory = NodeFS.realpathSync(NodePath.dirname(file));
       const program = Effect.gen(function* () {
         const missing = new Set();
         const failed = yield* loadDefinitions(file, 1, missing).pipe(Effect.flip);
@@ -523,8 +543,8 @@ it.live("a load that cannot find a helper counts it among the files it imports",
         const loaded = yield* loadDefinitions(file, 2, found);
         return [
           failed._tag,
-          [...missing].map((path) => NodePath.relative(NodePath.dirname(file), path)),
-          [...found].map((path) => NodePath.relative(NodePath.dirname(file), path)),
+          [...missing].map((path) => NodePath.relative(directory, path)),
+          [...found].map((path) => NodePath.relative(directory, path)),
           loaded.length,
         ];
       });
@@ -617,8 +637,8 @@ it.effect(
       });
       yield* fileSystem.writeFileString(
         at("helper.ts"),
-        `T3.workflow("helper", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () =>
-  Effect.map(T3.agent("work", { brief: "Do it.", project: "p" }), (done) => done.value),
+        `LineCamp.workflow("helper", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () =>
+  Effect.map(LineCamp.agent("work", { brief: "Do it.", project: "p" }), (done) => done.value),
 );
 `,
       );
@@ -662,7 +682,7 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("cancellation stops linked launches and corrections acknowledged late", () =>
+it.effect("cancellation reports unresolved launches and stops them once acknowledged", () =>
   Effect.gen(function* () {
     for (const late of ["work/0", "work/0/correct/0"]) {
       const started = yield* Deferred.make<void>();
@@ -694,10 +714,14 @@ it.effect("cancellation stops linked launches and corrections acknowledged late"
               ? Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(reply)))
               : Effect.void
             ).pipe(Effect.as({ threadId: "thread", environment: "env-b", turnId: input.key })),
-          result: () => Effect.succeed({ ending: "completed", detail: "", reply: "" }),
+          result: (turn) =>
+            turn.turnId.endsWith(`/${late}`)
+              ? Effect.never
+              : Effect.succeed({ ending: "completed", detail: "", reply: "" }),
           interrupt: (turn) =>
             Effect.sync(() => {
               if (!turn.turnId?.endsWith(`/${late}`)) return "ended" as const;
+              if (stops.some((stopped) => stopped.turnId === turn.turnId)) return "ended" as const;
               stops.push(turn);
               return "stopped" as const;
             }),
@@ -706,8 +730,8 @@ it.effect("cancellation stops linked launches and corrections acknowledged late"
       });
       yield* fileSystem.writeFileString(
         at("helper.ts"),
-        `T3.workflow("helper", { version: 1, payload: Schema.Struct({}) }, () =>
-  Effect.asVoid(T3.agent("work", { brief: "Do it.", project: "p", environment: "env-b", returns: Schema.Struct({ head: Schema.String }) })),
+        `LineCamp.workflow("helper", { version: 1, payload: Schema.Struct({}) }, () =>
+  Effect.asVoid(LineCamp.agent("work", { brief: "Do it.", project: "p", environment: "env-b", returns: Schema.Struct({ head: Schema.String }) })),
 );
 `,
       );
@@ -715,9 +739,12 @@ it.effect("cancellation stops linked launches and corrections acknowledged late"
         const workflows = yield* Workflows.Workflows;
         const { runId } = yield* workflows.start("helper", {}, { idempotencyKey: late });
         yield* Deferred.await(started);
-        yield* workflows.cancel(runId);
+        const unresolved = yield* workflows.cancel(runId).pipe(Effect.result);
+        assert.equal(unresolved._tag, "Failure");
+        assert.notEqual((yield* workflows.get(runId)).run.status, "cancelled");
         yield* Deferred.succeed(reply, undefined);
         yield* Deferred.await(recorded);
+        yield* workflows.cancel(runId);
         yield* workflows.sweep;
         assert.deepStrictEqual(stops, [
           { threadId: "thread", environment: "env-b", turnId: `${runId}/${late}` },
@@ -739,9 +766,9 @@ it.effect(
       // Its top level counts the times it was loaded.
       yield* fileSystem.writeFileString(
         at("counted.ts"),
-        "globalThis.t3GatedLoads = (globalThis.t3GatedLoads ?? 0) + 1;\nexport default [];\n",
+        "globalThis.lcGatedLoads = (globalThis.lcGatedLoads ?? 0) + 1;\nexport default [];\n",
       );
-      const loads = () => (globalThis as { t3GatedLoads?: number }).t3GatedLoads ?? 0;
+      const loads = () => (globalThis as { lcGatedLoads?: number }).lcGatedLoads ?? 0;
       yield* Effect.gen(function* () {
         const { turn, context } = yield* WorkflowRuntime.gate(made, directory);
         const workflows = Context.get(context, Workflows.Workflows);
@@ -768,4 +795,441 @@ it.effect(
         assert.equal(freed.result, "go on");
       }).pipe(Effect.scoped, Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))));
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const verifiedInput: VerifiedTaskInput = {
+  outcome: "Fix the accepted file",
+  acceptanceCriteria: ["The accepted check passes"],
+  projectId: ProjectId.make("project-fixture"),
+  model: { instanceId: "fixture", model: "fixture", options: [{ id: "reasoning", value: "high" }] },
+  runtimeMode: "full-access",
+  verifier: { command: "fixture", args: [], timeoutMs: 1000, artifactPaths: ["answer.ts"] },
+  repairBudget: 1,
+};
+
+it.effect(
+  "built-in task recovers provider failures, verifies, repairs once, and rejects changed input",
+  () =>
+    Effect.gen(function* () {
+      let starts = 0;
+      let verifies = 0;
+      const checking = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const agents = WorkflowAgents.of({
+        start: (input) =>
+          Effect.sync(() => {
+            assert.equal(input.project, "/fixture");
+            assert.isUndefined(input.thread);
+            assert.deepEqual(input.model, verifiedInput.model);
+            starts++;
+            return { threadId: "fixture-thread", turnId: input.key };
+          }),
+        result: () =>
+          Effect.succeed(
+            starts < 3
+              ? { ending: "failed", detail: "transport disconnected", reply: "", recoverable: true }
+              : { ending: "completed", detail: "", reply: "All tests pass" },
+          ),
+        interrupt: () => Effect.succeed("ended"),
+      });
+      const verifier = TaskVerifier.TaskVerifier.of({
+        prepare: () => Effect.succeed({ cwd: "/fixture", protectedIdentity: "protected" }),
+        accept: () => Effect.void,
+        verify: (_input, _prepared, taskId, ordinal) =>
+          Effect.gen(function* () {
+            verifies++;
+            yield* Deferred.succeed(checking, undefined);
+            yield* Deferred.await(release);
+            return {
+              taskId,
+              ordinal,
+              startedAt: "2026-01-01T00:00:00Z",
+              finishedAt: "2026-01-01T00:00:01Z",
+              configIdentity: "config",
+              artifactIdentity: `artifact-${ordinal}`,
+              exitCode: ordinal === 0 ? 1 : 0,
+              verdict: ordinal === 0 ? "failed" : "passed",
+              evidence: "host check",
+            } satisfies VerificationReceipt;
+          }),
+      });
+      const { runtime } = yield* setup({ agents, builtins: [VerifiedTask.definition(verifier)] });
+      yield* Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const started = yield* workflows.start(VERIFIED_TASK_WORKFLOW, verifiedInput, {
+          idempotencyKey: "task",
+        });
+        yield* Deferred.await(checking);
+        assert.notEqual((yield* workflows.get(started.runId)).run.status, "completed");
+        yield* Deferred.succeed(release, undefined);
+        yield* workflows.waitFor(started.runId, (run) => run.status === "completed");
+        assert.equal(starts, 4);
+        assert.equal(verifies, 2);
+        assert.deepStrictEqual(
+          yield* workflows.start(VERIFIED_TASK_WORKFLOW, verifiedInput, { idempotencyKey: "task" }),
+          started,
+        );
+        assert.equal(verifies, 2);
+        assert.deepStrictEqual(
+          yield* workflows.start(
+            VERIFIED_TASK_WORKFLOW,
+            Object.fromEntries(Object.entries(verifiedInput).reverse()),
+            { idempotencyKey: "task" },
+          ),
+          started,
+        );
+        const changed = yield* workflows
+          .start(
+            VERIFIED_TASK_WORKFLOW,
+            { ...verifiedInput, outcome: "different" },
+            { idempotencyKey: "task" },
+          )
+          .pipe(Effect.result);
+        assert.equal(changed._tag, "Failure");
+        const definitions = yield* WorkflowRuntime.WorkflowDefinitions;
+        assert.isFalse(
+          (yield* definitions.save(
+            "override.ts",
+            `LineCamp.workflow("${VERIFIED_TASK_WORKFLOW}", { version: 2, payload: Schema.Struct({}) }, () => Effect.void);`,
+          )).changed,
+        );
+      }).pipe(
+        Effect.provide(runtime),
+        Effect.scoped,
+        Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "a failed verifier exhausts its persisted repair budget and holds the run on resume",
+  () =>
+    Effect.gen(function* () {
+      let verifies = 0;
+      const agents = WorkflowAgents.of({
+        start: (input) => Effect.succeed({ threadId: "fixture-thread", turnId: input.key }),
+        result: () => Effect.succeed({ ending: "completed", detail: "", reply: "done" }),
+        interrupt: () => Effect.succeed("ended"),
+      });
+      const verifier = TaskVerifier.TaskVerifier.of({
+        prepare: () => Effect.succeed({ cwd: "/fixture", protectedIdentity: "protected" }),
+        accept: () => Effect.void,
+        verify: (_input, _prepared, taskId, ordinal) =>
+          Effect.sync(() => {
+            verifies++;
+            return {
+              taskId,
+              ordinal,
+              startedAt: "2026-01-01T00:00:00Z",
+              finishedAt: "2026-01-01T00:00:01Z",
+              configIdentity: "config",
+              artifactIdentity: "artifact",
+              exitCode: 1,
+              verdict: "failed",
+              evidence: "failed check",
+            };
+          }),
+      });
+      const { runtime } = yield* setup({ agents, builtins: [VerifiedTask.definition(verifier)] });
+      yield* Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start(VERIFIED_TASK_WORKFLOW, verifiedInput, {
+          idempotencyKey: "exhausted",
+        });
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        assert.equal(verifies, 2);
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        assert.equal(verifies, 2);
+      }).pipe(
+        Effect.provide(runtime),
+        Effect.scoped,
+        Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("uncertain verifier execution is held without repeating the command after restart", () =>
+  Effect.gen(function* () {
+    let verifies = 0;
+    const entered = yield* Deferred.make<void>();
+    const agents = WorkflowAgents.of({
+      start: (input) => Effect.succeed({ threadId: "fixture-thread", turnId: input.key }),
+      result: () => Effect.succeed({ ending: "completed", detail: "", reply: "done" }),
+      interrupt: () => Effect.succeed("ended"),
+    });
+    const verifier = TaskVerifier.TaskVerifier.of({
+      prepare: () => Effect.succeed({ cwd: "/fixture", protectedIdentity: "protected" }),
+      accept: () => Effect.void,
+      verify: () =>
+        Effect.sync(() => {
+          verifies++;
+        }).pipe(Effect.andThen(Deferred.succeed(entered, undefined)), Effect.andThen(Effect.never)),
+    });
+    const { runtime } = yield* setup({ agents, builtins: [VerifiedTask.definition(verifier)] });
+    const runId = yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const { runId } = yield* workflows.start(VERIFIED_TASK_WORKFLOW, verifiedInput, {
+        idempotencyKey: "uncertain",
+      });
+      yield* Deferred.await(entered);
+      return runId;
+    }).pipe(
+      Effect.provide(runtime),
+      Effect.scoped,
+      Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+    );
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const held = yield* workflows.waitFor(runId, (run) => run.status === "paused");
+      assert.include(held.detail ?? "", "no committed receipt");
+      assert.equal(verifies, 1);
+    }).pipe(
+      Effect.provide(runtime),
+      Effect.scoped,
+      Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "cancelling a verifying task interrupts its execution and prevents repairs and late success",
+  () =>
+    Effect.gen(function* () {
+      let starts = 0;
+      const checking = yield* Deferred.make<void>();
+      const interrupted = yield* Deferred.make<void>();
+      const agents = WorkflowAgents.of({
+        start: (input) =>
+          Effect.sync(() => {
+            starts++;
+            return { threadId: "fixture-thread", turnId: input.key };
+          }),
+        result: () => Effect.succeed({ ending: "completed", detail: "", reply: "done" }),
+        interrupt: () => Effect.succeed("ended"),
+      });
+      const verifier = TaskVerifier.TaskVerifier.of({
+        prepare: () => Effect.succeed({ cwd: "/fixture", protectedIdentity: "protected" }),
+        accept: () => Effect.void,
+        verify: () =>
+          Effect.andThen(Deferred.succeed(checking, undefined), Effect.never).pipe(
+            Effect.ensuring(Deferred.succeed(interrupted, undefined)),
+          ),
+      });
+      const { runtime } = yield* setup({ agents, builtins: [VerifiedTask.definition(verifier)] });
+      yield* Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start(VERIFIED_TASK_WORKFLOW, verifiedInput, {
+          idempotencyKey: "cancel",
+        });
+        yield* Deferred.await(checking);
+        yield* workflows.cancel(runId);
+        yield* Deferred.await(interrupted);
+        assert.equal((yield* workflows.get(runId)).run.status, "cancelled");
+        assert.equal(starts, 1);
+      }).pipe(
+        Effect.provide(runtime),
+        Effect.scoped,
+        Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("cancellation stops a late owned agent launch before verification or repair", () =>
+  Effect.gen(function* () {
+    const starting = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
+    const stopped = yield* Deferred.make<void>();
+    let starts = 0;
+    let verifies = 0;
+    const agents = WorkflowAgents.of({
+      start: (input) =>
+        Effect.gen(function* () {
+          starts++;
+          yield* Deferred.succeed(starting, undefined);
+          yield* Deferred.await(release);
+          return { threadId: "late-thread", turnId: input.key };
+        }),
+      result: () => Effect.never,
+      interrupt: () => Deferred.succeed(stopped, undefined).pipe(Effect.as("stopped" as const)),
+    });
+    const verifier = TaskVerifier.TaskVerifier.of({
+      prepare: () => Effect.succeed({ cwd: "/fixture", protectedIdentity: "protected" }),
+      accept: () => Effect.void,
+      verify: () =>
+        Effect.sync(() => {
+          verifies++;
+        }).pipe(Effect.andThen(Effect.never)),
+    });
+    const { runtime } = yield* setup({ agents, builtins: [VerifiedTask.definition(verifier)] });
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const { runId } = yield* workflows.start(VERIFIED_TASK_WORKFLOW, verifiedInput, {
+        idempotencyKey: "late-launch",
+      });
+      yield* Deferred.await(starting);
+      const cancellation = yield* workflows.cancel(runId).pipe(Effect.forkScoped);
+      yield* workflows.waitFor(runId, (run) => run.status === "cancelled");
+      yield* Deferred.succeed(release, undefined);
+      yield* Deferred.await(stopped);
+      yield* Fiber.join(cancellation);
+      assert.equal(starts, 1);
+      assert.equal(verifies, 0);
+      assert.equal((yield* workflows.get(runId)).run.status, "cancelled");
+    }).pipe(
+      Effect.provide(runtime),
+      Effect.scoped,
+      Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "a moved registered workspace after acceptance and restart holds before any agent launch",
+  () =>
+    Effect.gen(function* () {
+      const accepted = yield* Deferred.make<void>();
+      let preparing = 0;
+      let moved = false;
+      let starts = 0;
+      const agents = WorkflowAgents.of({
+        start: () =>
+          Effect.sync(() => {
+            starts++;
+            return { threadId: "unexpected", turnId: "unexpected" };
+          }),
+        result: () => Effect.never,
+        interrupt: () => Effect.succeed("ended"),
+      });
+      const verifier = TaskVerifier.TaskVerifier.of({
+        prepare: () =>
+          Effect.gen(function* () {
+            preparing++;
+            if (preparing === 2) {
+              yield* Deferred.succeed(accepted, undefined);
+              return yield* Effect.never.pipe(Effect.interruptible);
+            }
+            return { cwd: moved ? "/moved" : "/accepted", protectedIdentity: "protected" };
+          }),
+        accept: () => Effect.void,
+        verify: () => Effect.never,
+      });
+      const { runtime } = yield* setup({ agents, builtins: [VerifiedTask.definition(verifier)] });
+      const runId = yield* Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start(VERIFIED_TASK_WORKFLOW, verifiedInput, {
+          idempotencyKey: "moved-root",
+        });
+        yield* Deferred.await(accepted);
+        return runId;
+      }).pipe(
+        Effect.provide(runtime),
+        Effect.scoped,
+        Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+      );
+      moved = true;
+      yield* Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const held = yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        assert.include(held.detail ?? "", "before agent work");
+        assert.equal(starts, 0);
+      }).pipe(
+        Effect.provide(runtime),
+        Effect.scoped,
+        Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each([
+  {
+    name: "recoverable provider failures exhaust their budget",
+    ending: "failed" as const,
+    recoverable: true,
+    stopFails: false,
+    starts: 3,
+  },
+  {
+    name: "unclassified provider failures require intervention",
+    ending: "failed" as const,
+    recoverable: false,
+    stopFails: false,
+    starts: 1,
+  },
+  {
+    name: "deliberate stops remain stopped",
+    ending: "stopped" as const,
+    recoverable: true,
+    stopFails: false,
+    starts: 1,
+  },
+  {
+    name: "uncertain stop never launches replacement work",
+    ending: "failed" as const,
+    recoverable: true,
+    stopFails: true,
+    starts: 1,
+  },
+])("verified task $name and restart does not reset attempts", (scenario) =>
+  Effect.gen(function* () {
+    let starts = 0;
+    let verifies = 0;
+    const agents = WorkflowAgents.of({
+      start: (input) =>
+        Effect.sync(() => {
+          starts++;
+          return { threadId: "fixture-thread", turnId: input.key };
+        }),
+      result: () =>
+        Effect.succeed({
+          ending: scenario.ending,
+          recoverable: scenario.recoverable,
+          detail: "fixture failure",
+          reply: "",
+        }),
+      interrupt: () =>
+        scenario.stopFails
+          ? Effect.fail(new WorkflowAgentError({ reason: "stop unavailable" }))
+          : Effect.succeed("ended"),
+    });
+    const verifier = TaskVerifier.TaskVerifier.of({
+      prepare: () => Effect.succeed({ cwd: "/fixture", protectedIdentity: "protected" }),
+      accept: () => Effect.void,
+      verify: () =>
+        Effect.sync(() => {
+          verifies++;
+        }).pipe(Effect.andThen(Effect.never)),
+    });
+    const { runtime } = yield* setup({ agents, builtins: [VerifiedTask.definition(verifier)] });
+    const runId = yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const { runId } = yield* workflows.start(
+        VERIFIED_TASK_WORKFLOW,
+        { ...verifiedInput, recoveryBudget: 2 },
+        { idempotencyKey: scenario.name },
+      );
+      yield* workflows.waitFor(runId, (run) => run.status === "paused");
+      assert.equal(starts, scenario.starts);
+      assert.equal(verifies, 0);
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "paused");
+      assert.equal(starts, scenario.starts);
+      return runId;
+    }).pipe(
+      Effect.provide(runtime),
+      Effect.scoped,
+      Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+    );
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "paused");
+      assert.equal(starts, scenario.starts);
+      assert.equal(verifies, 0);
+    }).pipe(
+      Effect.provide(runtime),
+      Effect.scoped,
+      Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

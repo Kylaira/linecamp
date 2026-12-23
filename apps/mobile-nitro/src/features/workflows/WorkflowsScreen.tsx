@@ -1,7 +1,9 @@
+import { VerifiedTaskForm } from "./VerifiedTaskForm";
 import { useAtomValue } from "@effect/atom-react";
-import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
+import { formatCompactRelativeTime } from "@linecamp/client-runtime/relative-time";
 import {
   defaultWorkflowListTab,
+  workflowDisplayName,
   groupWorkflowRuns,
   listedWorkflowRuns,
   workflowQuestionKinds,
@@ -11,8 +13,8 @@ import {
   workflowRunState,
   type WorkflowListTab,
   type WorkflowRunNode,
-} from "@t3tools/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunsSnapshot } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/workflows";
+import type { EnvironmentId, WorkflowRunsSnapshot } from "@linecamp/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { msg, type Msg } from "gt-i18n";
@@ -130,7 +132,7 @@ function RunRow(props: {
             iosRenderer="label"
             layout={{ flex: 1 }}
           >
-            {run.workflow}
+            {workflowDisplayName(run.workflow, m)}
           </Text>
           <Text fontSize={12} fontWeight="medium" color={workflowToneColor(theme, state.tone)}>
             {state.word}
@@ -242,7 +244,7 @@ function EnvironmentRuns(props: {
               selectSplitDetail<DetailRoutes, "WorkflowRun">(navigation, splitRole, "WorkflowRun", {
                 environmentId: props.environmentId,
                 runId: node.run.runId,
-                title: node.run.workflow,
+                title: workflowDisplayName(node.run.workflow, m),
               })
             }
           />
@@ -341,94 +343,108 @@ export function WorkflowsScreen(props?: { readonly standalone?: boolean }) {
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
       {navBar}
-      {withRuns.length === 0 && settled ? (
-        <ListMessage
-          icon="point.3.connected.trianglepath.dotted"
-          title={m(msg("No workflow runs yet"))}
-          detail={m(
-            msg(
-              "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one on your computer, under Workflows, then Definitions.",
-            ),
-          )}
-        />
-      ) : (
-        <ScrollPage paddingBottom={listBottomPadding}>
-          {sections.flatMap(({ environment, snapshot, error }) =>
-            snapshot === null && error !== null
-              ? [
-                  <Text
-                    key={`error:${environment.environmentId}`}
-                    fontSize={13}
-                    color={theme.danger}
-                    numberOfLines={0}
-                    layout={{ paddingLeft: 20, paddingRight: 20, paddingTop: 10, paddingBottom: 6 }}
-                  >
-                    {environments.length > 1 ? `${environment.label}: ${error}` : error}
-                  </Text>,
-                ]
-              : [],
-          )}
-          {withRuns.length > 0 ? (
-            <>
-              <View
-                key="tabs"
-                layout={{ paddingLeft: 20, paddingRight: 20, paddingTop: 12, paddingBottom: 8 }}
-              >
-                <SegmentedControl
-                  options={TABS.map((option) => ({ ...option, label: m(option.label) }))}
-                  selected={shown}
-                  onSelect={setTab}
-                />
-              </View>
-              {kinds.length === 0 ? null : (
-                <ScrollView
-                  key="kinds"
-                  layout={{ flex: undefined, flexDirection: "row", height: 40 }}
+      <ScrollPage paddingBottom={listBottomPadding}>
+        {environments.map((environment) => (
+          <VerifiedTaskForm
+            key={environment.environmentId}
+            environmentId={environment.environmentId}
+            onCreated={() => setTab("all")}
+          />
+        ))}
+        {withRuns.length === 0 && settled ? (
+          <ListMessage
+            icon="point.3.connected.trianglepath.dotted"
+            title={m(msg("No workflow runs yet"))}
+            detail={m(
+              msg(
+                "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one on your computer, under Workflows, then Definitions.",
+              ),
+            )}
+          />
+        ) : (
+          <>
+            {sections.flatMap(({ environment, snapshot, error }) =>
+              snapshot === null && error !== null
+                ? [
+                    <Text
+                      key={`error:${environment.environmentId}`}
+                      fontSize={13}
+                      color={theme.danger}
+                      numberOfLines={0}
+                      layout={{
+                        paddingLeft: 20,
+                        paddingRight: 20,
+                        paddingTop: 10,
+                        paddingBottom: 6,
+                      }}
+                    >
+                      {environments.length > 1 ? `${environment.label}: ${error}` : error}
+                    </Text>,
+                  ]
+                : [],
+            )}
+            {withRuns.length > 0 ? (
+              <>
+                <View
+                  key="tabs"
+                  layout={{ paddingLeft: 20, paddingRight: 20, paddingTop: 12, paddingBottom: 8 }}
                 >
-                  <ScrollViewContent
-                    layout={{
-                      flexDirection: "row",
-                      gap: 8,
-                      paddingLeft: 20,
-                      paddingRight: 20,
-                      paddingBottom: 8,
-                    }}
+                  <SegmentedControl
+                    options={TABS.map((option) => ({ ...option, label: m(option.label) }))}
+                    selected={shown}
+                    onSelect={setTab}
+                  />
+                </View>
+                {kinds.length === 0 ? null : (
+                  <ScrollView
+                    key="kinds"
+                    layout={{ flex: undefined, flexDirection: "row", height: 40 }}
                   >
-                    <FilterChip
-                      label={m(
-                        msg({ context: "filter, every kind of workflow question" })`All kinds`,
-                      )}
-                      selected={kind === null}
-                      onPress={() => pickKind(null)}
-                    />
-                    {kinds.map((candidate) => (
+                    <ScrollViewContent
+                      layout={{
+                        flexDirection: "row",
+                        gap: 8,
+                        paddingLeft: 20,
+                        paddingRight: 20,
+                        paddingBottom: 8,
+                      }}
+                    >
                       <FilterChip
-                        key={candidate.kind}
-                        label={`${
-                          candidate.label ??
-                          m(msg({ context: "workflow questions that have no kind" })`Other`)
-                        } ${candidate.count}`}
-                        selected={kind === candidate.kind}
-                        onPress={() => pickKind(candidate.kind)}
+                        label={m(
+                          msg({ context: "filter, every kind of workflow question" })`All kinds`,
+                        )}
+                        selected={kind === null}
+                        onPress={() => pickKind(null)}
                       />
-                    ))}
-                  </ScrollViewContent>
-                </ScrollView>
-              )}
-              {withRuns.map(({ environment, snapshot }) => (
-                <EnvironmentRuns
-                  key={environment.environmentId}
-                  environmentId={environment.environmentId}
-                  label={environments.length > 1 ? environment.label : null}
-                  snapshot={snapshot}
-                  tab={shown}
-                  kind={kind}
-                />
-              ))}
-            </>
-          ) : null}
-        </ScrollPage>
-      )}
+                      {kinds.map((candidate) => (
+                        <FilterChip
+                          key={candidate.kind}
+                          label={`${
+                            candidate.label ??
+                            m(msg({ context: "workflow questions that have no kind" })`Other`)
+                          } ${candidate.count}`}
+                          selected={kind === candidate.kind}
+                          onPress={() => pickKind(candidate.kind)}
+                        />
+                      ))}
+                    </ScrollViewContent>
+                  </ScrollView>
+                )}
+                {withRuns.map(({ environment, snapshot }) => (
+                  <EnvironmentRuns
+                    key={environment.environmentId}
+                    environmentId={environment.environmentId}
+                    label={environments.length > 1 ? environment.label : null}
+                    snapshot={snapshot}
+                    tab={shown}
+                    kind={kind}
+                  />
+                ))}
+              </>
+            ) : null}
+          </>
+        )}
+      </ScrollPage>
     </View>
   );
 }

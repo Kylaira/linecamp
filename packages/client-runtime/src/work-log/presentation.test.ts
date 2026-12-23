@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ThreadId, TurnItemId, type OrchestrationV2TurnItem } from "@t3tools/contracts";
+import { ThreadId, TurnItemId, type OrchestrationV2TurnItem } from "@linecamp/contracts";
+import { lcToolSentence } from "./lcToolSentences.js";
+import {
+  LINECAMP_MCP_TOOL_NAMES,
+  resolveLCMcpToolDefinition,
+} from "@linecamp/shared/lcMcpToolPresentation";
 import * as DateTime from "effect/DateTime";
 import { mSource, type M } from "gt-i18n";
 
@@ -153,7 +158,7 @@ describe("resolveWorkEntryToolPresentation", () => {
       id: "clone",
       createdAt: "2026-09-19T00:00:00.000Z",
       tone: "tool",
-      label: "T3-code.t3_project_clone",
+      label: "LineCamp.lc_project_clone",
       toolLifecycleStatus: "inProgress",
       itemType: "dynamic_tool",
       toolData: { output: { isError: true } },
@@ -164,13 +169,13 @@ describe("resolveWorkEntryToolPresentation", () => {
     expect(workEntryDisplayIndicatesToolFailure(entry)).toBe(true);
     const childFailure = {
       ...entry,
-      label: "T3-code.task_status",
+      label: "LineCamp.task_status",
       toolLifecycleStatus: "completed" as const,
       toolData: { output: { taskId: "child", status: "failed", summary: "command not found" } },
     };
     expect(workEntryDisplayIndicatesToolFailure(childFailure)).toBe(false);
   });
-  it.each(["mcp__t3-code__preview_click", "T3-code.preview_click"])(
+  it.each(["mcp__linecamp__preview_click", "LineCamp.preview_click"])(
     "recognizes browser tool names across providers: %s",
     (label) => {
       expect(resolveWorkEntryToolPresentation({ label })).toEqual({
@@ -289,5 +294,31 @@ describe("summarizeToolGroup follow-on clauses", () => {
     expect(summarizeToolGroup(entries, resolve).summary).toBe(
       "1 Befehl ausgeführt and code 1-mal durchsucht",
     );
+  });
+});
+
+describe("branded tool sentences", () => {
+  it("resolves current metadata and legacy thread/tool labels to the same sentences", () => {
+    for (const name of LINECAMP_MCP_TOOL_NAMES) {
+      const labels = resolveLCMcpToolDefinition(name)!.labels;
+      if (!labels.some((label) => label.includes("LineCamp"))) continue;
+      const current = lcToolSentence(labels);
+      expect(current, name).toBeDefined();
+      for (const brand of ["LineCamp", "LineCamp"]) {
+        const legacy = labels.map((label) =>
+          label.replace(/LineCamp (threads?|tools)\b/g, `${brand} $1`),
+        );
+        expect(lcToolSentence(legacy), name).toBe(current);
+      }
+    }
+    expect(
+      lcToolSentence(["Start", "Starting", "Started", "a LineCamp Connect thread"]),
+    ).toBeUndefined();
+    expect(
+      lcToolSentence(["Start", "Starting", "Started", "a user-authored LineCamp thread"]),
+    ).toBeUndefined();
+    expect(
+      lcToolSentence(["Start", "Starting", "Started", "a user-authored LineCamp thread"]),
+    ).toBeUndefined();
   });
 });

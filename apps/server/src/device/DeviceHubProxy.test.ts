@@ -1,3 +1,11 @@
+import * as Stream from "effect/Stream";
+import { HttpServerRequest } from "effect/http";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
+import * as CoordinatorAuthorization from "../auth/CoordinatorAuthorization.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import { expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -8,7 +16,7 @@ import {
   DeviceId,
   LOCAL_DEVICE_HOST_ID,
   type AuthEnvironmentScope,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -53,7 +61,10 @@ const VALID_PNG = new Uint8Array([
 const makeAuthLayer = (prefix: string) => {
   const layerSqlite = SqlitePersistence.layerMemory;
   const layerBase = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
-  return EnvironmentAuth.layer.pipe(
+  return CoordinatorAuthorization.layer.pipe(
+    Layer.provideMerge(CoordinatorPolicy.layer),
+    Layer.provideMerge(WorkspaceOwner.layer),
+    Layer.provideMerge(EnvironmentAuth.layer),
     Layer.provideMerge(layerSqlite),
     Layer.provide(ManagedPolicy.layerTest()),
     Layer.provide(ServerSecretStore.layer),
@@ -65,6 +76,8 @@ const makeAuthLayer = (prefix: string) => {
 
 const makeTestDeviceHost = (input: {
   readonly id: DeviceHostId;
+  readonly readinessGate?: Effect.Effect<void>;
+  readonly screenshotGate?: Effect.Effect<void>;
   readonly upstream?: DeviceHost.DeviceHostReady["upstream"];
   readonly screenshots: Array<{ readonly hostId: DeviceHostId; readonly deviceId: DeviceId }>;
 }): DeviceHost.DeviceHost["Service"] => {
@@ -90,10 +103,14 @@ const makeTestDeviceHost = (input: {
       attach: () => unexpected,
       shutdown: () => unexpected,
       screenshot: (device) =>
-        Effect.sync(() => {
-          input.screenshots.push({ hostId: input.id, deviceId: device.id });
-          return VALID_PNG;
-        }),
+        (input.screenshotGate ?? Effect.void).pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              input.screenshots.push({ hostId: input.id, deviceId: device.id });
+              return VALID_PNG;
+            }),
+          ),
+        ),
     },
     run: () => unexpected,
     helpers: { serveSimAxSettings: null, serveSimCli: null },
@@ -116,7 +133,7 @@ const makeTestDeviceHost = (input: {
     platformAvailability: (platform) => Effect.succeed({ platform, available: true }),
     ensureReady: () => Effect.succeed(ready),
     ensureAgentReady: () => unexpected,
-    current: Effect.succeed(ready),
+    current: (input.readinessGate ?? Effect.void).pipe(Effect.as(ready)),
     stopAgent: Effect.void,
     stop: Effect.void,
   });
@@ -125,10 +142,13 @@ const makeTestDeviceHost = (input: {
 const makeProxyFixture = Effect.fn("makeProxyFixture")(function* (options?: {
   readonly upstream?: DeviceHost.DeviceHostReady["upstream"];
   readonly stream?: ReadableStream<Uint8Array>;
+  readonly readinessGate?: Effect.Effect<void>;
+  readonly screenshotGate?: Effect.Effect<void>;
 }) {
   const clock = yield* Clock.Clock;
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
   const sessions = yield* SessionStore.SessionStore;
+  const coordinator = yield* CoordinatorAuthorization.CoordinatorAuthorization;
   let finalized = 0;
   const requests: string[] = [];
   const screenshots: Array<{ readonly hostId: DeviceHostId; readonly deviceId: DeviceId }> = [];
@@ -161,7 +181,16 @@ const makeProxyFixture = Effect.fn("makeProxyFixture")(function* (options?: {
     DeviceHostId.make("pool"),
   ];
   const hosts = new Map(
-    hostIds.map((id) => [id, makeTestDeviceHost({ id, upstream: options?.upstream, screenshots })]),
+    hostIds.map((id) => [
+      id,
+      makeTestDeviceHost({
+        id,
+        upstream: options?.upstream,
+        screenshots,
+        ...(options?.readinessGate ? { readinessGate: options.readinessGate } : {}),
+        ...(options?.screenshotGate ? { screenshotGate: options.screenshotGate } : {}),
+      }),
+    ]),
   );
   const layerDevices = Layer.effect(
     DeviceService.DeviceService,
@@ -171,19 +200,22 @@ const makeProxyFixture = Effect.fn("makeProxyFixture")(function* (options?: {
     Layer.provide(NodeCrypto.layer),
   );
 
-  const { handler } = yield* Effect.acquireRelease(
-    Effect.sync(() =>
-      HttpRouter.toWebHandler(
-        DeviceHubProxy.layer.pipe(
-          Layer.provideMerge(Layer.succeed(Clock.Clock, clock)),
-          Layer.provideMerge(Layer.succeed(EnvironmentAuth.EnvironmentAuth, auth)),
-          Layer.provideMerge(Layer.succeed(SessionStore.SessionStore, sessions)),
-          Layer.provideMerge(layerDevices),
-          Layer.provideMerge(Layer.succeed(HttpClient.HttpClient, client)),
-        ),
-        { disableLogger: true },
-      ),
+  const routes = DeviceHubProxy.layer.pipe(
+    Layer.provideMerge(Layer.succeed(Clock.Clock, clock)),
+    Layer.provideMerge(Layer.succeed(EnvironmentAuth.EnvironmentAuth, auth)),
+    Layer.provideMerge(Layer.succeed(SessionStore.SessionStore, sessions)),
+    Layer.provideMerge(
+      Layer.succeed(CoordinatorAuthorization.CoordinatorAuthorization, coordinator),
     ),
+    Layer.provideMerge(layerDevices),
+    Layer.provideMerge(Layer.succeed(HttpClient.HttpClient, client)),
+  );
+  const rawHandler = (yield* HttpRouter.toHttpEffect(routes)).pipe(
+    Effect.provide(layerDevices),
+    Effect.provideService(HttpClient.HttpClient, client),
+  );
+  const { handler } = yield* Effect.acquireRelease(
+    Effect.sync(() => HttpRouter.toWebHandler(routes, { disableLogger: true })),
     ({ dispose }) => Effect.promise(dispose),
   );
 
@@ -192,6 +224,7 @@ const makeProxyFixture = Effect.fn("makeProxyFixture")(function* (options?: {
 
   return {
     handler,
+    rawHandler,
     auth,
     sessions,
     issueBearer,
@@ -202,7 +235,7 @@ const makeProxyFixture = Effect.fn("makeProxyFixture")(function* (options?: {
   };
 });
 
-it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
+it.layer(makeAuthLayer("lc-device-hub-proxy-"))("device hub proxy", (it) => {
   it.effect("releases the upstream response after forwarding its body and strips tickets", () =>
     Effect.gen(function* () {
       const { handler, auth, issueBearer, requests, finalized } = yield* makeProxyFixture();
@@ -211,7 +244,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
       const response = yield* Effect.promise(() =>
         handler(
           new Request(
-            `http://t3.test/api/device-hub/api/devices?wsTicket=${encodeURIComponent(Redacted.value(ticket))}`,
+            `http://lc.test/api/device-hub/api/devices?wsTicket=${encodeURIComponent(Redacted.value(ticket))}`,
           ),
         ),
       );
@@ -236,7 +269,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
       const session = yield* issueBearer([AuthOrchestrationReadScope]);
       const response = yield* Effect.promise(() =>
         handler(
-          new Request("http://t3.test/api/device-hub/vendor/serve-sim/helper/device/stream.avcc", {
+          new Request("http://lc.test/api/device-hub/vendor/serve-sim/helper/device/stream.avcc", {
             headers: { authorization: `Bearer ${session.token}` },
           }),
         ),
@@ -259,7 +292,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
       const session = yield* issueBearer([AuthOrchestrationReadScope]);
       const response = yield* Effect.promise(() =>
         handler(
-          new Request("http://t3.test/api/device-hub/vendor/serve-sim/helper/ws", {
+          new Request("http://lc.test/api/device-hub/vendor/serve-sim/helper/ws", {
             headers: {
               upgrade: "websocket",
               authorization: `Bearer ${session.token}`,
@@ -277,7 +310,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
       const { handler, issueBearer } = yield* makeProxyFixture();
       const readOnly = yield* issueBearer([AuthOrchestrationReadScope]);
       const operator = yield* issueBearer([AuthOrchestrationOperateScope]);
-      const path = "http://t3.test/api/device-hub/vendor/serve-emu/api/stream-settings";
+      const path = "http://lc.test/api/device-hub/vendor/serve-emu/api/stream-settings";
       const rejected = yield* Effect.promise(() =>
         handler(
           new Request(path, {
@@ -306,7 +339,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
       const session = yield* issueBearer([AuthOrchestrationReadScope]);
       const offer = yield* Effect.promise(() =>
         handler(
-          new Request("http://t3.test/api/device-hub/vendor/serve-sim/helper/udid-1/webrtc/offer", {
+          new Request("http://lc.test/api/device-hub/vendor/serve-sim/helper/udid-1/webrtc/offer", {
             method: "POST",
             headers: {
               authorization: `Bearer ${session.token}`,
@@ -330,7 +363,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
         const { handler, issueBearer, requests } = yield* makeProxyFixture();
         const session = yield* issueBearer([AuthOrchestrationReadScope]);
         const authHeader = { authorization: `Bearer ${session.token}` };
-        const hub = "http://t3.test/api/device-hub/vendor/serve-emu";
+        const hub = "http://lc.test/api/device-hub/vendor/serve-emu";
         const api = yield* Effect.promise(() =>
           handler(new Request(`${hub}/api?device=session-1`, { headers: authHeader })),
         );
@@ -385,7 +418,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
       const routed = yield* Effect.promise(() =>
         handler(
           new Request(
-            "http://t3.test/api/device-hub/vendor/serve-sim/api?device=udid-1&hostId=eas",
+            "http://lc.test/api/device-hub/vendor/serve-sim/api?device=udid-1&hostId=eas",
             { headers: { authorization: `Bearer ${session.token}` } },
           ),
         ),
@@ -397,7 +430,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
       expect(headers[0]?.authorization).toBe("Bearer session-token");
       const unrouted = yield* Effect.promise(() =>
         handler(
-          new Request("http://t3.test/api/device-hub/vendor/serve-sim/helper/udid-2/stream.mjpeg", {
+          new Request("http://lc.test/api/device-hub/vendor/serve-sim/helper/udid-2/stream.mjpeg", {
             headers: { authorization: `Bearer ${session.token}` },
           }),
         ),
@@ -413,7 +446,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
       const session = yield* issueBearer([AuthOrchestrationOperateScope]);
       const response = yield* Effect.promise(() =>
         handler(
-          new Request("http://t3.test/api/device-hub/vendor/serve-sim/exec", {
+          new Request("http://lc.test/api/device-hub/vendor/serve-sim/exec", {
             method: "POST",
             headers: { authorization: `Bearer ${session.token}` },
           }),
@@ -433,7 +466,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
       const response = yield* Effect.promise(() =>
         handler(
           new Request(
-            "http://t3.test/api/device-hub/vendor/serve-sim/api/screenshot?device=udid-1&hostId=pool",
+            "http://lc.test/api/device-hub/vendor/serve-sim/api/screenshot?device=udid-1&hostId=pool",
             {
               method: "POST",
               headers: { authorization: `Bearer ${session.token}` },
@@ -455,7 +488,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
     Effect.gen(function* () {
       const { handler, requests } = yield* makeProxyFixture();
       const response = yield* Effect.promise(() =>
-        handler(new Request("http://t3.test/api/device-hub/api/devices")),
+        handler(new Request("http://lc.test/api/device-hub/api/devices")),
       );
       expect(response.status).toBe(401);
       expect(requests).toEqual([]);
@@ -473,7 +506,7 @@ it.effect(
       yield* sql`DROP TABLE auth_sessions`;
       const response = yield* Effect.promise(() =>
         handler(
-          new Request("http://t3.test/api/device-hub/api/devices", {
+          new Request("http://lc.test/api/device-hub/api/devices", {
             headers: { authorization: `Bearer ${session.token}` },
           }),
         ),
@@ -483,5 +516,98 @@ it.effect(
       expect(body).not.toContain("auth_sessions");
       expect(body).not.toContain("no such table");
       expect(requests).toEqual([]);
-    }).pipe(Effect.provide(makeAuthLayer("t3-device-hub-proxy-500-"))),
+    }).pipe(Effect.provide(makeAuthLayer("lc-device-hub-proxy-500-"))),
+);
+
+it.effect.each(["readiness", "routing", "screenshot"] as const)(
+  "cancels held device %s before forwarding protected data",
+  (stage) =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const cancelled = yield* Deferred.make<void>();
+      const gate = Deferred.succeed(entered, undefined).pipe(
+        Effect.andThen(Effect.never),
+        Effect.onInterrupt(() => Deferred.succeed(cancelled, undefined)),
+      );
+      const fixture = yield* makeProxyFixture({
+        ...(stage === "readiness" ? { readinessGate: gate } : {}),
+        ...(stage === "screenshot" ? { screenshotGate: gate } : {}),
+        ...(stage === "routing" ? { upstream: () => gate.pipe(Effect.as(null)) } : {}),
+      });
+      const owner = yield* WorkspaceOwner.WorkspaceOwner;
+      const controller = yield* fixture.sessions.issue({
+        audience: "client",
+        scopes: AuthAdministrativeClientScopes,
+      });
+      const client = yield* fixture.sessions.issue({
+        audience: "client",
+        scopes: AuthAdministrativeClientScopes,
+      });
+      yield* owner.claim(controller);
+      yield* owner.bindSession(controller, client.sessionId);
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+      yield* (yield* CoordinatorPolicy.CoordinatorPolicy).reload;
+      const path =
+        stage === "screenshot" ? "/vendor/serve-sim/api/screenshot?device=udid-1" : "/api/devices";
+      const pending = yield* Effect.promise(() =>
+        fixture.handler(
+          new Request(`http://lc.test/api/device-hub${path}`, {
+            headers: { authorization: `Bearer ${client.token}` },
+          }),
+        ),
+      ).pipe(Effect.forkScoped);
+      yield* Deferred.await(entered);
+      yield* owner.unbindSession(controller, client.sessionId);
+      yield* owner.bindSession(controller, client.sessionId);
+      expect((yield* Fiber.join(pending)).status).toBe(403);
+      yield* Deferred.await(cancelled);
+      expect(fixture.requests).toEqual([]);
+      expect(fixture.screenshots).toEqual([]);
+    }).pipe(Effect.provide(makeAuthLayer("lc-device-private-"))),
+);
+
+it.effect("withholds a buffered screenshot when authority ends before body consumption", () =>
+  Effect.gen(function* () {
+    const fixture = yield* makeProxyFixture();
+    const owner = yield* WorkspaceOwner.WorkspaceOwner;
+    const controller = yield* fixture.sessions.issue({
+      audience: "client",
+      scopes: AuthAdministrativeClientScopes,
+    });
+    const session = yield* fixture.sessions.issue({
+      audience: "client",
+      scopes: AuthAdministrativeClientScopes,
+    });
+    yield* owner.claim(controller);
+    yield* owner.bindSession(controller, session.sessionId);
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+    yield* (yield* CoordinatorPolicy.CoordinatorPolicy).reload;
+    const response = yield* fixture.rawHandler.pipe(
+      Effect.provideService(
+        HttpServerRequest.HttpServerRequest,
+        HttpServerRequest.fromWeb(
+          new Request(
+            "http://lc.test/api/device-hub/vendor/serve-sim/api/screenshot?device=udid-1",
+            { headers: { authorization: `Bearer ${session.token}` } },
+          ),
+        ),
+      ),
+    );
+    expect(response.status).toBe(200);
+    expect(fixture.screenshots).toHaveLength(1);
+    yield* owner.unbindSession(controller, session.sessionId);
+    let bytes = 0;
+    if (response.body._tag !== "Stream") throw new Error("Expected guarded screenshot");
+    yield* response.body.stream.pipe(
+      Stream.runForEach((chunk) =>
+        Effect.sync(() => {
+          bytes += chunk.length;
+        }),
+      ),
+      Effect.ignore,
+    );
+    expect(bytes).toBe(0);
+  }).pipe(Effect.provide(makeAuthLayer("lc-screenshot-body-"))),
 );

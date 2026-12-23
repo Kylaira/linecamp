@@ -1,5 +1,5 @@
 {
-  "name": "@t3tools/evals",
+  "name": "@linecamp/evals",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,15 +11,14 @@
     "pr-content": "node --env-file-if-exists=../.env pr-content/run.ts",
     "prompt-suggestions": "node prompt-suggestions/run.ts",
     "voice-cleanup": "node --env-file-if-exists=../.env voice-cleanup/run.ts",
-    "test-signal": "node --env-file-if-exists=../.env test-signal/run.ts",
     "workflow-authoring": "node --env-file-if-exists=../.env workflow-authoring/run.ts",
     "test": "vp test run --config ../vite.config.ts --dir ."
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
-    "@t3tools/contracts": "workspace:*",
-    "@t3tools/provider-core": "workspace:*",
-    "@t3tools/shared": "workspace:*",
+    "@linecamp/contracts": "workspace:*",
+    "@linecamp/provider-core": "workspace:*",
+    "@linecamp/shared": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
-import { assetImageCacheKey } from "@t3tools/client-runtime/state/asset-image-cache-key";
-import type { AssetUrlState } from "@t3tools/client-runtime/state/assets";
-import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
+import { assetImageCacheKey } from "@linecamp/client-runtime/state/asset-image-cache-key";
+import type { AssetUrlState } from "@linecamp/client-runtime/state/assets";
+import type { AssetResource, EnvironmentId } from "@linecamp/contracts";
 import { ImageLoader } from "nitro-ui-renderer/hybrids";
 import { useLayoutEffect } from "react";
 

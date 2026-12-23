@@ -1,3 +1,12 @@
+import * as NodeStream from "@effect/platform-node/NodeStream";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Exit from "effect/Exit";
+import * as Stream from "effect/Stream";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
+import { HttpServerResponse } from "effect/http";
+import { protectedResponse } from "../auth/http.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -17,9 +26,9 @@ import {
   ThreadId,
   TurnItemId,
   guestSessionCookieName,
-} from "@t3tools/contracts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import * as RelayClient from "@t3tools/shared/relayClient";
+} from "@linecamp/contracts";
+import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
+import * as RelayClient from "@linecamp/shared/relayClient";
 import { assert, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -67,7 +76,7 @@ const adapter = {
 
 const makeLayerGuest = () => {
   const layerDatabase = SqlitePersistence.layerMemory;
-  const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "t3-guest-http-" });
+  const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "lc-guest-http-" });
   const layerPolicy = ManagedPolicy.layerTest({
     schemaVersion: 1,
     organization: "Test",
@@ -96,7 +105,7 @@ const makeLayerGuest = () => {
         inspectConnector: Effect.succeed({
           pid: 1,
           readyConnections: 1,
-          hostname: "env.t3.test",
+          hostname: "env.lc.test",
           origin: null,
           protocol: "http2",
         }),
@@ -114,6 +123,7 @@ const makeLayerGuest = () => {
     Layer.provide(FetchHttpClient.layer),
   );
   return GuestShareService.layer.pipe(
+    Layer.provideMerge(CoordinatorPolicy.layer.pipe(Layer.provideMerge(layerDatabase))),
     Layer.provideMerge(CommandOutputHub.layer.pipe(Layer.provideMerge(layerOrchestration))),
     Layer.provide(ProviderRegistry.layerEmpty),
     Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true })),
@@ -267,6 +277,12 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
       const layerApp = GuestHttp.layer.pipe(
         Layer.provideMerge(
           Layer.succeed(
+            CoordinatorPolicy.CoordinatorPolicy,
+            yield* CoordinatorPolicy.CoordinatorPolicy,
+          ),
+        ),
+        Layer.provideMerge(
+          Layer.succeed(
             GuestShareService.GuestShareService,
             GuestShareService.GuestShareService.of({
               ...realGuestShares,
@@ -387,6 +403,130 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
       assert.isArray(rawHistory.ids);
       const decodedHistory = decodeHistoryPage(rawHistory);
       assert.isTrue(decodedHistory.items.some((row) => row.item.id === olderItemId));
+      const sql = yield* SqlClient.SqlClient;
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+      yield* policy.reload;
+      for (const endpoint of [
+        "redeem",
+        "messages",
+        "session",
+        "stream",
+        "render",
+        "item",
+        "history",
+        "command-output",
+        "attachment",
+        "media",
+      ]) {
+        let reads = 0;
+        const post = endpoint === "redeem" || endpoint === "messages";
+        const request = new Request(
+          `http://localhost${GUEST_ROUTE_PREFIX}/${endpoint}?share=${shareId}&item=x&id=x&path=x&cursor=x`,
+          {
+            method: post ? "POST" : "GET",
+            headers: { cookie, "content-type": "application/json" },
+            ...(post
+              ? {
+                  body: new ReadableStream(
+                    {
+                      pull(controller) {
+                        reads++;
+                        controller.close();
+                      },
+                    },
+                    { highWaterMark: 0 },
+                  ),
+                  duplex: "half",
+                }
+              : {}),
+          },
+        );
+        const denied = yield* Effect.promise(() => handler(request));
+        assert.equal(denied.status, 403, endpoint);
+        assert.equal(reads, 0, endpoint);
+      }
     }),
   ).pipe(Effect.provide(makeLayerGuest())),
+);
+
+it.effect.each(["buffered", "stream", "nativeRaw"] as const)(
+  "guest %s response cannot release protected bytes after policy invalidation",
+  (kind) =>
+    Effect.gen(function* () {
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      const sql = yield* SqlClient.SqlClient;
+      const admission = yield* CoordinatorPolicy.externalAdmission;
+      const native = yield* NodeStream.toReadable(Stream.make(new Uint8Array([1, 2, 3])));
+      const response =
+        kind === "nativeRaw"
+          ? HttpServerResponse.raw(native)
+          : kind === "buffered"
+            ? HttpServerResponse.uint8Array(new Uint8Array([1, 2, 3]))
+            : HttpServerResponse.stream(Stream.make(new Uint8Array([1, 2, 3])));
+      const guarded = yield* protectedResponse(admission.check, admission.invalidated, {
+        privateCache: false,
+        rejectUnsupported: true,
+      })(Effect.succeed(response));
+      yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+      yield* policy.reload;
+      yield* sql`UPDATE coordinator_policy SET enabled = 0, revision = revision + 1`;
+      yield* policy.reload;
+      if (guarded.body._tag !== "Stream") return assert.fail("Expected guarded stream");
+      let bytes = 0;
+      yield* guarded.body.stream.pipe(
+        Stream.tap((chunk) =>
+          Effect.sync(() => {
+            bytes += chunk.length;
+          }),
+        ),
+        Stream.runDrain,
+        Effect.exit,
+      );
+      assert.equal(bytes, 0);
+      if (kind === "nativeRaw") assert.isTrue(native.destroyed);
+      native.destroy();
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        CoordinatorPolicy.layer.pipe(
+          Layer.provideMerge(SqlitePersistence.layerMemory),
+          Layer.provide(NodeServices.layer),
+        ),
+      ),
+    ),
+);
+
+it.effect("guest setup and final response checks cancel held work and clean native bodies", () =>
+  Effect.gen(function* () {
+    const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+    const sql = yield* SqlClient.SqlClient;
+    const admission = yield* CoordinatorPolicy.externalAdmission;
+    const entered = yield* Deferred.make<void>();
+    const held = yield* Deferred.make<void>();
+    const native = yield* NodeStream.toReadable(Stream.make(new Uint8Array([1])));
+    let checks = 0;
+    const check = Effect.suspend(() =>
+      ++checks === 2
+        ? Deferred.succeed(entered, undefined).pipe(Effect.andThen(Deferred.await(held)))
+        : admission.check,
+    );
+    const pending = yield* protectedResponse(check, admission.invalidated, {
+      privateCache: false,
+      rejectUnsupported: true,
+    })(Effect.succeed(HttpServerResponse.raw(native))).pipe(Effect.scoped, Effect.forkScoped);
+    yield* Deferred.await(entered);
+    yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+    yield* policy.reload;
+    assert.isTrue(Exit.isFailure(yield* Fiber.await(pending)));
+    assert.isTrue(native.destroyed);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      CoordinatorPolicy.layer.pipe(
+        Layer.provideMerge(SqlitePersistence.layerMemory),
+        Layer.provide(NodeServices.layer),
+      ),
+    ),
+  ),
 );

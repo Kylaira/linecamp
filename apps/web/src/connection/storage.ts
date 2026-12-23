@@ -23,10 +23,10 @@ import {
   makeStoredThreadSnapshotEncoder,
   makeThreadCacheWriteOrder,
   storedThreadIsOlderThan,
-} from "@t3tools/client-runtime/platform";
-import { TokenStore } from "@t3tools/client-runtime/authorization";
+} from "@linecamp/client-runtime/platform";
+import { TokenStore } from "@linecamp/client-runtime/authorization";
 import { getMessages, msg } from "gt-react";
-import { translatableDetail, translatableMessage } from "@t3tools/client-runtime/errors";
+import { translatableDetail, translatableMessage } from "@linecamp/client-runtime/errors";
 import {
   ConnectionTransientError,
   ConnectionBlockedError,
@@ -36,9 +36,9 @@ import {
   StoredPullRequestRoutingPermission,
   pullRequestRoutingConnectionKey,
   pullRequestRoutingPermissionFor,
-} from "@t3tools/client-runtime/connection";
-import { EnvironmentQueryStore } from "@t3tools/client-runtime/state/query-persistence";
-import { EnvironmentId, ServerConfig, ThreadId, VcsListRefsResult } from "@t3tools/contracts";
+} from "@linecamp/client-runtime/connection";
+import { EnvironmentQueryStore } from "@linecamp/client-runtime/state/query-persistence";
+import { EnvironmentId, ServerConfig, ThreadId, VcsListRefsResult } from "@linecamp/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -52,7 +52,7 @@ import * as Stream from "effect/Stream";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 
-const DATABASE_NAME = "t3code:connection-runtime";
+const DATABASE_NAME = "linecamp:connection-runtime";
 const DATABASE_VERSION = 5;
 const CATALOG_STORE_NAME = "catalog";
 const SHELL_STORE_NAME = "shell";
@@ -466,6 +466,10 @@ function saveQueryOnConnection(
         request.addEventListener("success", () => {
           const cursor = request.result;
           if (cursor === null) return;
+          if (cursor.primaryKey === queryCacheKey(environmentId, "coordinator-protected")) {
+            cursor.continue();
+            return;
+          }
           const [, rowUpdatedAt, rowBytes] = cursor.key as [string, number, number];
           kept += 1;
           totalBytes += rowBytes;
@@ -668,8 +672,8 @@ export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStor
 
 // The stored names predate the rename and stay, so a tab still on an older version and an
 // updated one read and revoke the same grants.
-const PULL_REQUEST_ROUTING_KEY_PREFIX = "t3code:github-routing:";
-const PULL_REQUEST_ROUTING_CHANGED = "t3code:github-routing-changed";
+const PULL_REQUEST_ROUTING_KEY_PREFIX = "linecamp:github-routing:";
+const PULL_REQUEST_ROUTING_CHANGED = "linecamp:github-routing-changed";
 const isStoredPullRequestRoutingPermission = Schema.is(StoredPullRequestRoutingPermission);
 const encodeStoredPullRequestRoutingPermission = Schema.encodeSync(
   Schema.fromJsonString(StoredPullRequestRoutingPermission),
@@ -1229,7 +1233,7 @@ export const layer = Layer.effectContext(
           const now = yield* Clock.currentTimeMillis;
           return isStoredQuery(stored) &&
             stored.environmentId === environmentId &&
-            stored.updatedAt >= now - QUERY_MAX_AGE_MS
+            (key === "coordinator-protected" || stored.updatedAt >= now - QUERY_MAX_AGE_MS)
             ? Option.some(stored.payload)
             : Option.none();
         },

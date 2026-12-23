@@ -1,6 +1,6 @@
-import type { ScheduledTaskTemplate } from "@t3tools/client-runtime/scheduled-task-templates";
-import type { IssueCandidatesTarget } from "@t3tools/client-runtime/state/issues";
-import type { DefaultBranchConfirmableAction } from "@t3tools/client-runtime/state/vcs";
+import type { ScheduledTaskTemplate } from "@linecamp/client-runtime/scheduled-task-templates";
+import type { IssueCandidatesTarget } from "@linecamp/client-runtime/state/issues";
+import type { DefaultBranchConfirmableAction } from "@linecamp/client-runtime/state/vcs";
 import type {
   AssetResource,
   EnvironmentId,
@@ -14,7 +14,7 @@ import type {
   ThreadId,
   ThreadGroup,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 
 /** The root stack: just the tabs. `Tabs` params open a screen in a tab's stack. */
 export type RootRoutes = {
@@ -294,6 +294,7 @@ export type DetailRoutes = AddProjectRoutes & {
   };
   /** Standalone Workflows runs list across connected environments. */
   Workflows: undefined;
+  Rooms: { environmentId?: EnvironmentId; create?: boolean; request?: number } | undefined;
   /** apps/mobile's WorkflowRun: one workflow run; `title` names it until the run loads. */
   WorkflowRun: {
     readonly environmentId: EnvironmentId;
@@ -338,6 +339,7 @@ export type SettingsRoutes = {
   VoiceAdvanced: undefined;
   VoiceModels: { readonly environmentId: EnvironmentId };
   CloudVoice: { readonly environmentId: EnvironmentId };
+  Agents: undefined;
   Providers: undefined;
   ServerSettings: { readonly page: ServerSettingsPage };
   SourceControlProvider: {
@@ -370,7 +372,7 @@ export type SettingsRoutes = {
   Legal: undefined;
   Labs: undefined;
   Archive: undefined;
-  /** apps/mobile's ConnectOnboarding: the account's environments, after a T3 Connect sign-in. */
+  /** apps/mobile's ConnectOnboarding: the account's environments, after a LineCamp Connect sign-in. */
   ConnectOnboarding: undefined;
   /** Overflow navigation tabs opened from the top of Settings when not pinned to the tab bar. */
   OverflowChats: undefined;

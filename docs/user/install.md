@@ -1,88 +1,86 @@
-# Install T3 Code
+# Install LineCamp
 
-T3 Code runs coding agents on your computer (or server) and lets you control them from the desktop app, web app, or mobile app. Install T3 Code on the machine where your agents will run first.
+Install LineCamp on the Linux computer where your agents will work. You then use it from a web browser, on that computer or on another device.
 
-## Requirements
+## What you need
 
-You need at least one installed, authenticated coding agent (provider) before starting a thread. You can launch T3 Code first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
+- A 64-bit Intel or AMD computer running Linux with systemd. We tested Ubuntu 22.04, 24.04 and 26.04, and Debian 12 and 13
+- About 1 GB of disk space, and 2 GB of memory at the very least
+- Git
+- `curl` or `wget`
+- At least one coding agent account, such as Claude or ChatGPT
 
-## Command line
+LineCamp is in beta. There is no Mac, Windows or ARM server in this release, and no phone or desktop app.
 
-Install the `t3` command to `~/.local/bin`:
+## Install
 
-```bash
-# macOS / Linux
-curl -fsSL https://t3.codes/install.sh | sh
+Run this as your normal user, not as root:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kylaira/linecamp/main/scripts/install.sh | sh
 ```
 
-```powershell
-# Windows (PowerShell)
-irm https://t3.codes/install.ps1 | iex
+The script downloads the newest release, checks it against its published checksum, and sets it up as a service that starts with the computer. It changes three places:
+
+| Place                                     | What it is                |
+| ----------------------------------------- | ------------------------- |
+| `~/.linecamp`                             | The program and your data |
+| `~/.local/bin/linecamp`                   | The command               |
+| `~/.config/systemd/user/linecamp.service` | What starts it            |
+
+If your shell can't find `linecamp` afterwards, sign out and in again, or type `~/.local/bin/linecamp`.
+
+If the installer says the computer stops your programs when you sign out, run the command it shows and install again. Some small Ubuntu 24.04 images need this.
+
+### If your server only has root
+
+Many rented servers start with only a root login. Agents run commands as the user who installed LineCamp, so make a normal user first. As root:
+
+```sh
+adduser linecamp
+usermod -aG sudo linecamp
+cp -r ~/.ssh /home/linecamp/ && chown -R linecamp:linecamp /home/linecamp/.ssh
 ```
 
-Set `T3CODE_CHANNEL=nightly` for nightly builds or `T3CODE_VERSION=<ver>` to pin a version. To try once without installing, run `npx t3@latest` (requires Node.js; always runs the latest stable release).
+Sign out, then sign in with `ssh linecamp@your-server` and install. Don't switch with `su`: the service needs a real sign-in.
 
-| Task                          | Command                                                                 |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| Start server and open web app | `t3` (or `t3 ./my-project`)                                             |
-| Start server without browser  | `t3 serve`                                                              |
-| Set up remote access          | `t3 up` ([Remote access](./remote-access.md))                           |
-| Run in the background         | `t3 service install` ([Background service](./background-service.md))    |
-| Update                        | `t3 update`                                                             |
-| Reclaim database space        | `t3 doctor` ([Details](./background-service.md#reclaim-database-space)) |
-| Uninstall                     | `t3 uninstall`                                                          |
+## Open it
 
-If `t3` reports a server is already running, connect with `t3 pair` or pass a separate `--base-dir`. Run `t3 --help` for all commands.
-
-### Intel Macs
-
-There is no standalone `t3` binary for Intel Macs—use the desktop app, or build a server from source with `vp` ([development runbook](https://github.com/pingdotgg/t3code/blob/main/docs/operations/00_development.md#first-checkout)):
-
-```bash
-git clone https://github.com/pingdotgg/t3code
-cd t3code && vp i && vp run build:desktop
-node apps/server/dist/bin.mjs
+```sh
+linecamp pair
 ```
 
-## Desktop app
+This prints a link that works once and expires after five minutes. Open it in a browser on the same computer. If the server has no screen, use an [SSH tunnel](./remote-access.md#with-ssh). The [Welcome page](./welcome-page.md) then helps you set up your first agent.
 
-Choose your installer on the [download page](https://t3.codes/download) or install via a package manager:
+To open it from a phone or another computer, see [Remote access](./remote-access.md).
 
-| Platform                | Command                                                          |
-| ----------------------- | ---------------------------------------------------------------- |
-| macOS                   | `brew install --cask t3-code`                                    |
-| Windows                 | `winget install T3Tools.T3Code` or `scoop install extras/t3code` |
-| Debian / Ubuntu         | `sudo apt install ./T3-Code-*.deb`                               |
-| Arch Linux              | `yay -S t3code-bin` (or `yay -S t3code-nightly-bin`)             |
-| Nix (flakes, Nix 2.30+) | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`     |
+## Update
 
-If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
+Run the install command again. Your chats and settings stay. See [Updating](./updating.md).
 
-- **Ubuntu and Debian**: Install the `.deb` package. T3 Code asks for your password when it installs an update.
-- **Linux AppImage**: Make the file executable and run it directly (`chmod +x ./T3-Code-*.AppImage && ./T3-Code-*.AppImage`). Extracted copies cannot update themselves. If you already extracted the app, point your shortcut to the original AppImage. On Ubuntu or Debian, you can also install the `.deb` and use its launcher.
-- **Arch Linux**: Update AUR packages with your AUR helper (`yay -Syu`).
-- **NixOS / Home Manager**: Add `pkgs.t3code` to `environment.systemPackages` or `home.packages` (`t3code-desktop` launches the app; `t3` is included). Update via Nix rather than the in-app updater.
+## Remove
 
-### The `t3` command
+```sh
+curl -fsSL https://raw.githubusercontent.com/kylaira/linecamp/main/scripts/install.sh | sh -s -- --uninstall
+```
 
-The desktop app bundles `t3` and sets it up on first launch (manage anytime under **Settings → About → t3 command**). Use **Add to PATH** if needed, then open a new terminal.
+This removes the service and the command. Your chats and settings stay in `~/.linecamp`. Delete that folder if you don't want them.
 
-- **Open a folder in the running desktop app**: Run `t3 app` (or `t3 app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
+## Install options
 
-### Windows Subsystem for Linux
+Put options after `sh -s --`:
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). T3 Code manages its own server runtime inside WSL automatically. With **WSL only** on, the `t3` command installs inside that distro, where it uses the same server and data as the app.
+| Option        | What it does                                                               |
+| ------------- | -------------------------------------------------------------------------- |
+| `0.1.1`       | Installs that version instead of the newest one                            |
+| `--lan`       | Also lets other devices on your network connect, once you have paired them |
+| `--uninstall` | Removes the service and the command, and keeps your data                   |
 
-## Mobile app
-
-Install from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code) (QR codes are also in **Settings → About → Mobile app**). The mobile app connects to a server on another machine via [remote access](./remote-access.md).
-
-- Store builds work with both Stable and Nightly servers. Optional Android beta APKs are under [Android beta releases](https://github.com/pingdotgg/t3code/releases?q=android-beta-).
-- If the mobile app crashes on launch, open **Settings → Diagnostics** on the next launch to copy recent startup crash reports.
+To keep your data somewhere else, set `LINECAMP_HOME` to a full path before you run the script.
 
 ## Providers
 
-Open **Settings → Providers** (web or desktop), select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**.
+Open **Settings → Providers**, select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**.
 
 | Provider         | Install and authenticate                                                                                                                | Guide                                     |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
@@ -103,29 +101,28 @@ Open **Settings → Providers** (web or desktop), select the environment, and en
 
 ### Provider check timeouts
 
-If a working CLI times out during T3 Code's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
+If a working CLI times out during LineCamp's readiness check, increase its probe deadline (in milliseconds) in the server's environment (for the service, [`service.env`](./background-service.md#change-the-service-settings)) and restart:
 
 ```bash
-T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 t3 serve
+LINECAMP_CODEX_PROBE_TIMEOUT_MS=60000 LINECAMP_CLAUDE_PROBE_TIMEOUT_MS=60000 linecamp serve
 ```
 
-| Provider     | Environment variable                   |
-| ------------ | -------------------------------------- |
-| Codex        | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
-| Claude       | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
-| Grok Build   | `T3CODE_CURSOR_PROBE_TIMEOUT_MS`       |
-| Antigravity  | `T3CODE_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
-| Kiro         | `T3CODE_KIRO_PROBE_TIMEOUT_MS`         |
-| fx           | `T3CODE_FX_PROBE_TIMEOUT_MS`           |
-| Pi           | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
-| Muse Code    | `T3CODE_MUSE_PROBE_TIMEOUT_MS`         |
-| OpenCode     | `T3CODE_OPENCODE_PROBE_TIMEOUT_MS`     |
-| ACP Registry | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
+| Provider     | Environment variable                     |
+| ------------ | ---------------------------------------- |
+| Codex        | `LINECAMP_CODEX_PROBE_TIMEOUT_MS`        |
+| Claude       | `LINECAMP_CLAUDE_PROBE_TIMEOUT_MS`       |
+| Grok Build   | `LINECAMP_CURSOR_PROBE_TIMEOUT_MS`       |
+| Antigravity  | `LINECAMP_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
+| Kiro         | `LINECAMP_KIRO_PROBE_TIMEOUT_MS`         |
+| fx           | `LINECAMP_FX_PROBE_TIMEOUT_MS`           |
+| Pi           | `LINECAMP_PI_PROBE_TIMEOUT_MS`           |
+| Muse Code    | `LINECAMP_MUSE_PROBE_TIMEOUT_MS`         |
+| OpenCode     | `LINECAMP_OPENCODE_PROBE_TIMEOUT_MS`     |
+| ACP Registry | `LINECAMP_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
 
 ## Next steps
 
-- [User guide index](./README.md): overview of how T3 Code works.
-- [Working with threads](./thread-sidebar.md): start tasks and organize parallel work.
-- [Permission modes](./permission-modes.md): control when agents ask before acting.
+- [Working with threads](./thread-sidebar.md): start tasks and run several at once.
+- [Rooms and named agents](./rooms.md): put agents in a room together.
+- [Permission modes](./permission-modes.md): decide when agents ask before acting.
 - [Remote access](./remote-access.md): connect from another device.
-- [Updating T3 Code](./updating.md): keep apps, servers, and providers up to date.

@@ -18,7 +18,7 @@ import {
   ThreadId,
   type OrchestrationV2DomainEvent,
   type ScheduledTask,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

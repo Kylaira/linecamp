@@ -1,3 +1,6 @@
+import { assignmentDispatch } from "../agents/AgentAssignmentPolicy.ts";
+import { roomConversationDispatch } from "../rooms/RoomConversationPolicy.ts";
+import { DispatchModeLimit } from "../orchestration-v2/DispatchModeLimit.ts";
 // Agent steps as threads: a step's turn is an ordinary thread turn that was asked for a result.
 import {
   CommandId,
@@ -7,15 +10,16 @@ import {
   ProviderInstanceId,
   type RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import {
   SUBAGENT_RESULT_TURN_ITEM_TYPES,
   subagentResultForRun,
-} from "@t3tools/provider-core/server/subagentProjection";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
+} from "@linecamp/provider-core/server/subagentProjection";
+import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
+import { resolveNewThreadModelSelection } from "@linecamp/shared/usageLimits";
 import * as Digest from "effect/crypto/Digest";
 import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -41,11 +45,15 @@ import {
 } from "./WorkflowAgents.ts";
 import { noteReference } from "./runReferences.ts";
 import { type IssueAddress, linkedPullRequestReferences, WorkflowForge } from "./WorkflowForge.ts";
-import { withoutRoutineSpans } from "@t3tools/shared/observability";
+import { withoutRoutineSpans } from "@linecamp/shared/observability";
 
 // A turn can run for hours. Each look is bounded so a wait that lost its event is asked again.
 const WAIT_SLICE = Duration.minutes(10);
 const ISSUE_LINK_TIMEOUT = Duration.seconds(30);
+// Only the durable room receipt path can attribute a workflow step to a human send.
+const RoomHumanTurn = Context.Reference<boolean>("linecamp/rooms/RoomHumanTurn", {
+  defaultValue: () => false,
+});
 
 // A message refused before it was stored says why (such as its length), so the script can fix it.
 const isRejected = Schema.is(OrchestratorCommandRejectedError);
@@ -65,6 +73,10 @@ const failed = (reason: string) => (cause: unknown) =>
   });
 
 const make = Effect.gen(function* () {
+  const assignmentContext = yield* Effect.context<
+    | import("effect/sql/SqlClient").SqlClient
+    | import("../agents/ProfileReadiness.ts").ProfileReadiness
+  >();
   const threads = yield* ThreadManagement.ThreadManagementService;
   const launches = yield* ThreadLaunch.ThreadLaunchService;
   const projects = yield* ProjectService.ProjectService;
@@ -207,6 +219,10 @@ const make = Effect.gen(function* () {
         return { threadId, turnId: sent.run.id };
       }
 
+      if (input.launch?.scratch === true)
+        return yield* new WorkflowAgentError({
+          reason: "Local agent steps require an explicit project.",
+        });
       if (input.project === undefined) {
         return yield* new WorkflowAgentError({
           reason: "An agent step needs a `project` to start in, or a `thread` to continue.",
@@ -234,6 +250,7 @@ const make = Effect.gen(function* () {
           reason: `Project ${input.project} has no default model. Give the agent step a \`model\`.`,
         });
       }
+      const roomHumanTurn = yield* RoomHumanTurn;
       const launched = yield* launches
         .launch({
           commandId,
@@ -246,8 +263,8 @@ const make = Effect.gen(function* () {
           interactionMode: input.launch?.interactionMode ?? "default",
           workspaceStrategy: input.launch?.workspace ?? { type: "root" },
           initialMessage: { messageId, text: input.prompt, attachments: [], ...outputSchema },
-          createdBy: "system",
-          creationSource: "server",
+          createdBy: roomHumanTurn ? "user" : "system",
+          creationSource: roomHumanTurn ? "web" : "server",
           workflowRun: { environmentId: here, ...input.origin },
         })
         .pipe(Effect.mapError(failed("Could not start the thread")));
@@ -329,10 +346,17 @@ const make = Effect.gen(function* () {
               turnItemTypes: ["error"],
             })
             .pipe(Effect.option);
-          const error = Option.getOrUndefined(records)?.turnItems.findLast(
+          const failure = Option.getOrUndefined(records)?.turnItems.findLast(
             (item) => item.type === "error",
-          )?.failure.message;
-          return { ending, detail: error ? `${run.status}: ${error}` : run.status, reply: "" };
+          )?.failure;
+          return {
+            ending,
+            detail: failure ? `${run.status}: ${failure.message}` : run.status,
+            reply: "",
+            recoverable:
+              failure?.retryable === true &&
+              (failure.class === "transport_error" || failure.class === "provider_error"),
+          };
         }
         const records = yield* threads
           .getThreadRecords(threadId, ["messages", "turnItems", "providerTurns"], {
@@ -354,7 +378,13 @@ const make = Effect.gen(function* () {
     interrupt: Effect.fn("WorkflowAgentThreads.interrupt")(function* (target, options) {
       const environment = elsewhere(target.environment);
       if (environment !== undefined)
-        return yield* linked.interrupt(target.threadId, environment, target.turnId, options);
+        return yield* linked.interrupt(
+          target.threadId,
+          environment,
+          target.turnId,
+          options,
+          target.runtimeModeCeiling,
+        );
       const thread = target.threadId;
       const threadId = ThreadId.make(thread);
       const shell = yield* threads
@@ -380,7 +410,52 @@ const make = Effect.gen(function* () {
   // Thread launches and sends are user work, not engine bookkeeping, so they are never sampled.
   return WorkflowAgents.of({
     start: Effect.fnUntraced(function* (input) {
-      return yield* withoutRoutineSpans(agents.start(input));
+      const room = yield* roomConversationDispatch(
+        input.origin.runId,
+        input.origin.step,
+        input.project,
+        {
+          localEnvironmentId: here,
+          environment: input.environment,
+          thread: input.thread,
+          launch: input.launch,
+        },
+      ).pipe(Effect.provide(assignmentContext));
+      if (room !== undefined) {
+        return yield* withoutRoutineSpans(
+          agents.start({
+            ...input,
+            model: room.profile.modelSelection,
+            launch: { ...input.launch, runtimeMode: room.runtimeMode },
+          }),
+        ).pipe(
+          Effect.provideService(RoomHumanTurn, !room.remote),
+          Effect.provideService(DispatchModeLimit, {
+            runtimeMode: room.runtimeMode,
+            interactionMode: "default",
+          }),
+        );
+      }
+      const accepted = yield* assignmentDispatch(input.origin.runId).pipe(
+        Effect.provide(assignmentContext),
+      );
+      if (accepted === undefined) return yield* withoutRoutineSpans(agents.start(input));
+      if (input.thread !== undefined || input.environment !== undefined)
+        return yield* new WorkflowAgentError({
+          reason: "Assignments require a fresh local thread.",
+        });
+      return yield* withoutRoutineSpans(
+        agents.start({
+          ...input,
+          model: accepted.receipt.task.model,
+          launch: { ...input.launch, runtimeMode: accepted.runtimeMode },
+        }),
+      ).pipe(
+        Effect.provideService(DispatchModeLimit, {
+          runtimeMode: accepted.runtimeMode,
+          interactionMode: "default",
+        }),
+      );
     }),
     result: Effect.fnUntraced(function* (turn, options) {
       return yield* withoutRoutineSpans(agents.result(turn, options));

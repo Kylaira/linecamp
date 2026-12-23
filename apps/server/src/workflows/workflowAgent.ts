@@ -26,6 +26,7 @@ import {
   type AgentModel,
   AgentResult,
   AgentTurn,
+  WorkflowAgentError,
   WorkflowAgents,
 } from "./WorkflowAgents.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
@@ -55,6 +56,8 @@ export interface AgentOptions<A, I> extends AgentLaunch {
   readonly issue?: IssueAddress;
   /** How long the agent has. Past it the thread is stopped and the step has failed. */
   readonly timeout?: Duration.Input;
+  /** Explicit bounded retries require a provider-classified recoverable failure. */
+  readonly failureRetries?: number;
   /**
    * Let the agent end a turn without its `returns` and answer from a later one, as an agent does
    * that waits to be woken: by a pull request it watches, by work it left running. Only when
@@ -77,8 +80,10 @@ const AGENT_OPTIONS = [
   "thread",
   "issue",
   "timeout",
+  "failureRetries",
   "quiet",
   "title",
+  "scratch",
   "workspace",
   "runtimeMode",
   "interactionMode",
@@ -90,6 +95,7 @@ const NEW_THREAD_OPTIONS = [
   "environment",
   "model",
   "title",
+  "scratch",
   "workspace",
   "runtimeMode",
   "interactionMode",
@@ -122,12 +128,13 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* ({
 }: TurnWatch): Effect.fn.Return<TurnEnd, never, WorkflowAgents> {
   const agents = yield* WorkflowAgents;
   const { turn, startedAt } = watch;
+  const retainUnobservedTurn = watch.onFailure === "pause" || turn.environment !== undefined;
   const threadOf = { threadId: turn.threadId, environment: turn.environment };
   const resultOf = (quiet: number | undefined) =>
     agents
       .result(turn, { quiet: quiet === undefined ? undefined : Duration.millis(quiet) })
       .pipe(
-        watch.onFailure === "pause"
+        retainUnobservedTurn
           ? identity
           : Effect.catch((error) =>
               Effect.succeed<AgentResult>({ ending: "failed", detail: text(error), reply: "" }),
@@ -148,9 +155,9 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* ({
     // A stop that still fails pauses the run, so resuming tries the stop again. A step that
     // returns its failure says the turn may still be running.
     const stopping = agents
-      .interrupt({ ...threadOf, turnId: turn.turnId })
+      .interrupt({ ...threadOf, turnId: turn.turnId, runtimeModeCeiling: turn.runtimeModeCeiling })
       .pipe(Effect.retry({ times: 2 }));
-    const stop: "stopped" | "ended" | "failed" = yield* watch.onFailure === "pause"
+    const stop: "stopped" | "ended" | "failed" = yield* retainUnobservedTurn
       ? stopping
       : stopping.pipe(Effect.orElseSucceed(() => "failed" as const));
     const late = `it was not done after ${Duration.format(limit)}`;
@@ -209,6 +216,13 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
       );
     }
   }
+  if (
+    options.failureRetries !== undefined &&
+    (!Number.isInteger(options.failureRetries) ||
+      options.failureRetries < 0 ||
+      options.failureRetries > 3)
+  )
+    return yield* Effect.die(new Error("failureRetries must be an integer between 0 and 3."));
   const run = yield* claim(name);
   const agents = yield* WorkflowAgents;
   const outputSchema =
@@ -230,19 +244,33 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
     ...(turn.environment === undefined ? {} : { environment: turn.environment }),
   });
   const launch: AgentLaunch | undefined =
+    options.scratch === undefined &&
     options.workspace === undefined &&
     options.runtimeMode === undefined &&
     options.interactionMode === undefined
       ? undefined
       : {
+          scratch: options.scratch,
           workspace: options.workspace,
           runtimeMode: options.runtimeMode,
           interactionMode: options.interactionMode,
         };
   // What the agent's thread touches, its issue and the pull requests it links, is this step's.
   const touches = stepReferences(run.store, run.runId, name);
-  const start = (key: string, prompt: string, thread: AgentThread | undefined) =>
-    agents
+  const start = Effect.fn("workflow.agent.start")(function* (
+    key: string,
+    prompt: string,
+    thread: AgentThread | undefined,
+  ) {
+    const environment = thread === undefined ? options.environment : thread.environment;
+    const unresolved =
+      environment === undefined ? false : yield* run.store.beginRemoteLaunch(run.runId, name);
+    if (unresolved === undefined)
+      return yield* new WorkflowAgentError({
+        reason: "The workflow ended before remote launch.",
+        final: true,
+      });
+    return yield* agents
       .start({
         key: `${run.runId}/${name}/${key}`,
         origin: { runId: run.runId, workflow: run.workflow, step: name },
@@ -253,11 +281,25 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         outputSchema,
         model: options.model,
         project: options.project,
-        environment: thread === undefined ? options.environment : thread.environment,
+        environment,
         thread: thread?.threadId,
         issue: options.issue,
       })
       .pipe(
+        Effect.catch((error) =>
+          Effect.gen(function* () {
+            if (environment !== undefined) {
+              if (unresolved || error.final === false)
+                return yield* new WorkflowAgentError({
+                  reason: error.reason,
+                  final: false,
+                  cause: error,
+                });
+              yield* run.store.clearRemoteLaunch(run.runId, name);
+            }
+            return yield* error;
+          }),
+        ),
         Effect.provideContext(touches),
         Effect.tap((turn) =>
           run.store.stepThread(
@@ -276,9 +318,12 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         onFailure === "pause"
           ? identity
           : Effect.catch((error) =>
-              Effect.succeed<AgentTurn>({ threadId: "", turnId: "", failed: text(error) }),
+              error.final === false && (thread?.environment ?? options.environment) !== undefined
+                ? Effect.fail(error)
+                : Effect.succeed<AgentTurn>({ threadId: "", turnId: "", failed: text(error) }),
             ),
       );
+  });
   /**
    * The turn's result. The engine watches the turn outside the run and wakes the run once it
    * ends, so an engine that stops while an agent works is not held up by it.
@@ -379,11 +424,13 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
     let problem = turn.failed === undefined ? "" : `the agent could not be started: ${turn.failed}`;
     let stopped = false;
     let died = false;
+    let recoverable = false;
     for (let correction = 0; turn.failed === undefined; correction++) {
       const result = yield* ended(turn, startedAt, round, correction);
       if (result.ending !== "completed") {
         stopped = result.ending === "stopped";
         died = result.ending === "failed";
+        recoverable = result.recoverable === true;
         problem = `the agent's turn was ${stopped ? "stopped" : "cut short"}: ${result.detail}`;
         break;
       }
@@ -415,8 +462,8 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         start(
           `${round}/correct/${correction}`,
           misfit === undefined
-            ? "Your turn ended without an accepted result. Do not redo the work: call `t3_submit_output` now with the result of what you did."
-            : `The result you submitted does not fit: ${misfit}\nDo not redo the work: call \`t3_submit_output\` again with a corrected result.`,
+            ? "Your turn ended without an accepted result. Do not redo the work: call `lc_submit_output` now with the result of what you did."
+            : `The result you submitted does not fit: ${misfit}\nDo not redo the work: call \`lc_submit_output\` again with a corrected result.`,
           threadOf(turn),
         ),
       );
@@ -437,7 +484,11 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         `agent/${name}/${round}/stop`,
         Schema.Boolean,
         agents
-          .interrupt({ ...threadOf(lost), turnId: lost.turnId })
+          .interrupt({
+            ...threadOf(lost),
+            turnId: lost.turnId,
+            runtimeModeCeiling: lost.runtimeModeCeiling,
+          })
           .pipe(
             Effect.retry({ times: 2 }),
             Effect.as(true),
@@ -450,7 +501,13 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
     // or on the same thread for a step that continues one, since only that thread has its project.
     // Anything else is not tried again behind a person's back: one they stopped, one that never
     // started, or one that did its work and would not give its result, which may have acted.
-    if (round % 2 === 0 && died && !lingers) continue;
+    const retry =
+      options.failureRetries === undefined
+        ? round % 2 === 0
+        : recoverable && round < options.failureRetries;
+    if (retry && died && !lingers) continue;
+    if (options.failureRetries !== undefined && died && recoverable && !lingers)
+      problem = `Automatic recovery budget exhausted (${options.failureRetries} retries): ${problem}`;
     if (onFailure === "return") {
       yield* journaled(
         run,

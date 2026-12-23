@@ -1,23 +1,23 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { FxSettings } from "@t3tools/provider-fx/settings";
+import { FxSettings } from "@linecamp/provider-fx/settings";
 import {
   FX_ACP_CANCEL_BEHAVIOR,
   FX_DRIVER_KIND,
   makeFxAdapter,
-} from "@t3tools/provider-fx/testing";
-import { ProviderInstanceId } from "@t3tools/contracts";
+} from "@linecamp/provider-fx/testing";
+import { ProviderInstanceId } from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
+import { resolveSelfInvocation } from "@linecamp/shared/nodeRuntime";
 
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
-import type { ProviderReplayGate } from "@t3tools/provider-testing/replayGate";
+import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
+import * as TestProviderHost from "@linecamp/provider-testing/TestProviderHost";
+import type { ProviderReplayGate } from "@linecamp/provider-testing/replayGate";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import type { OrchestratorV2ProviderReplayHarness } from "../../../testkit/ProviderReplayHarness.ts";
 import {
@@ -47,7 +47,7 @@ function layerFxProviderAdapterRegistryReplay(
       const replayGate = options.replayGate;
       const replayDir = yield* fileSystem
         .makeTempDirectoryScoped({
-          prefix: `t3-orchestration-v2-fx-replay-${transcript.scenario}-`,
+          prefix: `lc-orchestration-v2-fx-replay-${transcript.scenario}-`,
         })
         .pipe(Effect.orDie);
       const statusPath = path.join(replayDir, "status.json");

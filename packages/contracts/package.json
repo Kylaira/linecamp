@@ -1,6 +1,6 @@
 {
-  "name": "@t3tools/contracts",
-  "version": "0.1.17",
+  "name": "@linecamp/contracts",
+  "version": "0.1.1",
   "private": true,
   "files": [
     "dist"
@@ -14,6 +14,10 @@
     "./settings": {
       "types": "./src/settings.ts",
       "import": "./src/settings.ts"
+    },
+    "./homepage": {
+      "types": "./src/homepage.ts",
+      "import": "./src/homepage.ts"
     },
     "./relay": {
       "types": "./src/relay.ts",

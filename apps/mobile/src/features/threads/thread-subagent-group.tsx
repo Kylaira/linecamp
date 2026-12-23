@@ -4,18 +4,18 @@ import * as DateTime from "effect/DateTime";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { Pressable } from "react-native";
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
-import type { EnvironmentId, OrchestrationV2TurnItem } from "@t3tools/contracts";
+import { scopeThreadRef } from "@linecamp/client-runtime/environment";
+import { isActiveSubagentStatus } from "@linecamp/client-runtime/state/subagentRuntime";
+import type { EnvironmentId, OrchestrationV2TurnItem } from "@linecamp/contracts";
 import { AppText as Text } from "../../components/ui/AppText";
-import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
+import type { ThreadFeedEntry } from "@linecamp/client-runtime/work-log/thread-feed";
 import { environmentThreadDetails } from "../../state/threads";
 import { subagentCardElapsed } from "./subagent-card-presentation";
 import { SubagentProviderMark, useSubagentProvider } from "./SubagentRow";
 import { SubagentStatusDot } from "./SubagentStatusDot";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { useVisibleElapsedClock } from "./use-visible-second-clock";
-import { subagentThreadTarget } from "@t3tools/client-runtime/state/thread-subagents";
+import { subagentThreadTarget } from "@linecamp/client-runtime/state/thread-subagents";
 import { useLinkedThreadReach } from "../../state/linkedThread";
 import { WorkLogBlock, WorkLogIconSlot, WorkLogPressable } from "./work-log-layout";
 
@@ -128,7 +128,7 @@ export function ThreadSubagentGroup(props: {
             </WorkLogIconSlot>
             <Text
               numberOfLines={1}
-              className="min-w-0 flex-1 font-t3-medium text-sm text-foreground"
+              className="min-w-0 flex-1 font-lc-medium text-sm text-foreground"
             >
               {presentation.title}
             </Text>

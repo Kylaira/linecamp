@@ -19,6 +19,20 @@ import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
+  [WS_METHODS.coordinatorSetupActivate]: AuthAccessWriteScope,
+  [WS_METHODS.coordinatorSetupReverse]: AuthAccessWriteScope,
+  [WS_METHODS.roomsCreate]: AuthOrchestrationOperateScope,
+  [WS_METHODS.roomsPost]: AuthOrchestrationOperateScope,
+  [WS_METHODS.roomsSetArchived]: AuthOrchestrationOperateScope,
+  [WS_METHODS.roomsSetMember]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentAssignmentsAccept]: AuthTerminalOperateScope,
+  [WS_METHODS.agentAssignmentsCancel]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentProfilesCreate]: AuthSettingsWriteScope,
+  [WS_METHODS.agentProfilesUpdate]: AuthSettingsWriteScope,
+  [WS_METHODS.agentProfilesSetArchived]: AuthSettingsWriteScope,
+  [WS_METHODS.workspaceOwnerClaim]: AuthAccessWriteScope,
+  [WS_METHODS.workspaceOwnerBindSession]: AuthAccessWriteScope,
+  [WS_METHODS.workspaceOwnerUnbindSession]: AuthAccessWriteScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,
@@ -97,6 +111,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // An answer, a resume and a cancel each decide what a run's agents do next.
   [WS_METHODS.workflowsAnswer]: AuthOrchestrationOperateScope,
   [WS_METHODS.workflowsResume]: AuthOrchestrationOperateScope,
+  [WS_METHODS.tasksStart]: AuthTerminalOperateScope,
   [WS_METHODS.workflowsCancel]: AuthOrchestrationOperateScope,
   // The server runs this file: saving it is running code there, as a terminal does.
   [WS_METHODS.workflowsSaveDefinition]: AuthTerminalOperateScope,
@@ -128,6 +143,20 @@ export function clientRpcRequiredScopes(
   method: string,
   input: unknown,
 ): readonly AuthEnvironmentScope[] {
+  if (
+    method === WS_METHODS.workspaceOwnerClaim ||
+    method === WS_METHODS.workspaceOwnerBindSession ||
+    method === WS_METHODS.workspaceOwnerUnbindSession
+  )
+    return [AuthAccessWriteScope, AuthOrchestrationOperateScope];
+  if (
+    method === WS_METHODS.coordinatorSetupActivate ||
+    method === WS_METHODS.coordinatorSetupReverse ||
+    method === WS_METHODS.coordinatorSetupStatus
+  )
+    return [AuthAccessWriteScope, AuthOrchestrationOperateScope];
+  if (method === WS_METHODS.tasksStart || method === WS_METHODS.agentAssignmentsAccept)
+    return [AuthOrchestrationOperateScope, AuthTerminalOperateScope];
   if (method === WS_METHODS.gitPreparePullRequestThread && input !== undefined) {
     const payload = decodePrepareThread(input);
     if (payload.mode === "worktree" && payload.threadId !== undefined)

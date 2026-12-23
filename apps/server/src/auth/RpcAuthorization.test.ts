@@ -26,7 +26,7 @@ import {
   RunId,
   WS_METHODS,
   WsRpcGroup,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -509,7 +509,7 @@ describe("settings mutation authorization", () => {
   );
 
   it.effect(
-    "does not let a settings grant manage providers or turn off T3 Connect device approval",
+    "does not let a settings grant manage providers or turn off LineCamp Connect device approval",
     () =>
       Effect.gen(function* () {
         let handled = false;
@@ -1001,4 +1001,100 @@ it.effect("requires provider management to send /logout through chat", () =>
       "manager",
     ]);
   }).pipe(Effect.scoped),
+);
+
+it.effect("verified task start needs both agent and terminal authority", () =>
+  Effect.gen(function* () {
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, typeof WS_METHODS.tasksStart> =>
+          tag !== WS_METHODS.tasksStart,
+      ),
+    );
+    let starts = 0;
+    const payload = {
+      idempotencyKey: "task-test",
+      input: {
+        outcome: "Create an artifact",
+        acceptanceCriteria: ["Check passes"],
+        projectId: ProjectId.make("project"),
+        model: { instanceId: "replay", model: "replay" },
+        runtimeMode: "approval-required" as const,
+        verifier: { command: "check", args: [], timeoutMs: 1000, artifactPaths: ["artifact.txt"] },
+      },
+    };
+    for (const scopes of [
+      [AuthOrchestrationOperateScope],
+      [AuthTerminalOperateScope],
+      [AuthOrchestrationOperateScope, AuthTerminalOperateScope],
+    ]) {
+      const client = yield* RpcTest.makeClient(group).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            group.toLayerHandler(WS_METHODS.tasksStart, () =>
+              Effect.sync(() => {
+                starts++;
+                return { runId: "run" };
+              }),
+            ),
+            RpcAuthorization.layer(scopes),
+          ),
+        ),
+      );
+      if (scopes.length === 1)
+        expect(yield* client[WS_METHODS.tasksStart](payload).pipe(Effect.flip)).toMatchObject({
+          _tag: "EnvironmentAuthorizationError",
+        });
+      else expect(yield* client[WS_METHODS.tasksStart](payload)).toEqual({ runId: "run" });
+    }
+    expect(starts).toBe(1);
+  }),
+);
+
+it.effect("workspace owner claim requires both access management and orchestration authority", () =>
+  Effect.gen(function* () {
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (
+          tag,
+        ): tag is Exclude<
+          keyof typeof RPC_REQUIRED_SCOPES,
+          typeof WS_METHODS.workspaceOwnerClaim
+        > => tag !== WS_METHODS.workspaceOwnerClaim,
+      ),
+    );
+    let starts = 0;
+    const payload = {};
+    for (const scopes of [
+      [AuthOrchestrationOperateScope],
+      [AuthAccessWriteScope],
+      [AuthOrchestrationOperateScope, AuthAccessWriteScope],
+    ]) {
+      const client = yield* RpcTest.makeClient(group).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            group.toLayerHandler(WS_METHODS.workspaceOwnerClaim, () =>
+              Effect.sync(() => {
+                starts++;
+                return { claimed: true, currentSessionIsOwner: true };
+              }),
+            ),
+            RpcAuthorization.layer(scopes),
+          ),
+        ),
+      );
+      if (scopes.length === 1)
+        expect(
+          yield* client[WS_METHODS.workspaceOwnerClaim](payload).pipe(Effect.flip),
+        ).toMatchObject({
+          _tag: "EnvironmentAuthorizationError",
+        });
+      else
+        expect(yield* client[WS_METHODS.workspaceOwnerClaim](payload)).toEqual({
+          claimed: true,
+          currentSessionIsOwner: true,
+        });
+    }
+    expect(starts).toBe(1);
+  }),
 );

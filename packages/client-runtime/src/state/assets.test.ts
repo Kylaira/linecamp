@@ -1,12 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
+  AssetGrantDenied,
   type AssetCreateUrlResult,
   type AssetResource,
   AssetWorkspaceAssetNotFoundError,
   EnvironmentId,
   ThreadId,
   WS_METHODS,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -30,8 +31,10 @@ import * as Story from "../../testkit/story/Story.ts";
 import { type HostRef, makeAtomRuntime } from "../../testkit/story/Runner.ts";
 import {
   AssetUrlMinter,
+  ProjectFaviconUrls,
   createAssetEnvironmentAtoms,
   makeRevisionedAssetUrlFamily,
+  makeFreshAssetUrlFamily,
   createProjectFaviconUrlAtomFamily,
   isAssetUrlRefused,
   retainShownAssetUrl,
@@ -128,7 +131,7 @@ const makeAssetUrlHarness = Effect.fn("TestAssetUrl.makeHarness")(function* (
   const started = yield* Queue.unbounded<EnvironmentId>();
   const inFlight = new Map<EnvironmentId, number>();
   const maxInFlight = new Map<EnvironmentId, number>();
-  const releases = new Map<EnvironmentId, Queue.Queue<void>>();
+  const releases = new Map<EnvironmentId, Queue.Queue<void | AssetGrantDenied>>();
   const supervisors = new Map<
     EnvironmentId,
     EnvironmentSupervisor.EnvironmentSupervisor["Service"]
@@ -146,7 +149,8 @@ const makeAssetUrlHarness = Effect.fn("TestAssetUrl.makeHarness")(function* (
             inFlight.set(environmentId, now);
             maxInFlight.set(environmentId, Math.max(maxInFlight.get(environmentId) ?? 0, now));
             yield* Queue.offer(started, environmentId);
-            yield* Queue.take(releases.get(environmentId)!);
+            const failure = yield* Queue.take(releases.get(environmentId)!);
+            if (failure) return yield* failure;
             return { relativeUrl: "/api/assets/token/image.png", expiresAt: 4_000_000_000_000 };
           }).pipe(
             Effect.ensuring(
@@ -158,7 +162,7 @@ const makeAssetUrlHarness = Effect.fn("TestAssetUrl.makeHarness")(function* (
       },
     }) as unknown as RpcSession.RpcSession;
   for (const environmentId of environmentIds) {
-    releases.set(environmentId, yield* Queue.unbounded<void>());
+    releases.set(environmentId, yield* Queue.unbounded<void | AssetGrantDenied>());
     const session = yield* SubscriptionRef.make(Option.some(makeSession(environmentId)));
     sessions.set(environmentId, session);
     supervisors.set(
@@ -207,20 +211,38 @@ const makeAssetUrlHarness = Effect.fn("TestAssetUrl.makeHarness")(function* (
   } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
   const registry = AtomRegistry.make();
   yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));
-  const atoms = createAssetEnvironmentAtoms(
-    Atom.runtime(
-      AssetUrlMinter.layer.pipe(
-        Layer.provideMerge(
-          Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
+  const runtime = Atom.runtime(
+    ProjectFaviconUrls.layer.pipe(
+      Layer.provideMerge(
+        AssetUrlMinter.layer.pipe(
+          Layer.provideMerge(
+            Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
+          ),
         ),
       ),
     ),
   );
+  const atoms = createAssetEnvironmentAtoms(runtime);
   return {
+    runtime,
+    atoms,
+    registry,
+    setAccess: (environmentId: EnvironmentId, status: "allowed" | "blocked") =>
+      SubscriptionRef.update(supervisors.get(environmentId)!.state, (state) => ({
+        ...state,
+        coordinatorAccess: { status },
+      })),
+    prepare: (environmentId: EnvironmentId) =>
+      SubscriptionRef.set(
+        supervisors.get(environmentId)!.prepared,
+        Option.some({ httpBaseUrl: "https://assets.test" } as PreparedConnection),
+      ),
     started,
     inFlight: (environmentId: EnvironmentId) => inFlight.get(environmentId) ?? 0,
     maxInFlight: (environmentId: EnvironmentId) => maxInFlight.get(environmentId) ?? 0,
     release: (environmentId: EnvironmentId) => Queue.offer(releases.get(environmentId)!, undefined),
+    deny: (environmentId: EnvironmentId) =>
+      Queue.offer(releases.get(environmentId)!, new AssetGrantDenied({ cause: "revoked" })),
     replaceSession: (environmentId: EnvironmentId) =>
       SubscriptionRef.set(sessions.get(environmentId)!, Option.some(makeSession(environmentId))),
     mountImages: (environmentId: EnvironmentId, count: number) => {
@@ -539,6 +561,174 @@ describe("retainShownAssetUrl", () => {
     expect(
       retainShownAssetUrl(shown, "image", denied, isAssetUrlRefused(denied, "offline", false)),
     ).toBeNull();
+    const accessLost = { _tag: "Failure", reason: "access-lost" } as const;
+    expect(
+      retainShownAssetUrl(
+        shown,
+        "image",
+        accessLost,
+        isAssetUrlRefused(accessLost, "offline", true),
+      ),
+    ).toBeNull();
+    expect(
+      retainShownAssetUrl(shown, "image", { ...state, mcpAppDocumentProof: "fresh" }, false)?.state
+        .mcpAppDocumentProof,
+    ).toBe("fresh");
     expect(retainShownAssetUrl(shown, "other", { _tag: "Loading" }, false)).toBeNull();
   });
+});
+
+it.effect("clears a shown favicon on access loss and waits for a fresh mint", () =>
+  Effect.gen(function* () {
+    const id = EnvironmentId.make("favicon-owner");
+    const harness = yield* makeAssetUrlHarness([id]);
+    yield* harness.prepare(id);
+    const favicon = createProjectFaviconUrlAtomFamily({ runtime: harness.runtime });
+    const atom = favicon({ environmentId: id, cwd: "/workspace" });
+    harness.registry.mount(atom);
+    yield* Queue.take(harness.started);
+    yield* harness.release(id);
+    yield* AtomRegistry.toStream(harness.registry, atom).pipe(
+      Stream.filter((url) => url !== null),
+      Stream.take(1),
+      Stream.runDrain,
+    );
+    yield* harness.setAccess(id, "blocked");
+    yield* AtomRegistry.toStream(harness.registry, atom).pipe(
+      Stream.filter((url) => url === null),
+      Stream.take(1),
+      Stream.runDrain,
+    );
+    yield* harness.setAccess(id, "allowed");
+    yield* harness.replaceSession(id);
+    yield* Queue.take(harness.started);
+    expect(harness.registry.get(atom)).toBeNull();
+    yield* harness.release(id);
+    const next = yield* AtomRegistry.toStream(harness.registry, atom).pipe(
+      Stream.filter((url) => url !== null),
+      Stream.runHead,
+    );
+    expect(next).toEqual(Option.some("https://assets.test/api/assets/token/image.png"));
+  }),
+);
+
+it.effect("clears a favicon after explicit mint denial without supervisor blocking", () =>
+  Effect.gen(function* () {
+    const id = EnvironmentId.make("favicon-denied");
+    const harness = yield* makeAssetUrlHarness([id]);
+    yield* harness.prepare(id);
+    const favicon = createProjectFaviconUrlAtomFamily({ runtime: harness.runtime });
+    const atom = favicon({ environmentId: id, cwd: "/workspace" });
+    harness.registry.mount(atom);
+    const awaitVisible = AtomRegistry.toStream(harness.registry, atom).pipe(
+      Stream.filter((url) => url !== null),
+      Stream.runHead,
+    );
+    yield* Queue.take(harness.started);
+    yield* harness.release(id);
+    expect(yield* awaitVisible).toEqual(
+      Option.some("https://assets.test/api/assets/token/image.png"),
+    );
+    yield* harness.replaceSession(id);
+    yield* Queue.take(harness.started);
+    yield* harness.deny(id);
+    yield* AtomRegistry.toStream(harness.registry, atom).pipe(
+      Stream.filter((url) => url === null),
+      Stream.take(1),
+      Stream.runDrain,
+    );
+    yield* harness.replaceSession(id);
+    yield* Queue.take(harness.started);
+    expect(harness.registry.get(atom)).toBeNull();
+    yield* harness.release(id);
+    expect(yield* awaitVisible).toEqual(
+      Option.some("https://assets.test/api/assets/token/image.png"),
+    );
+  }),
+);
+
+it.effect.each(["blocked", "denied"] as const)(
+  "fresh document URLs discard access loss (%s) until a new mint",
+  (loss) =>
+    Effect.gen(function* () {
+      const id = EnvironmentId.make("fresh-document");
+      const harness = yield* makeAssetUrlHarness([id]);
+      yield* harness.prepare(id);
+      const fresh = makeFreshAssetUrlFamily(harness.atoms.createUrl, () => 100);
+      const atom = fresh({
+        environmentId: id,
+        input: { resource: { _tag: "attachment", attachmentId: "document" } },
+        httpBaseUrl: "https://assets.test",
+        revision: "mount-1",
+      });
+      harness.registry.mount(atom);
+      const success = AtomRegistry.toStream(harness.registry, atom).pipe(
+        Stream.filter(AsyncResult.isSuccess),
+        Stream.runHead,
+      );
+      yield* Queue.take(harness.started);
+      yield* harness.release(id);
+      const first = yield* success;
+      expect(Option.isSome(first)).toBe(true);
+      // Revoke during another in-flight mint; it cannot restore the old success.
+      yield* harness.replaceSession(id);
+      yield* Queue.take(harness.started);
+      if (loss === "blocked") yield* harness.setAccess(id, "blocked");
+      else yield* harness.deny(id);
+      yield* AtomRegistry.toStream(harness.registry, atom).pipe(
+        Stream.filter(AsyncResult.isFailure),
+        Stream.take(1),
+        Stream.runDrain,
+      );
+      if (loss === "blocked") yield* harness.setAccess(id, "allowed");
+      yield* harness.replaceSession(id);
+      yield* Queue.take(harness.started);
+      expect(AsyncResult.isSuccess(harness.registry.get(atom))).toBe(false);
+      yield* harness.release(id);
+      const next = yield* success;
+      expect(Option.isSome(next)).toBe(true);
+      if (Option.isSome(first) && Option.isSome(next)) {
+        expect(next.value.value.authorizedAt).toBeGreaterThan(first.value.value.authorizedAt);
+      }
+    }),
+);
+
+it("fresh readers re-mint on a new mount and keep URL and document proof together", () => {
+  const registry = AtomRegistry.make();
+  const server = Atom.make<AsyncResult.AsyncResult<AssetCreateUrlResult, unknown>>(
+    AsyncResult.success({ relativeUrl: "/old", expiresAt: 4e12, mcpAppDocumentProof: "old-proof" }),
+  );
+  let mints = 0;
+  const query = Atom.readable(
+    (get) => get(server),
+    () => {
+      mints++;
+      registry.set(server, AsyncResult.waiting(registry.get(server)));
+    },
+  );
+  const fresh = makeFreshAssetUrlFamily(
+    () => query,
+    () => 100,
+  );
+  const target = {
+    environmentId: revisionedEnvironmentId,
+    input: { resource: revisionedResource },
+    httpBaseUrl: "https://host.test",
+  };
+  const first = fresh({ ...target, revision: "reader-1" });
+  registry.mount(first);
+  expect(AsyncResult.isSuccess(registry.get(first))).toBe(false);
+  registry.set(
+    server,
+    AsyncResult.success({ relativeUrl: "/new", expiresAt: 4e12, mcpAppDocumentProof: "new-proof" }),
+  );
+  expect(AsyncResult.getOrElse(registry.get(first), () => null)).toMatchObject({
+    url: "https://host.test/new",
+    mcpAppDocumentProof: "new-proof",
+  });
+  const second = fresh({ ...target, revision: "reader-2" });
+  registry.mount(second);
+  expect(mints).toBe(2);
+  expect(AsyncResult.isSuccess(registry.get(second))).toBe(false);
+  registry.dispose();
 });

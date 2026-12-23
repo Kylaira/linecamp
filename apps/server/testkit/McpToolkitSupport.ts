@@ -1,3 +1,4 @@
+import * as CoordinatorPolicy from "../src/auth/CoordinatorPolicy.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -8,11 +9,11 @@ import {
   ProviderTurnId,
   type ExecutionEnvironmentDescriptor,
   type OrchestrationV2ProviderCapabilities,
-} from "@t3tools/contracts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+} from "@linecamp/contracts";
+import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
+import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
+import * as ProviderContinuationRequests from "@linecamp/provider-core/server/ProviderContinuationRequests";
+import * as FeatureFlags from "@linecamp/shared/FeatureFlags";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -55,7 +56,7 @@ import * as ProjectFaviconResolver from "../src/project/ProjectFaviconResolver.t
 import * as ProjectService from "../src/project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../src/project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../src/project/RepositoryIdentityResolver.ts";
-import * as T3ProjectFileLoader from "../src/project/T3ProjectFileLoader.ts";
+import * as LCProjectFileLoader from "../src/project/LCProjectFileLoader.ts";
 import * as WorktreeSetupTracker from "../src/project/WorktreeSetupTracker.ts";
 import * as ProviderInstallationGate from "../src/provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../src/provider/ProviderInstanceRegistry.ts";
@@ -97,7 +98,7 @@ const layerFoundation = Layer.mergeAll(
   VcsProcess.layer,
   VcsProjectConfig.layer,
   WorkspacePaths.layer,
-  T3ProjectFileLoader.layer,
+  LCProjectFileLoader.layer,
   IdAllocator.layer,
   ProjectStore.layer,
   LegacyV1ThreadImporter.layer,
@@ -166,6 +167,7 @@ const layerLaunch = ThreadLaunch.layer.pipe(Layer.provideMerge(layerProjectOrche
  */
 export const layerMcpToolkitSupport = ScheduledTaskService.layer.pipe(
   Layer.provideMerge(layerLaunch),
+  Layer.provideMerge(CoordinatorPolicy.layer),
 );
 
 const defaultEnvironmentDescriptor: ExecutionEnvironmentDescriptor = {
@@ -191,7 +193,7 @@ export const makeMcpTestBaseLayer = (options?: {
 }) => {
   const descriptor = options?.environmentDescriptor ?? defaultEnvironmentDescriptor;
   const layerConfig = ServerConfig.layerTest(options?.baseDir ?? process.cwd(), {
-    prefix: options?.prefix ?? "t3-mcp-test-",
+    prefix: options?.prefix ?? "lc-mcp-test-",
   }).pipe(Layer.provide(NodeServices.layer));
   const layerDatabase =
     options?.databaseLayer ?? SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));

@@ -1,3 +1,11 @@
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SessionStore from "../auth/SessionStore.ts";
+import * as CoordinatorAuthorization from "../auth/CoordinatorAuthorization.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -8,7 +16,7 @@ import {
   AuthTerminalOperateScope,
   type AuthEnvironmentScope,
   type ManagedPolicySummary,
-} from "@t3tools/contracts";
+} from "@linecamp/contracts";
 import * as NodeNet from "node:net";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -51,19 +59,23 @@ const listen = (onConnection: (socket: NodeNet.Socket) => void) =>
 /** Serves the tunnel route with real settings, auth, and session store over SQLite. */
 const serveTunnel = (options?: {
   readonly enablePreviewTunnel?: boolean;
+  readonly connectGate?: Effect.Effect<void>;
   readonly managedPolicy?: ManagedPolicySummary;
 }) =>
   Effect.gen(function* () {
     const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
     const layerConfig = ServerConfig.layerTest(process.cwd(), {
-      prefix: "t3-preview-tunnel-",
+      prefix: "lc-preview-tunnel-",
     }).pipe(Layer.provide(layerNode));
     const layerDatabase = SqlitePersistence.layerMemory;
     const layerSecretStore = ServerSecretStore.layer.pipe(
       Layer.provide(layerConfig),
       Layer.provide(layerNode),
     );
-    const layerAuth = EnvironmentAuth.layer.pipe(
+    const layerAuth = CoordinatorAuthorization.layer.pipe(
+      Layer.provideMerge(CoordinatorPolicy.layer),
+      Layer.provideMerge(WorkspaceOwner.layer),
+      Layer.provideMerge(EnvironmentAuth.layer),
       Layer.provide(ManagedPolicy.layerTest()),
       Layer.provide(layerSecretStore),
       Layer.provide(ServerEnvironment.layerIdentity),
@@ -75,10 +87,21 @@ const serveTunnel = (options?: {
       { enablePreviewTunnel: options?.enablePreviewTunnel ?? true },
       options?.managedPolicy,
     );
+    const guardedTunnel = Layer.effect(
+      PreviewTunnel.PreviewTunnel,
+      Effect.gen(function* () {
+        const real = yield* PreviewTunnel.PreviewTunnel;
+        return {
+          ...real,
+          connect: (input: Parameters<typeof real.connect>[0]) =>
+            (options?.connectGate ?? Effect.void).pipe(Effect.andThen(real.connect(input))),
+        };
+      }),
+    ).pipe(Layer.provide(PreviewTunnel.layer), Layer.provideMerge(settingsLayer));
     const services = yield* Layer.build(
       HttpRouter.serve(PreviewTunnel.routeLayer, { disableListenLog: true }).pipe(
         Layer.provideMerge(NodeHttpServer.layerTest),
-        Layer.provideMerge(PreviewTunnel.layer.pipe(Layer.provideMerge(settingsLayer))),
+        Layer.provideMerge(guardedTunnel),
         Layer.provideMerge(layerAuth),
       ),
     );
@@ -104,6 +127,7 @@ const serveTunnel = (options?: {
       auth,
       settings,
       ticketFor,
+      services,
     };
   });
 
@@ -191,20 +215,46 @@ it.effect.each([
   }),
 );
 
-it.effect("closes an open tunnel when its session is revoked", () =>
-  Effect.gen(function* () {
-    const upstreamClosed = Promise.withResolvers<void>();
-    const upstream = yield* listen((socket) => socket.on("close", () => upstreamClosed.resolve()));
-    const tunnel = yield* serveTunnel();
-    const { sessionId, ticket } = yield* tunnel.ticketFor();
-    const client = yield* openTunnel(
-      `${tunnel.origin}/api/preview/tunnel?port=${upstream.port}&wsTicket=${ticket}`,
-    );
-    yield* Effect.promise(() => new Promise((resolve) => client.once("open", resolve)));
-    const clientClosed = new Promise((resolve) => client.once("close", resolve));
-    yield* tunnel.auth.revokeSession(sessionId);
-    yield* Effect.promise(() => Promise.all([clientClosed, upstreamClosed.promise]));
-  }),
+it.effect.each([false, true])(
+  "closes established tunnel on authority loss (private=%s)",
+  (privateMode) =>
+    Effect.gen(function* () {
+      const upstreamClosed = Promise.withResolvers<void>();
+      const upstream = yield* listen((socket) =>
+        socket.on("close", () => upstreamClosed.resolve()),
+      );
+      const tunnel = yield* serveTunnel();
+      const sessions = Context.get(tunnel.services, SessionStore.SessionStore);
+      const owner = Context.get(tunnel.services, WorkspaceOwner.WorkspaceOwner);
+      const controller = yield* sessions.issue({
+        audience: "client",
+        scopes: AuthAdministrativeClientScopes,
+      });
+      const session = yield* sessions.issue({
+        audience: "client",
+        scopes: [AuthTerminalOperateScope],
+      });
+      if (privateMode) {
+        yield* owner.claim(controller);
+        yield* owner.bindSession(controller, session.sessionId);
+        const sql = Context.get(tunnel.services, SqlClient.SqlClient);
+        yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+        yield* Context.get(tunnel.services, CoordinatorPolicy.CoordinatorPolicy).reload;
+      }
+      const ticket = Redacted.value(
+        (yield* tunnel.auth.issueWebSocketTicket(session, { use: "media" })).ticket,
+      );
+      const client = yield* openTunnel(
+        `${tunnel.origin}/api/preview/tunnel?port=${upstream.port}&wsTicket=${ticket}`,
+      );
+      yield* Effect.promise(() => new Promise((resolve) => client.once("open", resolve)));
+      const clientClosed = new Promise((resolve) => client.once("close", resolve));
+      if (privateMode) {
+        yield* owner.unbindSession(controller, session.sessionId);
+        yield* owner.bindSession(controller, session.sessionId);
+      } else yield* tunnel.auth.revokeSession(session.sessionId);
+      yield* Effect.promise(() => Promise.all([clientClosed, upstreamClosed.promise]));
+    }),
 );
 
 it.effect.each([
@@ -266,4 +316,49 @@ it.effect("closes an open tunnel when the setting turns it off", () =>
     yield* tunnel.settings.updateSettings({ enablePreviewTunnel: false });
     yield* Effect.promise(() => Promise.all([clientClosed, upstreamClosed.promise]));
   }),
+);
+
+it.effect(
+  "cancels held tunnel connect before upgrade when the original owner binding is replaced",
+  () =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const cancelled = yield* Deferred.make<void>();
+      const tunnel = yield* serveTunnel({
+        connectGate: Deferred.succeed(entered, undefined).pipe(
+          Effect.andThen(Effect.never),
+          Effect.onInterrupt(() => Deferred.succeed(cancelled, undefined)),
+        ),
+      });
+      const sessions = Context.get(tunnel.services, SessionStore.SessionStore);
+      const owner = Context.get(tunnel.services, WorkspaceOwner.WorkspaceOwner);
+      const controller = yield* sessions.issue({
+        audience: "client",
+        scopes: AuthAdministrativeClientScopes,
+      });
+      const session = yield* sessions.issue({
+        audience: "client",
+        scopes: [AuthTerminalOperateScope],
+      });
+      yield* owner.claim(controller);
+      yield* owner.bindSession(controller, session.sessionId);
+      const sql = Context.get(tunnel.services, SqlClient.SqlClient);
+      yield* sql`UPDATE coordinator_policy SET enabled = 1, revision = revision + 1`;
+      yield* Context.get(tunnel.services, CoordinatorPolicy.CoordinatorPolicy).reload;
+      const { ticket } = yield* tunnel.auth.issueWebSocketTicket(session, { use: "media" });
+      const socket = yield* openTunnel(
+        `${tunnel.origin}/api/preview/tunnel?port=12345&wsTicket=${Redacted.value(ticket)}`,
+      );
+      const denied = yield* refusal(socket).pipe(Effect.forkScoped);
+      yield* Effect.raceFirst(
+        Deferred.await(entered),
+        Fiber.join(denied).pipe(
+          Effect.flatMap((response) => Effect.die(`Denied before connect: ${response.status}`)),
+        ),
+      );
+      yield* owner.unbindSession(controller, session.sessionId);
+      yield* owner.bindSession(controller, session.sessionId);
+      expect((yield* Fiber.join(denied)).status).toBe(403);
+      yield* Deferred.await(cancelled);
+    }),
 );

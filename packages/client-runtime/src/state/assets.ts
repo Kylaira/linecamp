@@ -1,17 +1,18 @@
 import {
+  AssetGrantDenied,
   type AssetCreateUrlInput,
   type AssetCreateUrlResult,
   type AssetImageDimensions,
   type AssetResource,
   EnvironmentId,
   type ProjectCloneSnapshot,
-} from "@t3tools/contracts";
-import { mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
-import { isWindowsAbsolutePath } from "@t3tools/shared/path";
+} from "@linecamp/contracts";
+import { mediaMimeTypeFromExtension } from "@linecamp/shared/mediaPreview";
+import { isWindowsAbsolutePath } from "@linecamp/shared/path";
 import {
   getProjectFaviconResourceKey,
   isProjectFaviconFallbackUrl,
-} from "@t3tools/shared/projectFavicon";
+} from "@linecamp/shared/projectFavicon";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -28,6 +29,8 @@ import * as AssetUrlMinter from "./assetUrlMinter.ts";
 import { resolveAssetUrl } from "./assetUrlMinter.ts";
 import * as ProjectFaviconUrls from "./projectFaviconUrls.ts";
 import { createEnvironmentQueryAtomFamily, createRuntimeCommand } from "./runtime.ts";
+
+const isAssetGrantDenied = Schema.is(AssetGrantDenied);
 
 const ASSET_URL_REFRESH_INTERVAL_MS = 30 * 60_000;
 const ASSET_URL_IDLE_TTL_MS = 60 * 60_000;
@@ -46,7 +49,7 @@ export type AssetUrlState =
   | { readonly _tag: "Loading" }
   | {
       readonly _tag: "Failure";
-      readonly reason?: "missing-file-access";
+      readonly reason?: "missing-file-access" | "access-lost";
     }
   | {
       readonly _tag: "Success";
@@ -61,11 +64,13 @@ export type AssetUrlState =
 export function blockedAssetUrlState(
   resource: AssetResource | null,
   fileAccess: {
+    readonly accessLost?: boolean;
     readonly canReadFiles: boolean;
     readonly isPending: boolean;
     readonly error: string | null;
   },
 ): AssetUrlState | null {
+  if (resource !== null && fileAccess.accessLost) return { _tag: "Failure", reason: "access-lost" };
   if (
     resource === null ||
     fileAccess.canReadFiles ||
@@ -86,7 +91,12 @@ export function assetUrlStateFromResult(
   result: AsyncResult.AsyncResult<AssetCreateUrlResult, unknown>,
   httpBaseUrl: string | null,
 ): AssetUrlState {
-  if (result._tag === "Failure") return { _tag: "Failure" };
+  if (result._tag === "Failure") {
+    const error = Option.getOrUndefined(Cause.findErrorOption(result.cause));
+    return isAssetGrantDenied(error)
+      ? { _tag: "Failure", reason: "access-lost" }
+      : { _tag: "Failure" };
+  }
   if (httpBaseUrl === null || result._tag !== "Success") return { _tag: "Loading" };
   const url = resolveAssetUrl(httpBaseUrl, result.value.relativeUrl);
   if (url === null) return { _tag: "Failure" };
@@ -123,7 +133,9 @@ export function isAssetUrlRefused(
 ): boolean {
   return (
     state._tag === "Failure" &&
-    (state.reason === "missing-file-access" || (connectionPhase === "connected" && !waiting))
+    (state.reason === "access-lost" ||
+      state.reason === "missing-file-access" ||
+      (connectionPhase === "connected" && !waiting))
   );
 }
 
@@ -141,6 +153,7 @@ export function retainShownAssetUrl(
   if (state._tag === "Success") {
     return kept !== null &&
       kept.state.url === state.url &&
+      kept.state.mcpAppDocumentProof === state.mcpAppDocumentProof &&
       kept.state.expiresAt === state.expiresAt &&
       kept.state.fileRevision === state.fileRevision &&
       kept.state.imageDimensions === state.imageDimensions
@@ -175,6 +188,8 @@ function keepUnchangedFile(
   if (
     shown._tag !== "Success" ||
     next._tag !== "Success" ||
+    next.value.protected === true ||
+    shown.value.protected === true ||
     next.value.fileRevision === undefined ||
     next.value.fileRevision !== shown.value.fileRevision ||
     shown.value.expiresAt - now <= KEEP_URL_MIN_LIFE_MS
@@ -256,6 +271,50 @@ export function makeRevisionedAssetUrlFamily(
     family(JSON.stringify([target.environmentId, target.input.resource, target.revision]));
 }
 
+export type AuthorizedAssetUrl = ResolvedAssetUrl & { readonly authorizedAt: number };
+
+/** Fresh readers observe the same denial/cancellation state as every asset consumer. */
+export function makeFreshAssetUrlFamily(
+  createUrl: (
+    target: AssetUrlTarget,
+  ) => Atom.Atom<AsyncResult.AsyncResult<AssetCreateUrlResult, unknown>>,
+  now: () => number = Date.now,
+) {
+  let lastAuthorization = 0;
+  const family = Atom.family((key: string) => {
+    const target = JSON.parse(key) as AssetUrlTarget & { httpBaseUrl: string; revision: string };
+    const query = createUrl(target);
+    return Atom.transform(query, (get) => {
+      if (isSettled(get.once(query))) get.refresh(query);
+      let shown: AsyncResult.AsyncResult<AuthorizedAssetUrl, unknown> = AsyncResult.initial();
+      let lastMint: AssetCreateUrlResult | undefined;
+      const update = (result: AsyncResult.AsyncResult<AssetCreateUrlResult, unknown>) => {
+        const state = assetUrlStateFromResult(result, target.httpBaseUrl);
+        if (state._tag === "Failure" && state.reason === "access-lost") {
+          shown = AsyncResult.failure(
+            Cause.fail(new AssetGrantDenied({ cause: "asset access lost" })),
+          );
+          lastMint = undefined;
+        } else if (result._tag === "Success" && !result.waiting && state._tag === "Success") {
+          if (lastMint !== result.value) {
+            lastAuthorization = Math.max(now(), lastAuthorization + 1);
+            shown = AsyncResult.success({ ...state, authorizedAt: lastAuthorization });
+            lastMint = result.value;
+          }
+        } else if (shown._tag !== "Success") {
+          shown =
+            result._tag === "Failure" ? AsyncResult.failure(result.cause) : AsyncResult.initial();
+        }
+        return shown;
+      };
+      get.subscribe(query, (result) => get.setSelf(update(result)));
+      return update(get.once(query));
+    }).pipe(Atom.setIdleTTL(0));
+  });
+  return (target: AssetUrlTarget & { readonly httpBaseUrl: string; readonly revision: string }) =>
+    family(JSON.stringify(target));
+}
+
 export function createAssetEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<
     EnvironmentRegistry.EnvironmentRegistry | AssetUrlMinter.AssetUrlMinter | R,
@@ -299,6 +358,7 @@ export function createAssetEnvironmentAtoms<R, E>(
   });
   const createUrl = createEnvironmentQueryAtomFamily(runtime, {
     label: "environment-data:assets:create-url",
+    accessLossError: () => new AssetGrantDenied({ cause: "coordinator access lost" }),
     execute,
     // Each mint signs a new URL, so a remounted reader reuses its URL until renewal is due.
     staleTimeMs: ASSET_URL_REFRESH_INTERVAL_MS,
@@ -381,17 +441,23 @@ export function createProjectFaviconUrlAtomFamily<R, E>(input: {
       return AsyncResult.getOrElse(get(urlResult), () => null);
     }).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
     const cache = input.imageCache;
-    if (!cache) return resolvedUrl;
+    if (!cache) return Atom.make((get) => get(resolvedUrl) || null);
 
     const image = Atom.make((get) => {
       get(urlResult);
       const url = get(resolvedUrl);
-      return Effect.promise((signal) => cache.resolve(target, url, signal));
+      return url === ProjectFaviconUrls.ACCESS_LOST
+        ? Effect.promise(() => cache.clearEnvironment(target.environmentId).then(() => null))
+        : Effect.promise((signal) => cache.resolve(target, url, signal));
     }).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
 
     return Atom.make((get): string | null => {
       const result = get(image);
-      if (isProjectFaviconFallbackUrl(get(resolvedUrl))) return null;
+      if (
+        get(resolvedUrl) === ProjectFaviconUrls.ACCESS_LOST ||
+        isProjectFaviconFallbackUrl(get(resolvedUrl))
+      )
+        return null;
       return AsyncResult.getOrElse(result, () => cache.peek(target));
     }).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
   });
@@ -409,3 +475,10 @@ export function createProjectFaviconUrlAtomFamily<R, E>(input: {
 export { resolveAssetUrl } from "./assetUrlMinter.ts";
 export * as AssetUrlMinter from "./assetUrlMinter.ts";
 export * as ProjectFaviconUrls from "./projectFaviconUrls.ts";
+
+export function isAssetAccessLost(state: {
+  readonly _tag: string;
+  readonly reason?: string;
+}): boolean {
+  return state._tag === "Failure" && state.reason === "access-lost";
+}
