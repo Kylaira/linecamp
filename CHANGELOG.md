@@ -4,6 +4,19 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+## 0.1.2
+
+You still use LineCamp in a web browser. There is no phone or desktop app to download yet.
+
+### Fixed
+
+- **Checked tasks start from a room.** **Assign task** failed on a new install with "The task could not be started" unless you had turned on **Private coordinator**. It no longer needs that setting.
+
+### Changed
+
+- **`linecamp pair` explains SSH.** If the server has no screen, it now prints the command that lets you open the link on your own computer.
+- **Clearer steps for opening LineCamp.** The guide now says which address to bookmark, and how to give LineCamp its own window or a home screen icon. See [Come back to it](docs/user/remote-access.md#come-back-to-it).
+
 ## 0.1.1
 
 The first release you can download, and a beta. It is a server for 64-bit Intel or AMD Linux, and you use it from a web browser. There is no phone app, desktop app, or Mac, Windows or ARM server yet.

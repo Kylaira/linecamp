@@ -39,6 +39,27 @@ Then run `linecamp pair` and open the link on the other device.
 
 Anyone on that network can reach the page, but only a paired device can use it. The connection is plain HTTP, so use this only on a network you trust. Do not open the port to the internet. To turn it off, set `LINECAMP_LAN=false` in `~/.linecamp/service.env` and run `linecamp service restart`.
 
+## Come back to it
+
+The pairing link is only for the first visit. After that, open the same address without the `/pair` part, and bookmark it:
+
+| How you opened it      | Address to bookmark                                                          |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| On the server, or SSH  | `http://127.0.0.1:13773`. With SSH, start the same `ssh -L` command first    |
+| Home or office network | `http://` and the address in your pairing link, such as `192.168.1.20:13773` |
+| Tailscale              | `https://` and the server's Tailscale name                                   |
+
+### Give it its own window or icon
+
+Your browser can open LineCamp in its own window, with an icon like any other app:
+
+- **Mac, Safari:** open LineCamp, then choose **File → Add to Dock**.
+- **Mac, Windows or Linux, Chrome:** open the browser menu, then **Cast, save, and share → Install page as app**.
+- **iPhone or iPad, Safari:** choose **Share → Add to Home Screen**.
+- **Android, Chrome:** open the browser menu, then **Add to Home screen**.
+
+The new icon may ask you to pair again, because it can keep its own sign-in. Run `linecamp pair` on the server and paste the **Token** it prints.
+
 ## Paired devices
 
 - A pairing link works once and expires after five minutes. Treat it like a password.

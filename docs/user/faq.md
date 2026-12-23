@@ -30,11 +30,11 @@ No. We don't have any. See [What leaves your computer](./telemetry.md).
 
 ## Can I use it on my phone?
 
-Yes, in the phone's browser. There is no app to install. See [Remote access](./remote-access.md).
+Yes, in the phone's browser. There is no app to install, but you can [add it to your home screen](./remote-access.md#give-it-its-own-window-or-icon). See [Remote access](./remote-access.md) to connect.
 
 ## Does it run on Mac or Windows?
 
-The server runs on Linux only for now. You can open it from a browser on any computer.
+The server runs on Linux only for now. You can open it from a browser on any computer, and [give it its own window](./remote-access.md#give-it-its-own-window-or-icon). A Mac app is on the way.
 
 ## Can I add several accounts for one provider?
 

@@ -598,7 +598,7 @@ export const pairCommand = Command.make("pair", {
           );
           notes.push(
             distribution.localOnly
-              ? "This URL is only reachable from this machine. To reach it from your other devices, run the installer again with --lan, or re-run this with --tailscale."
+              ? `This URL opens only on this machine. If you are signed in over SSH, run \`ssh -L ${target.state.port}:127.0.0.1:${target.state.port} you@this-server\` on your own computer, then open the URL there. For a phone or other devices, run the installer again with --lan, or re-run this with --tailscale.`
               : `This URL is only reachable from this machine. To reach it from your other devices, run \`${upCommand}\`, or re-run with --tailscale.`,
           );
         } else if (target.state.privateNetworkOnly) {

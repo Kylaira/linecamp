@@ -135,11 +135,15 @@ it.effect(
       yield* owner.bindSession(caller, controller.sessionId, "controller");
       yield* owner.bindSession(caller, viewer.sessionId, "viewer");
       const request = { id: "assignment", profileId: profile.id, task };
+      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+      yield* sql`INSERT INTO coordinator_activation(singleton, proposed_epoch, requested_pid) VALUES (1, 'proposed', 1)`;
+      yield* policy.reload;
       expect((yield* assignments.accept(caller, request).pipe(Effect.flip)).reason).toBe(
         "coordinator_required",
       );
-      yield* sql`UPDATE coordinator_policy SET enabled=1`;
-      yield* (yield* CoordinatorPolicy.CoordinatorPolicy).reload;
+      yield* sql`DELETE FROM coordinator_activation`;
+      yield* policy.reload;
+      expect((yield* policy.status).enabled).toBe(false);
       expect((yield* assignments.accept(viewer, request).pipe(Effect.flip)).reason).toBe(
         "owner_required",
       );

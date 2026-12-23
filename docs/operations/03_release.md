@@ -4,11 +4,11 @@ A release is one Linux x64 archive on GitHub, plus the files the [install script
 
 ## What a release holds
 
-| File                                  | What it is                                                                |
-| ------------------------------------- | ------------------------------------------------------------------------- |
-| `linecamp-<version>-linux-x64.tar.gz` | The server and its web app. The program inside must stay named `linecamp` |
-| `SHA256SUMS`                          | One line: the archive's checksum, two spaces, its file name               |
-| `SOURCE_REVISION`                     | The full commit it was built from. The server refuses a mismatch          |
+| File                            | What it is                                                                |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| `lc-<version>-linux-x64.tar.gz` | The server and its web app. The program inside must stay named `linecamp` |
+| `SHA256SUMS`                    | One line: the archive's checksum, two spaces, its file name               |
+| `SOURCE_REVISION`               | The full commit it was built from. The server refuses a mismatch          |
 
 The tag is `v<version>`, and the version is plain `X.Y.Z`. The script installs whatever GitHub marks as the latest release.
 

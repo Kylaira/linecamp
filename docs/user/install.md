@@ -52,7 +52,7 @@ linecamp pair
 
 This prints a link that works once and expires after five minutes. Open it in a browser on the same computer. If the server has no screen, use an [SSH tunnel](./remote-access.md#with-ssh). The [Welcome page](./welcome-page.md) then helps you set up your first agent.
 
-To open it from a phone or another computer, see [Remote access](./remote-access.md).
+To open it from a phone or another computer, see [Remote access](./remote-access.md). To find it again later, see [Come back to it](./remote-access.md#come-back-to-it).
 
 ## Update
 
@@ -72,7 +72,7 @@ Put options after `sh -s --`:
 
 | Option        | What it does                                                               |
 | ------------- | -------------------------------------------------------------------------- |
-| `0.1.1`       | Installs that version instead of the newest one                            |
+| `0.1.2`       | Installs that version instead of the newest one                            |
 | `--lan`       | Also lets other devices on your network connect, once you have paired them |
 | `--uninstall` | Removes the service and the command, and keeps your data                   |
 

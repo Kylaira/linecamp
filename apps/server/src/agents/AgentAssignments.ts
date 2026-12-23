@@ -121,8 +121,8 @@ const make = Effect.gen(function* () {
           return yield* new AgentAssignmentError({ reason: "id_conflict" });
         return previous.receipt;
       }
-      const enabled = yield* policy.status.pipe(Effect.mapError(storage));
-      if (!enabled.enabled || enabled.pending)
+      // Private mode is optional. Only a half-finished switch to it holds new work back.
+      if ((yield* policy.status.pipe(Effect.mapError(storage))).pending)
         return yield* new AgentAssignmentError({ reason: "coordinator_required" });
       const profile = yield* profiles.get(caller, value.profileId);
       if (profile.archivedAt !== null)
@@ -160,8 +160,7 @@ const make = Effect.gen(function* () {
               const current = yield* profiles.get(caller, profile.id);
               if (current.revision !== profile.revision)
                 return yield* new AgentAssignmentError({ reason: "profile_unavailable" });
-              const state = yield* policy.status.pipe(Effect.mapError(storage));
-              if (!state.enabled || state.pending)
+              if ((yield* policy.status.pipe(Effect.mapError(storage))).pending)
                 return yield* new AgentAssignmentError({ reason: "coordinator_required" });
               if (value.roomId !== undefined) {
                 const rooms =
