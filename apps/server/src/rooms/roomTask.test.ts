@@ -16,6 +16,9 @@ const answers: ReadonlyArray<readonly [string, ReturnType<typeof parseRoomTask>]
   ["The TASK: line is for work.", null],
   ["task: lower case is ordinary text", null],
   [`${"An answer. ".repeat(30)}\nTASK: quoted`, null],
+  // The database counts an emoji as one character, so the server does too.
+  [`${"🎉".repeat(120)}\nTASK: Fix it`, { title: "Fix it", project: null }],
+  [`${"🎉".repeat(200)}\nTASK: Fix it`, null],
   ["", null],
 ];
 
