@@ -958,6 +958,10 @@ export function HomeScreen(props: HomeScreenProps) {
     />
   );
 
+  const roomsRow = hasSearchQuery ? null : (
+    <RoomsNavigationRow selectedEnvironmentId={props.selectedEnvironmentId} />
+  );
+
   if (!hasAnyThreads) {
     return (
       <View className={containerClassName}>
@@ -977,7 +981,7 @@ export function HomeScreen(props: HomeScreenProps) {
               }}
             >
               <View className="w-full max-w-[430px]">
-                <RoomsNavigationRow />
+                {roomsRow}
                 <EmptyState
                   title={emptyState.title}
                   detail={emptyState.detail}
@@ -1016,7 +1020,6 @@ export function HomeScreen(props: HomeScreenProps) {
   const listHeader = (
     <>
       {topSpacer}
-      <RoomsNavigationRow />
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}
@@ -1044,6 +1047,7 @@ export function HomeScreen(props: HomeScreenProps) {
           }
         />
       ) : null}
+      {roomsRow}
     </>
   );
 
@@ -1095,7 +1099,7 @@ export function HomeScreen(props: HomeScreenProps) {
               className="flex-1 items-center justify-center px-4"
               style={{ paddingBottom: insets.bottom }}
             >
-              <RoomsNavigationRow />
+              {roomsRow}
               {listEmpty}
             </View>
             {recentSearchesOverlay}

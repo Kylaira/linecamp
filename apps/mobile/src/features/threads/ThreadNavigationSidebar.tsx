@@ -811,6 +811,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     !catalogState.isLoadingConnections &&
     !catalogState.hasReadyEnvironment &&
     !catalogState.hasConnectingEnvironment;
+  const roomsRow = searching ? null : (
+    <RoomsNavigationRow selectedEnvironmentId={options.selectedEnvironmentId} />
+  );
   const listEmpty = (
     <View>
       <Text
@@ -902,7 +905,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
-                ListHeaderComponent={<RoomsNavigationRow />}
+                ListHeaderComponent={roomsRow}
                 ListEmptyComponent={listEmpty}
               />
             </GestureDetector>
@@ -936,7 +939,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       >
         {listItems.length === 0 ? (
           <View className="flex-1">
-            <RoomsNavigationRow />
+            {roomsRow}
             <View className="flex-1 items-center justify-center">{listEmpty}</View>
           </View>
         ) : (
@@ -970,7 +973,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
-                ListHeaderComponent={<RoomsNavigationRow />}
+                ListHeaderComponent={roomsRow}
                 ListEmptyComponent={listEmpty}
               />
             </GestureDetector>

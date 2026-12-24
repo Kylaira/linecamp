@@ -10,7 +10,8 @@ import { resolveMobileStageLabel } from "../lib/mobileBranding";
 import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
 
 const BRAND_MAX_FONT_SCALE = 1.4;
-const BRAND_TITLE = "LineCamp";
+const BRAND_STRONG = "Line";
+const BRAND_SOFT = "Camp";
 
 export function brandTitleOffset(): number {
   if (Platform.OS !== "ios") return 0;
@@ -55,10 +56,18 @@ export function CompactBrandTitle(
       <Text
         allowFontScaling={props.allowFontScaling}
         maxFontSizeMultiplier={BRAND_MAX_FONT_SCALE}
-        className="font-lc-medium text-foreground"
+        className="font-lc-bold text-foreground"
         style={{ fontSize: 21 * scale, letterSpacing: -0.5 * scale }}
       >
-        {BRAND_TITLE}
+        {BRAND_STRONG}
+        <Text
+          allowFontScaling={props.allowFontScaling}
+          maxFontSizeMultiplier={BRAND_MAX_FONT_SCALE}
+          className="font-lc-medium text-foreground-muted"
+          style={{ fontSize: 21 * scale, letterSpacing: -0.5 * scale }}
+        >
+          {BRAND_SOFT}
+        </Text>
       </Text>
       {showStage ? (
         <View

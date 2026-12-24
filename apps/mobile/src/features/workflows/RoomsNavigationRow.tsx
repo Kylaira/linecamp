@@ -1,41 +1,58 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@linecamp/contracts";
+import { useFocusEffect } from "@react-navigation/native";
 import { msg, useMessages } from "gt-react-native";
+import { useCallback } from "react";
 import { Pressable, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { usePaneRole } from "../../components/ui/Pane";
 import { RowPressable } from "../../components/ui/RowPressable";
+import { subscribeAppActive } from "../../lib/appState";
 import { cn } from "../../lib/cn";
+import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
-import { useSettingsEnvironmentFilter } from "../settings/settings-environment-filter";
 import { useThreadRowMetrics } from "../threads/thread-list-items";
-import { THREAD_LIST_ROW_CONTENT_CLASS_NAME } from "../threads/thread-list-row-appearance";
+import {
+  THREAD_LIST_ROW_CONTENT_CLASS_NAME,
+  THREAD_LIST_ROW_DIVIDERS,
+} from "../threads/thread-list-row-appearance";
 import { ROOM_ICON, useRooms } from "./useRooms";
 
 const SHOWN_ROOMS = 5;
 
 /** The rooms above the chats, in the look of the thread list. */
-export function RoomsNavigationRow() {
-  const { availableTargets } = useSettingsEnvironmentFilter();
-  return availableTargets
-    .filter((target) => target.serverConfig.environment.capabilities.rooms === true)
-    .map((target) => (
+export function RoomsNavigationRow(props: {
+  /** The list's environment filter; null shows the rooms of every environment. */
+  readonly selectedEnvironmentId: EnvironmentId | null;
+}) {
+  const { environments } = useEnvironments();
+  return environments
+    .filter(
+      (environment) =>
+        environment.serverConfig?.environment.capabilities.rooms === true &&
+        (props.selectedEnvironmentId === null ||
+          environment.environmentId === props.selectedEnvironmentId),
+    )
+    .map((environment) => (
       <RoomsShelf
-        key={target.environmentId}
-        environmentId={target.environmentId}
-        scopeLabel={availableTargets.length > 1 ? target.label : undefined}
+        key={environment.environmentId}
+        environmentId={environment.environmentId}
+        connected={environment.connection.phase === "connected"}
+        scopeLabel={environments.length > 1 ? environment.label : undefined}
       />
     ));
 }
 
 function RoomsShelf({
   environmentId,
+  connected,
   scopeLabel,
 }: {
   readonly environmentId: EnvironmentId;
+  readonly connected: boolean;
   readonly scopeLabel: string | undefined;
 }) {
   const m = useMessages();
@@ -44,6 +61,13 @@ function RoomsShelf({
   const sidebarPane = usePaneRole() === "sidebar";
   const { controller, view } = useRooms(environmentId);
   const { access, rooms, busy } = view;
+  // The server does not announce rooms made on another device.
+  useFocusEffect(
+    useCallback(() => {
+      void controller.refresh();
+      return subscribeAppActive(() => void controller.refresh());
+    }, [controller]),
+  );
   const permitted = useAtomValue(serverEnvironment.roomsCreate.permissionAtom(environmentId));
   const open = (roomId: string | null, create = false) => {
     controller.open(roomId);
@@ -52,7 +76,8 @@ function RoomsShelf({
       params: { environmentId, create, request: Date.now() },
     });
   };
-  if (access === "checking") return null;
+  // Loaded rooms stay through a reconnect, like the threads below them.
+  if ((access === "checking" || !connected) && rooms._tag !== "Success") return null;
   const listed =
     rooms._tag === "Success"
       ? rooms.value.rooms.filter((room) => room.archivedAt === null).slice(0, SHOWN_ROOMS)
@@ -75,7 +100,7 @@ function RoomsShelf({
           ? m(msg("No rooms yet."))
           : null;
   return (
-    <View className="w-full self-stretch pb-1">
+    <View className="w-full self-stretch pb-3">
       <View className={cn("mt-1 flex-row items-center gap-2.5", sidebarPane ? "px-3" : "px-5")}>
         <Pressable
           accessibilityRole="button"
@@ -101,7 +126,7 @@ function RoomsShelf({
           </Pressable>
         ) : null}
       </View>
-      {listed.map((room) => (
+      {listed.map((room, index) => (
         <RowPressable
           key={room.id}
           accessibilityRole="button"
@@ -121,14 +146,19 @@ function RoomsShelf({
             </View>
             <Text
               className={cn(
-                "min-w-0 flex-1 text-base font-lc-medium",
-                sidebarPane ? "text-drawer-foreground" : "text-foreground",
+                "min-w-0 flex-1 text-base",
+                sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted",
               )}
               numberOfLines={1}
             >
               {room.title}
             </Text>
           </View>
+          {THREAD_LIST_ROW_DIVIDERS &&
+          !sidebarPane &&
+          (index < listed.length - 1 || hiddenRooms) ? (
+            <View className="ml-5 h-px bg-border-subtle" />
+          ) : null}
         </RowPressable>
       ))}
       {note !== null || hiddenRooms ? (
