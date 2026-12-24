@@ -26,9 +26,9 @@ What to expect afterwards:
 - **Codex is different.** Its session can keep answering after you close the window, because Codex keeps running in the background. If it does go offline, for example after a restart, choose **Connect** in the room for a new line.
 - **Every Owner and Controller on this server can reach that agent.** They can write to it in the room, add it to another room, or start a thread with it. Connect only an agent you would let all of them give work to.
 
-To stop, choose **Disconnect** next to the agent in the room's details. Only that ends the connection in LineCamp. It does not interrupt work the agent has already started, so choose **Stop** on that work first. In a Pi or OpenCode session you can also type `/linecamp off`, or `/linecamp:connect off` in Claude Code, which makes that session stop listening. Codex has no such command.
+To stop, choose **Disconnect** next to the agent in the room's details. Only that ends the connection in LineCamp. It also stops work the agent has already started for LineCamp, the way **Stop** does. What the session's own person asked for carries on. In a Pi or OpenCode session you can also type `/linecamp off`, or `/linecamp:connect off` in Claude Code, which makes that session stop listening. Codex has no such command.
 
-An agent you connected before version 0.4.0 has the older add-on. It still answers, but a task gets a thread only if it takes longer than a minute, the thread shows only the answer, and **Stop** can't reach the agent. To update it, choose **Disconnect**, then **Connect**, and follow the steps again.
+An agent you connected before version 0.4.0 has the older add-on. It still answers, but a task gets a thread only if it takes longer than a minute, the thread shows only the answer, and neither **Stop** nor **Disconnect** can interrupt its work. To update it, choose **Disconnect**, then **Connect**, and follow the steps again.
 
 A connected agent can't take checked tasks yet, because LineCamp can't run the check on its computer.
 

@@ -186,6 +186,8 @@ show() {
     rm -f "$steps" "$steps.answer"
     case $status in
       200) ;;
+      # Disconnect ends the work too.
+      401) answer=stop ;;
       4*) answer= ;;
       *)
         # LineCamp may have restarted and forgotten the earlier steps.

@@ -173,8 +173,9 @@ function runLinecampConnection(connection, { ask, disconnected }) {
         try {
           const body = halted.signal.aborted ? { busy: true } : { busy: true, id };
           if ((await send("poll", body, until)).stop) halted.abort();
-        } catch {
-          // The next request tells the server the same.
+        } catch (error) {
+          // Disconnect ends the work too. After any other error, the next request says the same.
+          if (refused(error)) halted.abort();
         }
         // An older server answers at once.
         if (halted.signal.aborted || Date.now() - asked < 1_000)
@@ -205,6 +206,7 @@ function runLinecampConnection(connection, { ask, disconnected }) {
         try {
           if (!until.aborted) await showSteps(until);
         } catch (error) {
+          if (refused(error)) halted.abort();
           // An older server has no place for steps.
           if (error.status >= 400 && error.status < 500) return void (steps = undefined);
         }

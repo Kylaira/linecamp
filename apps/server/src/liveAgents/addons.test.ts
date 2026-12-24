@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch-in-effect, effecttsgo/global-timers, effecttsgo/process-env-in-effect -- Runs the downloaded add-ons and the install script the way an agent's computer does.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch, effecttsgo/global-fetch-in-effect, effecttsgo/global-timers, effecttsgo/process-env-in-effect -- Runs the downloaded add-ons and the install script the way an agent's computer does.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
@@ -37,6 +37,18 @@ const loadAddon = (tool: "pi" | "opencode") =>
       }
     });
   });
+/** Disconnect arrives between two of the add-on's requests, so no waiting request can pass it on. */
+const betweenRequests = Effect.acquireRelease(
+  Effect.sync(() => {
+    const real = globalThis.fetch;
+    globalThis.fetch = (input, init) =>
+      String(input).endsWith("/poll") && String(init?.body).includes('"id"')
+        ? Promise.resolve(Response.json({ delivery: null }))
+        : real(input, init);
+    return real;
+  }),
+  (real) => Effect.sync(() => void (globalThis.fetch = real)),
+);
 it.live("runs the Pi add-on inside an open session", () =>
   Effect.gen(function* () {
     const room = yield* setup;
@@ -49,6 +61,7 @@ it.live("runs the Pi add-on inside an open session", () =>
       const notices: string[] = [];
       let idle = true;
       const disconnected = Promise.withResolvers<void>();
+      const aborted = Promise.withResolvers<void>();
       let command: (args: string, ctx: unknown) => Promise<void> = async () => {};
       const ctx = {
         mode: "tui",
@@ -56,6 +69,7 @@ it.live("runs the Pi add-on inside an open session", () =>
         isIdle: () => idle,
         hasPendingMessages: () => false,
         abort: () => {
+          aborted.resolve();
           idle = true;
           say("assistant", [], "aborted");
           handlers.agent_settled?.({}, ctx);
@@ -123,6 +137,7 @@ it.live("runs the Pi add-on inside an open session", () =>
       return {
         notices,
         disconnected: disconnected.promise,
+        aborted: aborted.promise,
         run: (args: string) => Effect.promise(() => command(args, ctx)),
         emit: (event: string, value: unknown) =>
           Effect.promise(async () => handlers[event]?.(value, ctx)),
@@ -174,7 +189,15 @@ it.live("runs the Pi add-on inside an open session", () =>
     yield* post("b", "Second");
     expect((yield* until(room, messages, replyTo("b"))).at(-1)?.text).toBe("Answer from two");
 
+    // Disconnecting also ends work the agent has started.
+    busy = true;
+    yield* betweenRequests;
+    yield* post("last", "Keep going");
+    yield* workOn("last:ava", (turn) => turn.items.length === 4);
     yield* live.disconnect(caller, "ava");
+    const message = { role: "assistant", timestamp: -1, content: [{ type: "text", text: "Near" }] };
+    yield* fresh.emit("message_update", { message });
+    yield* Effect.promise(() => fresh.aborted).pipe(Effect.timeout("10 seconds"));
     yield* Effect.promise(() => fresh.disconnected).pipe(Effect.timeout("10 seconds"));
     expect(yield* Effect.promise(() => NodeFSP.readdir(saved))).toEqual([]);
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),
@@ -183,13 +206,13 @@ it.live("runs the Pi add-on inside an open session", () =>
 it.live("runs the OpenCode add-on inside an open session", () =>
   Effect.gen(function* () {
     const room = yield* setup;
-    const { add, post, messages, statuses } = room;
+    const { live, caller, add, post, messages, statuses } = room;
     const { base, addon } = yield* loadAddon("opencode");
     const log: unknown[] = [];
     let fail = false;
     let typing = false;
     let busy = false;
-    const interrupted = Promise.withResolvers<void>();
+    let interrupted = Promise.withResolvers<void>();
     type Command = { execute: (input: unknown) => Promise<void> };
     let command: Command | undefined;
     const ctx = {
@@ -277,6 +300,16 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     fail = true;
     yield* post("b", "Second");
     yield* until(room, statuses, (all) => all["b"]?.[0] === "failed");
+
+    // Disconnecting also ends work the agent has started.
+    busy = true;
+    interrupted = Promise.withResolvers<void>();
+    yield* betweenRequests;
+    yield* post("last", "Keep going");
+    yield* workOn("last:ava", (turn) => turn.items.length === 3);
+    yield* live.disconnect(caller, "ava");
+    log.push({ id: "more", type: "assistant", content: [{ type: "text", text: "More" }] });
+    yield* Effect.promise(() => interrupted.promise).pipe(Effect.timeout("10 seconds"));
     yield* run("off");
     again();
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),
