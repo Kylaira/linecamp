@@ -7,6 +7,7 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 ### Fixed
 
 - **The Mac app can reach servers on your network when T3 Code is installed too.** Both apps carried the same hidden ID, so macOS gave one app's network permission to the other. This matters only if you build the Mac app yourself, because it is not released yet.
+- **A new device says when it is waiting for access.** With **Private coordinator** on, a paired device without a role saw an empty workspace or "Still connecting". It now says that an owner has to let it in, and where.
 
 ## 0.1.2
 

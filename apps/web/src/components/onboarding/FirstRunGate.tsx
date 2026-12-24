@@ -25,7 +25,9 @@ import { environmentProjects } from "../../state/projects";
 import { primaryServerConfigAtom, primaryServerWelcomeAtom } from "../../state/server";
 import { allEnvironmentShellsBootstrappedAtom, environmentShell } from "../../state/shell";
 import { environmentThreadShells } from "../../state/threads";
+import { DeviceAwaitingAccess, useEnvironmentsAwaitingAccess } from "../DeviceAwaitingAccess";
 import { Button } from "../ui/button";
+import { Empty } from "../ui/empty";
 
 /** Pending blocks all rendering, including EventRouter welcome navigation. */
 
@@ -225,9 +227,23 @@ export function FirstRunGate({
     return children;
   }
   if (decision !== "app") {
-    return stalled ? <FirstRunRecovery reason="connection" /> : null;
+    return stalled ? <FirstRunStalled /> : null;
   }
   return children;
+}
+
+function FirstRunStalled() {
+  const awaitingAccess = useEnvironmentsAwaitingAccess();
+  if (awaitingAccess.length === 0) return <FirstRunRecovery reason="connection" />;
+  return (
+    <main className="flex h-dvh min-h-0 bg-background text-foreground">
+      <Empty size="hero" className="flex-1">
+        <div className="w-full max-w-lg px-8 py-12">
+          <DeviceAwaitingAccess environmentIds={awaitingAccess} />
+        </div>
+      </Empty>
+    </main>
+  );
 }
 
 function FirstRunRecovery({
