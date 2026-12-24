@@ -2,6 +2,7 @@ import { graphemePrefixByCodePoints } from "@linecamp/shared/graphemes";
 
 import {
   type CommandId,
+  LIVE_AGENT_INSTANCE_ID,
   type ProviderUserInputAnswers,
   type RuntimeRequestId,
   ThreadId,
@@ -52,6 +53,24 @@ export function queueEntry(
   if (run === undefined || message === undefined) return undefined;
   return { queuedRunId: run.id, ...cutQueuedText(message.text, limit) };
 }
+/**
+ * A connected agent takes its messages as a person's, on that person's own computer. An agent
+ * that rewrites a waiting message, or points a thread at one, would be writing to it under a
+ * person's name.
+ */
+export const goesToConnectedAgent = (
+  projection: Pick<OrchestrationV2ThreadProjection, "runs"> & {
+    readonly thread: Pick<OrchestrationV2ThreadProjection["thread"], "modelSelection">;
+  },
+  runId: RunId,
+) =>
+  projection.thread.modelSelection.instanceId === LIVE_AGENT_INSTANCE_ID ||
+  projection.runs.find((run) => run.id === runId)?.modelSelection?.instanceId ===
+    LIVE_AGENT_INSTANCE_ID;
+const onlyPeopleWriteToConnectedAgents = new OrchestratorMcpFailure({
+  code: "invalid_request",
+  message: "Only people can write to a connected agent.",
+});
 const dispatch = Effect.fn("mcp.dispatchThreadCommand")(function* (
   threadId: ThreadId | undefined,
   command: (common: { commandId: CommandId; threadId: ThreadId }) => OrchestrationV2Command,
@@ -312,6 +331,9 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
     writesThread((input) =>
       Effect.gen(function* () {
         const modelSelection = yield* required(input.modelSelection, "modelSelection");
+        // The person's next message, or one already waiting, would go where the agent chose.
+        if (modelSelection.instanceId === LIVE_AGENT_INSTANCE_ID)
+          return yield* onlyPeopleWriteToConnectedAgents;
         const {
           threads,
           projection: { thread },
@@ -442,7 +464,9 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         switch (input.action) {
           case "edit": {
             const text = yield* required(input.text, "text");
-            const { threads, projection } = yield* readThread(input.threadId);
+            const { threads, projection } = yield* readThread(input.threadId, ["runs"]);
+            if (goesToConnectedAgent(projection, runId))
+              return yield* onlyPeopleWriteToConnectedAgents;
             // An agent must not turn a person's queued message into a provider sign-out.
             const command = yield* ThreadMessageIntake.withQueuedAttachmentsOnSignOutText({
               type: "queued-run.edit",

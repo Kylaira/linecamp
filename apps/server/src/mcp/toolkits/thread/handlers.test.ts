@@ -1,7 +1,33 @@
 import { expect, it } from "@effect/vitest";
-import { MessageId, type OrchestrationV2ThreadProjection, RunId } from "@linecamp/contracts";
+import {
+  LIVE_AGENT_INSTANCE_ID,
+  MessageId,
+  type OrchestrationV2ThreadProjection,
+  ProviderInstanceId,
+  RunId,
+} from "@linecamp/contracts";
 
-import { normalizeAnswerKeys, queueEntry } from "./handlers.ts";
+import { goesToConnectedAgent, normalizeAnswerKeys, queueEntry } from "./handlers.ts";
+
+it("goesToConnectedAgent finds a waiting message bound for a connected agent", () => {
+  const runId = RunId.make("run-1");
+  const codex = { instanceId: ProviderInstanceId.make("codex"), model: "m" };
+  const live = { instanceId: LIVE_AGENT_INSTANCE_ID, model: "profile-1" };
+  const bound = (thread: typeof codex, run: typeof codex | undefined) =>
+    goesToConnectedAgent(
+      {
+        thread: { modelSelection: thread },
+        runs: [{ id: runId, status: "queued", modelSelection: run }],
+      } as unknown as Parameters<typeof goesToConnectedAgent>[0],
+      runId,
+    );
+
+  expect(bound(codex, codex)).toBe(false);
+  expect(bound(codex, undefined)).toBe(false);
+  // The run keeps the choice it was queued with; one that follows the thread has the thread's.
+  expect(bound(codex, live)).toBe(true);
+  expect(bound(live, codex)).toBe(true);
+});
 
 it("queueEntry cuts queued text at a whole grapheme", () => {
   const runId = RunId.make("run-1");
