@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { liveAgentCommands } from "@linecamp/client-runtime/live-agents";
+import {
+  CONNECTABLE_TOOLS,
+  type ConnectableTool,
+  liveAgentCommands,
+  liveAgentToolNames,
+} from "@linecamp/client-runtime/live-agents";
 import type { RoomController } from "@linecamp/client-runtime/room-controller";
 import type { EnvironmentId } from "@linecamp/contracts";
 import { useGT } from "gt-react";
@@ -11,6 +16,7 @@ import { usePreparedConnection } from "../../state/session";
 import { CommandBlock } from "../CommandBlock";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 
 export function ConnectRunningAgent({
   controller,
@@ -24,6 +30,7 @@ export function ConnectRunningAgent({
   const agents = useAtomValue(serverEnvironment.liveAgentsAtom(environmentId))?.agents;
   const connection = usePreparedConnection(environmentId);
   const [name, setName] = useState("");
+  const [tool, setTool] = useState<ConnectableTool>("claude");
   if (!liveCode)
     return (
       <form
@@ -34,7 +41,7 @@ export function ConnectRunningAgent({
         }}
       >
         <p className="text-muted-foreground">
-          {gt`Bring in an agent that is already open in Pi or OpenCode, on this computer or another one. It keeps its session, its tools and its permissions.`}
+          {gt`Bring in an agent that is already open in Claude Code, Codex, OpenCode or Pi, on this computer or another one. It keeps its session, its tools and its permissions.`}
         </p>
         <label className="block space-y-1">
           <span>{gt`Name in this room`}</span>
@@ -56,26 +63,61 @@ export function ConnectRunningAgent({
       </p>
     );
   if (Option.isNone(connection)) return <p>{gt`Reconnect to this server to see the commands.`}</p>;
-  const commands = liveAgentCommands(connection.value.httpBaseUrl, liveCode.code);
+  const commands = liveAgentCommands(connection.value.httpBaseUrl, liveCode.code, tool);
+  const { install, reload } = commands;
   return (
-    <ol className="list-decimal space-y-4 ps-5">
-      <li className="space-y-2">
-        <p>{gt`On the agent's computer, run this once in a terminal, from the account the agent uses.`}</p>
-        <CommandBlock command={commands.install} />
-        {commands.thisComputerOnly ? (
-          <p className="text-muted-foreground">
-            {gt`This address only works on the computer LineCamp runs on. For an agent on another computer, open LineCamp through an address that computer can reach.`}
-          </p>
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <p>{gt`Which tool is the agent open in?`}</p>
+        <ToggleGroup
+          variant="outline"
+          aria-label={gt`Which tool is the agent open in?`}
+          value={[tool]}
+          onValueChange={([next]) => {
+            const chosen = CONNECTABLE_TOOLS.find((candidate) => candidate === next);
+            if (chosen) setTool(chosen);
+          }}
+        >
+          {CONNECTABLE_TOOLS.map((candidate) => (
+            <ToggleGroupItem key={candidate} value={candidate}>
+              {liveAgentToolNames[candidate]}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+      <ol className="list-decimal space-y-4 ps-5">
+        {install ? (
+          <li className="space-y-2">
+            <p>{gt`On the agent's computer, run this once in a terminal, from the account the agent uses.`}</p>
+            <CommandBlock command={install} />
+          </li>
         ) : null}
-      </li>
-      <li className="space-y-2">
-        <p>{gt`In the agent's open session, type this. In Pi, type /reload first.`}</p>
-        <CommandBlock command={commands.connect} shell={false} />
+        {reload ? (
+          <li className="space-y-2">
+            <p>{gt`In the agent's open session, type this so it loads the add-on.`}</p>
+            <CommandBlock command={reload} shell={false} />
+          </li>
+        ) : null}
+        <li className="space-y-2">
+          <p>
+            {install
+              ? reload
+                ? gt`In the same session, type this.`
+                : gt`In the agent's open session, type this.`
+              : gt`In the agent's open session, type this, with the ! in front.`}
+          </p>
+          <CommandBlock command={commands.connect} shell={false} />
+          <p className="text-muted-foreground">
+            {gt`The code works once and expires in 15 minutes.`}
+          </p>
+        </li>
+      </ol>
+      {commands.thisComputerOnly ? (
         <p className="text-muted-foreground">
-          {gt`The code works once and expires in 15 minutes.`}
+          {gt`This address only works on the computer LineCamp runs on. For an agent on another computer, open LineCamp through an address that computer can reach.`}
         </p>
-      </li>
-      <li role="status">{gt`Waiting for the agent to connect…`}</li>
-    </ol>
+      ) : null}
+      <p role="status">{gt`Waiting for the agent to connect…`}</p>
+    </div>
   );
 }

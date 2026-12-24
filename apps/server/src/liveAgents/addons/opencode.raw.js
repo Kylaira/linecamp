@@ -1,6 +1,9 @@
 const linecampTool = "opencode";
 
-/** The first finished answer after our message, or how the run ended without one. */
+/**
+ * The first finished answer after our message, or how the run ended without one. Once the session's
+ * own person has written too, an answer can be about their work, so it stays in the session.
+ */
 function findOpenCodeAnswer(messages, id) {
   const start = messages.findIndex((message) => message.id === id);
   if (start < 0) return { started: false };
@@ -13,7 +16,7 @@ function findOpenCodeAnswer(messages, id) {
         .trim();
       if (["stop", "length"].includes(message.finish) && text) return { started: true, text };
     }
-    if (message.type === "idle") return { started: true, ended: true };
+    if (message.type === "idle" || message.type === "user") return { started: true, ended: true };
   }
   return { started: true };
 }

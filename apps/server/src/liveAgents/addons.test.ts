@@ -6,25 +6,11 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import type { RoomMessage } from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Stream from "effect/Stream";
-import { HttpRouter, HttpServer } from "effect/http";
 
-import * as LiveAgentsHttp from "./http.ts";
-import { layerServices, setup } from "./LiveAgents.testkit.ts";
+import { address, layerHttp, replyTo, setup, until } from "./LiveAgents.testkit.ts";
 
-const layerHttp = HttpRouter.serve(LiveAgentsHttp.layer, {
-  disableListenLog: true,
-  disableLogger: true,
-}).pipe(Layer.provideMerge(layerServices), Layer.provideMerge(NodeHttpServer.layerTest));
-
-const address = HttpServer.HttpServer.pipe(
-  Effect.map((server) => `http://127.0.0.1:${(server.address as { readonly port: number }).port}`),
-);
 /** Loads an add-on the way an agent tool does, from the file the server hands out. */
 const loadAddon = (tool: "pi" | "opencode") =>
   Effect.gen(function* () {
@@ -50,22 +36,6 @@ const loadAddon = (tool: "pi" | "opencode") =>
       }
     });
   });
-/** Rechecks a room each time the server says a live agent or one of its messages moved on. */
-const until = <A, E, R>(
-  { live, caller }: Effect.Success<typeof setup>,
-  effect: Effect.Effect<A, E, R>,
-  done: (value: A) => boolean,
-) =>
-  live.subscribe(caller).pipe(
-    Stream.mapEffect(() => effect),
-    Stream.filter(done),
-    Stream.runHead,
-    Effect.flatMap(Effect.fromOption),
-    Effect.timeout("10 seconds"),
-  );
-const replyTo = (id: string) => (messages: readonly RoomMessage[]) =>
-  messages.some((message) => message.parentId === id && message.agentReply);
-
 it.live("runs the Pi add-on inside an open session", () =>
   Effect.gen(function* () {
     const room = yield* setup;
@@ -155,6 +125,7 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     const { base, addon } = yield* loadAddon("opencode");
     const log: unknown[] = [];
     let fail = false;
+    let typing = false;
     type Command = { execute: (input: unknown) => Promise<void> };
     let command: Command | undefined;
     const ctx = {
@@ -167,6 +138,7 @@ it.live("runs the OpenCode add-on inside an open session", () =>
         prompt: async ({ text }: { text: string }) => {
           const id = `msg_${log.length}`;
           log.push({ id, type: "user", text });
+          if (typing) log.push({ id: `${id}p`, type: "user", text: "my own work" });
           if (!fail)
             log.push({
               id: `${id}a`,
@@ -187,6 +159,13 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     yield* run(`${base} ${yield* add("ava", "Ava")}`);
     yield* post("a", "First");
     expect((yield* until(room, messages, replyTo("a"))).at(-1)?.text).toBe("Done in OpenCode");
+
+    // What the session's own person typed into the same turn must not reach the room.
+    typing = true;
+    yield* post("c", "With private work");
+    yield* until(room, statuses, (all) => all["c"]?.[0] === "failed");
+    expect(replyTo("c")(yield* messages)).toBe(false);
+    typing = false;
 
     // An OpenCode restart picks the saved connection up again.
     cleanup();
@@ -228,7 +207,7 @@ it.live("installs the add-ons without replacing files it did not write", () =>
       expect(rejected.status).toBe(401);
       const large = await fetch(`${base}/api/live-agents/join`, {
         method: "POST",
-        body: "x".repeat(600 * 1024),
+        body: "x".repeat(1100 * 1024),
       });
       expect(large.status).toBe(400);
     });

@@ -7,7 +7,10 @@ const textOf = (content) =>
         .map((part) => part.text)
         .join("\n");
 
-/** The first finished answer after our message, or undefined while there is none. */
+/**
+ * The first finished answer after our message, or undefined while there is none. Once the session's
+ * own person has written too, an answer can be about their work, so it stays in the session.
+ */
 function findPiAnswer(entries, prompt) {
   const start = entries.findLastIndex(
     (entry) =>
@@ -17,7 +20,9 @@ function findPiAnswer(entries, prompt) {
   );
   if (start < 0) return { started: false };
   for (const entry of entries.slice(start + 1)) {
-    if (entry.type !== "message" || entry.message.role !== "assistant") continue;
+    if (entry.type !== "message") continue;
+    if (entry.message.role === "user") break;
+    if (entry.message.role !== "assistant") continue;
     const text = textOf(entry.message.content).trim();
     if (["stop", "length"].includes(entry.message.stopReason) && text)
       return { started: true, text };

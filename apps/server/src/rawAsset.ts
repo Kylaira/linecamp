@@ -7,7 +7,7 @@ declare const __LINECAMP_SERVER_ASSETS__: Record<string, string> | undefined;
 const assets =
   typeof __LINECAMP_SERVER_ASSETS__ === "undefined" ? undefined : __LINECAMP_SERVER_ASSETS__;
 
-export function rawAsset(path: `${string}.raw.${"html" | "js" | "mjs" | "cjs"}`) {
+export function rawAsset(path: `${string}.raw.${"html" | "js" | "mjs" | "cjs" | "sh"}`) {
   if (!assets) return NodeFS.readFileSync(new URL(path, import.meta.url), "utf8");
   const text = assets[path];
   if (text === undefined) throw new Error(`Missing bundled server asset: ${path}`);

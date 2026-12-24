@@ -1,8 +1,11 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
+import { AuthAdministrativeClientScopes, type RoomMessage } from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+import { HttpRouter, HttpServer } from "effect/http";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
@@ -11,6 +14,7 @@ import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as Rooms from "../rooms/Rooms.ts";
+import * as LiveAgentsHttp from "./http.ts";
 import * as LiveAgents from "./LiveAgents.ts";
 
 export const layerServices = Layer.mergeAll(Rooms.layer, LiveAgents.layer).pipe(
@@ -62,3 +66,27 @@ export const setup = Effect.gen(function* () {
   );
   return { sessions, caller, rooms, live, add, post, messages, statuses };
 });
+
+export const layerHttp = HttpRouter.serve(LiveAgentsHttp.layer, {
+  disableListenLog: true,
+  disableLogger: true,
+}).pipe(Layer.provideMerge(layerServices), Layer.provideMerge(NodeHttpServer.layerTest));
+
+export const address = HttpServer.HttpServer.pipe(
+  Effect.map((server) => `http://127.0.0.1:${(server.address as { readonly port: number }).port}`),
+);
+/** Rechecks a room each time the server says a live agent or one of its messages moved on. */
+export const until = <A, E, R>(
+  { live, caller }: Effect.Success<typeof setup>,
+  effect: Effect.Effect<A, E, R>,
+  done: (value: A) => boolean,
+) =>
+  live.subscribe(caller).pipe(
+    Stream.mapEffect(() => effect),
+    Stream.filter(done),
+    Stream.runHead,
+    Effect.flatMap(Effect.fromOption),
+    Effect.timeout("10 seconds"),
+  );
+export const replyTo = (id: string) => (messages: readonly RoomMessage[]) =>
+  messages.some((message) => message.parentId === id && message.agentReply);

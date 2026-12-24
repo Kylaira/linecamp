@@ -6,12 +6,26 @@ import {
 } from "@linecamp/contracts";
 import { msg, type M } from "gt-i18n";
 
-/** The two lines that connect an agent, for its computer's shell and for its open session. */
-export function liveAgentCommands(httpBaseUrl: string, code: string) {
+export const CONNECTABLE_TOOLS = ["claude", "codex", "opencode", "pi"] as const;
+export type ConnectableTool = (typeof CONNECTABLE_TOOLS)[number];
+
+/** The lines that connect an agent: one for its computer's shell, the others for its open session. */
+export function liveAgentCommands(httpBaseUrl: string, code: string, tool: ConnectableTool) {
   const address = new URL(httpBaseUrl);
+  const downloads = `${address.origin}${LIVE_AGENT_API_PREFIX}`;
+  const command = {
+    claude: "/linecamp:connect",
+    codex: `!curl -fsSL ${downloads}/codex.sh | sh -s --`,
+    opencode: "/linecamp",
+    pi: "/linecamp",
+  }[tool];
   return {
-    install: `curl -fsSL ${address.origin}${LIVE_AGENT_API_PREFIX}/install.sh | sh -s -- ${address.origin}`,
-    connect: `/linecamp ${address.origin} ${code}`,
+    /** Codex can run the add-on from its session, so nothing is installed. */
+    install:
+      tool === "codex" ? null : `curl -fsSL ${downloads}/install.sh | sh -s -- ${address.origin}`,
+    /** Makes a session that was open during the install load the add-on. */
+    reload: tool === "claude" ? "/reload-plugins" : tool === "pi" ? "/reload" : null,
+    connect: `${command} ${address.origin} ${code}`,
     /** Another computer cannot reach this address. */
     thisComputerOnly:
       address.hostname === "localhost" ||
@@ -20,16 +34,16 @@ export function liveAgentCommands(httpBaseUrl: string, code: string) {
   };
 }
 
-const toolNames: Record<LiveAgentTool, string | null> = {
+export const liveAgentToolNames = {
   pi: "Pi",
   opencode: "OpenCode",
   codex: "Codex",
   claude: "Claude Code",
   other: null,
-};
+} satisfies Record<LiveAgentTool, string | null>;
 /** Which session answers, such as "Pi on ava". */
 export function liveAgentPlace(agent: LiveAgent) {
-  return [agent.tool === null ? null : toolNames[agent.tool], agent.host, agent.session]
+  return [agent.tool === null ? null : liveAgentToolNames[agent.tool], agent.host, agent.session]
     .filter(Boolean)
     .join(" · ");
 }

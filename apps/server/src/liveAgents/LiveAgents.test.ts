@@ -43,7 +43,7 @@ it.effect("connects one running agent per code and carries its answer back to th
     expect(yield* statuses).toEqual({ one: ["queued"], two: ["queued"] });
 
     const delivery = (yield* live.poll(token, false)).delivery;
-    expect(delivery?.prompt).toContain("[LineCamp room: Operations]");
+    expect(delivery?.prompt).toMatch(/^\[LineCamp room: Operations, message [0-9a-f]{8}\]\n/);
     expect(delivery?.prompt).toContain("What is left?");
     expect(delivery?.prompt).not.toContain("Anything else?");
     expect(

@@ -331,6 +331,7 @@ const make = Effect.gen(function* () {
             id: next.id,
             roomTitle: next.roomTitle,
             prompt: liveAgentPrompt({
+              reference: (yield* hash(next.id)).slice(0, 8),
               roomTitle: next.roomTitle,
               text: next.text,
               replyingTo: next.parentText,

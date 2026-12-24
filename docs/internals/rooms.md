@@ -30,6 +30,18 @@ Assignment completion entries are server-authored from the immutable assignment 
 
 The client tracks owner authority changes separately from room content generations. Posting or creating a room preserves uncertain assignment request identities and history; owner loss or session/binding change clears them and fences late responses.
 
+## Live agents
+
+A live agent is an agent profile whose answers come from a session someone already has open, instead of a thread this server starts. `liveAgents/LiveAgents.ts` owns the one-time code, the token (both stored as hashes), and one delivery row per message and agent. `Rooms.post` inserts deliveries in the message transaction; the agent's side only ever calls `join`, `poll` and `report` under `/api/live-agents`, so it needs no open port. A poll waits up to 25 seconds, and it is also the sign of life behind Online and Offline. A busy agent polls with `busy`, which claims nothing. A claimed message that is never confirmed is handed out again after two minutes; one that was confirmed and then forgotten becomes failed at the next idle poll.
+
+`liveAgents/addons` holds what the agent's computer downloads: JavaScript for Pi and OpenCode, and POSIX shell for Codex and Claude Code, which can't count on Node. The shell scripts send forms and ask for `text/plain`, because a shell can't safely write or read JSON, and hand over the tool's own JSON record for the server to read the answer from. Rules that every add-on keeps:
+
+- One message at a time per session, and one listener per connection. Claude Code can start the same background hook twice.
+- The answer is matched by the message number in the first line of the prompt, never by "the last thing the agent said".
+- If the session's own person wrote in the same turn, report `failed` without text. Their work must not reach the room.
+
+`shellAddons.test.ts` and `addons.test.ts` run the downloaded files. They stand in for the tools, so a change here also needs a pass with the real ones. The phone apps show live agents as members and get their answers; connecting one is on web and desktop only until the phone apps are released.
+
 ## Room conversations
 
 A mention post commits its owner-authored message, immutable recipient snapshots, and workflow association together before dispatch. A lost response replays that acceptance. Each recipient uses a fresh normal provider thread in the accepted host’s managed scratch project; removing a member or archiving the room preserves accepted work. Current profile policy is enforced at dispatch, not before replaying journaled steps.

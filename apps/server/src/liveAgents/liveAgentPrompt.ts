@@ -9,13 +9,15 @@ const quote = (text: string) =>
 
 /** What a live agent reads in its own session when someone writes to it in a room. */
 export function liveAgentPrompt(input: {
+  /** Tells an add-on which turn answers this message. */
+  readonly reference: string;
   readonly roomTitle: string;
   readonly text: string;
   readonly replyingTo: string | null;
   readonly recent: ReadonlyArray<{ readonly author: string | null; readonly text: string }>;
 }) {
   const parts = [
-    `[LineCamp room: ${input.roomTitle.replaceAll(/\s+/g, " ")}]`,
+    `[LineCamp room: ${input.roomTitle.replaceAll(/\s+/g, " ")}, message ${input.reference}]`,
     `Someone with access to your LineCamp workspace wrote this to you:`,
     input.text,
   ];

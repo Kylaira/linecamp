@@ -1,5 +1,6 @@
 import {
   LIVE_AGENT_API_PREFIX,
+  LIVE_AGENT_REPLY_MAX_LENGTH,
   LiveAgentError,
   LiveAgentJoinRequest,
   LiveAgentPollRequest,
@@ -8,17 +9,17 @@ import {
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 
 import { rawAsset } from "../rawAsset.ts";
-import { liveAgentInstallScript } from "./installScript.ts";
 import { LiveAgents } from "./LiveAgents.ts";
 
 const NO_STORE = { "cache-control": "no-store" };
-/** The longest reply, with room for characters that take several bytes. */
-const MAX_BODY_BYTES = 512 * 1024;
+/** The longest reply, with room for characters that a form writes as several bytes. */
+const MAX_BODY_BYTES = 1024 * 1024;
 
 const decodeJoin = Schema.decodeUnknownEffect(LiveAgentJoinRequest);
 const decodePoll = Schema.decodeUnknownEffect(LiveAgentPollRequest);
@@ -32,22 +33,55 @@ const STATUS = {
   id_conflict: 409,
   storage_failed: 500,
 } as const;
-const failure = (error: LiveAgentError) =>
-  HttpServerResponse.json(
-    { reason: error.reason, message: error.message },
-    { status: STATUS[error.reason], headers: NO_STORE },
-  );
+const wantsText = HttpServerRequest.HttpServerRequest.pipe(
+  Effect.map((request) => request.headers["accept"] === "text/plain"),
+);
+const failure = Effect.fn("LiveAgents.failure")(function* (error: LiveAgentError) {
+  const options = { status: STATUS[error.reason], headers: NO_STORE };
+  return (yield* wantsText)
+    ? HttpServerResponse.text(error.message, options)
+    : yield* HttpServerResponse.json({ reason: error.reason, message: error.message }, options);
+});
 
-const readJson = Effect.gen(function* () {
+const invalid = (cause: unknown) => new LiveAgentError({ reason: "invalid_input", cause });
+
+const decodeEvent = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      last_assistant_message: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      payload: Schema.optionalKey(
+        Schema.Struct({ last_agent_message: Schema.optionalKey(Schema.NullOr(Schema.String)) }),
+      ),
+    }),
+  ),
+);
+/** Claude Code and Codex record a finished answer as JSON, which a shell add-on passes on unread. */
+const answerIn = (event: string) =>
+  Option.match(decodeEvent(event), {
+    onNone: () => "",
+    onSome: (value) => value.last_assistant_message ?? value.payload?.last_agent_message ?? "",
+  }).slice(0, LIVE_AGENT_REPLY_MAX_LENGTH);
+
+/** Shell add-ons send forms, because a shell cannot safely write JSON. */
+const readInput = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
+  const limit = Effect.provideService(
+    HttpIncomingMessage.MaxBodySize,
+    ByteSize.bytes(MAX_BODY_BYTES),
+  );
   if (Number(request.headers["content-length"] ?? "0") > MAX_BODY_BYTES)
     return yield* new LiveAgentError({ reason: "invalid_input" });
-  return yield* request.json.pipe(
-    Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(MAX_BODY_BYTES)),
-    Effect.mapError((cause) => new LiveAgentError({ reason: "invalid_input", cause })),
-  );
+  if (!request.headers["content-type"]) return {};
+  if (!request.headers["content-type"].startsWith("application/x-www-form-urlencoded"))
+    return yield* request.json.pipe(limit, Effect.mapError(invalid));
+  const form = new URLSearchParams(yield* request.text.pipe(limit, Effect.mapError(invalid)));
+  const { event, busy, ...fields } = Object.fromEntries(form);
+  return {
+    ...fields,
+    ...(busy === undefined ? {} : { busy: busy === "1" }),
+    ...(event === undefined ? {} : { text: answerIn(event) }),
+  };
 });
-const invalid = (cause: unknown) => new LiveAgentError({ reason: "invalid_input", cause });
 const bearer = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   const match = /^Bearer (\S{1,200})$/.exec(request.headers["authorization"] ?? "");
@@ -55,38 +89,49 @@ const bearer = Effect.gen(function* () {
   return match[1]!;
 });
 
-const api = <A, R>(path: string, handler: Effect.Effect<A, LiveAgentError, R>) =>
+/** `lines` is the same answer for a shell add-on, one value per line. */
+const api = <A extends object, R>(
+  path: string,
+  handler: Effect.Effect<A, LiveAgentError, R>,
+  lines: (result: A) => ReadonlyArray<string>,
+) =>
   HttpRouter.add(
     "POST",
     `${LIVE_AGENT_API_PREFIX}/${path}`,
-    handler.pipe(
-      Effect.flatMap((body) => HttpServerResponse.json(body ?? {}, { headers: NO_STORE })),
-      Effect.catchTags({ LiveAgentError: failure }),
-    ),
+    Effect.gen(function* () {
+      const result = yield* handler;
+      return (yield* wantsText)
+        ? HttpServerResponse.text(lines(result).join("\n"), { headers: NO_STORE })
+        : yield* HttpServerResponse.json(result, { headers: NO_STORE });
+    }).pipe(Effect.catchTags({ LiveAgentError: failure })),
   );
 
 const joinRoute = api(
   "join",
   Effect.gen(function* () {
-    const input = yield* readJson.pipe(Effect.flatMap(decodeJoin), Effect.mapError(invalid));
+    const input = yield* readInput.pipe(Effect.flatMap(decodeJoin), Effect.mapError(invalid));
     return yield* (yield* LiveAgents).join(input);
   }),
+  (joined) => [joined.token, joined.name.replaceAll(/\s+/g, " "), ""],
 );
 const pollRoute = api(
   "poll",
   Effect.gen(function* () {
     const token = yield* bearer;
-    const input = yield* readJson.pipe(Effect.flatMap(decodePoll), Effect.mapError(invalid));
+    const input = yield* readInput.pipe(Effect.flatMap(decodePoll), Effect.mapError(invalid));
     return yield* (yield* LiveAgents).poll(token, input.busy === true);
   }),
+  ({ delivery }) => (delivery ? [delivery.id, delivery.prompt, ""] : []),
 );
 const reportRoute = api(
   "report",
   Effect.gen(function* () {
     const token = yield* bearer;
-    const input = yield* readJson.pipe(Effect.flatMap(decodeReport), Effect.mapError(invalid));
-    return yield* (yield* LiveAgents).report(token, input);
+    const input = yield* readInput.pipe(Effect.flatMap(decodeReport), Effect.mapError(invalid));
+    yield* (yield* LiveAgents).report(token, input);
+    return {};
   }),
+  () => [],
 );
 
 const download = (file: string, contentType: string, body: () => string) =>
@@ -101,18 +146,31 @@ const download = (file: string, contentType: string, body: () => string) =>
     ),
   );
 /** Each add-on is one file, so the shared connection code goes in front of the tool's own part. */
-const addon = (tool: "pi" | "opencode") => () =>
-  `${rawAsset("liveAgents/addons/connection.raw.js")}\n${
+const joined = (connection: string, tool: string) => `${connection}\n${tool}`;
+const script = (tool: "pi" | "opencode") => () =>
+  joined(
+    rawAsset("liveAgents/addons/connection.raw.js"),
     tool === "pi"
       ? rawAsset("liveAgents/addons/pi.raw.js")
-      : rawAsset("liveAgents/addons/opencode.raw.js")
-  }`;
+      : rawAsset("liveAgents/addons/opencode.raw.js"),
+  );
+const shell = (tool: "codex" | "claude") => () =>
+  joined(
+    rawAsset("liveAgents/addons/connection.raw.sh"),
+    tool === "codex"
+      ? rawAsset("liveAgents/addons/codex.raw.sh")
+      : rawAsset("liveAgents/addons/claude.raw.sh"),
+  );
+const JAVASCRIPT = "text/javascript; charset=utf-8";
+const SHELL = "text/x-shellscript; charset=utf-8";
 
 export const layer = Layer.mergeAll(
   joinRoute,
   pollRoute,
   reportRoute,
-  download("install.sh", "text/x-shellscript; charset=utf-8", () => liveAgentInstallScript),
-  download("pi.js", "text/javascript; charset=utf-8", addon("pi")),
-  download("opencode.js", "text/javascript; charset=utf-8", addon("opencode")),
+  download("install.sh", SHELL, () => rawAsset("liveAgents/addons/install.raw.sh")),
+  download("pi.js", JAVASCRIPT, script("pi")),
+  download("opencode.js", JAVASCRIPT, script("opencode")),
+  download("codex.sh", SHELL, shell("codex")),
+  download("claude.sh", SHELL, shell("claude")),
 );

@@ -48,17 +48,23 @@ export function LiveAgentControls({
     serverEnvironment.agentProfilesCreate.permissionAtom(environmentId),
   );
   if (!agent || !permitted) return null;
-  return agent.status === "online" || agent.status === "offline" ? (
-    <Button
-      variant="outline"
-      disabled={busy}
-      onClick={() => void controller.disconnectLive(profileId)}
-    >{gt`Disconnect`}</Button>
-  ) : (
-    <Button
-      variant="outline"
-      disabled={busy}
-      onClick={() => void controller.renewLiveCode(profileId)}
-    >{gt`Connect`}</Button>
+  const connected = agent.status === "online" || agent.status === "offline";
+  return (
+    <>
+      {agent.status === "online" ? null : (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => void controller.renewLiveCode(profileId)}
+        >{gt`Connect`}</Button>
+      )}
+      {connected ? (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => void controller.disconnectLive(profileId)}
+        >{gt`Disconnect`}</Button>
+      ) : null}
+    </>
   );
 }
