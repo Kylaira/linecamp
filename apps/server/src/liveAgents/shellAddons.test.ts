@@ -202,6 +202,20 @@ it.live("ends a Codex session's work when it is disconnected", () =>
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),
 );
 
+/** Stands in for a Claude Code session that is killed once its listener runs. */
+const KILLED_SESSION = `
+const [script, link] = process.argv.slice(1);
+require("node:child_process").spawn("sh", ["-c", 'sh "$0" listen; :', script], { stdio: "inherit" });
+setInterval(() => {
+  try {
+    process.kill(parseInt(require("node:fs").readlinkSync(link)), 0);
+  } catch {
+    return;
+  }
+  process.kill(process.pid, "SIGKILL");
+}, 50);
+`;
+
 it.live("answers from an open Claude Code session", () =>
   Effect.gen(function* () {
     const room = yield* setup;
@@ -323,6 +337,19 @@ it.live("answers from an open Claude Code session", () =>
     expect(yield* workOn("d:ava", (turn) => turn.ended)).toEqual([
       { kind: "text", status: "completed", text: "TASK: Fourth" },
     ]);
+
+    // Claude Code runs the hook inside a shell, and that shell stays when the session is killed.
+    // A listener that stayed with it would take the next message, and nobody would answer it.
+    yield* run("one", ["submit"], { prompt: "my own work" });
+    const killed = yield* start(
+      process.execPath,
+      ["-e", KILLED_SESSION, script, NodePath.join(saved, "claude-one/listener")],
+      { HOME: folder, PATH: "/usr/bin:/bin", CLAUDE_CODE_SESSION_ID: "one" },
+      null,
+    );
+    // The listener holds the session's output open, so this ends only when the listener has.
+    yield* killed.ended;
+    yield* run("one", ["answered"], { last_assistant_message: "Private again" });
 
     // /clear starts a new session in the same window, and the agent moves along.
     yield* run("one", ["end"], { reason: "clear" });

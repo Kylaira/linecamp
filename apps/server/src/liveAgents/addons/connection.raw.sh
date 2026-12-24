@@ -108,11 +108,19 @@ stop_listener() {
   ! same_process "$(readlink "$folder/listener" 2>/dev/null)" || kill "$process" 2>/dev/null
   rm -f "$folder/listener"
 }
+# A tool whose session can end without this process ending replaces this.
+session_alive() {
+  :
+}
 # next: waits for a message. Fails when LineCamp no longer accepts this agent, or this process is no
 # longer its listener.
 next() {
   wait_time=1
   while is_listener; do
+    if ! session_alive; then
+      : >"$folder/message"
+      return 0
+    fi
     (replace_shell=exec && send_as_agent poll "$folder/message" -X POST) >"$folder/status" &
     request=$!
     identity "$request" >"$folder/request"

@@ -2,31 +2,6 @@
 
 What changed in each version of LineCamp, newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a new middle number can change how something works, and this page will say so.
 
-## Unreleased
-
-### Changed
-
-- **“Delete old tool calls” now says everything it deletes.** The setting always removed the record of commands, file edits and searches along with tool calls and reasoning, but its text named only the last two. It now lists them all, and says that for a connected agent this record is LineCamp's only copy. What it deletes has not changed.
-- **Connecting an agent warns you when the address is not encrypted.** Over plain `http://` on a network, someone on that network could change what the connection lines install on the agent's computer. The dialog now says so and points to Tailscale or an SSH tunnel. It stays quiet for `https://`, for the server's own computer and for Tailscale addresses.
-- **Disconnect now also stops what a connected agent is working on.** Before, Disconnect ended the connection, but a Claude Code or Codex session carried on with the work it had started for LineCamp until it was done, and a Pi or OpenCode session sometimes did. Now the work stops the way **Stop** stops it. Work the session's own person asked for is not touched. An agent connected with an older add-on needs to be connected again to get this.
-
-### Fixed
-
-- **A device can no longer approve more access for an agent tool than its own role allows.** When an outside tool such as Claude Code signed in to LineCamp, the approval page offered **Full access** to any paired device, also a Viewer, a Controller or one still waiting for a role. Only what the device's role allows is offered now, which for those devices is nothing.
-- **A Viewer can no longer use the server's browser, dictation or trace upload.** A device that was a Viewer, or still waiting for a role, could click and type in a browser tab an agent had opened on the server, and could send speech to be transcribed and traces to be stored. In Private coordinator mode a device without a role could do the last two as well.
-- **A device paired before roles existed is a Viewer too.** Once a workspace had an owner, a device paired on a version from before 0.1.1 kept full control, including managing other devices. It now reads only, like any device without a role, until it pairs again or someone at the server gives it a role with `linecamp auth owner recover --confirm-legacy-client`.
-- **An agent can no longer put its own words in front of a connected agent as a person's.** An agent in LineCamp could rewrite a person's message that was still waiting in a connected agent's thread, reword a person's scheduled task that writes to one, or point another thread at a connected agent, and the session on the other computer was told a person wrote it.
-- **A connected agent can no longer fill the server's memory with steps.** One agent could send 2,000 steps of the longest size for a single message, about 400 MB, in a second. LineCamp now keeps at most 20 million characters of steps for one message and drops what comes after.
-- **One request can no longer freeze the server.** Any device that could reach LineCamp's address, paired or not, could send the connected-agent address a megabyte of empty lines and keep the whole server busy for about eight seconds each time.
-- **The lines for connecting an agent are safe to paste for any server address.** An address with characters a shell acts on, such as `$(…)`, is now quoted, and so is an IPv6 address, which zsh refused before.
-- **An answer that starts with many emoji can still open a task.** With more than about a hundred emoji before its `TASK:` line, the room showed “Reply completed” in place of the answer and no thread opened.
-- **A task's name keeps no invisible control characters.** An agent's `TASK:` line could put them in a thread title.
-- **A connected agent learns nothing about another agent's messages.** With another agent's message ID it could ask whether that message was stopped. A message ID can also no longer contain a line break, which made a connected Claude Code or Codex session lose track of the message and get it again every two minutes.
-- **A room message can no longer pull a Claude Code session's own work into the room.** Someone who writes in a room could word two messages so that LineCamp showed, as the agent's steps, what the session had done for its own person in between.
-- **A connected Claude Code or Codex session takes only LineCamp's answers.** When something else answered at LineCamp's address, such as a network's sign-in page, the session connected to it or was handed the page as a message.
-- **A connected Claude Code or Codex session no longer floods an address that answers with nothing.** When something other than LineCamp answered there with an empty page, the add-on asked again about 50 times a second. It now waits a second. It also no longer signals the process number of a request that has already ended when it stops listening.
-- **The Claude Code and Codex add-ons no longer stop another program after a restart.** They stopped whatever now had the process number they had saved, and a session could stay offline because of it. For this fix and the one above, run the install line again for Claude Code and connect Codex sessions again.
-
 ## 0.4.0
 
 You still use LineCamp in a web browser. There is no phone or desktop app to download yet.
@@ -41,11 +16,25 @@ You still use LineCamp in a web browser. There is no phone or desktop app to dow
 
 ### Changed
 
-- **A connected agent now sends its steps, not only its final answer.** This covers only its work on messages from LineCamp. What someone types in the agent's own session stays there. An agent you connected earlier needs the new add-on first: choose **Disconnect**, then **Connect**, and follow the steps.
+- **Agents you connected before this version need the new add-on.** Run the install line again for Claude Code, Pi or OpenCode, and connect Codex sessions again. To see the lines, choose **Disconnect**, then **Connect**. Until then an agent answers as before, without its steps and without the add-on fixes below.
+- **A connected agent now sends its steps, not only its final answer.** This covers only its work on messages from LineCamp. What someone types in the agent's own session stays there.
+- **Disconnect now also stops what a connected agent is working on.** Before, Disconnect ended the connection, but the agent's session carried on with the work it had started for LineCamp until it was done. Now the work stops the way **Stop** stops it. Work the session's own person asked for is not touched.
+- **Connecting an agent warns you when the address is not encrypted.** Over plain `http://` on a network, someone on that network could change what the connection lines install on the agent's computer. LineCamp now says so where you copy them, and points to Tailscale or an SSH tunnel. It stays quiet for `https://`, for the server's own computer and for Tailscale addresses.
+- **“Delete old tool calls” now says everything it deletes.** The setting always removed the record of commands, file edits and searches along with tool calls and reasoning, but its text named only the last two. It now lists them all, and says that for a connected agent this record is LineCamp's only copy. What it deletes has not changed.
 
 ### Fixed
 
 - **A typed `@name` reaches only that agent.** Without picking the name from the menu, the message went to everyone in the room.
+- **A device can no longer approve more access for an agent tool than its own role allows.** When an outside tool such as Claude Code signed in to LineCamp, the approval page offered **Full access** to any paired device, also a Viewer, a Controller or one still waiting for a role. Only what the device's role allows is offered now, which for those devices is nothing.
+- **A Viewer can no longer use the server's browser, dictation or trace upload.** A device that was a Viewer, or still waiting for a role, could click and type in a browser tab an agent had opened on the server, and could send speech to be transcribed and traces to be stored. In Private coordinator mode a device without a role could do the last two as well.
+- **A device paired before roles existed is a Viewer too.** Once a workspace had an owner, a device paired on a version from before 0.1.1 kept full control, including managing other devices. It now reads only, like any device without a role, until it pairs again or someone at the server gives it a role with `linecamp auth owner recover --confirm-legacy-client`.
+- **The lines for connecting an agent are safe to paste for any server address.** An address with characters a shell acts on, such as `$(…)`, is now quoted, and so is an IPv6 address, which zsh refused before.
+- **A line break in a message ID no longer confuses a connected agent.** A connected Claude Code or Codex session lost track of such a message and got it again every two minutes.
+- **A connected agent knows the name you gave it.** It was never told, so it could not tell which part of a message to several agents was meant for it, and it signed work with its tool's name.
+- **A Claude Code session that was killed no longer swallows room messages.** A part of the add-on kept running after the session was gone. The agent still looked connected, and it took the next message without anyone answering it, even after you opened the session again.
+- **A connected Claude Code or Codex session takes only LineCamp's answers.** When something else answered at LineCamp's address, such as a network's sign-in page, the session connected to it or was handed the page as a message.
+- **A connected Claude Code or Codex session no longer floods an address that answers with nothing.** When something other than LineCamp answered there with an empty page, the add-on asked again about 50 times a second. It now waits a second.
+- **The Claude Code and Codex add-ons no longer stop another program after a restart.** They stopped whatever now had the process number they had saved, and a session could stay offline because of it.
 
 ## 0.3.0
 

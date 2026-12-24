@@ -35,6 +35,23 @@ show_steps() {
   show "$(cat "$folder/log")" "$(cat "$folder/start")" '"type":"(assistant|tool_result)"' \
     '"type":"queued_command".*"commandMode":"prompt"'
 }
+# Claude Code can run a hook inside a shell of its own, and that shell stays when the session is
+# killed. So the listener follows the first process above it that is not a shell.
+session_process() {
+  process=$PPID
+  while [ "${process:-1}" -gt 1 ]; do
+    case $(ps -o comm= -p "$process" 2>/dev/null) in
+      sh | */sh | -sh | bash | */bash | -bash | dash | */dash | zsh | */zsh | -zsh)
+        process=$(ps -o ppid= -p "$process" 2>/dev/null | tr -d ' ')
+        ;;
+      *) break ;;
+    esac
+  done
+  echo "${process:-1}"
+}
+session_alive() {
+  [ "$claude" -gt 1 ] && kill -0 "$PPID" 2>/dev/null && kill -0 "$claude" 2>/dev/null
+}
 # Runs in the background while the session is open. Exit code 2 wakes Claude with the message.
 listen() {
   if [ "${1:-}" = fresh ]; then
@@ -50,8 +67,9 @@ listen() {
   # The add-on was already loaded when the invite came.
   [ ! -f "$folder/invited" ] || rm -f "$folder/invited" "$monitors"
   address=$(cat "$folder/address")
+  claude=$(session_process)
   seconds=0
-  while kill -0 "$PPID" 2>/dev/null && is_listener; do
+  while session_alive && is_listener; do
     if [ -f "$folder/busy" ] || [ -f "$folder/working" ]; then
       [ $((seconds % 20)) -ne 0 ] || still_connected
       [ $((seconds % 3)) -ne 0 ] || show_steps || touch "$folder/stop"
@@ -69,6 +87,8 @@ listen() {
       return 0
     fi
     [ -s "$folder/message" ] || continue
+    # LineCamp gives a message out again when nobody says that it arrived.
+    session_alive || return 0
     take
     report delivered
     rm -f "$folder/listener"
