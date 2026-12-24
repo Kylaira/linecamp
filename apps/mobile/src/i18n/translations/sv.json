@@ -4882,6 +4882,30 @@
   "961568ec31c542e9": [["first"], " och ", ["second"]],
   "ece098da718ddc46": [["first"], " och ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
+  "9b139ed9ded9d30a": [["name"], " är i rummet."],
+  "a0b7b657cb60932c": [
+    ["name"],
+    " var här, men sessionen är stängd. Öppna den igen för att få tillbaka agenten."
+  ],
+  "5544f4b5e6098fa6": [
+    "Ett steg återstår för ",
+    ["name"],
+    ": skriv /reload i agentens ",
+    ["tool"],
+    "-session."
+  ],
+  "11b5642adc2b5152": [
+    ["name"],
+    " ansluter. Om det tar mer än en minut skriver du /reload-plugins i agentens ",
+    ["tool"],
+    "-session."
+  ],
+  "506a2fd1ca852400": [
+    ["name"],
+    " ansluter. Om det tar mer än en minut stänger du ",
+    ["tool"],
+    " och öppnar sessionen igen."
+  ],
   "b700919b0b439148": "Online",
   "a86edf146742843e": "Inte ansluten ännu",
   "c4955b010c0c6a0a": "Frånkopplad",
@@ -12893,6 +12917,7 @@
   "5ed58f4bd714f5b2": "Uppgiften kunde inte sparas i utkorgen.",
   "e5a6480346fec1d3": "Välj en basgren innan du skapar en worktree.",
   "b36dbdd5a03a16ad": "Vänta tills det delade innehållet har importerats.",
+  "3a948789a06c83c7": ["Vad ska ", ["name"], " arbeta med?"],
   "e6c73e602ae27cbf": "Öppnar projektväljaren",
   "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
   "38b8880647a409b9": "Byter till en ny worktree",
@@ -12902,7 +12927,6 @@
   "d9c09b63603efb6d": ["Basgren: ", ["branch"]],
   "cfda2965d282afc2": ["Gren: ", ["branch"]],
   "64338d507e708bef": "Det delade innehållet finns inte längre i inkorgen. Du kan fortsätta redigera utkastet till uppgiften.",
-  "c5b11890aa7f406f": "Vad ska vi jobba med?",
   "94b99087ba8d4d56": "Varje repo utgår från sin egen standardgren",
   "f684dce99bd1181e": [
     "Ditt utkast är sparat på den här enheten. ",
@@ -13611,7 +13635,16 @@
   "620634279d937bce": "Koden fungerar en gång och går ut efter 15 minuter.",
   "a3f88c233c1cf656": "Den här adressen fungerar bara på datorn som LineCamp körs på. För en agent på en annan dator öppnar du LineCamp via en adress som den datorn kan nå.",
   "47f5f31fef82974d": "Väntar på att agenten ansluter…",
+  "7677a2f3c605b71f": "Återanslut till den här servern för att se inbjudan.",
+  "627d37499acf06e5": "Öppna din agent, skriv ! och klistra in den här inbjudan. Tryck sedan på Retur. Namnet visas här.",
+  "f7b96a21de3257f9": "Kopiera inbjudan",
+  "130599cdd6fdb507": "Väntar på en agent.",
+  "7c210310494da955": "En agent får namn efter mappen den arbetar i. Du kan byta namn i Inställningar, under Agenter och rum.",
+  "4adef55ee134b5e7": "Gäller i en timme för så många av dina agenter du vill, i Claude Code, Codex, OpenCode och Pi. Alla som har den kan lägga till en agent, så dela den inte.",
+  "36053654280aab2e": "Anslut för hand i stället",
   "30bbb898c5cfde05": "Parkopplade enheter",
+  "e3cbc07b2c673775": "Bjud in en agent",
+  "8aaa1081b161730f": "Alla agenter som redan är öppna, på vilken dator som helst, även om de inte finns med här.",
   "cee6a3dd1ec20c03": "Anslut en agent som redan körs",
   "60fbd9ca94b40a70": ["Skäl för ", ["title"]],
   "15cf3d003cde7ed7": [
@@ -13622,6 +13655,7 @@
     " kräver en anledning."
   ],
   "9de4e24c9273b496": "Den här anslutningen kan läsa körningar men inte svara på dem.",
+  "60950eaff77b1222": "Det gick inte att starta tråden",
   "f86e230035fbc5eb": "Filtrera ärenden",
   "34bb3200495d37ad": "Filtrera pull requests",
   "51e4c77f8ed218f0": [

@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect";
 import { address, layerHttp, replyTo, setup, until, workOn } from "./LiveAgents.testkit.ts";
 import * as LiveAgentTurns from "./LiveAgentTurns.ts";
 
-const prepare = (tool: "codex" | "claude") =>
+const prepare = (tool: "codex" | "claude" | "invite") =>
   Effect.gen(function* () {
     const base = yield* address;
     const folder = yield* Effect.acquireRelease(
@@ -295,5 +295,62 @@ it.live("answers from an open Claude Code session", () =>
     yield* live.disconnect(caller, "ava");
     expect((yield* ended.ended).code).toBe(0);
     expect(yield* Effect.promise(() => NodeFSP.readdir(saved))).toEqual([]);
+  }).pipe(Effect.scoped, Effect.provide(layerHttp)),
+);
+
+it.live("connects the session that an invite is pasted in", () =>
+  Effect.gen(function* () {
+    const { live, caller } = yield* setup;
+    const { base, folder, script, saved } = yield* prepare("invite");
+    const { code } = yield* live.invite(caller, { roomId: "room" });
+    const bin = NodePath.join(folder, "bin");
+    const work = NodePath.join(folder, "shop");
+    yield* Effect.promise(async () => {
+      await NodeFSP.mkdir(bin);
+      await NodeFSP.mkdir(work);
+      // Which tool runs the script, instead of whatever runs this test.
+      await NodeFSP.writeFile(NodePath.join(bin, "ps"), '#!/bin/sh\necho "$ABOVE"\n', {
+        mode: 0o755,
+      });
+      await NodeFSP.writeFile(NodePath.join(bin, "sleep"), "#!/bin/sh\n", { mode: 0o755 });
+      await NodeFSP.writeFile(NodePath.join(bin, "claude"), "#!/bin/sh\n", { mode: 0o755 });
+    });
+    const paste = (env: Record<string, string>, use = code) =>
+      start(
+        "sh",
+        ["-c", `cd "${work}" && sh "${script}" "${base}" "${use}"`],
+        { HOME: folder, PATH: `${bin}:/usr/bin:/bin`, ABOVE: "", ...env },
+        "",
+      ).pipe(Effect.flatMap((started) => started.ended));
+    const claude = { ABOVE: "claude", CLAUDE_CODE_SESSION_ID: "one" };
+    const here = (name: string) => `This session is now in the LineCamp room as ${name}.`;
+
+    expect(yield* paste({})).toMatchObject({
+      code: 1,
+      stdout: expect.stringContaining("Run this inside your agent"),
+    });
+    expect(yield* paste(claude, "wrong")).toMatchObject({
+      code: 1,
+      stdout: expect.stringContaining("already used or has expired"),
+    });
+    expect((yield* paste(claude)).stdout).toContain(here("Shop"));
+    expect((yield* paste(claude)).stdout).toContain(here("Shop"));
+    const pi = yield* paste({ ABOVE: "pi" });
+    expect(pi.stdout).toContain(here("Shop 2"));
+    expect(pi.stdout).toContain("type /reload here");
+    const opencode = { ABOVE: "opencode" };
+    expect((yield* paste(opencode, "wrong")).stdout).toContain("already used or has expired");
+    expect((yield* paste(opencode)).stdout).toContain("then paste the invite once more");
+
+    const left = yield* Effect.promise(() => NodeFSP.readdir(saved));
+    expect(left.sort()).toEqual(["claude-one", expect.stringMatching(/^pi-\d+$/)]);
+    const claudeAddon = NodePath.join(folder, ".config/linecamp/claude/linecamp/linecamp.sh");
+    const woken = yield* start(
+      "sh",
+      [claudeAddon, "invited"],
+      { HOME: folder, PATH: "/usr/bin:/bin", CLAUDE_CODE_SESSION_ID: "one" },
+      "",
+    );
+    expect((yield* woken.ended).stdout).toContain("Connected to LineCamp as Shop.");
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),
 );

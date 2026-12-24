@@ -344,6 +344,30 @@
   "961568ec31c542e9": [["first"], " y ", ["second"]],
   "ece098da718ddc46": [["first"], " y ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
+  "9b139ed9ded9d30a": [["name"], " está en la sala."],
+  "a0b7b657cb60932c": [
+    ["name"],
+    " estuvo aquí, pero su sesión está cerrada. Vuelve a abrirla para recuperarlo."
+  ],
+  "5544f4b5e6098fa6": [
+    "Falta un paso para ",
+    ["name"],
+    ": escribe /reload en su sesión de ",
+    ["tool"],
+    "."
+  ],
+  "11b5642adc2b5152": [
+    ["name"],
+    " se está uniendo. Si tarda más de un minuto, escribe /reload-plugins en su sesión de ",
+    ["tool"],
+    "."
+  ],
+  "506a2fd1ca852400": [
+    ["name"],
+    " se está uniendo. Si tarda más de un minuto, cierra ",
+    ["tool"],
+    " y vuelve a abrir esa sesión."
+  ],
   "b700919b0b439148": "En línea",
   "ecc6d3027eee509d": "Normal",
   "4d4fa2e9cff279f9": [["label"], " activado"],
@@ -24153,6 +24177,7 @@
   "e54f9d8d05b3b211": "Tareas simultáneas (1–32)",
   "74ae5ba8cd863708": "Cargar la última versión y descartar cambios",
   "f343ae8e48710456": "Comprueba el nombre, el modelo y el límite de concurrencia.",
+  "60950eaff77b1222": "No se pudo iniciar el hilo",
   "17729777dd3ffa4e": "Este servidor no admite agentes con nombre. Actualízalo para continuar.",
   "c3ddecbe72f4bb71": "Trae un agente que ya esté abierto en Claude Code, Codex, OpenCode o Pi, en este ordenador o en otro. Conserva su sesión, sus herramientas y sus permisos.",
   "1045fcaa04e178ae": "Nombre en esta sala",
@@ -24183,6 +24208,8 @@
   "6270a9c7b8e33d4b": "Añadir agente",
   "0c5a2eb543377144": "Agente guardado. Intenta añadirlo de nuevo a esta sala.",
   "07f69a0d97bec227": "Añadir a la sala",
+  "e3cbc07b2c673775": "Invitar a un agente",
+  "8aaa1081b161730f": "Cualquier agente que ya esté abierto, en cualquier ordenador, aunque no aparezca aquí.",
   "ef9e80885c2996b9": "Elige un agente existente o crea uno para esta sala.",
   "4ca59e8d86858ce0": "No hay otros agentes disponibles.",
   "c513dc16101d771b": "Crear agente",
@@ -24202,6 +24229,15 @@
   "765cff869ed51b4e": "Crear sala",
   "c7ce68b66ac59455": "La solicitud de la sala falló. Actualiza y reintenta.",
   "9b5b531c3631a616": "La sala está guardada. Vuelve a intentarlo para terminar de añadir sus agentes.",
+  "a5c2a61e97065c30": "Tu navegador no permite copiar aquí. Selecciona el texto.",
+  "5a9e853075f8e42e": "No se pudo copiar la invitación. Selecciona el texto.",
+  "7677a2f3c605b71f": "Vuelve a conectarte a este servidor para ver la invitación.",
+  "627d37499acf06e5": "Abre tu agente, escribe ! y pega esta invitación; después pulsa Intro. Su nombre aparecerá aquí.",
+  "f7b96a21de3257f9": "Copiar invitación",
+  "130599cdd6fdb507": "Esperando a un agente.",
+  "7c210310494da955": "Un agente recibe el nombre de la carpeta en la que trabaja. Puedes cambiarlo en Ajustes, en Agentes y salas.",
+  "4adef55ee134b5e7": "Sirve durante una hora para todos los agentes que quieras, en Claude Code, Codex, OpenCode y Pi. Quien la tenga puede añadir un agente, así que no la compartas.",
+  "36053654280aab2e": "Conectarlo a mano",
   "c692c133fd042255": "Desconectar",
   "edf7de6f1389e020": "Aún no hay salas.",
   "8acae9a8ed9e26ee": "Primera página",

@@ -5,6 +5,7 @@ import {
   loadAgentProfileModels,
 } from "@linecamp/client-runtime/state/agent-profile-editor";
 import { peerLinkEnvironment } from "../../state/peerLinks";
+import { AgentThreadButton } from "./AgentThreadButton";
 import { LiveAgentLine } from "./LiveAgentLine";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
@@ -144,6 +145,7 @@ function ProfileRow({
         </>
       )}
       <div className="flex flex-wrap gap-2">
+        <AgentThreadButton environmentId={environmentId} profile={profile} />
         <Button
           variant="outline"
           disabled={actionsDisabled || !permitted}

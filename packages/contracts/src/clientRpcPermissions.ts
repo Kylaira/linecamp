@@ -33,6 +33,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentProfilesSetArchived]: AuthSettingsWriteScope,
   [WS_METHODS.liveAgentsCreate]: AuthSettingsWriteScope,
   [WS_METHODS.liveAgentsRenewCode]: AuthSettingsWriteScope,
+  [WS_METHODS.liveAgentsInvite]: AuthSettingsWriteScope,
   [WS_METHODS.liveAgentsDisconnect]: AuthSettingsWriteScope,
   [WS_METHODS.workspaceOwnerClaim]: AuthAccessWriteScope,
   [WS_METHODS.workspaceOwnerBindSession]: AuthAccessWriteScope,

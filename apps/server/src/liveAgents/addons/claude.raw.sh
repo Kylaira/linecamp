@@ -3,6 +3,7 @@ session=${CLAUDE_CODE_SESSION_ID:-}
 [ -n "$session" ] || exit 0
 folder=$linecamp_home/claude-$session
 moved=$linecamp_home/claude-moved-$PPID
+monitors=$(dirname "$0")/monitors/monitors.json
 
 block() {
   printf '{"decision":"block","reason":"%s"}\n' "$(printf %s "$1" | tr '\n' ' ' | sed 's/[\\"]/\\&/g')"
@@ -46,6 +47,8 @@ listen() {
     rm -f "$folder/fresh"
   fi
   [ -f "$folder/token" ] && start_listener "$$" || return 0
+  # The add-on was already loaded when the invite came.
+  [ ! -f "$folder/invited" ] || rm -f "$folder/invited" "$monitors"
   address=$(cat "$folder/address")
   seconds=0
   while kill -0 "$PPID" 2>/dev/null && is_listener; do
@@ -116,6 +119,18 @@ step() {
 
 case ${1:-} in
   connect) connect ;;
+  invited)
+    # Claude Code runs this once, when it first loads the add-on. It takes an invited session in without
+    # a word from its person: what this prints wakes the session, and a turn starts the listener.
+    # Later sessions must not run it, because Claude also gets a turn when it ends without a word.
+    rm -f "$monitors"
+    if [ -f "$folder/invited" ]; then
+      rm -f "$folder/invited"
+      echo "Connected to LineCamp as $(cat "$folder/name"). Messages from its rooms now arrive in this session by themselves. This notice was the last step and ends here, so there is nothing to check."
+    else
+      while kill -0 "$PPID" 2>/dev/null; do sleep 30; done
+    fi
+    ;;
   listen) listen "${2:-}" ;;
   submit)
     [ -f "$folder/token" ] || exit 0

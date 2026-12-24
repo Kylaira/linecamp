@@ -342,6 +342,30 @@
   "961568ec31c542e9": [["first"], " och ", ["second"]],
   "ece098da718ddc46": [["first"], " och ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
+  "9b139ed9ded9d30a": [["name"], " är i rummet."],
+  "a0b7b657cb60932c": [
+    ["name"],
+    " var här, men sessionen är stängd. Öppna den igen för att få tillbaka agenten."
+  ],
+  "5544f4b5e6098fa6": [
+    "Ett steg återstår för ",
+    ["name"],
+    ": skriv /reload i agentens ",
+    ["tool"],
+    "-session."
+  ],
+  "11b5642adc2b5152": [
+    ["name"],
+    " ansluter. Om det tar mer än en minut skriver du /reload-plugins i agentens ",
+    ["tool"],
+    "-session."
+  ],
+  "506a2fd1ca852400": [
+    ["name"],
+    " ansluter. Om det tar mer än en minut stänger du ",
+    ["tool"],
+    " och öppnar sessionen igen."
+  ],
   "b700919b0b439148": "Online",
   "ecc6d3027eee509d": "Normal",
   "4d4fa2e9cff279f9": [["label"], " på"],
@@ -23987,6 +24011,7 @@
   "e54f9d8d05b3b211": "Samtidiga uppgifter (1–32)",
   "74ae5ba8cd863708": "Läs in senaste versionen och kasta ändringarna",
   "f343ae8e48710456": "Kontrollera namn, modell och samtidighetsgräns.",
+  "60950eaff77b1222": "Det gick inte att starta tråden",
   "17729777dd3ffa4e": "Den här servern stöder inte namngivna agenter. Uppdatera servern för att fortsätta.",
   "c3ddecbe72f4bb71": "Ta in en agent som redan är öppen i Claude Code, Codex, OpenCode eller Pi, på den här datorn eller en annan. Den behåller sin session, sina verktyg och sina behörigheter.",
   "1045fcaa04e178ae": "Namn i det här rummet",
@@ -24017,6 +24042,8 @@
   "6270a9c7b8e33d4b": "Lägg till agent",
   "0c5a2eb543377144": "Agenten har sparats. Försök lägga till den i det här rummet igen.",
   "07f69a0d97bec227": "Lägg till i rum",
+  "e3cbc07b2c673775": "Bjud in en agent",
+  "8aaa1081b161730f": "Alla agenter som redan är öppna, på vilken dator som helst, även om de inte finns med här.",
   "ef9e80885c2996b9": "Välj en befintlig agent eller skapa en för det här rummet.",
   "4ca59e8d86858ce0": "Inga andra agenter är tillgängliga.",
   "c513dc16101d771b": "Skapa agent",
@@ -24036,6 +24063,15 @@
   "765cff869ed51b4e": "Skapa rum",
   "c7ce68b66ac59455": "Begäran misslyckades. Uppdatera och försök igen.",
   "9b5b531c3631a616": "Rummet har sparats. Försök igen för att slutföra tillägget av agenter.",
+  "a5c2a61e97065c30": "Webbläsaren tillåter inte kopiering här. Markera texten i stället.",
+  "5a9e853075f8e42e": "Det gick inte att kopiera inbjudan. Markera texten i stället.",
+  "7677a2f3c605b71f": "Återanslut till den här servern för att se inbjudan.",
+  "627d37499acf06e5": "Öppna din agent, skriv ! och klistra in den här inbjudan. Tryck sedan på Retur. Namnet visas här.",
+  "f7b96a21de3257f9": "Kopiera inbjudan",
+  "130599cdd6fdb507": "Väntar på en agent.",
+  "7c210310494da955": "En agent får namn efter mappen den arbetar i. Du kan byta namn i Inställningar, under Agenter och rum.",
+  "4adef55ee134b5e7": "Gäller i en timme för så många av dina agenter du vill, i Claude Code, Codex, OpenCode och Pi. Alla som har den kan lägga till en agent, så dela den inte.",
+  "36053654280aab2e": "Anslut för hand i stället",
   "c692c133fd042255": "Koppla från",
   "edf7de6f1389e020": "Inga rum ännu.",
   "8acae9a8ed9e26ee": "Första sidan",

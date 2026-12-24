@@ -232,6 +232,7 @@ export const make = Effect.gen(function* () {
       workspaceOwner: true,
       agentProfiles: true,
       liveAgents: true,
+      liveAgentInvites: true,
       agentAssignments: true,
       rooms: true,
       roomMentions: true,

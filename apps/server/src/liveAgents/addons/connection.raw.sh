@@ -20,8 +20,13 @@ send_as_agent() {
   shift 2
   send "$agent_path" "$agent_output" -H "@$folder/token" "$@"
 }
-# join TOOL CODE SESSION-LABEL: fills $folder, or prints why not and fails.
+# join TOOL CODE SESSION-LABEL [NAME]: fills $folder, or prints why not and fails. $connected is a
+# file with the session's current token. An invite leaves such a connection as it is, and sets $kept.
 join() {
+  kept=
+  if [ -f "$folder/token" ] && [ "$(cat "$folder/address")" = "$address" ]; then
+    connected=$folder/token
+  fi
   case $address in
     http://* | https://*) ;;
     *)
@@ -31,7 +36,8 @@ join() {
   esac
   mkdir -p "$folder.new"
   status=$(send join "$folder.new/answer" --data-urlencode "code=$2" --data-urlencode "tool=$1" \
-    --data-urlencode "host=$(hostname 2>/dev/null || uname -n)" --data-urlencode "session=$3")
+    --data-urlencode "host=$(hostname 2>/dev/null || uname -n)" --data-urlencode "session=$3" \
+    ${4:+--data-urlencode "name=$4"} ${connected:+-H "@$connected"})
   if [ "$status" != 200 ]; then
     if [ "$status" = 000 ]; then
       echo "This computer cannot reach LineCamp at $address."
@@ -44,6 +50,12 @@ join() {
   fi
   printf 'authorization: Bearer %s\n' "$(sed -n 1p "$folder.new/answer")" >"$folder.new/token"
   sed -n 2p "$folder.new/answer" >"$folder.new/name"
+  joined_name=$(cat "$folder.new/name")
+  if [ -n "${connected:-}" ] && cmp -s "$connected" "$folder.new/token"; then
+    kept=1
+    rm -rf "$folder.new"
+    return 0
+  fi
   printf '%s\n' "$address" >"$folder.new/address"
   rm "$folder.new/answer"
   stop_listener

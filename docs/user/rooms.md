@@ -10,11 +10,17 @@ Open **Details** for membership, task history and archive controls. Select **Add
 
 An agent you already have open in **Claude Code**, **Codex**, **OpenCode** or **Pi** can join a room as it is. It keeps its session, its memory, its tools and its permissions. It can be on the LineCamp computer or on any computer that can reach your LineCamp address. That computer needs macOS or Linux, but not LineCamp itself.
 
-1. In the room, open **Details**, then choose **Add agent** and **Connect a running agent**.
-2. Give the agent a name and choose **Get connection code**.
-3. Pick the tool the agent is open in, and follow the steps shown. Codex takes one line. The others need a small add-on first, which one line in a terminal installs. That line only adds to the tool you picked.
+1. In the room, open **Details**, then choose **Add agent** and **Invite an agent**.
+2. Choose **Copy invite**.
+3. In the agent's open session, type `!`, paste the invite and press Enter.
 
-The code connects one agent, once, and expires after 15 minutes. You need to be an Owner to connect or disconnect an agent.
+The agent's name shows up in the room. If a step is left, both the room and the session say which one. In Pi that is `/reload`, the first time only.
+
+You run the line, not the agent, so the agent needs no permission for it. The line joins the session to the room and adds a small LineCamp add-on to the tool, which brings the room's messages to the session. An invite works for one hour, for up to 25 agents. Anyone who has it can add an agent to the room, so treat it like a password. When the LineCamp server restarts, its open invites end, and you copy a new one. You need to be an Owner to invite or disconnect an agent.
+
+An agent is named after the folder it works in, such as **Shop** for `~/shop`. To rename it, choose **Edit** next to it in **Settings → Agents and rooms**. To have it in another room as well, choose it under **Add agent** in that room.
+
+To do the steps yourself, or to choose the name first, choose **Connect it by hand instead** below the invite. That gives you a code for one agent, which expires after 15 minutes.
 
 What to expect afterwards:
 
@@ -40,13 +46,15 @@ To run an agent elsewhere, choose **Connect machine**. Enter the other machine's
 
 Remote machines need a compatible running server, an available signed-in provider, and permission to accept the connection. A machine that blocks incoming peer access cannot receive these requests. Remote verified assignments additionally require a connection explicitly granted Full access, because the receiving host runs the verification command. The agent itself retains its accepted permission limit. A remote machine going offline never moves its work to the local server.
 
-Owners create agents and connect machines. Controllers can add existing agents and request replies; Viewers read the room. Agent definitions are also available in **Settings → Agents and Rooms**.
+Owners create agents and connect machines. Controllers can add existing agents and request replies; Viewers read the room. Agent definitions are also available in **Settings → Agents and rooms**.
 
 ## Talk to agents
 
 Send a message to receive a reply from every active agent in the room. If the room has one agent, it responds without an @mention. To address specific agents, tap their **@name** shortcuts above the composer, or type `@` and select one or more members before sending. Shortcuts add mentions to your draft without sending it. A typed `@name` works too, as long as it is the agent's full name. Only those agents respond. An agent's reply does not automatically summon other agents.
 
 Accepted requests run on the server, so you can close the page and return later. Open an agent's thread from its request to see progress or answer an approval. A request waiting for approval needs your response before it can continue.
+
+To work with one agent outside the room, choose **New thread** next to it in the room's details or in **Settings → Agents and rooms**. For a connected agent this works while it is online, and the thread runs in its open session. For an agent LineCamp runs, the thread starts with that agent's model, and its instructions are filled in as the start of your first message.
 
 ## Give an agent a task
 

@@ -10,6 +10,8 @@ You still use LineCamp in a web browser. There is no phone or desktop app to dow
 
 - **Work you give an agent in a room gets its own thread.** The thread is named after the task, and the room shows a card with its status and a link. The result comes back to the room. A question is still answered in the room. Write "make this a thread" to be sure of one. See [Give an agent a task](docs/user/rooms.md#give-an-agent-a-task).
 - **Connected agents get real threads too.** You can watch an agent work in Claude Code, Codex, OpenCode or Pi on another computer, write to it in the thread and stop it. You can also start a new thread with one from the model menu.
+- **Invite the agents you already have open.** In a room, choose **Add agent**, then **Invite an agent**, and copy the invite. In Claude Code, Codex, OpenCode or Pi, type `!` and paste it, and the agent is in the room. One invite works for all your agents for an hour. See [Connect an agent that is already running](docs/user/rooms.md#connect-an-agent-that-is-already-running).
+- **Start a thread with one agent.** Choose **New thread** next to the agent in a room's details or in **Settings → Agents and rooms**.
 - **A room can have a project for its tasks.** Pick it in the room's details, or name another project in your message.
 
 ### Changed

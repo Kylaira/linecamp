@@ -5141,6 +5141,30 @@
   "961568ec31c542e9": [["first"], " i ", ["second"]],
   "ece098da718ddc46": [["first"], " oraz ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
+  "9b139ed9ded9d30a": [["name"], " jest w pokoju."],
+  "a0b7b657cb60932c": [
+    ["name"],
+    " był tutaj, ale jego sesja jest zamknięta. Otwórz ją ponownie, aby wrócił."
+  ],
+  "5544f4b5e6098fa6": [
+    "Został jeden krok dla ",
+    ["name"],
+    ": wpisz /reload w jego sesji ",
+    ["tool"],
+    "."
+  ],
+  "11b5642adc2b5152": [
+    ["name"],
+    " dołącza. Jeśli potrwa to dłużej niż minutę, wpisz /reload-plugins w jego sesji ",
+    ["tool"],
+    "."
+  ],
+  "506a2fd1ca852400": [
+    ["name"],
+    " dołącza. Jeśli potrwa to dłużej niż minutę, zamknij ",
+    ["tool"],
+    " i otwórz tę sesję ponownie."
+  ],
   "b700919b0b439148": "Online",
   "a86edf146742843e": "Jeszcze nie połączono",
   "c4955b010c0c6a0a": "Rozłączono",
@@ -14106,6 +14130,7 @@
   "5ed58f4bd714f5b2": "Nie udało się zapisać zadania do skrzynki nadawczej.",
   "e5a6480346fec1d3": "Wybierz gałąź bazową przed utworzeniem worktree.",
   "b36dbdd5a03a16ad": "Poczekaj, aż zakończy się importowanie udostępnionej treści.",
+  "3a948789a06c83c7": ["Nad czym ma pracować ", ["name"], "?"],
   "e6c73e602ae27cbf": "Otwiera selektor projektów",
   "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
   "38b8880647a409b9": "Przełącza na nowy worktree",
@@ -14115,7 +14140,6 @@
   "d9c09b63603efb6d": ["Gałąź bazowa: ", ["branch"]],
   "cfda2965d282afc2": ["Gałąź: ", ["branch"]],
   "64338d507e708bef": "Udostępniona treść nie znajduje się już w skrzynce odbiorczej. Możesz kontynuować edytowanie tego szkicu zadania.",
-  "c5b11890aa7f406f": "Nad czym mamy pracować?",
   "94b99087ba8d4d56": "Każde repozytorium zaczyna od własnej domyślnej gałęzi",
   "f684dce99bd1181e": [
     "Twój szkic jest zapisany na tym urządzeniu. ",
@@ -14880,7 +14904,16 @@
   "620634279d937bce": "Kod działa raz i wygasa po 15 minutach.",
   "a3f88c233c1cf656": "Ten adres działa tylko na komputerze, na którym działa LineCamp. W przypadku agenta na innym komputerze otwórz LineCamp pod adresem, z którym ten komputer może się połączyć.",
   "47f5f31fef82974d": "Oczekiwanie na połączenie agenta…",
+  "7677a2f3c605b71f": "Połącz się ponownie z tym serwerem, aby zobaczyć zaproszenie.",
+  "627d37499acf06e5": "Otwórz agenta, wpisz ! i wklej to zaproszenie, a potem naciśnij Enter. Jego nazwa pojawi się tutaj.",
+  "f7b96a21de3257f9": "Kopiuj zaproszenie",
+  "130599cdd6fdb507": "Oczekiwanie na agenta.",
+  "7c210310494da955": "Agent ma nazwę folderu, w którym pracuje. Możesz ją zmienić w Ustawieniach, w sekcji Agenci i pokoje.",
+  "4adef55ee134b5e7": "Działa przez godzinę dla dowolnej liczby twoich agentów w Claude Code, Codex, OpenCode i Pi. Każdy, kto je ma, może dodać agenta, więc nie udostępniaj go.",
+  "36053654280aab2e": "Połącz ręcznie",
   "30bbb898c5cfde05": "Sparowane urządzenia",
+  "e3cbc07b2c673775": "Zaproś agenta",
+  "8aaa1081b161730f": "Dowolny agent, który jest już otwarty, na dowolnym komputerze, nawet jeśli nie ma go tutaj na liście.",
   "cee6a3dd1ec20c03": "Połącz działającego agenta",
   "60fbd9ca94b40a70": ["Powód dla ", ["title"]],
   "15cf3d003cde7ed7": [
@@ -14891,6 +14924,7 @@
     " wymaga podania powodu."
   ],
   "9de4e24c9273b496": "To połączenie może odczytywać uruchomienia, ale nie może na nie odpowiadać.",
+  "60950eaff77b1222": "Nie udało się rozpocząć wątku",
   "f86e230035fbc5eb": "Filtruj zgłoszenia",
   "34bb3200495d37ad": "Filtruj pull requesty",
   "51e4c77f8ed218f0": [

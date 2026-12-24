@@ -3,6 +3,7 @@ import type {
   AgentProfile,
   LiveAgentCode,
   LiveAgentCreate,
+  LiveAgentInvite,
   EnvironmentId,
   Room,
   RoomCreate,
@@ -48,12 +49,14 @@ export interface RoomPort {
   taskProject?(roomId: string, projectId: ProjectId | null): Promise<Room>;
   createLive?(input: LiveAgentCreate): Promise<LiveAgentCode>;
   renewLiveCode?(profileId: string): Promise<LiveAgentCode>;
+  inviteLive?(roomId: string): Promise<LiveAgentInvite>;
   disconnectLive?(profileId: string): Promise<void>;
 }
 export interface RoomView {
-  readonly agentSetup: "closed" | "choose" | "create" | "connect" | "live";
+  readonly agentSetup: "closed" | "choose" | "create" | "connect" | "live" | "invite";
   /** Shown once, for the person who asked for it. */
   readonly liveCode: LiveAgentCode | null;
+  readonly invite: LiveAgentInvite | null;
   readonly agentSetupGeneration: number;
   readonly agentHost: EnvironmentId | null;
   readonly savedAgent: AgentProfile | null;
@@ -87,6 +90,7 @@ const empty = (): RoomView => ({
   agentHost: null,
   savedAgent: null,
   liveCode: null,
+  invite: null,
   access: "checking",
   title: "",
   createMemberIds: [],
@@ -651,8 +655,19 @@ export class RoomController {
       agentSetupGeneration: this.value.agentSetupGeneration + 1,
       savedAgent: null,
       liveCode: null,
+      invite: null,
       error: false,
     });
+  }
+  /** Gets an invite that brings agents to this room by themselves. */
+  inviteAgents() {
+    const { selected } = this.value;
+    const inviteLive = this.port.inviteLive;
+    if (!selected || !inviteLive) return Promise.resolve();
+    return this.mutate(
+      () => inviteLive(selected),
+      (invite) => this.patch({ agentSetup: "invite", savedAgent: null, liveCode: null, invite }),
+    );
   }
   /** Adds an agent that is already running to this room and shows the code that connects it. */
   connectLive(name: string) {

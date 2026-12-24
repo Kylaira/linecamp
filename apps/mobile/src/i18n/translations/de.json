@@ -4915,6 +4915,32 @@
   "961568ec31c542e9": [["first"], " und ", ["second"]],
   "ece098da718ddc46": [["first"], " und ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
+  "9b139ed9ded9d30a": [["name"], " ist im Raum."],
+  "a0b7b657cb60932c": [
+    ["name"],
+    " war hier, aber die Sitzung ist geschlossen. Öffne sie wieder, um ",
+    ["name"],
+    " zurückzuholen."
+  ],
+  "5544f4b5e6098fa6": [
+    "Ein Schritt fehlt noch für ",
+    ["name"],
+    ": Gib /reload in der ",
+    ["tool"],
+    "-Sitzung ein."
+  ],
+  "11b5642adc2b5152": [
+    ["name"],
+    " tritt gerade bei. Wenn das länger als eine Minute dauert, gib /reload-plugins in der ",
+    ["tool"],
+    "-Sitzung ein."
+  ],
+  "506a2fd1ca852400": [
+    ["name"],
+    " tritt gerade bei. Wenn das länger als eine Minute dauert, schließe ",
+    ["tool"],
+    " und öffne die Sitzung wieder."
+  ],
   "b700919b0b439148": "Online",
   "a86edf146742843e": "Noch nicht verbunden",
   "c4955b010c0c6a0a": "Getrennt",
@@ -13038,6 +13064,7 @@
   "5ed58f4bd714f5b2": "Die Aufgabe konnte nicht im Postausgang gespeichert werden.",
   "e5a6480346fec1d3": "Wähle einen Basis-Branch, bevor du einen Worktree erstellst.",
   "b36dbdd5a03a16ad": "Warte, bis der Import der geteilten Inhalte abgeschlossen ist.",
+  "3a948789a06c83c7": ["Woran soll ", ["name"], " arbeiten?"],
   "e6c73e602ae27cbf": "Öffnet die Projektauswahl",
   "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
   "38b8880647a409b9": "Wechselt zu einem neuen Worktree",
@@ -13047,7 +13074,6 @@
   "d9c09b63603efb6d": ["Basis-Branch: ", ["branch"]],
   "cfda2965d282afc2": ["Branch: ", ["branch"]],
   "64338d507e708bef": "Die geteilten Inhalte sind nicht mehr im Posteingang. Du kannst diesen Aufgabenentwurf weiter bearbeiten.",
-  "c5b11890aa7f406f": "Woran sollen wir arbeiten?",
   "94b99087ba8d4d56": "Jedes Repository startet von seinem eigenen Standard-Branch",
   "f684dce99bd1181e": [
     "Dein Entwurf ist auf diesem Gerät gespeichert. ",
@@ -13782,7 +13808,16 @@
   "620634279d937bce": "Der Code funktioniert einmal und läuft nach 15 Minuten ab.",
   "a3f88c233c1cf656": "Diese Adresse funktioniert nur auf dem Computer, auf dem LineCamp läuft. Für einen Agenten auf einem anderen Computer öffne LineCamp über eine Adresse, die dieser Computer erreichen kann.",
   "47f5f31fef82974d": "Warten auf die Verbindung des Agenten…",
+  "7677a2f3c605b71f": "Verbinde dich wieder mit diesem Server, um die Einladung zu sehen.",
+  "627d37499acf06e5": "Öffne deinen Agenten, tippe ! und füge diese Einladung ein. Drücke dann die Eingabetaste. Sein Name erscheint hier.",
+  "f7b96a21de3257f9": "Einladung kopieren",
+  "130599cdd6fdb507": "Warten auf einen Agenten.",
+  "7c210310494da955": "Ein Agent heißt wie der Ordner, in dem er arbeitet. Du kannst ihn in den Einstellungen unter „Agenten und Räume“ umbenennen.",
+  "4adef55ee134b5e7": "Gilt eine Stunde lang für beliebig viele deiner Agenten in Claude Code, Codex, OpenCode und Pi. Wer sie hat, kann einen Agenten hinzufügen. Gib sie deshalb nicht weiter.",
+  "36053654280aab2e": "Stattdessen von Hand verbinden",
   "30bbb898c5cfde05": "Gekoppelte Geräte",
+  "e3cbc07b2c673775": "Agenten einladen",
+  "8aaa1081b161730f": "Jeder Agent, der schon geöffnet ist, auf jedem Computer, auch wenn er hier nicht aufgeführt ist.",
   "cee6a3dd1ec20c03": "Laufenden Agenten verbinden",
   "60fbd9ca94b40a70": ["Begründung für ", ["title"]],
   "15cf3d003cde7ed7": [
@@ -13793,6 +13828,7 @@
     " braucht eine Begründung."
   ],
   "9de4e24c9273b496": "Diese Verbindung kann Ausführungen lesen, aber nicht beantworten.",
+  "60950eaff77b1222": "Der Thread konnte nicht gestartet werden",
   "f86e230035fbc5eb": "Issues filtern",
   "34bb3200495d37ad": "Pull Requests filtern",
   "51e4c77f8ed218f0": [

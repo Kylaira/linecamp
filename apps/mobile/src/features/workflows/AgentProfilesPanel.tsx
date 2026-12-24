@@ -34,6 +34,7 @@ import { useContext, useState, useEffect, useRef } from "react";
 import { msg, useMessages } from "gt-react-native";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useAgentThread } from "./useAgentThread";
 import { uuidv4 as randomUUID } from "../../lib/uuid";
 
 export function AgentProfilesPanel({ environmentId }: { readonly environmentId: EnvironmentId }) {
@@ -160,6 +161,7 @@ function ProfileRow({
     onChanged();
     setPending(false);
   };
+  const openThread = useAgentThread(environmentId, profile);
   const checkReadiness = () => {
     registry.refresh(
       serverEnvironment.agentProfilesReadiness({ environmentId, input: { id: profile.id } }),
@@ -171,6 +173,9 @@ function ProfileRow({
       <Menu
         title={profile.name}
         actions={[
+          ...(openThread
+            ? [{ id: "thread", title: m(msg("New thread")), image: "square.and.pencil" }]
+            : []),
           {
             id: "edit",
             title: m(msg("Edit")),
@@ -188,6 +193,7 @@ function ProfileRow({
           },
         ]}
         onPressAction={({ nativeEvent }) => {
+          if (nativeEvent.event === "thread") void openThread?.();
           if (nativeEvent.event === "edit") onEdit();
           if (nativeEvent.event === "check") checkReadiness();
           if (nativeEvent.event === "archive") void setArchived();

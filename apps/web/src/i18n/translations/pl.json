@@ -357,6 +357,30 @@
   "961568ec31c542e9": [["first"], " i ", ["second"]],
   "ece098da718ddc46": [["first"], " i ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
+  "9b139ed9ded9d30a": [["name"], " jest w pokoju."],
+  "a0b7b657cb60932c": [
+    ["name"],
+    " był tutaj, ale jego sesja jest zamknięta. Otwórz ją ponownie, aby wrócił."
+  ],
+  "5544f4b5e6098fa6": [
+    "Został jeden krok dla ",
+    ["name"],
+    ": wpisz /reload w jego sesji ",
+    ["tool"],
+    "."
+  ],
+  "11b5642adc2b5152": [
+    ["name"],
+    " dołącza. Jeśli potrwa to dłużej niż minutę, wpisz /reload-plugins w jego sesji ",
+    ["tool"],
+    "."
+  ],
+  "506a2fd1ca852400": [
+    ["name"],
+    " dołącza. Jeśli potrwa to dłużej niż minutę, zamknij ",
+    ["tool"],
+    " i otwórz tę sesję ponownie."
+  ],
   "b700919b0b439148": "Online",
   "ecc6d3027eee509d": "Normalny",
   "4d4fa2e9cff279f9": [["label"], ": włączone"],
@@ -25850,6 +25874,7 @@
   "e54f9d8d05b3b211": "Równoczesne zadania (1–32)",
   "74ae5ba8cd863708": "Wczytaj najnowszą wersję i odrzuć zmiany",
   "f343ae8e48710456": "Sprawdź nazwę, model i limit współbieżności.",
+  "60950eaff77b1222": "Nie udało się rozpocząć wątku",
   "17729777dd3ffa4e": "Ten serwer nie obsługuje nazwanych agentów. Zaktualizuj serwer, aby kontynuować.",
   "c3ddecbe72f4bb71": "Dodaj agenta, który jest już otwarty w Claude Code, Codex, OpenCode lub Pi, na tym lub innym komputerze. Zachowa swoją sesję, narzędzia i uprawnienia.",
   "1045fcaa04e178ae": "Nazwa w tym pokoju",
@@ -25881,6 +25906,8 @@
   "6270a9c7b8e33d4b": "Dodaj agenta",
   "0c5a2eb543377144": "Agent zapisany. Spróbuj ponownie dodać go do tego pokoju.",
   "07f69a0d97bec227": "Dodaj do pokoju",
+  "e3cbc07b2c673775": "Zaproś agenta",
+  "8aaa1081b161730f": "Dowolny agent, który jest już otwarty, na dowolnym komputerze, nawet jeśli nie ma go tutaj na liście.",
   "ef9e80885c2996b9": "Wybierz istniejącego agenta lub utwórz nowego dla tego pokoju.",
   "4ca59e8d86858ce0": "Brak innych dostępnych agentów.",
   "c513dc16101d771b": "Utwórz agenta",
@@ -25900,6 +25927,15 @@
   "765cff869ed51b4e": "Utwórz pokój",
   "c7ce68b66ac59455": "Żądanie nie powiodło się. Odśwież i spróbuj ponownie.",
   "9b5b531c3631a616": "Pokój został zapisany. Spróbuj ponownie, aby dokończyć dodawanie agentów.",
+  "a5c2a61e97065c30": "Twoja przeglądarka nie pozwala tu kopiować. Zamiast tego zaznacz tekst.",
+  "5a9e853075f8e42e": "Nie udało się skopiować zaproszenia. Zamiast tego zaznacz tekst.",
+  "7677a2f3c605b71f": "Połącz się ponownie z tym serwerem, aby zobaczyć zaproszenie.",
+  "627d37499acf06e5": "Otwórz agenta, wpisz ! i wklej to zaproszenie, a potem naciśnij Enter. Jego nazwa pojawi się tutaj.",
+  "f7b96a21de3257f9": "Kopiuj zaproszenie",
+  "130599cdd6fdb507": "Oczekiwanie na agenta.",
+  "7c210310494da955": "Agent ma nazwę folderu, w którym pracuje. Możesz ją zmienić w Ustawieniach, w sekcji Agenci i pokoje.",
+  "4adef55ee134b5e7": "Działa przez godzinę dla dowolnej liczby twoich agentów w Claude Code, Codex, OpenCode i Pi. Każdy, kto je ma, może dodać agenta, więc nie udostępniaj go.",
+  "36053654280aab2e": "Połącz ręcznie",
   "c692c133fd042255": "Rozłącz",
   "edf7de6f1389e020": "Nie ma jeszcze pokoi.",
   "8acae9a8ed9e26ee": "Pierwsza strona",

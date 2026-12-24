@@ -324,6 +324,30 @@
   "961568ec31c542e9": [["first"], " and ", ["second"]],
   "ece098da718ddc46": [["first"], ", and ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
+  "9b139ed9ded9d30a": [["name"], " is in the room."],
+  "a0b7b657cb60932c": [
+    ["name"],
+    " was here, but its session is closed. Open it again to bring it back."
+  ],
+  "5544f4b5e6098fa6": [
+    "One step left for ",
+    ["name"],
+    ": type /reload in its ",
+    ["tool"],
+    " session."
+  ],
+  "11b5642adc2b5152": [
+    ["name"],
+    " is joining. If this takes more than a minute, type /reload-plugins in its ",
+    ["tool"],
+    " session."
+  ],
+  "506a2fd1ca852400": [
+    ["name"],
+    " is joining. If this takes more than a minute, close ",
+    ["tool"],
+    " and open that session again."
+  ],
   "b700919b0b439148": "Online",
   "ecc6d3027eee509d": "Normal",
   "4d4fa2e9cff279f9": [["label"], " On"],
@@ -23850,6 +23874,7 @@
   "e54f9d8d05b3b211": "Concurrent tasks (1–32)",
   "74ae5ba8cd863708": "Reload latest and discard edits",
   "f343ae8e48710456": "Check the name, model and concurrency limit.",
+  "60950eaff77b1222": "Could not start the thread",
   "17729777dd3ffa4e": "This server does not support named agents. Update the server to continue.",
   "c3ddecbe72f4bb71": "Bring in an agent that is already open in Claude Code, Codex, OpenCode or Pi, on this computer or another one. It keeps its session, its tools and its permissions.",
   "1045fcaa04e178ae": "Name in this room",
@@ -23880,6 +23905,8 @@
   "6270a9c7b8e33d4b": "Add agent",
   "0c5a2eb543377144": "Agent saved. Retry adding it to this room.",
   "07f69a0d97bec227": "Add to room",
+  "e3cbc07b2c673775": "Invite an agent",
+  "8aaa1081b161730f": "Any agent that is already open, on any computer, even if it isn't listed here.",
   "ef9e80885c2996b9": "Choose an existing agent, or create one for this room.",
   "4ca59e8d86858ce0": "No other agents available.",
   "c513dc16101d771b": "Create agent",
@@ -23899,6 +23926,15 @@
   "765cff869ed51b4e": "Create room",
   "c7ce68b66ac59455": "Room request failed. Refresh and retry.",
   "9b5b531c3631a616": "The room is saved. Retry to finish adding its agents.",
+  "a5c2a61e97065c30": "Your browser doesn't allow copying here. Select the text instead.",
+  "5a9e853075f8e42e": "The invite could not be copied. Select the text instead.",
+  "7677a2f3c605b71f": "Reconnect to this server to see the invite.",
+  "627d37499acf06e5": "Open your agent, type ! and paste this invite, then press Enter. Its name shows up here.",
+  "f7b96a21de3257f9": "Copy invite",
+  "130599cdd6fdb507": "Waiting for an agent.",
+  "7c210310494da955": "An agent is named after the folder it works in. You can rename it in Settings, under Agents and rooms.",
+  "4adef55ee134b5e7": "Works for one hour, for as many of your agents as you like, in Claude Code, Codex, OpenCode and Pi. Anyone who has it can add an agent, so don't share it.",
+  "36053654280aab2e": "Connect it by hand instead",
   "c692c133fd042255": "Disconnect",
   "edf7de6f1389e020": "No rooms yet.",
   "8acae9a8ed9e26ee": "First page",

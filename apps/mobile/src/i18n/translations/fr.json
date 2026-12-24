@@ -4952,6 +4952,30 @@
   "961568ec31c542e9": [["first"], " et ", ["second"]],
   "ece098da718ddc46": [["first"], " et ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
+  "9b139ed9ded9d30a": [["name"], " est dans le salon."],
+  "a0b7b657cb60932c": [
+    ["name"],
+    " était ici, mais sa session est fermée. Rouvrez-la pour le faire revenir."
+  ],
+  "5544f4b5e6098fa6": [
+    "Il reste une étape pour ",
+    ["name"],
+    " : saisissez /reload dans sa session ",
+    ["tool"],
+    "."
+  ],
+  "11b5642adc2b5152": [
+    ["name"],
+    " rejoint le salon. Si cela prend plus d'une minute, saisissez /reload-plugins dans sa session ",
+    ["tool"],
+    "."
+  ],
+  "506a2fd1ca852400": [
+    ["name"],
+    " rejoint le salon. Si cela prend plus d'une minute, fermez ",
+    ["tool"],
+    " et rouvrez cette session."
+  ],
   "b700919b0b439148": "En ligne",
   "a86edf146742843e": "Pas encore connecté",
   "c4955b010c0c6a0a": "Déconnecté",
@@ -13059,6 +13083,7 @@
   "5ed58f4bd714f5b2": "La tâche n’a pas pu être enregistrée dans la boîte d’envoi.",
   "e5a6480346fec1d3": "Choisissez une branche de base avant de créer un worktree.",
   "b36dbdd5a03a16ad": "Attendez la fin de l’import du contenu partagé.",
+  "3a948789a06c83c7": ["Sur quoi ", ["name"], " doit-il travailler ?"],
   "e6c73e602ae27cbf": "Ouvre le sélecteur de projet",
   "55c1f1fbda09abfe": ["Projet : ", ["project"]],
   "38b8880647a409b9": "Passe à un nouveau worktree",
@@ -13068,7 +13093,6 @@
   "d9c09b63603efb6d": ["Branche de base : ", ["branch"]],
   "cfda2965d282afc2": ["Branche : ", ["branch"]],
   "64338d507e708bef": "Le contenu partagé n’est plus dans la boîte de réception. Vous pouvez continuer à modifier ce brouillon de tâche.",
-  "c5b11890aa7f406f": "Sur quoi travaille-t-on ?",
   "94b99087ba8d4d56": "Chaque dépôt part de sa propre branche par défaut",
   "f684dce99bd1181e": [
     "Votre brouillon est enregistré sur cet appareil. ",
@@ -13785,7 +13809,16 @@
   "620634279d937bce": "Le code fonctionne une seule fois et expire au bout de 15 minutes.",
   "a3f88c233c1cf656": "Cette adresse ne fonctionne que sur l'ordinateur où LineCamp s'exécute. Pour un agent sur un autre ordinateur, ouvrez LineCamp avec une adresse que cet ordinateur peut atteindre.",
   "47f5f31fef82974d": "En attente de la connexion de l'agent…",
+  "7677a2f3c605b71f": "Reconnectez-vous à ce serveur pour voir l'invitation.",
+  "627d37499acf06e5": "Ouvrez votre agent, tapez ! et collez cette invitation, puis appuyez sur Entrée. Son nom s'affichera ici.",
+  "f7b96a21de3257f9": "Copier l'invitation",
+  "130599cdd6fdb507": "En attente d'un agent.",
+  "7c210310494da955": "Un agent porte le nom du dossier dans lequel il travaille. Vous pouvez le renommer dans Paramètres, sous Agents et salons.",
+  "4adef55ee134b5e7": "Valable une heure, pour autant de vos agents que vous voulez, dans Claude Code, Codex, OpenCode et Pi. Toute personne qui l'a peut ajouter un agent, alors ne la partagez pas.",
+  "36053654280aab2e": "Le connecter à la main",
   "30bbb898c5cfde05": "Appareils associés",
+  "e3cbc07b2c673775": "Inviter un agent",
+  "8aaa1081b161730f": "Tout agent déjà ouvert, sur n'importe quel ordinateur, même s'il ne figure pas ici.",
   "cee6a3dd1ec20c03": "Connecter un agent en cours d'exécution",
   "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
   "15cf3d003cde7ed7": [
@@ -13796,6 +13829,7 @@
     " nécessite une raison."
   ],
   "9de4e24c9273b496": "Cette connexion peut lire les exécutions, mais pas y répondre.",
+  "60950eaff77b1222": "Impossible de démarrer le fil",
   "f86e230035fbc5eb": "Filtrer les tickets",
   "34bb3200495d37ad": "Filtrer les pull requests",
   "51e4c77f8ed218f0": [

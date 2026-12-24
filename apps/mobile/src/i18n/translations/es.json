@@ -4923,6 +4923,30 @@
   "961568ec31c542e9": [["first"], " y ", ["second"]],
   "ece098da718ddc46": [["first"], " y ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
+  "9b139ed9ded9d30a": [["name"], " está en la sala."],
+  "a0b7b657cb60932c": [
+    ["name"],
+    " estuvo aquí, pero su sesión está cerrada. Vuelve a abrirla para recuperarlo."
+  ],
+  "5544f4b5e6098fa6": [
+    "Falta un paso para ",
+    ["name"],
+    ": escribe /reload en su sesión de ",
+    ["tool"],
+    "."
+  ],
+  "11b5642adc2b5152": [
+    ["name"],
+    " se está uniendo. Si tarda más de un minuto, escribe /reload-plugins en su sesión de ",
+    ["tool"],
+    "."
+  ],
+  "506a2fd1ca852400": [
+    ["name"],
+    " se está uniendo. Si tarda más de un minuto, cierra ",
+    ["tool"],
+    " y vuelve a abrir esa sesión."
+  ],
   "b700919b0b439148": "En línea",
   "a86edf146742843e": "Aún no conectado",
   "c4955b010c0c6a0a": "Desconectado",
@@ -13013,6 +13037,7 @@
   "5ed58f4bd714f5b2": "No se pudo guardar la tarea en la bandeja de salida.",
   "e5a6480346fec1d3": "Elige una rama base antes de crear un worktree.",
   "b36dbdd5a03a16ad": "Espera a que termine de importarse el contenido compartido.",
+  "3a948789a06c83c7": ["¿En qué debería trabajar ", ["name"], "?"],
   "e6c73e602ae27cbf": "Abre el selector de proyectos",
   "55c1f1fbda09abfe": ["Proyecto: ", ["project"]],
   "38b8880647a409b9": "Cambia a un worktree nuevo",
@@ -13022,7 +13047,6 @@
   "d9c09b63603efb6d": ["Rama base: ", ["branch"]],
   "cfda2965d282afc2": ["Rama: ", ["branch"]],
   "64338d507e708bef": "El contenido compartido ya no está en la bandeja de entrada. Puedes seguir editando este borrador de tarea.",
-  "c5b11890aa7f406f": "¿En qué trabajamos?",
   "94b99087ba8d4d56": "Cada repositorio parte de su propia rama predeterminada",
   "f684dce99bd1181e": [
     "Tu borrador está guardado en este dispositivo. ",
@@ -13745,7 +13769,16 @@
   "620634279d937bce": "El código funciona una vez y caduca en 15 minutos.",
   "a3f88c233c1cf656": "Esta dirección solo funciona en el ordenador donde se ejecuta LineCamp. Para un agente en otro ordenador, abre LineCamp con una dirección a la que ese ordenador pueda llegar.",
   "47f5f31fef82974d": "Esperando a que el agente se conecte…",
+  "7677a2f3c605b71f": "Vuelve a conectarte a este servidor para ver la invitación.",
+  "627d37499acf06e5": "Abre tu agente, escribe ! y pega esta invitación; después pulsa Intro. Su nombre aparecerá aquí.",
+  "f7b96a21de3257f9": "Copiar invitación",
+  "130599cdd6fdb507": "Esperando a un agente.",
+  "7c210310494da955": "Un agente recibe el nombre de la carpeta en la que trabaja. Puedes cambiarlo en Ajustes, en Agentes y salas.",
+  "4adef55ee134b5e7": "Sirve durante una hora para todos los agentes que quieras, en Claude Code, Codex, OpenCode y Pi. Quien la tenga puede añadir un agente, así que no la compartas.",
+  "36053654280aab2e": "Conectarlo a mano",
   "30bbb898c5cfde05": "Dispositivos vinculados",
+  "e3cbc07b2c673775": "Invitar a un agente",
+  "8aaa1081b161730f": "Cualquier agente que ya esté abierto, en cualquier ordenador, aunque no aparezca aquí.",
   "cee6a3dd1ec20c03": "Conectar un agente en ejecución",
   "60fbd9ca94b40a70": ["Motivo de ", ["title"]],
   "15cf3d003cde7ed7": [
@@ -13756,6 +13789,7 @@
     " necesita un motivo."
   ],
   "9de4e24c9273b496": "Esta conexión puede leer ejecuciones, pero no responderlas.",
+  "60950eaff77b1222": "No se pudo iniciar el hilo",
   "f86e230035fbc5eb": "Filtrar issues",
   "34bb3200495d37ad": "Filtrar pull requests",
   "51e4c77f8ed218f0": [

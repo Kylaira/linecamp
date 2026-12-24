@@ -3,6 +3,7 @@ import {
   LIVE_AGENT_REPLY_MAX_LENGTH,
   LiveAgentActivity,
   LiveAgentError,
+  LiveAgentInviteCheck,
   LiveAgentJoinRequest,
   LiveAgentPollRequest,
   LiveAgentReport,
@@ -23,6 +24,7 @@ const NO_STORE = { "cache-control": "no-store" };
 /** The longest reply, with room for characters that a form writes as several bytes. */
 const MAX_BODY_BYTES = 1024 * 1024;
 
+const decodeInviteCheck = Schema.decodeUnknownEffect(LiveAgentInviteCheck);
 const decodeJoin = Schema.decodeUnknownEffect(LiveAgentJoinRequest);
 const decodePoll = Schema.decodeUnknownEffect(LiveAgentPollRequest);
 const decodeActivity = Schema.decodeUnknownEffect(LiveAgentActivity);
@@ -34,6 +36,7 @@ const STATUS = {
   unauthorized: 401,
   not_found: 404,
   id_conflict: 409,
+  room_full: 409,
   storage_failed: 500,
 } as const;
 const wantsText = HttpServerRequest.HttpServerRequest.pipe(
@@ -114,9 +117,22 @@ const joinRoute = api(
   "join",
   Effect.gen(function* () {
     const input = yield* readInput.pipe(Effect.flatMap(decodeJoin), Effect.mapError(invalid));
-    return yield* (yield* LiveAgents).join(input);
+    const connected = yield* bearer.pipe(Effect.option);
+    return yield* (yield* LiveAgents).join(input, Option.getOrUndefined(connected));
   }),
   (joined) => [joined.token, joined.name.replaceAll(/\s+/g, " "), ""],
+);
+const checkInviteRoute = api(
+  "check-invite",
+  Effect.gen(function* () {
+    const { code } = yield* readInput.pipe(
+      Effect.flatMap(decodeInviteCheck),
+      Effect.mapError(invalid),
+    );
+    yield* (yield* LiveAgents).checkInvite(code);
+    return {};
+  }),
+  () => [],
 );
 const pollRoute = api(
   "poll",
@@ -179,12 +195,19 @@ const SHELL = "text/x-shellscript; charset=utf-8";
 
 export const layer = Layer.mergeAll(
   joinRoute,
+  checkInviteRoute,
   pollRoute,
   activityRoute,
   reportRoute,
   download("install.sh", SHELL, () => rawAsset("liveAgents/addons/install.raw.sh")),
   download("pi.js", JAVASCRIPT, script("pi")),
   download("opencode.js", JAVASCRIPT, script("opencode")),
+  download("invite.sh", SHELL, () =>
+    joined(
+      rawAsset("liveAgents/addons/connection.raw.sh"),
+      rawAsset("liveAgents/addons/invite.raw.sh"),
+    ),
+  ),
   download("codex.sh", SHELL, shell("codex")),
   download("claude.sh", SHELL, shell("claude")),
 );

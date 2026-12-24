@@ -29,7 +29,10 @@ export const LiveAgent = Schema.Struct({
   tool: Schema.NullOr(LiveAgentTool),
   host: Schema.NullOr(Schema.String),
   session: Schema.NullOr(Schema.String),
+  /** Null until an agent that came in with an invite first asks for messages. */
   lastSeenAt: Schema.NullOr(Schema.String),
+  /** The invite it last came in with. The server forgets this when it restarts. */
+  inviteId: Schema.optionalKey(Schema.String),
 });
 export type LiveAgent = typeof LiveAgent.Type;
 export const LiveAgentsSnapshot = Schema.Struct({
@@ -53,6 +56,17 @@ export const LiveAgentCode = Schema.Struct({
   expiresAt: Schema.String,
 });
 export type LiveAgentCode = typeof LiveAgentCode.Type;
+export const LiveAgentInviteCreate = Schema.Struct({
+  roomId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+});
+export type LiveAgentInviteCreate = typeof LiveAgentInviteCreate.Type;
+export const LiveAgentInvite = Schema.Struct({
+  id: Schema.String,
+  /** Lets any agent that has it join the room, until it expires. */
+  code: Schema.String,
+  expiresAt: Schema.String,
+});
+export type LiveAgentInvite = typeof LiveAgentInvite.Type;
 
 export const LiveAgentDeliveryStatus = Schema.Literals([
   "queued",
@@ -66,11 +80,15 @@ export const LiveAgentDeliveryStatus = Schema.Literals([
 export type LiveAgentDeliveryStatus = typeof LiveAgentDeliveryStatus.Type;
 
 const Label = Schema.String.check(Schema.isMaxLength(200));
+const JoinCode = Schema.String.check(Schema.isMaxLength(200));
+export const LiveAgentInviteCheck = Schema.Struct({ code: JoinCode });
 export const LiveAgentJoinRequest = Schema.Struct({
-  code: Schema.String.check(Schema.isMaxLength(200)),
+  code: JoinCode,
   tool: LiveAgentTool,
   host: Label,
   session: Label,
+  /** What an invited agent is called when nobody else has that name. */
+  name: Schema.optionalKey(Label),
 });
 export type LiveAgentJoinRequest = typeof LiveAgentJoinRequest.Type;
 export const LiveAgentJoinResult = Schema.Struct({
@@ -136,6 +154,7 @@ export class LiveAgentError extends Schema.TaggedError<LiveAgentError>()("LiveAg
     "invalid_input",
     "invalid_code",
     "unauthorized",
+    "room_full",
     "storage_failed",
   ]),
   cause: Schema.optional(Schema.Defect()),
@@ -145,6 +164,8 @@ export class LiveAgentError extends Schema.TaggedError<LiveAgentError>()("LiveAg
       ? "This code was already used or has expired. Get a new one in LineCamp."
       : this.reason === "unauthorized"
         ? "LineCamp no longer accepts this agent. Connect it again from the room."
-        : `Live agent request failed: ${this.reason}.`;
+        : this.reason === "room_full"
+          ? "No more agents can join with this invite. Get a new one in LineCamp, or remove an agent from the room."
+          : `Live agent request failed: ${this.reason}.`;
   }
 }

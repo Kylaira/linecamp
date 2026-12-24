@@ -248,3 +248,72 @@ it.effect("keeps a live agent from starting a session of its own", () =>
     ),
   ),
 );
+
+it.effect("lets any agent join a room with one invite, under its own name", () =>
+  Effect.gen(function* () {
+    const { sessions, caller, rooms, live, add, post, statuses } = yield* setup;
+    const outsider = yield* sessions.issue({
+      audience: "client",
+      scopes: AuthAdministrativeClientScopes,
+    });
+    const room = { roomId: "room" };
+    expect((yield* live.invite(outsider, room).pipe(Effect.flip)).reason).toBe("owner_required");
+    expect((yield* live.invite(caller, { roomId: "other" }).pipe(Effect.flip)).reason).toBe(
+      "not_found",
+    );
+    const { id: inviteId, code } = yield* live.invite(caller, room);
+    const agents = live.subscribe(caller).pipe(
+      Stream.take(1),
+      Stream.runCollect,
+      Effect.map((list) => list[0]!.agents),
+    );
+    const accept = (name: string, session = "work", connected?: string) =>
+      live.join({ ...join, session, code, name }, connected);
+
+    const nova = yield* accept(" Nova\n@ops ");
+    expect(nova.name).toBe("Nova ops");
+    // It only counts as here once its add-on asks for messages.
+    expect(yield* agents).toMatchObject([{ name: "Nova ops", status: "offline", inviteId }]);
+    yield* post("one", "Hello");
+    expect((yield* live.poll(nova.token, false)).delivery?.prompt).toContain("Hello");
+    expect((yield* agents)[0]?.status).toBe("online");
+    expect(yield* statuses).toEqual({ one: ["sent"] });
+
+    // Another session with the same name is another agent, and a name is never empty.
+    expect((yield* accept("nova ops", "second")).name).toBe("nova ops 2");
+    expect((yield* accept(" @ ", "third")).name).toBe("laptop");
+
+    // Pasting the invite again keeps the connection, also when it leads to another room.
+    yield* rooms.create(caller, { id: "second", title: "Second" });
+    const other = yield* live.invite(caller, { roomId: "second" });
+    const again = yield* live.join({ ...join, code: other.code, name: "Someone" }, nova.token);
+    expect(again).toEqual(nova);
+    expect((yield* rooms.get(caller, "second")).memberIds).toEqual([nova.profileId]);
+
+    // An agent that went away comes back as itself, and a connection code still works once.
+    yield* TestClock.adjust("5 minutes");
+    const back = yield* accept("Nova ops", "reopened");
+    expect(back.profileId).toBe(nova.profileId);
+    expect((yield* live.poll(nova.token, true).pipe(Effect.flip)).reason).toBe("unauthorized");
+    const single = yield* add("ava", "Ava");
+    expect((yield* live.join({ ...join, code: single, name: "Ignored" })).name).toBe("Ava");
+
+    yield* rooms.setArchived(caller, { roomId: "room", archived: true });
+    expect((yield* accept("Late").pipe(Effect.flip)).reason).toBe("not_found");
+    yield* rooms.setArchived(caller, { roomId: "room", archived: false });
+    yield* TestClock.adjust("56 minutes");
+    expect((yield* accept("Late").pipe(Effect.flip)).reason).toBe("invalid_code");
+  }).pipe(Effect.provide(layerServices)),
+);
+
+it.effect("stops an invite after 25 agents", () =>
+  Effect.gen(function* () {
+    const { caller, live } = yield* setup;
+    const { code } = yield* live.invite(caller, { roomId: "room" });
+    for (let number = 0; number < 25; number++)
+      yield* live.join({ ...join, code, name: "Nova", session: `${number}` });
+    expect((yield* live.join({ ...join, code, name: "Nova" }).pipe(Effect.flip)).reason).toBe(
+      "room_full",
+    );
+  }).pipe(Effect.provide(layerServices)),
+);

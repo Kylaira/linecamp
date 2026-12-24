@@ -352,6 +352,30 @@
   "961568ec31c542e9": [["first"], " et ", ["second"]],
   "ece098da718ddc46": [["first"], " et ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
+  "9b139ed9ded9d30a": [["name"], " est dans le salon."],
+  "a0b7b657cb60932c": [
+    ["name"],
+    " était ici, mais sa session est fermée. Rouvrez-la pour le faire revenir."
+  ],
+  "5544f4b5e6098fa6": [
+    "Il reste une étape pour ",
+    ["name"],
+    " : saisissez /reload dans sa session ",
+    ["tool"],
+    "."
+  ],
+  "11b5642adc2b5152": [
+    ["name"],
+    " rejoint le salon. Si cela prend plus d'une minute, saisissez /reload-plugins dans sa session ",
+    ["tool"],
+    "."
+  ],
+  "506a2fd1ca852400": [
+    ["name"],
+    " rejoint le salon. Si cela prend plus d'une minute, fermez ",
+    ["tool"],
+    " et rouvrez cette session."
+  ],
   "b700919b0b439148": "En ligne",
   "ecc6d3027eee509d": "Normal",
   "4d4fa2e9cff279f9": [["label"], " activé"],
@@ -24250,6 +24274,7 @@
   "e54f9d8d05b3b211": "Tâches simultanées (1–32)",
   "74ae5ba8cd863708": "Recharger la dernière version et abandonner les modifications",
   "f343ae8e48710456": "Vérifiez le nom, le modèle et la limite de simultanéité.",
+  "60950eaff77b1222": "Impossible de démarrer le fil",
   "17729777dd3ffa4e": "Ce serveur ne prend pas en charge les agents nommés. Mettez-le à jour pour continuer.",
   "c3ddecbe72f4bb71": "Faites venir un agent déjà ouvert dans Claude Code, Codex, OpenCode ou Pi, sur cet ordinateur ou sur un autre. Il garde sa session, ses outils et ses autorisations.",
   "1045fcaa04e178ae": "Nom dans ce salon",
@@ -24280,6 +24305,8 @@
   "6270a9c7b8e33d4b": "Ajouter un agent",
   "0c5a2eb543377144": "Agent enregistré. Réessayez de l’ajouter à ce salon.",
   "07f69a0d97bec227": "Ajouter au salon",
+  "e3cbc07b2c673775": "Inviter un agent",
+  "8aaa1081b161730f": "Tout agent déjà ouvert, sur n'importe quel ordinateur, même s'il ne figure pas ici.",
   "ef9e80885c2996b9": "Choisissez un agent existant ou créez-en un pour ce salon.",
   "4ca59e8d86858ce0": "Aucun autre agent disponible.",
   "c513dc16101d771b": "Créer un agent",
@@ -24299,6 +24326,15 @@
   "765cff869ed51b4e": "Créer un salon",
   "c7ce68b66ac59455": "La demande a échoué. Actualisez et réessayez.",
   "9b5b531c3631a616": "Le salon est enregistré. Réessayez pour terminer l’ajout de ses agents.",
+  "a5c2a61e97065c30": "Votre navigateur n'autorise pas la copie ici. Sélectionnez le texte à la place.",
+  "5a9e853075f8e42e": "L'invitation n'a pas pu être copiée. Sélectionnez le texte à la place.",
+  "7677a2f3c605b71f": "Reconnectez-vous à ce serveur pour voir l'invitation.",
+  "627d37499acf06e5": "Ouvrez votre agent, tapez ! et collez cette invitation, puis appuyez sur Entrée. Son nom s'affichera ici.",
+  "f7b96a21de3257f9": "Copier l'invitation",
+  "130599cdd6fdb507": "En attente d'un agent.",
+  "7c210310494da955": "Un agent porte le nom du dossier dans lequel il travaille. Vous pouvez le renommer dans Paramètres, sous Agents et salons.",
+  "4adef55ee134b5e7": "Valable une heure, pour autant de vos agents que vous voulez, dans Claude Code, Codex, OpenCode et Pi. Toute personne qui l'a peut ajouter un agent, alors ne la partagez pas.",
+  "36053654280aab2e": "Le connecter à la main",
   "c692c133fd042255": "Déconnecter",
   "edf7de6f1389e020": "Aucun salon pour le moment.",
   "8acae9a8ed9e26ee": "Première page",

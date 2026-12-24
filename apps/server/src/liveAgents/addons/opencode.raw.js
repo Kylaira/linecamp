@@ -136,7 +136,71 @@ export default {
       (item) => item.directory === directory,
     ))
       start(saved);
+    // Invites that a person ran in a session of this folder, until OpenCode says which session it was.
+    const pending = [];
+    const joinPending = async (session, command) => {
+      const at = pending.findIndex((invite) => command.includes(invite.code));
+      if (at < 0) return;
+      const [{ address, code, name }] = pending.splice(at, 1);
+      const [current] = await findLinecampConnections(
+        linecampTool,
+        (item) => item.session === session && item.address === address,
+      );
+      const label = NodePath.basename(directory);
+      const joined = {
+        ...(await joinLinecamp(linecampTool, address, code, session, label, {
+          name,
+          token: current?.token,
+        })),
+        directory,
+      };
+      if (joined.token === current?.token) return;
+      await saveLinecampConnection(linecampTool, joined);
+      start(joined);
+    };
+    const events = ctx.event.subscribe()[Symbol.asyncIterator]();
+    const listenForCommands = async () => {
+      for (;;) {
+        const { done, value: event } = await events.next();
+        if (done) return;
+        if (event.type === "session.shell.ended")
+          await joinPending(event.data.sessionID, event.data.shell.command).catch(() => {});
+      }
+    };
+    void listenForCommands().catch(() => {});
+    const takeInvites = async () => {
+      const invited = (await NodeFSP.readdir(linecampFolder))
+        .filter((name) => name.startsWith(`${linecampTool}-`) && !name.includes("."))
+        .map((name) => name.slice(linecampTool.length + 1));
+      for (const session of invited) {
+        const folder = linecampInviteFolder(linecampTool, session);
+        const read = (name) => NodeFSP.readFile(NodePath.join(folder, name), "utf8");
+        const askedIn = await read("directory").catch(() => undefined);
+        if (askedIn !== undefined) {
+          if (askedIn !== (await NodeFSP.realpath(directory))) continue;
+          const invite = {
+            address: await read("address"),
+            code: await read("code"),
+            name: await read("name"),
+          };
+          pending.push(invite);
+          await NodeFSP.rm(folder, { recursive: true, force: true });
+          continue;
+        }
+        // Another folder's copy of this add-on takes the sessions of that folder.
+        const found = await ctx.session.get({ sessionID: session }).catch(() => undefined);
+        if (found?.location?.directory !== directory) continue;
+        const taken = await takeLinecampInvite(linecampTool, session);
+        if (!taken) continue;
+        const joined = { ...taken, directory };
+        await saveLinecampConnection(linecampTool, joined);
+        start(joined);
+      }
+    };
+    const stopWatching = watchLinecampInvites(linecampTool, takeInvites);
     return () => {
+      stopWatching();
+      void events.return?.();
       for (const session of mine) stop(session);
     };
   },

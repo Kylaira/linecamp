@@ -21,6 +21,7 @@ import { serverEnvironment } from "../../state/server";
 import { AgentAssignmentsPanel } from "./AgentAssignmentsPanel";
 import { ProfileChoice } from "./ProfileChoice";
 import { RoomAgentSetup } from "./RoomAgentSetup";
+import { useAgentThread } from "./useAgentThread";
 import { useLiveAgent, useRooms } from "./useRooms";
 
 export function RoomDetails({
@@ -56,7 +57,13 @@ export function RoomDetails({
   if (agentSetup !== "closed" && room.archivedAt === null)
     return (
       <DetailsPage
-        title={connecting ? gt`Connect ${{ name: connecting.name }}` : m(msg("Add agent"))}
+        title={
+          connecting
+            ? gt`Connect ${{ name: connecting.name }}`
+            : agentSetup === "invite"
+              ? gt`Invite an agent`
+              : m(msg("Add agent"))
+        }
         onBack={() =>
           controller.setupAgent(agentSetup === "choose" || connecting ? "closed" : "choose")
         }
@@ -150,7 +157,11 @@ function MemberRow({
   const canConnect = useAtomValue(
     serverEnvironment.agentProfilesCreate.permissionAtom(environmentId),
   );
+  const openThread = useAgentThread(environmentId, profile);
   const actions: MenuAction[] = [
+    ...(openThread
+      ? [{ id: "thread", title: gt`New thread`, image: "square.and.pencil" } satisfies MenuAction]
+      : []),
     ...(agent && canConnect && agent.status !== "online"
       ? [{ id: "connect", title: gt`Connect`, image: "link" } satisfies MenuAction]
       : []),
@@ -173,6 +184,7 @@ function MemberRow({
       title={profile.name}
       actions={actions}
       onPressAction={({ nativeEvent }) => {
+        if (nativeEvent.event === "thread") void openThread?.();
         if (nativeEvent.event === "connect") void controller.renewLiveCode(profile.id);
         if (nativeEvent.event === "disconnect") void controller.disconnectLive(profile.id);
         if (nativeEvent.event === "remove") void controller.member(profile);

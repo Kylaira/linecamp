@@ -27,6 +27,11 @@ download() {
     echo "The add-on could not be downloaded from $address." >&2
     exit 1
   fi
+  # A tool loads a replaced file again, which breaks off what its add-on is doing.
+  if cmp -s "$temporary" "$2"; then
+    rm -f "$temporary"
+    return
+  fi
   chmod 644 "$temporary"
   mv "$temporary" "$2"
 }
@@ -40,7 +45,7 @@ install_claude() {
   fi
   market=${XDG_CONFIG_HOME:-$HOME/.config}/linecamp/claude
   plugin=$market/linecamp
-  mkdir -p "$market/.claude-plugin" "$plugin/.claude-plugin" "$plugin/commands" "$plugin/hooks"
+  mkdir -p "$market/.claude-plugin" "$plugin/.claude-plugin" "$plugin/commands" "$plugin/hooks" "$plugin/monitors"
   download claude.sh "$plugin/linecamp.sh"
   cat >"$market/.claude-plugin/marketplace.json" <<'JSON'
 { "name": "linecamp", "owner": { "name": "LineCamp" }, "plugins": [{ "name": "linecamp", "source": "./linecamp", "description": "Connect an open session to a LineCamp room" }] }
@@ -58,6 +63,9 @@ disable-model-invocation: true
 
 The LineCamp add-on did not run. Say that hooks have to be allowed in Claude Code to connect to LineCamp, and do nothing else.
 MARKDOWN
+  cat >"$plugin/monitors/monitors.json" <<'JSON'
+[{ "name": "linecamp", "description": "LineCamp", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" invited" }]
+JSON
   cat >"$plugin/hooks/hooks.json" <<'JSON'
 {
   "hooks": {
@@ -88,7 +96,14 @@ MARKDOWN
     ],
     "PreToolUse": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" step" }] }],
     "PostToolUse": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" step" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" answered" }] }],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" answered" },
+          { "type": "command", "command": "sleep 1; sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" listen", "asyncRewake": true, "timeout": 2000000 }
+        ]
+      }
+    ],
     "StopFailure": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" stopped" }] }],
     "Interrupt": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" stopped" }] }],
     "SessionEnd": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" end" }] }]

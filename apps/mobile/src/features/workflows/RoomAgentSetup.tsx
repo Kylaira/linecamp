@@ -17,6 +17,7 @@ import { peerLinkEnvironment } from "../../state/peerLinks";
 import { serverEnvironment } from "../../state/server";
 import { ProfileEditor } from "./AgentProfilesPanel";
 import { ConnectRunningAgent } from "./ConnectRunningAgent";
+import { InviteAgents } from "./InviteAgents";
 import { LabeledInput } from "./LabeledInput";
 import { useRooms } from "./useRooms";
 
@@ -43,9 +44,11 @@ export function RoomAgentSetup({
   const canCreate = useAtomValue(
     serverEnvironment.agentProfilesCreate.permissionAtom(environmentId),
   );
-  const canConnectRunning =
-    useAtomValue(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
-      .liveAgents === true;
+  const capabilities = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.environment
+    .capabilities;
+  const canInvite = capabilities?.liveAgentInvites === true;
+  // The invite leads there on servers that have one.
+  const canConnectRunning = capabilities?.liveAgents === true && !canInvite;
   const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(environmentId));
   if (savedAgent)
     return (
@@ -77,6 +80,7 @@ export function RoomAgentSetup({
         onClose={() => controller.setupAgent("choose")}
       />
     );
+  if (agentSetup === "invite" && canCreate) return <InviteAgents environmentId={environmentId} />;
   if (agentSetup === "live" && canCreate)
     return <ConnectRunningAgent environmentId={environmentId} />;
   if (agentSetup === "connect" && canCreate && canLink)
@@ -91,6 +95,17 @@ export function RoomAgentSetup({
   const available = controller.availableAgents();
   return (
     <>
+      {canCreate && canInvite ? (
+        <ListSection>
+          <ListRow
+            icon="person.badge.plus"
+            label={gt`Invite an agent`}
+            description={gt`Any agent that is already open, on any computer, even if it isn't listed here.`}
+            disabled={busy}
+            onPress={() => void controller.inviteAgents()}
+          />
+        </ListSection>
+      ) : null}
       {profiles._tag === "Failure" ? (
         <ErrorBanner message={m(msg("Agents unavailable. Refresh to retry."))} />
       ) : available.length > 0 ? (

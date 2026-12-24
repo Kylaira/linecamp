@@ -4833,6 +4833,30 @@
   "961568ec31c542e9": [["first"], " and ", ["second"]],
   "ece098da718ddc46": [["first"], ", and ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
+  "9b139ed9ded9d30a": [["name"], " is in the room."],
+  "a0b7b657cb60932c": [
+    ["name"],
+    " was here, but its session is closed. Open it again to bring it back."
+  ],
+  "5544f4b5e6098fa6": [
+    "One step left for ",
+    ["name"],
+    ": type /reload in its ",
+    ["tool"],
+    " session."
+  ],
+  "11b5642adc2b5152": [
+    ["name"],
+    " is joining. If this takes more than a minute, type /reload-plugins in its ",
+    ["tool"],
+    " session."
+  ],
+  "506a2fd1ca852400": [
+    ["name"],
+    " is joining. If this takes more than a minute, close ",
+    ["tool"],
+    " and open that session again."
+  ],
   "b700919b0b439148": "Online",
   "a86edf146742843e": "Not connected yet",
   "c4955b010c0c6a0a": "Disconnected",
@@ -12800,6 +12824,7 @@
   "5ed58f4bd714f5b2": "The task could not be saved to the outbox.",
   "e5a6480346fec1d3": "Choose a base branch before creating a worktree.",
   "b36dbdd5a03a16ad": "Wait for shared content to finish importing.",
+  "3a948789a06c83c7": ["What should ", ["name"], " work on?"],
   "e6c73e602ae27cbf": "Opens the project picker",
   "55c1f1fbda09abfe": ["Project: ", ["project"]],
   "38b8880647a409b9": "Switches to a new worktree",
@@ -12809,7 +12834,6 @@
   "d9c09b63603efb6d": ["Base branch: ", ["branch"]],
   "cfda2965d282afc2": ["Branch: ", ["branch"]],
   "64338d507e708bef": "The shared content is no longer in the inbox. You can continue editing this task draft.",
-  "c5b11890aa7f406f": "What should we work on?",
   "94b99087ba8d4d56": "Each repository starts from its own default branch",
   "f684dce99bd1181e": [
     "Your draft is saved on this device. ",
@@ -13516,7 +13540,16 @@
   "620634279d937bce": "The code works once and expires in 15 minutes.",
   "a3f88c233c1cf656": "This address only works on the computer LineCamp runs on. For an agent on another computer, open LineCamp through an address that computer can reach.",
   "47f5f31fef82974d": "Waiting for the agent to connect…",
+  "7677a2f3c605b71f": "Reconnect to this server to see the invite.",
+  "627d37499acf06e5": "Open your agent, type ! and paste this invite, then press Enter. Its name shows up here.",
+  "f7b96a21de3257f9": "Copy invite",
+  "130599cdd6fdb507": "Waiting for an agent.",
+  "7c210310494da955": "An agent is named after the folder it works in. You can rename it in Settings, under Agents and rooms.",
+  "4adef55ee134b5e7": "Works for one hour, for as many of your agents as you like, in Claude Code, Codex, OpenCode and Pi. Anyone who has it can add an agent, so don't share it.",
+  "36053654280aab2e": "Connect it by hand instead",
   "30bbb898c5cfde05": "Paired devices",
+  "e3cbc07b2c673775": "Invite an agent",
+  "8aaa1081b161730f": "Any agent that is already open, on any computer, even if it isn't listed here.",
   "cee6a3dd1ec20c03": "Connect a running agent",
   "60fbd9ca94b40a70": ["Reason for ", ["title"]],
   "15cf3d003cde7ed7": [
@@ -13527,6 +13560,7 @@
     " needs a reason."
   ],
   "9de4e24c9273b496": "This connection can read runs but not answer them.",
+  "60950eaff77b1222": "Could not start the thread",
   "f86e230035fbc5eb": "Filter issues",
   "34bb3200495d37ad": "Filter pull requests",
   "51e4c77f8ed218f0": [
