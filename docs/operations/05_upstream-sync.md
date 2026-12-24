@@ -47,6 +47,7 @@ The script stops with the merge in your working tree and prints where its report
    - An upstream test that expects telemetry or relay tracing to be on needs `LINECAMP_TELEMETRY_HOST` in its environment: LineCamp keeps both off until a host is set.
    - An upstream test that starts the CLI as its own process gets the build we ship, which refuses `doctor`, `update`, `install` and a few more. If it tests one of those, start it with `--import` of `apps/server/src/testUtils/distribution.setup.ts`, as `entrypoint.test.ts` does. Some of these tests only run on Linux, so a Mac run does not show them.
    - On the throwaway server, switch off the real providers in **Settings → Providers** before the first message. A new thread asks the default provider for a title.
+   - To try the Mac desktop app on a machine that has LineCamp installed, do not use `vp run start:desktop`: it registers a bundle with macOS under the installed app's id. After `vp run build`, start Electron itself from `apps/desktop` with `HOME` and `CFFIXED_USER_HOME` set to a throwaway folder: `node_modules/electron/dist/Electron.app/Contents/MacOS/Electron --use-mock-keychain dist-electron/main.cjs`. Pair it with the server's own port, not the dev web port, whose proxy turns the app's requests away.
 8. Add what users gain to **Unreleased** in `CHANGELOG.md`, in plain words.
 9. `git commit`. The script already wrote the message and recorded the upstream commit as the second parent.
 
