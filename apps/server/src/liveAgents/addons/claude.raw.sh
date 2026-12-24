@@ -39,7 +39,7 @@ show_steps() {
 # killed. So the listener follows the first process above it that is not a shell.
 session_process() {
   process=$PPID
-  while [ "${process:-1}" -gt 1 ]; do
+  while [ "${process:-0}" -gt 0 ]; do
     case $(ps -o comm= -p "$process" 2>/dev/null) in
       sh | */sh | -sh | bash | */bash | -bash | dash | */dash | zsh | */zsh | -zsh)
         process=$(ps -o ppid= -p "$process" 2>/dev/null | tr -d ' ')
@@ -47,10 +47,12 @@ session_process() {
       *) break ;;
     esac
   done
-  echo "${process:-1}"
+  # In a container, the session can be process 1.
+  [ "${process:-0}" -gt 0 ] || process=$PPID
+  echo "$process"
 }
 session_alive() {
-  [ "$claude" -gt 1 ] && kill -0 "$PPID" 2>/dev/null && kill -0 "$claude" 2>/dev/null
+  kill -0 "$PPID" 2>/dev/null && kill -0 "$claude" 2>/dev/null
 }
 # Runs in the background while the session is open. Exit code 2 wakes Claude with the message.
 listen() {
@@ -148,7 +150,8 @@ case ${1:-} in
       rm -f "$folder/invited"
       echo "Connected to LineCamp as $(cat "$folder/name"). Messages from its rooms now arrive in this session by themselves. This notice was the last step and ends here, so there is nothing to check."
     else
-      while kill -0 "$PPID" 2>/dev/null; do sleep 30; done
+      claude=$(session_process)
+      while session_alive; do sleep 30; done
     fi
     ;;
   listen) listen "${2:-}" ;;

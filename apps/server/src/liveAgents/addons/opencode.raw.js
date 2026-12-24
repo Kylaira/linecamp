@@ -163,6 +163,8 @@ export default {
       for (;;) {
         const { done, value: event } = await events.next();
         if (done) return;
+        // Another folder's sessions show up here too, and their invites are for that folder's copy.
+        if (event.location && event.location.directory !== directory) continue;
         if (event.type === "session.shell.ended")
           await joinPending(event.data.sessionID, event.data.shell.command).catch(() => {});
       }

@@ -247,6 +247,7 @@ const make = Effect.gen(function* () {
           WHERE profile_id = ${profileId} AND status IN ('queued','sent','delivered')`;
       }),
     );
+    invites.end(profileId);
     yield* changes.notify;
   });
 
@@ -303,9 +304,13 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  /** The agent an invited session becomes: the one it already is, one that comes back, or a new one. */
+  /**
+   * The agent an invited session becomes: the one it already is, one that comes back, or a new one.
+   * Only the token proves which agent a session is. What it says about itself does not, so without a
+   * token it can only come back as an agent of this one room.
+   */
   const invitedAgent = Effect.fn("LiveAgents.invitedAgent")(function* (
-    principalId: string,
+    { principalId, roomId }: { readonly principalId: string; readonly roomId: string },
     input: LiveAgentJoinRequest,
     connected: string | undefined,
   ) {
@@ -318,9 +323,9 @@ const make = Effect.gen(function* () {
       if (current[0]) return { ...current[0], token: connected };
     }
     const agents = yield* sql<{ profileId: string; name: string; away: number }>`
-      SELECT p.id AS "profileId", p.name, l.profile_id IS NOT NULL
-        AND (l.token_hash IS NULL OR COALESCE(l.last_seen_at, l.connected_at, '') < ${yield* online})
-        AND (l.tool IS NULL OR (l.tool = ${input.tool} AND l.host = ${input.host})) AS away
+      SELECT p.id AS "profileId", p.name, COALESCE(l.last_seen_at < ${yield* online}
+          AND l.tool = ${input.tool} AND l.host = ${input.host}, 0)
+        AND (SELECT group_concat(room_id) FROM room_members WHERE profile_id = p.id) IS ${roomId} AS away
       FROM agent_profiles p LEFT JOIN live_agents l ON l.profile_id = p.id
       WHERE p.owner_principal_id = ${principalId} AND p.archived_at IS NULL`;
     const name = invitedName(input.name, input.host);
@@ -351,7 +356,7 @@ const make = Effect.gen(function* () {
     connected: string | undefined,
   ) {
     const used = yield* openInvite(codeHash);
-    const agent = yield* invitedAgent(used.principalId, input, connected);
+    const agent = yield* invitedAgent(used, input, connected);
     const members = yield* sql<{ profileId: string }>`
       SELECT profile_id AS "profileId" FROM room_members WHERE room_id = ${used.roomId}`;
     const full =

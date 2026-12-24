@@ -3,6 +3,7 @@
 # rooms. It only makes outgoing requests to that server.
 umask 077
 linecamp_home=${XDG_CONFIG_HOME:-$HOME/.config}/linecamp/live
+connected=
 
 # send PATH OUTPUT [curl options]: prints the HTTP status, or 000 when the server is unreachable.
 send() {

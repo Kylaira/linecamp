@@ -384,12 +384,29 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     yield* Effect.all([taken, ask], { concurrency: "unbounded" });
     const shell = { command: `! curl -fsSL ${base}/api/live-agents/invite.sh | sh -s -- ${code}` };
     const ended = { type: "session.shell.ended", data: { sessionID: "ses_2", shell } };
-    events.dispatchEvent(new CustomEvent("event", { detail: ended }));
+    // OpenCode also reports what happens in other folders.
+    const elsewhere = { ...ended, data: { sessionID: "ses_3", shell } };
+    for (const detail of [
+      { ...elsewhere, location: { directory: "/bank" } },
+      { ...ended, location: { directory: work } },
+    ]) {
+      events.dispatchEvent(new CustomEvent("event", { detail }));
+      yield* Effect.promise(() => new Promise(setImmediate));
+    }
     yield* until(room, live.subscribe(caller).pipe(Stream.runHead), (snapshot) =>
       Option.getOrThrow(snapshot).agents.some(
         ({ name, status }) => name === "B" && status === "online",
       ),
     );
+    const connections = yield* Effect.promise(async () => {
+      let text = "";
+      for (const name of await NodeFSP.readdir(saved))
+        if (name.endsWith(".json"))
+          text += await NodeFSP.readFile(NodePath.join(saved, name), "utf8");
+      return text;
+    });
+    expect(connections).toContain('"session":"ses_2"');
+    expect(connections).not.toContain("ses_3");
     yield* run("off");
     again();
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),

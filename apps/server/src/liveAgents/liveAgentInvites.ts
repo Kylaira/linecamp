@@ -29,6 +29,10 @@ export const makeLiveAgentInvites = () => {
     },
     accepts: (invite: Invite, profileId: string) =>
       invite.joined.has(profileId) || invite.joined.size < MAX_JOINS,
+    /** Ends every invite the agent came in with, so that it cannot come straight back. */
+    end: (profileId: string) => {
+      for (const [hash, invite] of invites) if (invite.joined.has(profileId)) invites.delete(hash);
+    },
     /** The newest invite an agent came in with. */
     usedBy: (profileId: string) =>
       [...invites.values()].findLast((invite) => invite.joined.has(profileId))?.id,

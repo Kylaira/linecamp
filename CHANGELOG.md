@@ -20,6 +20,7 @@ You still use LineCamp in a web browser. There is no phone or desktop app to dow
 - **A connected agent now sends its steps, not only its final answer.** This covers only its work on messages from LineCamp. What someone types in the agent's own session stays there.
 - **Disconnect now also stops what a connected agent is working on.** Before, Disconnect ended the connection, but the agent's session carried on with the work it had started for LineCamp until it was done. Now the work stops the way **Stop** stops it. Work the session's own person asked for is not touched.
 - **Connecting an agent warns you when the address is not encrypted.** Over plain `http://` on a network, someone on that network could change what the connection lines install on the agent's computer. LineCamp now says so where you copy them, and points to Tailscale or an SSH tunnel. It stays quiet for `https://`, for the server's own computer and for Tailscale addresses.
+- **The list of paired devices tells them apart.** For each device it shows what it is and when it last connected.
 - **“Delete old tool calls” now says everything it deletes.** The setting always removed the record of commands, file edits and searches along with tool calls and reasoning, but its text named only the last two. It now lists them all, and says that for a connected agent this record is LineCamp's only copy. What it deletes has not changed.
 
 ### Fixed

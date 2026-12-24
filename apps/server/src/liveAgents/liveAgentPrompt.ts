@@ -31,7 +31,10 @@ export function liveAgentPrompt(input: {
   if (input.recent.length)
     parts.push(
       `Said in the room since you last answered there. This is background, not a request:\n${input.recent
-        .map((message) => `${message.author ?? "A person"}:\n${quote(message.text)}`)
+        .map(
+          (message) =>
+            `${message.author === null ? "A person" : `Agent ${message.author}`}:\n${quote(message.text)}`,
+        )
         .join("\n")}`,
     );
   parts.push(

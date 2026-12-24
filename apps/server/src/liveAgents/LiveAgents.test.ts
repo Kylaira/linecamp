@@ -326,11 +326,19 @@ it.effect("lets any agent join a room with one invite, under its own name", () =
     expect(again).toEqual(nova);
     expect((yield* rooms.get(caller, "second")).memberIds).toEqual([nova.profileId]);
 
-    // An agent that went away comes back as itself, and a connection code still works once.
+    // An agent that went away comes back as itself, but not when it was never here, and not when it
+    // is also in a room that this invite is not for.
+    const atlas = yield* accept("Atlas");
+    yield* live.poll(atlas.token, true);
+    yield* accept("Echo");
     yield* TestClock.adjust("5 minutes");
-    const back = yield* accept("Nova ops", "reopened");
-    expect(back.profileId).toBe(nova.profileId);
-    expect((yield* live.poll(nova.token, true).pipe(Effect.flip)).reason).toBe("unauthorized");
+    expect((yield* accept("Atlas", "reopened")).profileId).toBe(atlas.profileId);
+    expect((yield* live.poll(atlas.token, true).pipe(Effect.flip)).reason).toBe("unauthorized");
+    expect((yield* accept("Echo", "reopened")).name).toBe("Echo 2");
+    expect((yield* accept("Nova ops", "reopened")).name).toBe("Nova ops 3");
+    expect((yield* live.poll(nova.token, true)).delivery).toBeNull();
+
+    // A connection code still works once.
     const single = yield* add("ava", "Ava");
     expect((yield* live.join({ ...join, code: single, name: "Ignored" })).name).toBe("Ava");
 
@@ -339,6 +347,20 @@ it.effect("lets any agent join a room with one invite, under its own name", () =
     yield* rooms.setArchived(caller, { roomId: "room", archived: false });
     yield* TestClock.adjust("56 minutes");
     expect((yield* accept("Late").pipe(Effect.flip)).reason).toBe("invalid_code");
+  }).pipe(Effect.provide(layerServices)),
+);
+
+it.effect("keeps a disconnected agent from coming back with the invite it used", () =>
+  Effect.gen(function* () {
+    const { caller, live } = yield* setup;
+    const used = yield* live.invite(caller, { roomId: "room" });
+    const unused = yield* live.invite(caller, { roomId: "room" });
+    const nova = yield* live.join({ ...join, code: used.code, name: "Nova" });
+    yield* live.disconnect(caller, nova.profileId);
+    expect(
+      (yield* live.join({ ...join, code: used.code, name: "Nova" }).pipe(Effect.flip)).reason,
+    ).toBe("invalid_code");
+    yield* live.checkInvite(unused.code);
   }).pipe(Effect.provide(layerServices)),
 );
 

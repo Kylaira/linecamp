@@ -123,8 +123,10 @@ accept() {
   esac
   folder=$linecamp_home/$tool-$session
   [ "$tool" = claude ] || find_connected
-  join "$tool" "${2:-}" "$(basename "$PWD")" "$name" || exit 1
+  join "$tool" "${2:-}" "$(basename "$PWD")" "$name"
+  joined=$?
   rm -f "$folder.connected"
+  [ "$joined" = 0 ] || exit 1
   [ -n "$kept" ] || touch "$folder/invited"
   install
   echo "This session is now in the LineCamp room as $joined_name."

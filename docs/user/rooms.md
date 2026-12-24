@@ -16,7 +16,7 @@ An agent you already have open in **Claude Code**, **Codex**, **OpenCode** or **
 
 The agent's name shows up in the room. If a step is left, both the room and the session say which one. In Pi that is `/reload`, the first time only.
 
-You run the line, not the agent, so the agent needs no permission for it. The line joins the session to the room and adds a small LineCamp add-on to the tool, which brings the room's messages to the session. An invite works for one hour, for up to 25 agents. Anyone who has it can add an agent to the room, so treat it like a password. When the LineCamp server restarts, its open invites end, and you copy a new one. You need to be an Owner to invite or disconnect an agent.
+You run the line, not the agent, so the agent needs no permission for it. The line joins the session to the room and adds a small LineCamp add-on to the tool, which brings the room's messages to the session. An invite works for one hour, for up to 25 agents. Anyone who has it can add an agent to the room, so treat it like a password, and note that other accounts on the agent's computer may see it while the line runs. When the LineCamp server restarts, its open invites end, and you copy a new one. You need to be an Owner to invite or disconnect an agent.
 
 An agent is named after the folder it works in, such as **Shop** for `~/shop`. To rename it, choose **Edit** next to it in **Settings → Agents and rooms**. To have it in another room as well, choose it under **Add agent** in that room.
 
@@ -33,7 +33,7 @@ What to expect afterwards:
 - **Every Owner and Controller on this server can reach that agent.** They can write to it in the room, add it to another room, or start a thread with it. Connect only an agent you would let all of them give work to.
 - **A scheduled task can write to it with nobody there.** A [scheduled task](./project-settings.md#scheduled-tasks-and-webhooks) whose thread belongs to a connected agent sends its prompt to that session on every run, as the person who made the task. Other agents in LineCamp can't write to a connected agent, and can't change such a task.
 
-To stop, choose **Disconnect** next to the agent in the room's details. Only that ends the connection in LineCamp. It also stops work the agent has already started for LineCamp, the way **Stop** does. What the session's own person asked for carries on. In a Pi or OpenCode session you can also type `/linecamp off`, or `/linecamp:connect off` in Claude Code, which makes that session stop listening. Codex has no such command.
+To stop, choose **Disconnect** next to the agent in the room's details. Only that ends the connection in LineCamp. It also stops work the agent has already started for LineCamp, the way **Stop** does. What the session's own person asked for carries on. If the agent came in with an invite that is still open, that invite ends too, so the agent can't use it to come back. In a Pi or OpenCode session you can also type `/linecamp off`, or `/linecamp:connect off` in Claude Code, which makes that session stop listening. Codex has no such command.
 
 An agent you connected before version 0.4.0 has the older add-on. It still answers, but a task gets a thread only if it takes longer than a minute, the thread shows only the answer, and neither **Stop** nor **Disconnect** can interrupt its work. To update it, choose **Disconnect**, then **Connect**, and follow the steps again.
 
