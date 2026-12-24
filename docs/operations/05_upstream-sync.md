@@ -8,7 +8,7 @@ For the upstream commit LineCamp last merged and for the new one, the script mak
 
 The merge commit's second parent is the real upstream commit. That is how the next sync finds where this one stopped, so never squash or rebase a sync.
 
-The first sync, 842 commits, clashed in 4,496 files as a plain merge and in 209 with this script.
+The first sync, 842 commits, clashed in 4,496 files as a plain merge and in 209 with this script. A trial with the next 8 commits clashed in none and took under three minutes.
 
 ## Do a sync
 

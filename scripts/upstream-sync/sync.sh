@@ -74,8 +74,9 @@ ours=$(git rev-parse HEAD)
 # What to read before trusting the merge.
 report=$work/report-$(git rev-parse --short "$target")
 mkdir -p "$report"
-grep -E "^(PATH CLASH|CLASH|ODD)" "$work/names-$base.txt" | sort >"$report/.names-old" || true
-grep -E "^(PATH CLASH|CLASH|ODD)" "$work/names-$target.txt" | sort >"$report/.names-new" || true
+# Without the counts, which change with every commit: only a name that is new should show.
+grep -E "^(PATH CLASH|CLASH|ODD)" "$work/names-$base.txt" | sed -E 's/ \{.*//' | sort -u >"$report/.names-old" || true
+grep -E "^(PATH CLASH|CLASH|ODD)" "$work/names-$target.txt" | sed -E 's/ \{.*//' | sort -u >"$report/.names-new" || true
 comm -13 "$report/.names-old" "$report/.names-new" >"$report/new-name-clashes.txt"
 git diff --no-renames --diff-filter=A --name-only "$old" "$new" >"$report/added-files.txt"
 git diff --no-renames --diff-filter=D --name-only "$old" "$ours" >"$report/.deleted"
