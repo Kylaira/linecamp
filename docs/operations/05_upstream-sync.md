@@ -30,15 +30,17 @@ The script stops with the merge in your working tree and prints where its report
 1. **Settle the clashes** (`git diff --name-only --diff-filter=U`). `merge.log` says why each file clashed.
    - In code, take upstream's version of the lines and put LineCamp's change back on top. LineCamp's changes are small on purpose.
    - In `docs/user`, `README.md` and `AGENTS.md`, keep LineCamp's wording and add upstream's new facts by hand.
+   - LineCamp moved some of upstream's code to files of its own. A clash in the place it came from means the change belongs in the new place: search for the function upstream changed.
    - Never edit `LICENSE`. Keep `LICENSE-T3CODE`.
    - A file LineCamp deleted that upstream changed (`deleted-here-changed-upstream.txt`): add it to `left-out.txt`, run `git merge --abort` and start again. The list then covers it for good.
 2. **Read the reports.**
    - `new-name-clashes.txt`: places where the rename may have guessed wrong. Fix the rule in `rename.py`, not the file, or the next sync undoes your fix.
    - `added-files.txt`: anything that belongs to upstream's website, hosted docs, relay, build cache or release jobs goes in `left-out.txt`.
+   - `says-open-source.txt`: LineCamp is source available. Reword any new text that calls the product open source.
    - `new-addresses.txt`: web addresses new in upstream's code. For each one, find out what is sent and whether it is on by default. LineCamp sends nothing to upstream's servers or ours, so turn it off or point it at an address in [`homepage.ts`](../../packages/contracts/src/homepage.ts), and keep [What leaves your computer](../user/telemetry.md) true.
 3. **Database migrations.** Upstream's list in `Migrations.ts` stays exactly upstream's. LineCamp's own migrations are numbered separately in [`LineCampMigrations.ts`](../../apps/server/src/persistence/LineCampMigrations.ts), so the two never compete for a number. A new database runs upstream's first and then LineCamp's. An existing one already has LineCamp's and gets upstream's new ones after them. The result must not depend on that order: the test "upgrades a 0.4.0 database" in `Migrations.test.ts` compares both schemas, and fails when a new upstream migration touches something a LineCamp migration also changed.
 4. **Make it build.** `vp install`, then `vp run check`. Upstream's renames and moved modules show up here as errors in LineCamp's own files.
-5. `vp run i18n:generate`, then `vp fmt`.
+5. `vp run -r i18n:generate`, then `python3 -I scripts/upstream-sync/keep-translations.py`, then `vp fmt`. Generating puts every sentence the rename changed back to English, and the script restores its translations. `vp run i18n:check` must pass.
 6. If `pnpm-lock.yaml` changed, `vp run licenses:sync`.
 7. Run the server and web tests, then try rooms, tasks and a connected agent in a browser against a throwaway data folder (see [Development](./00_development.md)).
 8. Add what users gain to **Unreleased** in `CHANGELOG.md`, in plain words.

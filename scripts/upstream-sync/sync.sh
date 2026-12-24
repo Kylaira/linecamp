@@ -85,6 +85,9 @@ git diff -U0 --no-renames "$old" "$new" | grep "^+" | grep -v "^+++" |
   grep -oE "(https?|wss?)://[A-Za-z0-9._~%-]+(:[0-9]+)?[^\"'\`<>) ]*" | sort -u >"$report/.urls-new" || true
 git grep -hoE "(https?|wss?)://[A-Za-z0-9._~%-]+(:[0-9]+)?[^\"'\`<>) ]*" "$old" | sort -u >"$report/.urls-old" || true
 comm -23 "$report/.urls-new" "$report/.urls-old" >"$report/new-addresses.txt"
+# LineCamp is source available, so upstream's own "open source" wording must not come along.
+git diff -U0 --no-renames "$old" "$new" -- . ':!.repos' ':!*/translations/*.json' ':!pnpm-lock.yaml' |
+  grep -iE "^(\+\+\+ |\+.*open[ -]?source)" | grep -iE -B1 "^\+[^+].*open[ -]?source" | grep -v "^--$" >"$report/says-open-source.txt" || true
 
 export "GITHEAD_$ours=LineCamp" "GITHEAD_$new=upstream"
 set +e
@@ -115,4 +118,5 @@ echo "  new-name-clashes.txt                 $(wc -l <"$report/new-name-clashes.
 echo "  added-files.txt                      $(wc -l <"$report/added-files.txt" | tr -d ' ') files new from upstream: anything LineCamp should leave out?"
 echo "  deleted-here-changed-upstream.txt    $(wc -l <"$report/deleted-here-changed-upstream.txt" | tr -d ' ') files LineCamp deleted that upstream changed: add them to left-out.txt"
 echo "  new-addresses.txt                    $(wc -l <"$report/new-addresses.txt" | tr -d ' ') web addresses new in upstream's code: does anything phone home?"
+echo "  says-open-source.txt                 $(grep -cE "^\+[^+]" "$report/says-open-source.txt" || true) new lines that say \"open source\": none may describe LineCamp"
 echo "Next: follow docs/operations/05_upstream-sync.md from \"After the merge\"."

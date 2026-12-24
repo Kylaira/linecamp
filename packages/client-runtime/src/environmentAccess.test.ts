@@ -136,7 +136,7 @@ describe("connectedPairingEndpoints", () => {
     pairingShareOptions({
       endpoints: connectedPairingEndpoints(input),
       credential: "CODE",
-      hostedAppUrl: "https://app.linecamp.invalid",
+      hostedAppUrl: "https://app.example.test",
     }).map(({ url }) => url);
 
   it("offers the address in use first, then each other address once", () => {
@@ -156,7 +156,7 @@ describe("connectedPairingEndpoints", () => {
         connectHttpBaseUrl: "https://host.lc.example/",
       }),
     ).toEqual([
-      "https://app.linecamp.invalid/pair?host=https%3A%2F%2Fhost.lc.example%2F#token=CODE",
+      "https://app.example.test/pair?host=https%3A%2F%2Fhost.lc.example%2F#token=CODE",
       "http://192.168.1.5:3773/pair#token=CODE",
       "http://100.80.1.2:3773/pair#token=CODE",
     ]);

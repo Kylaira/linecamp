@@ -462,16 +462,20 @@ export function resolveDirectPairingUrl(endpointUrl: string, credential: string)
   return setPairingTokenOnUrl(url, credential).toString();
 }
 
-/** The hosted app's pairing URL, or null for an address it cannot reach: it is served over HTTPS. */
+/**
+ * The hosted app's pairing URL, or null for an address it cannot reach: it is served over HTTPS.
+ * Also null for the placeholder address of a build without a hosted app, so no pairing code
+ * goes into a dead link.
+ */
 export function resolveHostedPairingUrl(
   endpointUrl: string,
   credential: string,
   hostedAppUrl: string,
 ): string | null {
-  if (new URL(endpointUrl).protocol !== "https:") {
+  const url = new URL("/pair", hostedAppUrl);
+  if (new URL(endpointUrl).protocol !== "https:" || url.hostname.endsWith(".invalid")) {
     return null;
   }
-  const url = new URL("/pair", hostedAppUrl);
   url.searchParams.set("host", endpointUrl);
   return setPairingTokenOnUrl(url, credential).toString();
 }

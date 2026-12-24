@@ -2,6 +2,41 @@
 
 What changed in each version of LineCamp, newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a new middle number can change how something works, and this page will say so.
 
+## Unreleased
+
+You still use LineCamp in a web browser. There is no phone or desktop app to download yet.
+
+This version brings in two days of work on T3 Code: about 630 fixes, 120 speed-ups and the changes below. It also adds a script that makes the next such update much less work.
+
+### Added
+
+- **GitHub Copilot is a built-in agent.** It runs on your Copilot plan, and the Usage page counts its tokens and cost. It is off until you turn it on. See [GitHub Copilot](docs/user/providers-copilot.md).
+- **Bitbucket Data Center.** Pull requests, tasks and clones work with a Bitbucket server your company runs itself. See [Source control](docs/user/source-control.md).
+- **See who has access to every environment in one place.** **Settings → Sharing & access** lists them together, and one switch can change them all.
+- **Apply a setting to every environment** from the layers menu in Settings.
+- **Edit an MCP server that belongs to one project.** A server's arguments are now a list of rows.
+- **File links in a chat open in a dialog.** Double-click an inline code snippet to select all of it.
+- **Go to the thread a message, launch or notice came from** in one click.
+- **Sound clips made by Codex play in the thread.**
+- **More read-aloud voices.**
+- **`linecamp thread settle` and `linecamp thread unsettle`.** `linecamp thread show --json` also says who sent each message.
+- **Remove a project from the project list in Settings.**
+- **A managed policy can come from a signed file on a web server.** This is for administrators. See [Managed policies](docs/user/managed-policy.md).
+
+### Changed
+
+- **Long threads are faster.** Stopping, forking, snoozing and switching agents no longer read a thread's whole history.
+- **Agents read pull requests and issues faster**, and opening a pull request takes about a second less.
+- **Cursor uses its SDK 1.7.0**, and a run can be cancelled while it starts.
+- **Settings has a Telemetry row, and it says Off.** T3 Code added levels of usage reports. LineCamp still sends nothing, so the row is locked at Off. See [What leaves your computer](docs/user/telemetry.md).
+- **Your database is upgraded the first time this version starts, and 0.4.0 can no longer open it.** Nothing is lost. LineCamp's own database changes are now counted apart from T3 Code's, so that later updates cannot collide with them. Going back to an older version was never supported; [make a backup](docs/user/updating.md#back-up-and-move) first if you may want to.
+
+### Fixed
+
+- **Read aloud can download its engine and sample voices again.** 0.4.0 asked for a file name that does not exist.
+
+These changes come from T3 Code, except the last two under Changed and the fix.
+
 ## 0.4.0
 
 You still use LineCamp in a web browser. There is no phone or desktop app to download yet.
