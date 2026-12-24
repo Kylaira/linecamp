@@ -1,4 +1,4 @@
-import { LIVE_AGENT_ADDON_PREFIX } from "@linecamp/contracts";
+import { LIVE_AGENT_API_PREFIX } from "@linecamp/contracts";
 
 /**
  * Runs on the computer an agent already works on. It only adds one file for each tool it finds and
@@ -27,7 +27,7 @@ add() {
   fi
   mkdir -p "$folder"
   temporary=$(mktemp "$folder/.linecamp.XXXXXX")
-  if ! curl -fsSL "$address${LIVE_AGENT_ADDON_PREFIX}/$tool.js" -o "$temporary" ||
+  if ! curl -fsSL "$address${LIVE_AGENT_API_PREFIX}/$tool.js" -o "$temporary" ||
     ! head -n 1 "$temporary" | grep -q '^// linecamp-live-agent'; then
     rm -f "$temporary"
     echo "The add-on could not be downloaded from $address." >&2

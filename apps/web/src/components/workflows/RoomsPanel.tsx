@@ -1,7 +1,7 @@
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { OwnerClaimPrompt } from "./OwnerAccessPanel";
-import { LiveAgentLine } from "./AgentProfilesPanel";
+import { LiveAgentControls, LiveAgentLine } from "./LiveAgentLine";
 import { RoomAgentSetup } from "./RoomAgentSetup";
 import { Link } from "@tanstack/react-router";
 import { AgentAssignmentsPanel, AssignmentRow } from "./AgentAssignmentsPanel";
@@ -169,9 +169,6 @@ function RoomConversation({
   const canChangeMember = useAtomValue(
     serverEnvironment.roomsSetMember.permissionAtom(environmentId),
   );
-  const canManageAgents = useAtomValue(
-    serverEnvironment.agentProfilesCreate.permissionAtom(environmentId),
-  );
   const [detailsOpen, setDetailsOpen] = useState(false);
   const historyViewport = useRef<HTMLDivElement>(null);
   const followHistory = useRef(true);
@@ -317,24 +314,11 @@ function RoomConversation({
                         {profile.live ? (
                           <>
                             <LiveAgentLine environmentId={environmentId} profileId={profile.id} />
-                            {canManageAgents ? (
-                              <>
-                                <Button
-                                  variant="outline"
-                                  disabled={busy}
-                                  onClick={() => void controller.renewLiveCode(profile.id)}
-                                >
-                                  {m(msg("New connection code"))}
-                                </Button>
-                                <Button
-                                  variant="outline"
-                                  disabled={busy}
-                                  onClick={() => void controller.disconnectLive(profile.id)}
-                                >
-                                  {m(msg("Disconnect"))}
-                                </Button>
-                              </>
-                            ) : null}
+                            <LiveAgentControls
+                              controller={controller}
+                              environmentId={environmentId}
+                              profileId={profile.id}
+                            />
                           </>
                         ) : null}
                         <Button

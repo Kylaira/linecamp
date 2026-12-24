@@ -1,5 +1,4 @@
 import {
-  LIVE_AGENT_ADDON_PREFIX,
   LIVE_AGENT_API_PREFIX,
   LiveAgentError,
   LiveAgentJoinRequest,
@@ -93,7 +92,7 @@ const reportRoute = api(
 const download = (file: string, contentType: string, body: () => string) =>
   HttpRouter.add(
     "GET",
-    `${LIVE_AGENT_ADDON_PREFIX}/${file}`,
+    `${LIVE_AGENT_API_PREFIX}/${file}`,
     Effect.sync(() =>
       HttpServerResponse.text(body(), {
         contentType,

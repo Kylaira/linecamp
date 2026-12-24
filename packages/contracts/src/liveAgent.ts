@@ -3,10 +3,8 @@ import { AgentProfileId } from "./agentProfile.ts";
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
-/** Where an agent's own add-on fetches its room messages and posts its answers. */
+/** Where an agent's computer downloads its add-on, which then fetches room messages and answers. */
 export const LIVE_AGENT_API_PREFIX = "/api/live-agents";
-/** Where a computer downloads the add-ons and their install script. */
-export const LIVE_AGENT_ADDON_PREFIX = "/live-agent";
 /**
  * A live agent answers from a session LineCamp did not start. No provider has this instance ID, so
  * a profile that carries it can never start a session of its own.

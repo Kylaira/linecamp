@@ -107,7 +107,7 @@ export default function linecampLiveAgent(pi) {
             command.address,
             command.code,
             session,
-            pi.getSessionName() || ctx.cwd,
+            pi.getSessionName() || NodePath.basename(ctx.cwd),
           )),
           file: ctx.sessionManager.getSessionFile(),
         };

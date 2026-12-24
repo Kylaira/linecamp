@@ -5,6 +5,7 @@ import {
   loadAgentProfileModels,
 } from "@linecamp/client-runtime/state/agent-profile-editor";
 import { peerLinkEnvironment } from "../../state/peerLinks";
+import { LiveAgentLine } from "./LiveAgentLine";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   agentProfileEditorState,
@@ -16,7 +17,6 @@ import {
   agentReadinessMessages,
   type AgentProfileDraft,
 } from "@linecamp/client-runtime/agent-profiles";
-import { liveAgentPlace, liveAgentStatusLabel } from "@linecamp/client-runtime/live-agents";
 import { verifiedTaskRuntimeModes } from "@linecamp/client-runtime/verified-tasks";
 import type { AgentProfile, EnvironmentId } from "@linecamp/contracts";
 import { useContext, useState, useEffect, useRef } from "react";
@@ -207,24 +207,6 @@ function ProfileRow({
         </p>
       )}
     </article>
-  );
-}
-export function LiveAgentLine({
-  environmentId,
-  profileId,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly profileId: string;
-}) {
-  const m = useMessages();
-  const agent = useAtomValue(serverEnvironment.liveAgentsAtom(environmentId))?.agents.find(
-    (candidate) => candidate.profileId === profileId,
-  );
-  if (!agent) return null;
-  return (
-    <span className="text-sm text-muted-foreground">
-      {[liveAgentStatusLabel(agent.status, m), liveAgentPlace(agent)].filter(Boolean).join(" · ")}
-    </span>
   );
 }
 function ProfileReadiness({

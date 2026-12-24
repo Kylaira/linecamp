@@ -1,5 +1,5 @@
 import {
-  LIVE_AGENT_ADDON_PREFIX,
+  LIVE_AGENT_API_PREFIX,
   type LiveAgent,
   type LiveAgentDeliveryStatus,
   type LiveAgentTool,
@@ -10,7 +10,7 @@ import { msg, type M } from "gt-i18n";
 export function liveAgentCommands(httpBaseUrl: string, code: string) {
   const address = new URL(httpBaseUrl);
   return {
-    install: `curl -fsSL ${address.origin}${LIVE_AGENT_ADDON_PREFIX}/install.sh | sh -s -- ${address.origin}`,
+    install: `curl -fsSL ${address.origin}${LIVE_AGENT_API_PREFIX}/install.sh | sh -s -- ${address.origin}`,
     connect: `/linecamp ${address.origin} ${code}`,
     /** Another computer cannot reach this address. */
     thisComputerOnly:

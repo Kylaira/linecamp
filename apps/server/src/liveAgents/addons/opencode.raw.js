@@ -84,7 +84,7 @@ export default {
               command.address,
               command.code,
               sessionID,
-              directory,
+              NodePath.basename(directory),
             )),
             directory,
           };

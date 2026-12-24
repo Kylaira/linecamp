@@ -35,7 +35,10 @@ const loadAddon = (tool: "pi" | "opencode") =>
     );
     return yield* Effect.promise(async () => {
       const file = NodePath.join(folder, `${tool}.mjs`);
-      await NodeFSP.writeFile(file, await (await fetch(`${base}/live-agent/${tool}.js`)).text());
+      await NodeFSP.writeFile(
+        file,
+        await (await fetch(`${base}/api/live-agents/${tool}.js`)).text(),
+      );
       const before = process.env.XDG_CONFIG_HOME;
       process.env.XDG_CONFIG_HOME = folder;
       try {
@@ -206,7 +209,10 @@ it.live("installs the add-ons without replacing files it did not write", () =>
       await NodeFSP.mkdir(extensions, { recursive: true });
       await NodeFSP.mkdir(plugins, { recursive: true });
       const script = NodePath.join(folder, "install.sh");
-      await NodeFSP.writeFile(script, await (await fetch(`${base}/live-agent/install.sh`)).text());
+      await NodeFSP.writeFile(
+        script,
+        await (await fetch(`${base}/api/live-agents/install.sh`)).text(),
+      );
       const install = () =>
         run("sh", [script, base], { env: { HOME: folder, PATH: "/usr/bin:/bin" } });
       const { stdout } = await install();
