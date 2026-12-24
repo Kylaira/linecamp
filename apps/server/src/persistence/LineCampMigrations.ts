@@ -41,6 +41,8 @@ export function upstreamHistory(
     : null;
 }
 
+const migrate = Migrator.make({});
+
 const tableExists = (sql: SqlClient.SqlClient, name: string) =>
   sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ${name}`.pipe(
     Effect.map((rows) => rows.length > 0),
@@ -50,22 +52,21 @@ const tableExists = (sql: SqlClient.SqlClient, name: string) =>
 export const adoptLegacyHistory = Effect.fn("LineCampMigrations.adoptLegacyHistory")(function* () {
   const sql = yield* SqlClient.SqlClient;
   if (!(yield* tableExists(sql, "effect_sql_migrations"))) return;
+  const legacy = yield* sql<MigrationRow>`
+    SELECT migration_id AS id, name FROM effect_sql_migrations
+    WHERE migration_id >= ${LEGACY_FIRST_ID}
+  `;
+  // A mixed history is left alone; checkMigrationHistory refuses it.
+  if (legacy.length === 0 || !legacy.every(isLegacy)) return;
+  // Effect's migrator makes the table, so it is the same one a new database gets.
+  yield* migrate({ table: TABLE, loader: Effect.succeed([]) });
   yield* sql.withTransaction(
     Effect.gen(function* () {
       const rows = yield* sql<MigrationRow & { readonly created_at: string }>`
         SELECT migration_id AS id, name, created_at FROM effect_sql_migrations
         WHERE migration_id >= ${LEGACY_FIRST_ID} ORDER BY migration_id
       `;
-      // A mixed history is left alone; checkMigrationHistory refuses it.
       if (rows.length === 0 || !rows.every(isLegacy)) return;
-      // The same table Effect's migrator creates.
-      yield* sql`
-        CREATE TABLE IF NOT EXISTS ${sql(TABLE)} (
-          migration_id integer PRIMARY KEY NOT NULL,
-          created_at datetime NOT NULL DEFAULT current_timestamp,
-          name VARCHAR(255) NOT NULL
-        )
-      `;
       for (const row of rows) {
         yield* sql`
           INSERT INTO ${sql(TABLE)} (migration_id, created_at, name)
@@ -87,17 +88,14 @@ export const hasPending = Effect.fn("LineCampMigrations.hasPending")(function* (
   return (row?.latest ?? 0) < HEAD;
 });
 
-const migrate = Migrator.make({});
-
-export const run = Effect.fn("LineCampMigrations.run")(function* () {
+export const run = Effect.fn("LineCampMigrations.run")(function* (toMigrationInclusive = HEAD) {
   const executed = yield* migrate({
     table: TABLE,
-    loader: Effect.succeed(entries.map(([id, name, load]) => [id, name, Effect.promise(load)])),
+    loader: Effect.succeed(
+      entries
+        .filter(([id]) => id <= toMigrationInclusive)
+        .map(([id, name, load]) => [id, name, Effect.promise(load)]),
+    ),
   });
-  if (executed.length > 0) {
-    yield* Effect.log("LineCamp database migrations finished").pipe(
-      Effect.annotateLogs({ migrations: executed.map(([id, name]) => `${id}_${name}`) }),
-    );
-  }
   return executed;
 });

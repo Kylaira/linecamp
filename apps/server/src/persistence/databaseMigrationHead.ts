@@ -5,6 +5,7 @@ import * as NodeSqlite from "node:sqlite";
 
 import * as Migrator from "effect/sql/Migrator";
 
+import * as LineCampMigrations from "./LineCampMigrations.ts";
 import { BUILD_MIGRATION_HEAD } from "./Migrations.ts";
 
 // Creating a new database can discard committed pages in a previous database's WAL.
@@ -71,9 +72,10 @@ export function recordedMigrations(
  * build may have recorded more than this build knows. Undefined when the database is unreadable. */
 export function databaseMigrationHead(databasePath: string): number | undefined {
   const recorded = recordedMigrations(databasePath);
-  return recorded === null || "message" in recorded
-    ? undefined
-    : Math.max(BUILD_MIGRATION_HEAD, ...recorded.map(({ id }) => id));
+  if (recorded === null || "message" in recorded) return undefined;
+  // LineCamp's entries from 0.4.0 and earlier move to their own table at the next start.
+  const upstream = LineCampMigrations.upstreamHistory(recorded) ?? recorded;
+  return Math.max(BUILD_MIGRATION_HEAD, ...upstream.map(({ id }) => id));
 }
 
 /** Bytes in pages SQLite uses, without the freelist. Undefined when the database cannot be read. */

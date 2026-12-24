@@ -1,5 +1,6 @@
 import type { AcpRegistrySearchAgent } from "@linecamp/contracts/acpRegistry";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { projectDocUrl } from "@linecamp/contracts/homepage";
 import { isManagedSettingPath, type ManagedPolicySummary } from "@linecamp/contracts/managedPolicy";
 import {
   defaultInstanceIdForDriver,
@@ -601,8 +602,9 @@ function describeNewProvider(
       };
 }
 
-export const MULTIPLE_ACCOUNTS_FAQ_URL =
-  "https://github.com/kylaira/linecamp/blob/main/docs/user/faq.md#can-i-add-a-bunch-of-accounts-for-one-provider";
+export const MULTIPLE_ACCOUNTS_FAQ_URL = projectDocUrl(
+  "user/faq.md#can-i-add-several-accounts-for-one-provider",
+);
 
 /** Whether an environment already has a signed-in account of a provider that discourages several. */
 export const hasSignedInAccount = (

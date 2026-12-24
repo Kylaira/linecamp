@@ -56,3 +56,7 @@ Turn on **Automatically update provider CLIs** in **Settings → Providers → A
 - Run `linecamp service status`. It shows the running version and where the log is.
 - Make sure you ran the installer as the same user who installed it, on the computer that runs the server.
 - Still stuck? [Open an issue](https://github.com/kylaira/linecamp/issues) and include the last lines of the log. Remove anything private first.
+
+### Update refused: old service launcher
+
+The background service is still running the launcher of an older version, which cannot undo a failed update safely. Nothing was changed. On the computer that runs LineCamp, run the install command again, or `linecamp service restart` if the message gives that command, then update again.

@@ -712,9 +712,16 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   const progress = yield* Effect.serviceOption(DatabaseMigrationProgress.DatabaseMigrationProgress);
   // Effect's migrator skips everything up to the highest recorded id, so LineCamp's old entries move out first.
   yield* LineCampMigrations.adoptLegacyHistory();
-  const { latest: latestRecordedId, preview } = yield* checkMigrations(toMigrationInclusive);
+  const {
+    latest: latestRecordedId,
+    preview,
+    lineCampPending,
+  } = yield* checkMigrations(toMigrationInclusive);
+  // A partial run is for upstream's list only. Nothing is written when nothing is pending, so a
+  // read-only database can be rechecked.
+  const runLineCamp = toMigrationInclusive === undefined && lineCampPending;
   // The desktop waits past its readiness budget until the finished line follows this one.
-  if (preview || latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)) {
+  if (preview || runLineCamp || latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)) {
     yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
   }
   const previewMigrations = preview ? yield* reconcileV2PreviewMigration() : [];
@@ -754,11 +761,14 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
     Effect.scoped,
     Effect.ensuring(Option.isSome(progress) ? Ref.set(progress.value.current, null) : Effect.void),
   );
-  const migrations = executedMigrations.map(([id, name]) => `${id}_${name}`);
+  const lineCampMigrations = runLineCamp ? yield* LineCampMigrations.run() : [];
+  const migrations = [
+    ...executedMigrations.map(([id, name]) => `${id}_${name}`),
+    ...lineCampMigrations.map(([id, name]) => `linecamp_${id}_${name}`),
+  ];
   yield* migrations.length === 0
     ? Effect.logDebug("Database schema is current")
     : Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE).pipe(Effect.annotateLogs({ migrations }));
-  if (toMigrationInclusive === undefined) yield* LineCampMigrations.run();
 
   return executedMigrations;
 });
