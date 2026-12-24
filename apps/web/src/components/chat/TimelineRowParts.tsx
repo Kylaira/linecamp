@@ -16,8 +16,9 @@ export const USER_MESSAGE_MARKDOWN_CLASS_NAME = "text-message-foreground user-me
 
 export const USER_MESSAGE_BUBBLE_CLASS_NAME =
   "relative min-w-0 max-w-[80%] rounded-2xl text-message-foreground";
+// An open tooltip sets aria-describedby on its trigger; hovering its portaled popup ends group-hover.
 export const MESSAGE_ACTIONS_REVEAL_CLASS_NAME =
-  "items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100";
+  "items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100 has-[[aria-describedby]]:opacity-100";
 
 /** How headings name the thread owner's messages. Unset, the reader is the owner: "You". */
 export const OwnerMessageAuthorContext = createContext<string | undefined>(undefined);

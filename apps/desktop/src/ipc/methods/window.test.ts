@@ -269,7 +269,7 @@ describe("toLocalBackendPath", () => {
 
 describe("installRelayTelemetryEnabled", () => {
   // The renderer reads this over sync IPC, so the answer must not wait on the filesystem.
-  const relayTelemetryEnabled = (
+  const relayTelemetryEnabledFor = (
     env: NodeJS.ProcessEnv,
     policy?: Parameters<typeof DesktopManagedPolicy.layerTest>[0],
     loginShellEnv: NodeJS.ProcessEnv = {},
@@ -307,6 +307,9 @@ describe("installRelayTelemetryEnabled", () => {
       discoveryFinished = true;
       return { beforeDiscovery, afterDiscovery: ask() };
     }).pipe(Effect.scoped);
+  // LineCamp traces nothing until a telemetry host is set, so these cases run with one.
+  const relayTelemetryEnabled = (...[env, ...rest]: Parameters<typeof relayTelemetryEnabledFor>) =>
+    relayTelemetryEnabledFor({ ...env, LINECAMP_TELEMETRY_HOST: "http://localhost" }, ...rest);
 
   it.effect("reads the desktop host opt-out before returning the renderer policy", () =>
     Effect.gen(function* () {
@@ -323,6 +326,15 @@ describe("installRelayTelemetryEnabled", () => {
         yield* relayTelemetryEnabled({}, undefined, { LINECAMP_TELEMETRY_ENABLED: "false" }),
         { beforeDiscovery: null, afterDiscovery: false },
       );
+    }),
+  );
+
+  it.effect("stays off without a telemetry host", () =>
+    Effect.gen(function* () {
+      assert.deepEqual(yield* relayTelemetryEnabledFor({ LINECAMP_TELEMETRY_ENABLED: "true" }), {
+        beforeDiscovery: false,
+        afterDiscovery: false,
+      });
     }),
   );
 

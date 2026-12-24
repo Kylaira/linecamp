@@ -233,7 +233,41 @@ describe("OtelEnvironment", () => {
   });
 });
 
+// LineCamp keeps telemetry off until a host is set. The cases below are about the other
+// switches, so they run with one.
+const withTelemetryHost: typeof OtelEnvironment = {
+  ...OtelEnvironment,
+  isRelayTracingEnabled: (env, telemetry) =>
+    OtelEnvironment.isRelayTracingEnabled(
+      { LINECAMP_TELEMETRY_HOST: "http://localhost", ...env },
+      telemetry,
+    ),
+  resolveTelemetryStatus: (input) =>
+    OtelEnvironment.resolveTelemetryStatus({
+      ...input,
+      env: { LINECAMP_TELEMETRY_HOST: "http://localhost", ...input.env },
+    }),
+};
+
+describe("without a telemetry host", () => {
+  it("sends and traces nothing, whatever else is set", () => {
+    for (const env of [
+      {},
+      { LINECAMP_TELEMETRY_ENABLED: "true" },
+      { LINECAMP_TELEMETRY_TIER: "full" },
+    ]) {
+      const status = OtelEnvironment.resolveTelemetryStatus({ env, configuredTier: "full" });
+      assert.deepStrictEqual(
+        [status.effectiveTier, status.lockedBy, status.lockDetail],
+        ["off", "environment", "LINECAMP_TELEMETRY_HOST"],
+      );
+      assert.isFalse(OtelEnvironment.isRelayTracingEnabled(env, { configuredTier: "full" }));
+    }
+  });
+});
+
 describe("isRelayTracingEnabled", () => {
+  const OtelEnvironment = withTelemetryHost;
   it("turns off for DO_NOT_TRACK, even when LineCamp telemetry is on", () => {
     assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "1" }));
     assert.isFalse(
@@ -289,6 +323,7 @@ describe("isRelayTracingEnabled", () => {
 });
 
 describe("resolveTelemetryStatus", () => {
+  const OtelEnvironment = withTelemetryHost;
   const tierOf = (
     env: Record<string, string>,
     configuredTier?: "off" | "minimal" | "full",
