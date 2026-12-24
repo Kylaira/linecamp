@@ -16683,7 +16683,7 @@
   "eb7bc66b7b9b37bf": "Database",
   "42753134eeeb6c33": "Reclaim freed database space",
   "28a7fc63df8afd24": "These databases still hold space freed by history cleanup.",
-  "60edca873aeab5aa": "These databases still hold space freed by history cleanup. Run the command on each machine to reclaim it. It restarts the background service. Quit the desktop app first if it hosts the environment.",
+  "627edeaa6c3ac7d9": "These databases still hold space freed by history cleanup. If a machine shows a command, run it there. It restarts the background service. Quit the desktop app first if it hosts the environment.",
   "63e94f9165c2d8be": [["amount"], " on ", ["environment"]],
   "5e566004b35a229c": ["Reclaiming ", ["amount"], " on ", ["environment"]],
   "dd2b2192fa39123a": ["LineCamp there restarts and is back in about ", ["minutes"], " min."],
@@ -16694,6 +16694,11 @@
     " min."
   ],
   "127d03b4d22e1c7e": ["The last attempt failed: ", ["reason"]],
+  "36de1b0f24e2ae5b": [
+    "Shrinks on its own over time. Reclaiming it now restarts LineCamp there. It will be offline for about ",
+    ["minutes"],
+    " min."
+  ],
   "2b083cdcf213ce2f": "Reclaim",
   "32441d85d8403ba4": "Copy command",
   "ce4546e7cc603908": [
@@ -17584,6 +17589,8 @@
   "a9a30551ce8c448f": "Simlock device hosts",
   "f4384bcbb18c4a39": "On a Mac, clone new worktrees from a checkout cached in the LineCamp home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "eaa192350a5a77de": "Fast worktree checkout",
+  "770555c758a61386": "Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.",
+  "5d4bc25be26e6736": "Delete old tool calls",
   "c883c4e2a030429c": "The selected machines use different agent feedback modes.",
   "81db114dcfa23e26": "Agent feedback",
   "3836976622328d61": "What agents here may do there",
@@ -21180,6 +21187,7 @@
   "6c09c8eca7fa5da8": "Simlock device hosts (alpha)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "53893f6abff70b43": "beta fast worktree checkout clone apfs copy-on-write cache macos speed",
+  "058e1fec997e39e2": "beta database size disk storage cleanup retention tool output reasoning",
   "7980d0b2268783f3": "send microphone audio dictation destination speech voice stt transcription environment machine consent privacy cloud OpenAI Grok OpenRouter",
   "3645943f4c91d7ff": "mic input audio device order priority preferred",
   "a2fbf8687257120c": "speech voice keyboard hotkey hold toggle auto",

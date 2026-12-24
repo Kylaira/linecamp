@@ -12445,6 +12445,8 @@
   "1c86fec6cd534e04": ["Move ", ["item"], " later"],
   "7a9aecbb0df4bf6b": ["Move ", ["item"], " to ", ["line"]],
   "2c1b72057929c0eb": ["Remove ", ["item"]],
+  "5d4bc25be26e6736": "Delete old tool calls",
+  "770555c758a61386": "Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.",
   "c8c52fccfab3ed12": "Inactive days",
   "bd1801b4c1402c9f": "Auto-settle defaults differ",
   "a39859173ceced06": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
@@ -13558,8 +13560,31 @@
   "ea59a37d51ad7dd7": "Branch naming instructions",
   "2bc57a197d6e6d26": "Append instructions to the naming prompt.",
   "e476c7992bc7bd3e": "Reclaim database space",
-  "60edca873aeab5aa": "These databases still hold space freed by history cleanup. Run the command on each machine to reclaim it. It restarts the background service. Quit the desktop app first if it hosts the environment.",
+  "28a7fc63df8afd24": "These databases still hold space freed by history cleanup.",
+  "627edeaa6c3ac7d9": "These databases still hold space freed by history cleanup. If a machine shows a command, run it there. It restarts the background service. Quit the desktop app first if it hosts the environment.",
   "4bc26e3e2f357d11": [["size"], " GiB"],
+  "891e6a0042a5823d": ["Could not reclaim space on ", ["environment"]],
+  "694791dcf5061fb0": ["Reclaim space on ", ["environment"]],
+  "127d03b4d22e1c7e": ["The last attempt failed: ", ["reason"]],
+  "36de1b0f24e2ae5b": [
+    "Shrinks on its own over time. Reclaiming it now restarts LineCamp there. It will be offline for about ",
+    ["minutes"],
+    " min."
+  ],
+  "441c53a08bb7a5e3": [
+    "Restarts LineCamp there. It will be offline for about ",
+    ["minutes"],
+    " min."
+  ],
+  "920c19c9e8f5cbc7": ["Reclaim ", ["amount"], " on ", ["environment"], "?"],
+  "bda78127d87b4cfa": [
+    "LineCamp on ",
+    ["environment"],
+    " stops, rebuilds its database, and starts again. It will be offline for about ",
+    ["minutes"],
+    " min. Running agents stop when it restarts."
+  ],
+  "92aea06216a52d30": "Restart and reclaim",
   "288deff2475e5b17": ["Issue trackers · ", ["environment"]],
   "3c6e7b02cb4c62de": "Prompt",
   "640ef61ba6165793": ["Reorder ", ["item"]],

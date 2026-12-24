@@ -23,6 +23,7 @@ import {
   type ServerSelfUpdateProgressEvent,
   type ServerSelfUpdateResult,
   resolveProviderInstanceEnabled,
+  canReclaimDatabase,
   shouldRecommendDatabaseCompaction,
   USAGE_CONTRACT_VERSION,
   UsageSummary,
@@ -1381,6 +1382,11 @@ export function createServerEnvironmentAtoms<R, E>(
     tag: WS_METHODS.serverGetDatabaseStorage,
     idleTtlMs: 0,
   });
+  const reclaimDatabaseSpace = createEnvironmentRpcCommand(runtime, {
+    label: "environment-data:server:reclaim-database-space",
+    tag: WS_METHODS.serverReclaimDatabaseSpace,
+    concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+  });
   // Keyed by a JSON array of environment ids so one notice can list every machine.
   const databaseCompactionRecommendations = Atom.family((environmentIdsKey: string) => {
     const sources = (JSON.parse(environmentIdsKey) as EnvironmentId[]).map((environmentId) => ({
@@ -1394,7 +1400,16 @@ export function createServerEnvironmentAtoms<R, E>(
           return result._tag === "Success" &&
             result.value !== null &&
             shouldRecommendDatabaseCompaction(result.value)
-            ? [{ environmentId, status: result.value }]
+            ? [
+                {
+                  environmentId,
+                  status: result.value,
+                  /** This client can start the repair. Otherwise the user runs the command. */
+                  reclaimable:
+                    canReclaimDatabase(result.value) &&
+                    get(reclaimDatabaseSpace.permissionAtom(environmentId)),
+                },
+              ]
             : [];
         })
         .sort((left, right) => right.status.reclaimableBytes - left.status.reclaimableBytes),
@@ -1521,11 +1536,7 @@ export function createServerEnvironmentAtoms<R, E>(
     }),
     databaseStorage,
     databaseCompactionRecommendations,
-    reclaimDatabaseSpace: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:server:reclaim-database-space",
-      tag: WS_METHODS.serverReclaimDatabaseSpace,
-      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
-    }),
+    reclaimDatabaseSpace,
     storageCleanupReport: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:storage-cleanup-report",
       tag: WS_METHODS.serverGetStorageCleanupReport,

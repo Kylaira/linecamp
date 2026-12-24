@@ -12636,6 +12636,8 @@
   "1c86fec6cd534e04": ["Mover ", ["item"], " para depois"],
   "7a9aecbb0df4bf6b": ["Mover ", ["item"], " para ", ["line"]],
   "2c1b72057929c0eb": ["Remover ", ["item"]],
+  "5d4bc25be26e6736": "Excluir chamadas de ferramenta antigas",
+  "770555c758a61386": "Exclui permanentemente chamadas de ferramenta e raciocínio quando um subagente fica 2 dias inativo ou outra thread fica 30 dias, e as entradas e saídas longas de ferramentas anteriores a uma compactação após 2 dias. Mensagens e respostas permanecem. Só é executado quando o banco de dados passa de 1 GiB.",
   "c8c52fccfab3ed12": "Dias inativos",
   "bd1801b4c1402c9f": "Os padrões de conclusão automática diferem",
   "a39859173ceced06": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam ao topo da lista quando precisam de você. Enquanto isso estiver ativado, as threads ativas são ordenadas por tempo e não podem ser movidas.",
@@ -13778,8 +13780,31 @@
   "ea59a37d51ad7dd7": "Instruções para nomear branches",
   "2bc57a197d6e6d26": "Acrescenta instruções ao prompt de nomenclatura.",
   "e476c7992bc7bd3e": "Recuperar espaço do banco de dados",
-  "60edca873aeab5aa": "Estes bancos de dados ainda retêm o espaço liberado pela limpeza do histórico. Execute o comando em cada máquina para recuperá-lo. Isso reinicia o serviço em segundo plano. Feche o app desktop antes se ele hospedar o ambiente.",
+  "28a7fc63df8afd24": "Estes bancos de dados ainda retêm o espaço liberado pela limpeza do histórico.",
+  "627edeaa6c3ac7d9": "Estes bancos de dados ainda retêm o espaço liberado pela limpeza do histórico. Se uma máquina mostrar um comando, execute-o nela. Isso reinicia o serviço em segundo plano. Feche o app desktop antes se ele hospedar o ambiente.",
   "4bc26e3e2f357d11": [["size"], " GiB"],
+  "891e6a0042a5823d": ["Não foi possível recuperar espaço em ", ["environment"]],
+  "694791dcf5061fb0": ["Recuperar espaço em ", ["environment"]],
+  "127d03b4d22e1c7e": ["A última tentativa falhou: ", ["reason"]],
+  "36de1b0f24e2ae5b": [
+    "Diminui sozinho com o tempo. Recuperar o espaço agora reinicia o LineCamp nessa máquina. Ele ficará offline por cerca de ",
+    ["minutes"],
+    " min."
+  ],
+  "441c53a08bb7a5e3": [
+    "Reinicia o LineCamp nessa máquina. Ele ficará offline por cerca de ",
+    ["minutes"],
+    " min."
+  ],
+  "920c19c9e8f5cbc7": ["Recuperar ", ["amount"], " em ", ["environment"], "?"],
+  "bda78127d87b4cfa": [
+    "O LineCamp em ",
+    ["environment"],
+    " para, recria o banco de dados e inicia novamente. Ele ficará offline por cerca de ",
+    ["minutes"],
+    " min. Os agentes em execução param quando ele reiniciar."
+  ],
+  "92aea06216a52d30": "Reiniciar e recuperar",
   "288deff2475e5b17": ["Rastreadores de issues · ", ["environment"]],
   "3c6e7b02cb4c62de": "Prompt",
   "640ef61ba6165793": ["Reordenar ", ["item"]],

@@ -12703,6 +12703,8 @@
   "1c86fec6cd534e04": ["Déplacer ", ["item"], " plus tard"],
   "7a9aecbb0df4bf6b": ["Déplacer ", ["item"], " vers ", ["line"]],
   "2c1b72057929c0eb": ["Retirer ", ["item"]],
+  "5d4bc25be26e6736": "Supprimer les anciens appels d’outils",
+  "770555c758a61386": "Supprime définitivement les appels d’outils et le raisonnement après 2 jours d’inactivité d’un sous-agent ou 30 jours pour un autre fil, et les longues entrées et sorties d’outils antérieures à un compactage après 2 jours. Les messages et les réponses restent. S’exécute seulement quand la base de données dépasse 1 Gio.",
   "c8c52fccfab3ed12": "Jours d’inactivité",
   "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",
   "a39859173ceced06": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent en haut de la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés.",
@@ -13827,8 +13829,31 @@
   "ea59a37d51ad7dd7": "Instructions de nommage des branches",
   "2bc57a197d6e6d26": "Ajoute des instructions au prompt de nommage.",
   "e476c7992bc7bd3e": "Récupérer l’espace de la base de données",
-  "60edca873aeab5aa": "Ces bases de données occupent encore l’espace libéré par le nettoyage de l’historique. Lancez la commande sur chaque machine pour le récupérer. Elle redémarre le service en arrière-plan. Quittez d’abord l’app de bureau si elle héberge l’environnement.",
+  "28a7fc63df8afd24": "Ces bases de données occupent encore l’espace libéré par le nettoyage de l’historique.",
+  "627edeaa6c3ac7d9": "Ces bases de données occupent encore l’espace libéré par le nettoyage de l’historique. Si une machine affiche une commande, lancez-la sur cette machine. Elle redémarre le service en arrière-plan. Quittez d’abord l’app de bureau si elle héberge l’environnement.",
   "4bc26e3e2f357d11": [["size"], " Gio"],
+  "891e6a0042a5823d": ["Impossible de récupérer l’espace sur ", ["environment"]],
+  "694791dcf5061fb0": ["Récupérer de l’espace sur ", ["environment"]],
+  "127d03b4d22e1c7e": ["La dernière tentative a échoué : ", ["reason"]],
+  "36de1b0f24e2ae5b": [
+    "Elle se réduit d’elle-même avec le temps. Récupérer l’espace maintenant redémarre LineCamp sur cette machine. Il sera hors ligne pendant environ ",
+    ["minutes"],
+    " min."
+  ],
+  "441c53a08bb7a5e3": [
+    "Redémarre LineCamp sur cette machine. Il sera hors ligne pendant environ ",
+    ["minutes"],
+    " min."
+  ],
+  "920c19c9e8f5cbc7": ["Récupérer ", ["amount"], " sur ", ["environment"], " ?"],
+  "bda78127d87b4cfa": [
+    "LineCamp sur ",
+    ["environment"],
+    " s’arrête, reconstruit sa base de données et redémarre. Il sera hors ligne pendant environ ",
+    ["minutes"],
+    " min. Les agents en cours s’arrêtent au redémarrage."
+  ],
+  "92aea06216a52d30": "Redémarrer et récupérer",
   "288deff2475e5b17": ["Gestionnaires de tickets · ", ["environment"]],
   "3c6e7b02cb4c62de": "Prompt",
   "640ef61ba6165793": ["Réordonner ", ["item"]],

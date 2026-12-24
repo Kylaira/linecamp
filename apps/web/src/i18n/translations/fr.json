@@ -16956,7 +16956,7 @@
   "eb7bc66b7b9b37bf": "Base de données",
   "42753134eeeb6c33": "Récupérer l’espace libéré de la base de données",
   "28a7fc63df8afd24": "Ces bases de données occupent encore l’espace libéré par le nettoyage de l’historique.",
-  "60edca873aeab5aa": "Ces bases de données occupent encore l’espace libéré par le nettoyage de l’historique. Lancez la commande sur chaque machine pour le récupérer. Elle redémarre le service en arrière-plan. Quittez d’abord l’app de bureau si elle héberge l’environnement.",
+  "627edeaa6c3ac7d9": "Ces bases de données occupent encore l’espace libéré par le nettoyage de l’historique. Si une machine affiche une commande, lancez-la sur cette machine. Elle redémarre le service en arrière-plan. Quittez d’abord l’app de bureau si elle héberge l’environnement.",
   "63e94f9165c2d8be": [["amount"], " sur ", ["environment"]],
   "5e566004b35a229c": ["Récupération de ", ["amount"], " sur ", ["environment"]],
   "dd2b2192fa39123a": ["LineCamp y redémarre et revient dans environ ", ["minutes"], " min."],
@@ -16967,6 +16967,11 @@
     " min."
   ],
   "127d03b4d22e1c7e": ["La dernière tentative a échoué : ", ["reason"]],
+  "36de1b0f24e2ae5b": [
+    "Elle se réduit d’elle-même avec le temps. Récupérer l’espace maintenant redémarre LineCamp sur cette machine. Il sera hors ligne pendant environ ",
+    ["minutes"],
+    " min."
+  ],
   "2b083cdcf213ce2f": "Récupérer",
   "32441d85d8403ba4": "Copier la commande",
   "ce4546e7cc603908": [
@@ -17865,6 +17870,8 @@
   "a9a30551ce8c448f": "Hôtes d’appareils Simlock",
   "f4384bcbb18c4a39": "Sur Mac, clone les nouveaux worktrees depuis une copie en cache dans le dossier LineCamp home au lieu d’écrire chaque fichier. Utilise le checkout Git normal quand ce n’est pas possible. La désactivation supprime le cache.",
   "eaa192350a5a77de": "Checkout rapide des worktrees",
+  "770555c758a61386": "Supprime définitivement les appels d’outils et le raisonnement après 2 jours d’inactivité d’un sous-agent ou 30 jours pour un autre fil, et les longues entrées et sorties d’outils antérieures à un compactage après 2 jours. Les messages et les réponses restent. S’exécute seulement quand la base de données dépasse 1 Gio.",
+  "5d4bc25be26e6736": "Supprimer les anciens appels d’outils",
   "c883c4e2a030429c": "Les machines sélectionnées utilisent des modes de retour des agents différents.",
   "81db114dcfa23e26": "Retours des agents",
   "3836976622328d61": "Ce que les agents d’ici peuvent faire là-bas",
@@ -21545,6 +21552,7 @@
   "6c09c8eca7fa5da8": "Hôtes d’appareils Simlock (alpha)",
   "f64cfb78d6194173": "bêta alpha simlock callstack simulateur émulateur ios android pool bail passerelle",
   "53893f6abff70b43": "bêta rapide worktree extraction clone apfs copie sur écriture cache macos vitesse",
+  "058e1fec997e39e2": "bêta base de données taille disque stockage nettoyage conservation outil sortie raisonnement",
   "7980d0b2268783f3": "envoyer microphone audio dictée destination parole voix stt transcription environnement machine consentement confidentialité cloud OpenAI Grok OpenRouter",
   "3645943f4c91d7ff": "micro entrée audio appareil ordre priorité préféré",
   "a2fbf8687257120c": "parole voix clavier raccourci maintenir basculer auto",

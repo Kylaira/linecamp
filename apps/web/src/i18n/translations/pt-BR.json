@@ -16911,7 +16911,7 @@
   "eb7bc66b7b9b37bf": "Banco de dados",
   "42753134eeeb6c33": "Recuperar espaço liberado do banco de dados",
   "28a7fc63df8afd24": "Estes bancos de dados ainda retêm o espaço liberado pela limpeza do histórico.",
-  "60edca873aeab5aa": "Estes bancos de dados ainda retêm o espaço liberado pela limpeza do histórico. Execute o comando em cada máquina para recuperá-lo. Isso reinicia o serviço em segundo plano. Feche o app desktop antes se ele hospedar o ambiente.",
+  "627edeaa6c3ac7d9": "Estes bancos de dados ainda retêm o espaço liberado pela limpeza do histórico. Se uma máquina mostrar um comando, execute-o nela. Isso reinicia o serviço em segundo plano. Feche o app desktop antes se ele hospedar o ambiente.",
   "63e94f9165c2d8be": [["amount"], " em ", ["environment"]],
   "5e566004b35a229c": ["Recuperando ", ["amount"], " em ", ["environment"]],
   "dd2b2192fa39123a": [
@@ -16926,6 +16926,11 @@
     " min."
   ],
   "127d03b4d22e1c7e": ["A última tentativa falhou: ", ["reason"]],
+  "36de1b0f24e2ae5b": [
+    "Diminui sozinho com o tempo. Recuperar o espaço agora reinicia o LineCamp nessa máquina. Ele ficará offline por cerca de ",
+    ["minutes"],
+    " min."
+  ],
   "2b083cdcf213ce2f": "Recuperar",
   "32441d85d8403ba4": "Copiar comando",
   "ce4546e7cc603908": [
@@ -17816,6 +17821,8 @@
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
   "f4384bcbb18c4a39": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta LineCamp home em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
   "eaa192350a5a77de": "Checkout rápido de worktree",
+  "770555c758a61386": "Exclui permanentemente chamadas de ferramenta e raciocínio quando um subagente fica 2 dias inativo ou outra thread fica 30 dias, e as entradas e saídas longas de ferramentas anteriores a uma compactação após 2 dias. Mensagens e respostas permanecem. Só é executado quando o banco de dados passa de 1 GiB.",
+  "5d4bc25be26e6736": "Excluir chamadas de ferramenta antigas",
   "c883c4e2a030429c": "As máquinas selecionadas usam modos diferentes de feedback dos agentes.",
   "81db114dcfa23e26": "Feedback dos agentes",
   "3836976622328d61": "O que os agentes daqui podem fazer lá",
@@ -21456,6 +21463,7 @@
   "6c09c8eca7fa5da8": "Hosts de dispositivos Simlock (alfa)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulador emulador ios android pool lease gateway",
   "53893f6abff70b43": "beta rápido worktree checkout clonar apfs copy-on-write cache macos velocidade",
+  "058e1fec997e39e2": "beta banco de dados tamanho disco armazenamento limpeza retenção ferramenta saída raciocínio",
   "7980d0b2268783f3": "enviar áudio do microfone ditado destino fala voz stt transcrição ambiente máquina consentimento privacidade nuvem OpenAI Grok OpenRouter",
   "3645943f4c91d7ff": "microfone entrada áudio dispositivo ordem prioridade preferido",
   "a2fbf8687257120c": "fala voz teclado atalho manter pressionado alternar automático",

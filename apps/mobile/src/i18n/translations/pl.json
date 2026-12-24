@@ -13747,6 +13747,8 @@
   "1c86fec6cd534e04": ["Przesuń ", ["item"], " dalej"],
   "7a9aecbb0df4bf6b": ["Przenieś ", ["item"], " do: ", ["line"]],
   "2c1b72057929c0eb": ["Usuń: ", ["item"]],
+  "5d4bc25be26e6736": "Usuwaj stare wywołania narzędzi",
+  "770555c758a61386": "Trwale usuwa wywołania narzędzi i rozumowanie, gdy subagent jest nieaktywny przez 2 dni, a inny wątek przez 30 dni, oraz długie dane wejściowe i wyjściowe narzędzi sprzed kompaktowania po 2 dniach. Wiadomości i odpowiedzi pozostają. Działa tylko wtedy, gdy baza danych przekracza 1 GiB.",
   "c8c52fccfab3ed12": "Dni bezczynności",
   "bd1801b4c1402c9f": "Domyślne automatyczne dokańczanie różni się",
   "a39859173ceced06": "Składaj wątki robocze i monitorujące do Sekcji roboczej. Wracają na górę listy, gdy Cię potrzebują. Gdy to jest włączone, aktywne wątki są uporządkowane według czasu i nie można ich przenosić.",
@@ -14921,8 +14923,31 @@
   "ea59a37d51ad7dd7": "Instrukcje nazewnictwa gałęzi",
   "2bc57a197d6e6d26": "Dołącz instrukcje do prompta nazewnictwa.",
   "e476c7992bc7bd3e": "Odzyskaj miejsce w bazie danych",
-  "60edca873aeab5aa": "Te bazy danych wciąż zajmują miejsce zwolnione przez czyszczenie historii. Uruchom polecenie na każdej maszynie, aby je odzyskać. Uruchamia ono ponownie usługę w tle. Najpierw zamknij aplikację desktopową, jeśli to ona hostuje to środowisko.",
+  "28a7fc63df8afd24": "Te bazy danych wciąż zajmują przestrzeń zwolnioną przez czyszczenie historii.",
+  "627edeaa6c3ac7d9": "Te bazy danych wciąż zajmują miejsce zwolnione przez czyszczenie historii. Jeśli przy maszynie widać polecenie, uruchom je na niej. Uruchamia ono ponownie usługę w tle. Najpierw zamknij aplikację desktopową, jeśli to ona hostuje to środowisko.",
   "4bc26e3e2f357d11": [["size"], " GiB"],
+  "891e6a0042a5823d": ["Nie udało się odzyskać przestrzeni w ", ["environment"]],
+  "694791dcf5061fb0": ["Odzyskaj przestrzeń w ", ["environment"]],
+  "127d03b4d22e1c7e": ["Ostatnia próba nie powiodła się: ", ["reason"]],
+  "36de1b0f24e2ae5b": [
+    "Z czasem zmniejsza się sama. Odzyskanie przestrzeni teraz uruchamia LineCamp tam ponownie. Będzie offline przez około ",
+    ["minutes"],
+    " min."
+  ],
+  "441c53a08bb7a5e3": [
+    "Uruchamia LineCamp tam ponownie. Będzie offline przez około ",
+    ["minutes"],
+    " min."
+  ],
+  "920c19c9e8f5cbc7": ["Odzyskaj ", ["amount"], " w ", ["environment"], "?"],
+  "bda78127d87b4cfa": [
+    "LineCamp na ",
+    ["environment"],
+    " zatrzymuje się, przebudowuje swoją bazę danych i startuje ponownie. Będzie offline przez około ",
+    ["minutes"],
+    " min. Działające agenty zatrzymują się przy restarcie."
+  ],
+  "92aea06216a52d30": "Uruchom ponownie i odzyskaj",
   "288deff2475e5b17": ["Trackery zgłoszeń · ", ["environment"]],
   "3c6e7b02cb4c62de": "Prompt",
   "640ef61ba6165793": ["Zmień kolejność ", ["item"]],

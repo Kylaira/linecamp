@@ -2,6 +2,26 @@
 
 What changed in each version of LineCamp, newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a new middle number can change how something works, and this page will say so.
 
+## 0.3.0
+
+You still use LineCamp in a web browser. There is no phone or desktop app to download yet.
+
+### Added
+
+- **Delete old tool calls to keep the database small.** After months of use, most of the database is commands agents ran and files they read. A new setting in **Settings → Labs** deletes that record once it is old, and keeps your messages and the agents' answers. It is off by default, and what it deletes does not come back. See [Database space](docs/user/background-service.md#database-space).
+
+### Changed
+
+- **Very long tool input and output is shortened when it is saved.** LineCamp keeps the start and the end, up to about 130,000 characters for each piece of text. This applies to new tool calls, whether or not the setting above is on.
+- **Large databases shrink sooner.** Freed space goes back to the disk in hours instead of days, and **Reclaim** in **Settings → Maintenance** now works on databases that shrink by themselves too.
+
+### Fixed
+
+- **Updating after the database shrank no longer repeats the backup.** The second backup kept the server offline for longer than needed.
+- **`linecamp` commands no longer slow down a running server's database.** They opened it with the server's own setup, which cleared query statistics and could hold up writes.
+
+These changes come from T3 Code.
+
 ## 0.2.0
 
 You still use LineCamp in a web browser. There is no phone or desktop app to download yet.

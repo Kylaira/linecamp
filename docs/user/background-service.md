@@ -71,4 +71,14 @@ Run `linecamp service status` to see the log path and any problems:
 
 ## Database space
 
-LineCamp removes old internal history by itself and keeps your conversations. When at least 1 GiB can be freed, **Settings → Maintenance** shows a **Reclaim** button. It pauses the server while it works and needs free disk space of about twice the size of your data.
+LineCamp removes old internal history by itself and keeps your conversations. Very long tool input and output is shortened when it is saved, keeping the start and the end.
+
+Most of a large database is the record of what agents did, not what was said. To delete the old part of that record, turn on **Settings → Labs → Delete old tool calls**. It is off by default, and **what it deletes does not come back**. Once the database is over 1 GiB, LineCamp deletes tool calls, their output and reasoning:
+
+- **Subagents:** after 2 days without activity. The parent thread keeps the prompt and the answer.
+- **Other threads:** after 30 days without activity.
+- **Compacted threads:** 2 days after a compaction, long tool input and output from before it is cut. Commands keep the last 2,000 characters of their output.
+
+Messages, answers, plans, failed steps, checkpoints and side chats stay, and so do room messages. Turning the setting off stops the deletion. The agent's own session files, such as the ones Claude Code keeps, are separate and are not changed.
+
+LineCamp gives freed space back to the disk while you keep working. With 1 GiB or more to return, that can take a few hours. To get it back at once, use **Reclaim** in **Settings → Maintenance**. LineCamp goes offline for a few minutes, running agents stop, and it needs free disk space of about twice the size of your data.
