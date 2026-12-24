@@ -75,11 +75,13 @@ import {
   validateAttachmentUploadToken,
 } from "./assets/AttachmentUpload.ts";
 import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts";
+import * as CoordinatorAuthorization from "./auth/CoordinatorAuthorization.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { isDirectRouteRequest } from "./auth/utils.ts";
 import { traceRelayRequest } from "./cloud/traceRelayRequest.ts";
 import {
   annotateEnvironmentRequest,
+  coordinatorHttpError,
   failEnvironmentScopeRequired,
   failEnvironmentAuthInvalid,
   failEnvironmentInternal,
@@ -714,6 +716,10 @@ const authenticateRawRouteWithScope =
     if (!session.scopes.includes(scope)) {
       return yield* failEnvironmentScopeRequired(scope);
     }
+    // The permissions a device paired with outlive its role, so the role is asked as well.
+    yield* (yield* CoordinatorAuthorization.CoordinatorAuthorization)
+      .requireSession(session, [scope])
+      .pipe(Effect.catch(coordinatorHttpError));
   });
 
 export const layerServerEnvironmentHttpApi = HttpApiBuilder.group(

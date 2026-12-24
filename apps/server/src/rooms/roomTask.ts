@@ -8,16 +8,20 @@ export interface RoomTaskRequest {
 
 /**
  * Reads the `TASK:` line an agent answers with when a room message asks for work. Migration 186
- * makes the same decision in SQL, so change both together.
+ * makes the same decision in SQL and has shipped, so this has to keep agreeing with it.
  */
 export function parseRoomTask(answer: string): RoomTaskRequest | null {
   const text = answer.replaceAll(/[*`]/g, "");
   const start = `\n${text}`.indexOf("\nTASK:");
-  if (start < 0 || start >= TASK_LINE_WITHIN) return null;
+  // The database counts characters, and JavaScript counts an emoji as two.
+  if (start < 0 || start >= TASK_LINE_WITHIN * 2) return null;
+  if (Array.from(`\n${text}`.slice(0, start)).length >= TASK_LINE_WITHIN) return null;
   const lines = text.slice(start + "TASK:".length).split("\n");
   const project = lines.find((line) => line.startsWith("PROJECT:"));
+  // The name becomes a thread title, so it keeps no control or text-direction characters.
+  const title = lines[0]!.replaceAll(/[\p{Cc}\u202A-\u202E\u2066-\u2069\s]+/gu, " ").trim();
   return {
-    title: lines[0]!.trim().slice(0, MAX_TITLE_LENGTH).trim() || "Room task",
+    title: title.slice(0, MAX_TITLE_LENGTH).trim() || "Room task",
     project: project?.slice("PROJECT:".length).trim() || null,
   };
 }

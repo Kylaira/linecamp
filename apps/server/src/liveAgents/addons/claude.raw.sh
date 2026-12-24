@@ -136,7 +136,7 @@ case ${1:-} in
     [ -f "$folder/token" ] || exit 0
     touch "$folder/busy"
     # A message must not land in the middle of this turn. LineCamp keeps it when a request breaks off.
-    kill "$(cat "$folder/request" 2>/dev/null)" 2>/dev/null
+    ! same_process "$(cat "$folder/request" 2>/dev/null)" || kill "$process" 2>/dev/null
     input=$(cat)
     if [ -f "$folder/working" ] && printf %s "$input" | grep -q "message $(cat "$folder/marker")\]"; then
       printf %s "$input" | transcript >"$folder/log"

@@ -24,6 +24,10 @@ import * as LiveAgentChanges from "./LiveAgentChanges.ts";
 export const ONLINE_WINDOW = Duration.seconds(60);
 const MAX_ITEMS = 2_000;
 const MAX_MESSAGES = 100;
+/** For one message. An add-on cuts a tool's output at 8,000 characters, so a long task still fits. */
+const MAX_CHARACTERS = 20_000_000;
+const characters = (item: LiveAgentActivityItem) =>
+  (item.text?.length ?? 0) + (item.input?.length ?? 0);
 
 const isOpen = (status: LiveAgentDeliveryStatus) =>
   status === "queued" || status === "sent" || status === "delivered";
@@ -217,11 +221,17 @@ const make = Effect.gen(function* () {
     const known = work.get(id) ?? new Map<string, LiveAgentActivityItem>();
     work.set(id, known);
     if (work.size > MAX_MESSAGES) work.delete([...work.keys()][0]!);
+    let held = 0;
+    for (const item of known.values()) held += characters(item);
     for (const item of items) {
       const before = known.get(item.key);
       // Claude Code logs a tool's result apart from its call, so the result alone names no tool.
       if (!before && item.kind === "tool" && item.title === undefined) continue;
-      if (before || known.size < MAX_ITEMS) known.set(item.key, { ...before, ...item });
+      const next = { ...before, ...item };
+      const grown = held + characters(next) - (before ? characters(before) : 0);
+      if ((!before && known.size >= MAX_ITEMS) || grown > MAX_CHARACTERS) continue;
+      known.set(item.key, next);
+      held = grown;
     }
     yield* PubSub.publish(recorded, id);
   });

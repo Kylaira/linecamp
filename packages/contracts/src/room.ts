@@ -87,7 +87,8 @@ export const RoomPost = Schema.Struct({
   mentionProfileIds: Schema.optionalKey(
     Schema.Array(AgentProfileId).check(Schema.isMaxLength(100)),
   ),
-  id: RoomId,
+  // A shell add-on reads a connected agent's message ID as one line of text.
+  id: RoomId.check(Schema.isPattern(/^[^\p{Cc}]+$/u)),
   roomId: RoomId,
   text: TrimmedNonEmptyString.check(Schema.isMaxLength(16000)),
   parentId: Schema.NullOr(MessageId),

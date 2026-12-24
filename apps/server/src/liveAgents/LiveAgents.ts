@@ -434,7 +434,7 @@ const make = Effect.gen(function* () {
         yield* sql`UPDATE live_agents SET last_seen_at = ${now} WHERE profile_id = ${agent.profileId}`;
         const expired = yield* expireOld;
         const moved = !wasOnline || expired.length > 0;
-        if (busy) return { delivery: null, changed: moved };
+        if (busy) return { delivery: null, changed: moved, profileId: agent.profileId };
         // An agent takes one message at a time, so asking for the next means it lost this one.
         const lost =
           yield* sql`UPDATE live_agent_deliveries SET status = 'failed', updated_at = ${now}
@@ -456,12 +456,15 @@ const make = Effect.gen(function* () {
             AND (d.status = 'queued' OR (d.status = 'sent' AND d.claimed_at < ${yield* isoAgo(CLAIM_LEASE)}))
           ORDER BY d.created_at, m.sequence LIMIT 1`;
         const next = rows[0];
-        if (!next) return { delivery: null, changed };
+        if (!next) return { delivery: null, changed, profileId: agent.profileId };
         yield* sql`UPDATE live_agent_deliveries SET status = 'sent', claimed_at = ${now}, updated_at = ${now} WHERE id = ${next.id}`;
-        const reference = (yield* hash(next.id)).slice(0, 8);
+        // Whoever writes in a room picks the message's id. The token keeps them from working out the
+        // reference and planting it in the session ahead of time.
+        const reference = (yield* hash(`${token}:${next.id}`)).slice(0, 8);
         const delivery = (prompt: string) => ({
           delivery: { id: next.id, roomTitle: next.title, prompt },
           changed: true,
+          profileId: agent.profileId,
         });
         if (next.roomId === null)
           return delivery(
@@ -490,9 +493,11 @@ const make = Effect.gen(function* () {
     ).pipe(Effect.tap((result) => (result.changed ? changes.notify : Effect.void)));
   });
 
-  const stopped = Effect.fn("LiveAgents.stopped")(function* (id: string) {
+  const stopped = Effect.fn("LiveAgents.stopped")(function* (profileId: string, id: string) {
     const rows = yield* sql<{ status: string }>`
-      SELECT status FROM live_agent_deliveries WHERE id = ${id}`.pipe(Effect.mapError(storage));
+      SELECT status FROM live_agent_deliveries WHERE id = ${id} AND profile_id = ${profileId}`.pipe(
+      Effect.mapError(storage),
+    );
     return rows[0]?.status === "cancelled";
   });
 
@@ -507,7 +512,7 @@ const make = Effect.gen(function* () {
         const first = yield* claim(token, busy);
         if (busy && working !== undefined) {
           const waitForStop = Effect.gen(function* () {
-            while (!(yield* stopped(working))) yield* PubSub.take(subscription);
+            while (!(yield* stopped(first.profileId, working))) yield* PubSub.take(subscription);
             return { delivery: null, stop: true };
           });
           return yield* waitForStop.pipe(

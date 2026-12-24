@@ -112,6 +112,11 @@ export function ConnectRunningAgent({ environmentId }: { readonly environmentId:
             command={commands.connect}
             hint={gt`The code works once and expires in 15 minutes.`}
           />
+          {commands.unencrypted ? (
+            <Text textRole="footnote" className="text-warning-foreground">
+              {gt`This address is not encrypted. Someone on the same network could change what these lines install on the agent's computer. Unless you trust everyone on that network, open LineCamp through Tailscale or an SSH tunnel and get the lines again.`}
+            </Text>
+          ) : null}
           {commands.thisComputerOnly ? (
             <Text textRole="footnote" className="text-foreground-muted">
               {gt`This address only works on the computer LineCamp runs on. For an agent on another computer, open LineCamp through an address that computer can reach.`}

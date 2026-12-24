@@ -9,10 +9,19 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as AgentProfiles from "../agents/AgentProfiles.ts";
 import * as ProfileReadiness from "../agents/ProfileReadiness.ts";
-import { layerServices, setup } from "./LiveAgents.testkit.ts";
+import { layerServices, setup, workOn } from "./LiveAgents.testkit.ts";
 import * as LiveAgentTurns from "./LiveAgentTurns.ts";
+import { stepsInToolLog } from "./toolLog.ts";
 
 const join = { tool: "pi", host: "laptop", session: "work" } as const;
+
+it("reads only as much of a tool log as an add-on sends at once", () => {
+  const step = (id: string) =>
+    `{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"AgentMessage","id":"${id}","content":"Done"}}}`;
+  expect(stepsInToolLog(`\n${step("first")}`)).toMatchObject([{ key: "first", text: "Done" }]);
+  // A megabyte of line breaks used to keep the whole server busy for seconds.
+  expect(stepsInToolLog(`${"\n".repeat(1_000_000)}${step("late")}`)).toEqual([]);
+});
 
 it.effect("connects one running agent per code and carries its answer back to the room", () =>
   Effect.gen(function* () {
@@ -78,6 +87,16 @@ it.effect("connects one running agent per code and carries its answer back to th
     expect((yield* live.poll(token, false).pipe(Effect.flip)).reason).toBe("unauthorized");
     expect((yield* statuses)["three"]).toEqual(["cancelled"]);
     expect((yield* live.poll(otherToken, true)).delivery).toBeNull();
+    // Whether a message was stopped is only the business of the agent it went to.
+    const curious = yield* live.poll(otherToken, true, "three:ava").pipe(Effect.forkChild);
+    yield* TestClock.adjust("30 seconds");
+    expect((yield* Fiber.join(curious)).stop).toBeUndefined();
+
+    // A shell add-on reads a message's ID as one line, so an ID cannot hold a second one.
+    expect((yield* post("four\nfive", "Hello").pipe(Effect.flip)).reason).toBe("invalid_input");
+    expect(
+      (yield* live.create(caller, { id: "eve\nmallory", name: "Eve" }).pipe(Effect.flip)).reason,
+    ).toBe("invalid_input");
   }).pipe(Effect.provide(layerServices)),
 );
 
@@ -212,6 +231,21 @@ it.effect("turns work into a task that has a thread, and leaves an answer in the
     }
     yield* live.report(token, { id: long.id, status: "replied", text: "Migrated." });
     expect(yield* reply("long")).toMatchObject({ text: "Migrated." });
+
+    // An agent cannot make LineCamp hold as many of the longest steps as it likes.
+    const flood = yield* take("flood", "Show your work");
+    const longest = "x".repeat(100_000);
+    for (let batch = 0; batch < 5; batch += 1)
+      yield* live.activity(token, {
+        id: flood.id,
+        items: Array.from({ length: 50 }, (_, at) => ({
+          key: `${batch}.${at}`,
+          kind: "text" as const,
+          status: "completed" as const,
+          text: longest,
+        })),
+      });
+    expect(yield* workOn(flood.id, () => true)).toHaveLength(200);
     yield* live.disconnect(caller, "ava");
   }).pipe(Effect.provide(layerServices)),
 );

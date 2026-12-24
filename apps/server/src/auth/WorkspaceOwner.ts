@@ -103,6 +103,7 @@ const make = Effect.gen(function* () {
   });
   const activeClient = Effect.fn("WorkspaceOwner.activeClient")(function* (
     sessionId: AuthSessionId,
+    allowUnclassified = false,
   ) {
     const row = yield* readSession(sessionId);
     const now = yield* DateTime.now;
@@ -112,17 +113,18 @@ const make = Effect.gen(function* () {
       row.value.expiresAt.epochMilliseconds <= now.epochMilliseconds
     )
       return yield* new WorkspaceOwnerError({ reason: "session_unavailable" });
-    if (row.value.audience === "unknown")
+    if (row.value.audience === "unknown" && !allowUnclassified)
       return yield* new WorkspaceOwnerError({ reason: "fresh_pairing_required" });
-    if (row.value.audience !== "client")
+    if (row.value.audience !== "client" && row.value.audience !== "unknown")
       return yield* new WorkspaceOwnerError({ reason: "session_unavailable" });
     return row.value;
   });
   const checkScopes = Effect.fn("WorkspaceOwner.checkScopes")(function* (
     caller: Caller,
     required: ReadonlyArray<AuthEnvironmentScope>,
+    allowUnclassified = false,
   ) {
-    const row = yield* activeClient(caller.sessionId);
+    const row = yield* activeClient(caller.sessionId, allowUnclassified);
     if (!required.every((scope) => caller.scopes.includes(scope) && row.scopes.includes(scope)))
       return yield* new WorkspaceOwnerError({ reason: "owner_required" });
     return row;
@@ -136,7 +138,8 @@ const make = Effect.gen(function* () {
     caller: Caller,
     requiredScopes: ReadonlyArray<AuthEnvironmentScope> = [],
   ) {
-    yield* checkScopes(caller, requiredScopes);
+    // A device paired before roles existed can hold no role, so it is governed as one without.
+    yield* checkScopes(caller, requiredScopes, true);
     const bindings = yield* sql<{
       readonly role: WorkspaceRole;
       readonly revokedAt: string | null;

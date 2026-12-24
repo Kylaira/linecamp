@@ -43,7 +43,8 @@ export const LiveAgentsSnapshot = Schema.Struct({
 export type LiveAgentsSnapshot = typeof LiveAgentsSnapshot.Type;
 
 export const LiveAgentCreate = Schema.Struct({
-  id: AgentProfileId,
+  // Part of every message ID the agent gets, which a shell add-on reads as one line of text.
+  id: AgentProfileId.check(Schema.isPattern(/^[^\p{Cc}]+$/u)),
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
 });
 export type LiveAgentCreate = typeof LiveAgentCreate.Type;
