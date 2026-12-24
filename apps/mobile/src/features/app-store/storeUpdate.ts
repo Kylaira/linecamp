@@ -1,6 +1,7 @@
 import {
   createHourlyCheck,
   fetchAppStoreUpdate,
+  STORE_LISTED,
   storePageUrl,
 } from "@linecamp/client-runtime/app-store";
 import * as Atom from "effect/reactivity/Atom";
@@ -40,6 +41,7 @@ async function readStoreUpdate(): Promise<string | null> {
 }
 
 export function installStoreUpdateChecks(): () => void {
+  if (!STORE_LISTED) return () => {};
   const check = createHourlyCheck(async () => {
     appAtomRegistry.set(storeUpdateAtom, await readStoreUpdate());
   });

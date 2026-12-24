@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { storeReviewUrl } from "@linecamp/client-runtime/app-store";
+import { STORE_LISTED, storeReviewUrl } from "@linecamp/client-runtime/app-store";
 import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { formatBytes } from "@linecamp/shared/formatBytes";
@@ -68,12 +68,14 @@ export function AboutScreen() {
             onPress={openStorePage}
           />
         )}
-        <GroupedRow
-          icon="star.fill"
-          title={m(msg("Rate LineCamp"))}
-          chevron
-          onPress={() => openUrl(storeReviewUrl(storePlatform))}
-        />
+        {STORE_LISTED ? (
+          <GroupedRow
+            icon="star.fill"
+            title={m(msg("Rate LineCamp"))}
+            chevron
+            onPress={() => openUrl(storeReviewUrl(storePlatform))}
+          />
+        ) : null}
         <GroupedRow
           icon="atom"
           title={m(msg("Renderer"))}

@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { storeReviewUrl } from "@linecamp/client-runtime/app-store";
+import { STORE_LISTED, storeReviewUrl } from "@linecamp/client-runtime/app-store";
 import { T, useGT } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -142,11 +142,13 @@ function AppSettingsSection() {
           onPress={openStorePage}
         />
       )}
-      <SettingsRow
-        icon="star"
-        label={gt`Rate LineCamp`}
-        onPress={() => void tryOpenExternalUrl(storeReviewUrl(storePlatform))}
-      />
+      {STORE_LISTED ? (
+        <SettingsRow
+          icon="star"
+          label={gt`Rate LineCamp`}
+          onPress={() => void tryOpenExternalUrl(storeReviewUrl(storePlatform))}
+        />
+      ) : null}
       <SettingsRow icon="internaldrive" label={gt`Client Storage`} target="SettingsClientStorage" />
       <SettingsRow icon="stethoscope" label={gt`Diagnostics`} target="SettingsDiagnostics" />
       <SettingsRow

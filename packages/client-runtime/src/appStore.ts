@@ -6,7 +6,10 @@ import * as Schema from "effect/Schema";
 
 export type StorePlatform = "ios" | "android";
 
-const APP_STORE_PAGE = "https://apps.apple.com/app/id6787819824";
+/** LineCamp's phone apps are not in a store yet. While false they do no store lookups and show no store links. */
+export const STORE_LISTED: boolean = false;
+
+const APP_STORE_PAGE = "https://apps.apple.com/app/id0";
 const PLAY_STORE_PAGE = "https://play.google.com/store/apps/details?id=com.kylaira.linecamp";
 
 export const storePageUrl = (platform: StorePlatform): string =>

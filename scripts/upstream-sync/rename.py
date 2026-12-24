@@ -24,9 +24,12 @@ SIMPLE = [  # order matters
     (r"T3_CHAT_THEME", "ORCHID_THEME"), (r"t3-chat\b", "orchid"),
     (r"T3[ -]?Code", "LineCamp"), (r"t3[-_]?code", "linecamp"), (r"t3Code", "lineCamp"), (r"T3_?CODE", "LINECAMP"),
     (r"RCTT3", "RCTLC"),
+    (r"apps\.apple\.com/app/id6787819824", "apps.apple.com/app/id0"),  # upstream's store listing
 ]
 SIMPLE = [(re.compile(a), b) for a, b in SIMPLE]
-RUN = re.compile(r"sha\d+-[A-Za-z0-9+/=]+|[A-Za-z0-9+/=_-]{90,}|[\w.@+-]*\d+\.\d+\.\d+-t3\.\d+[\w.-]*")
+# Left as they are: hashes, long encoded runs, upstream's package versions, and the release tags
+# of pingdotgg/audio.cpp (t3-2026.12.19), which read aloud downloads by name.
+RUN = re.compile(r"sha\d+-[A-Za-z0-9+/=]+|[A-Za-z0-9+/=_-]{90,}|[\w.@+-]*\d+\.\d+\.\d+-t3\.\d+[\w.-]*|\bt3-20\d\d\.\d\d\.\d\d")
 UPPER = re.compile(r"(?<![A-Z0-9])T3(?![0-9])")
 LOWER = re.compile(r"(?<![A-Za-z0-9])(?<!(?<!\\)\\)t3(?![0-9])")
 ESC = re.compile(r"(\\[nrt]|%2F|\x1b\[[0-9;]*m|\[[0-9;]+m)([tT]3)(?![0-9])")
