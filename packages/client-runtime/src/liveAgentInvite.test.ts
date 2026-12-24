@@ -12,6 +12,8 @@ it("writes one line that a person can paste after typing !", () => {
   expect(thisComputerOnly).toBe(false);
   expect(liveAgentInvite("http://127.0.0.1:1234", "abc").thisComputerOnly).toBe(true);
   expect(liveAgentInvite("http://[::1]:1234", "abc").text).toContain("-- 'http://[::1]:1234' abc");
+  expect(liveAgentInvite("http://192.168.1.20:1234", "abc").unencrypted).toBe(true);
+  expect(liveAgentInvite("https://camp.example", "abc").unencrypted).toBe(false);
 });
 
 it("names the step that is left for an agent that cannot answer yet", () => {

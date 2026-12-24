@@ -1,7 +1,7 @@
-import { LIVE_AGENT_API_PREFIX, type LiveAgent } from "@linecamp/contracts";
+import type { LiveAgent } from "@linecamp/contracts";
 import { msg, type M } from "gt-i18n";
 
-import { liveAgentToolNames } from "./liveAgents.ts";
+import { liveAgentAddress, liveAgentToolNames } from "./liveAgents.ts";
 
 /**
  * The line someone pastes in their agent after typing !, which Claude Code, Codex, OpenCode and Pi all
@@ -9,18 +9,12 @@ import { liveAgentToolNames } from "./liveAgents.ts";
  * shell reads "! command" as that command.
  */
 export function liveAgentInvite(httpBaseUrl: string, code: string) {
-  const address = new URL(httpBaseUrl);
-  // A host name may hold characters that a shell would run or expand, such as $( ) or [ ].
-  const quoted = (text: string) =>
-    /^[\w.:/-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
+  const { quotedOrigin, download, thisComputerOnly, unencrypted } = liveAgentAddress(httpBaseUrl);
   return {
     // oxlint-disable-next-line linecamp/no-untranslated-copy -- A shell reads this.
-    text: `! curl -fsSL ${quoted(`${address.origin}${LIVE_AGENT_API_PREFIX}/invite.sh`)} | sh -s -- ${quoted(address.origin)} ${code}`,
-    /** Another computer cannot reach this address. */
-    thisComputerOnly:
-      address.hostname === "localhost" ||
-      address.hostname === "[::1]" ||
-      address.hostname.startsWith("127."),
+    text: `! curl -fsSL ${download("invite.sh")} | sh -s -- ${quotedOrigin} ${code}`,
+    thisComputerOnly,
+    unencrypted,
   };
 }
 

@@ -18,6 +18,7 @@ import { ListSection } from "../../components/ui/ListSection";
 import { serverEnvironment } from "../../state/server";
 import { usePreparedConnection } from "../../state/session";
 import { CopyTextButton } from "../threads/CopyTextButton";
+import { AgentAddressNotes } from "./AgentAddressNotes";
 import { LabeledInput } from "./LabeledInput";
 import { useRooms } from "./useRooms";
 
@@ -112,16 +113,7 @@ export function ConnectRunningAgent({ environmentId }: { readonly environmentId:
             command={commands.connect}
             hint={gt`The code works once and expires in 15 minutes.`}
           />
-          {commands.unencrypted ? (
-            <Text textRole="footnote" className="text-warning-foreground">
-              {gt`This address is not encrypted. Someone on the same network could change what these lines install on the agent's computer. Unless you trust everyone on that network, open LineCamp through Tailscale or an SSH tunnel and get the lines again.`}
-            </Text>
-          ) : null}
-          {commands.thisComputerOnly ? (
-            <Text textRole="footnote" className="text-foreground-muted">
-              {gt`This address only works on the computer LineCamp runs on. For an agent on another computer, open LineCamp through an address that computer can reach.`}
-            </Text>
-          ) : null}
+          <AgentAddressNotes address={commands} />
           <Text accessibilityLiveRegion="polite" className="text-foreground-muted">
             {gt`Waiting for the agent to connect…`}
           </Text>

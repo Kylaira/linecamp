@@ -15,6 +15,7 @@ import { useDeadlinePassed } from "../../lib/clock";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { serverEnvironment } from "../../state/server";
 import { usePreparedConnection } from "../../state/session";
+import { AgentAddressNotes } from "./AgentAddressNotes";
 import { useRooms } from "./useRooms";
 
 const COPIED_FOR_MS = 2_000;
@@ -36,7 +37,7 @@ export function InviteAgents({ environmentId }: { readonly environmentId: Enviro
         {gt`Reconnect to this server to see the invite.`}
       </Text>
     );
-  const { text, thisComputerOnly } = liveAgentInvite(connection.value.httpBaseUrl, invite.code);
+  const line = liveAgentInvite(connection.value.httpBaseUrl, invite.code);
   const joined = agents?.filter((agent) => agent.inviteId === invite.id) ?? [];
   const anyOnline = joined.some((agent) => agent.status === "online");
   return (
@@ -46,7 +47,7 @@ export function InviteAgents({ environmentId }: { readonly environmentId: Enviro
       </Text>
       <View className="gap-4 rounded-2xl bg-subtle p-4">
         <Text selectable numberOfLines={7} textRole="footnote" className="text-foreground-muted">
-          {text}
+          {line.text}
         </Text>
         <Button
           tone="primary"
@@ -54,11 +55,13 @@ export function InviteAgents({ environmentId }: { readonly environmentId: Enviro
           icon={copied ? "checkmark" : "doc.on.doc"}
           label={copied ? gt`Copied` : gt`Copy invite`}
           onPress={async () => {
-            if (await tryCopyTextWithHaptic(text, { target: "invite" })) setCopiedAt(Date.now());
+            if (await tryCopyTextWithHaptic(line.text, { target: "invite" }))
+              setCopiedAt(Date.now());
             else Dialog.alert(gt`Could not copy`, gt`Try again.`);
           }}
         />
       </View>
+      <AgentAddressNotes address={line} />
       <View accessibilityLiveRegion="polite" className="gap-4">
         {joined.length === 0 ? (
           <Text className="text-foreground-muted">{gt`Waiting for an agent.`}</Text>
@@ -100,11 +103,6 @@ export function InviteAgents({ environmentId }: { readonly environmentId: Enviro
         <Text textRole="footnote" className="text-foreground-muted">
           {gt`Works for one hour, for as many of your agents as you like, in Claude Code, Codex, OpenCode and Pi. Anyone who has it can add an agent, so don't share it.`}
         </Text>
-        {thisComputerOnly ? (
-          <Text textRole="footnote" className="text-foreground-muted">
-            {gt`This address only works on the computer LineCamp runs on. For an agent on another computer, open LineCamp through an address that computer can reach.`}
-          </Text>
-        ) : null}
         <Button
           tone="text"
           size="compact"

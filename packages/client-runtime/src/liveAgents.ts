@@ -9,13 +9,12 @@ import { msg, type M } from "gt-i18n";
 export const CONNECTABLE_TOOLS = ["claude", "codex", "opencode", "pi"] as const;
 export type ConnectableTool = (typeof CONNECTABLE_TOOLS)[number];
 
-/** The lines that connect an agent: one for its computer's shell, the others for its open session. */
-export function liveAgentCommands(httpBaseUrl: string, code: string, tool: ConnectableTool) {
+/** The server's address as the lines people paste need it. */
+export function liveAgentAddress(httpBaseUrl: string) {
   const address = new URL(httpBaseUrl);
   // A host name may hold characters that a shell would run or expand, such as $( ) or [ ].
   const quoted = (text: string) =>
     /^[\w.:/-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
-  const download = (file: string) => quoted(`${address.origin}${LIVE_AGENT_API_PREFIX}/${file}`);
   const thisComputerOnly =
     address.hostname === "localhost" ||
     address.hostname === "[::1]" ||
@@ -24,6 +23,21 @@ export function liveAgentCommands(httpBaseUrl: string, code: string, tool: Conne
   const tailscale =
     address.hostname.endsWith(".ts.net") ||
     /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(address.hostname);
+  return {
+    origin: address.origin,
+    quotedOrigin: quoted(address.origin),
+    download: (file: string) => quoted(`${address.origin}${LIVE_AGENT_API_PREFIX}/${file}`),
+    /** Another computer cannot reach this address. */
+    thisComputerOnly,
+    /** Someone on the network between the two computers can change what the lines download. */
+    unencrypted: address.protocol === "http:" && !thisComputerOnly && !tailscale,
+  };
+}
+
+/** The lines that connect an agent: one for its computer's shell, the others for its open session. */
+export function liveAgentCommands(httpBaseUrl: string, code: string, tool: ConnectableTool) {
+  const { origin, quotedOrigin, download, thisComputerOnly, unencrypted } =
+    liveAgentAddress(httpBaseUrl);
   const command = {
     claude: "/linecamp:connect",
     codex: `!curl -fsSL ${download("codex.sh")} | sh -s --`,
@@ -35,14 +49,12 @@ export function liveAgentCommands(httpBaseUrl: string, code: string, tool: Conne
     install:
       tool === "codex"
         ? null
-        : `curl -fsSL ${download("install.sh")} | sh -s -- ${quoted(address.origin)} ${tool}`,
+        : `curl -fsSL ${download("install.sh")} | sh -s -- ${quotedOrigin} ${tool}`,
     /** Makes a session that was open during the install load the add-on. */
     reload: tool === "claude" ? "/reload-plugins" : tool === "pi" ? "/reload" : null,
-    connect: `${command} ${tool === "codex" ? quoted(address.origin) : address.origin} ${code}`,
-    /** Another computer cannot reach this address. */
+    connect: `${command} ${tool === "codex" ? quotedOrigin : origin} ${code}`,
     thisComputerOnly,
-    /** Someone on the network between the two computers can change what the lines download. */
-    unencrypted: address.protocol === "http:" && !thisComputerOnly && !tailscale,
+    unencrypted,
   };
 }
 

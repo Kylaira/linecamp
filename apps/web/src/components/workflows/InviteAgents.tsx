@@ -12,6 +12,7 @@ import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { serverEnvironment } from "../../state/server";
 import { usePreparedConnection } from "../../state/session";
 import { Button } from "../ui/button";
+import { AgentAddressNotes } from "./AgentAddressNotes";
 
 export function InviteAgents({
   controller,
@@ -35,7 +36,7 @@ export function InviteAgents({
   });
   if (!invite) return null;
   if (Option.isNone(connection)) return <p>{gt`Reconnect to this server to see the invite.`}</p>;
-  const { text, thisComputerOnly } = liveAgentInvite(connection.value.httpBaseUrl, invite.code);
+  const line = liveAgentInvite(connection.value.httpBaseUrl, invite.code);
   const joined = agents?.filter((agent) => agent.inviteId === invite.id) ?? [];
   return (
     <div className="space-y-4">
@@ -43,12 +44,13 @@ export function InviteAgents({
         {gt`Open your agent, type ! and paste this invite, then press Enter. Its name shows up here.`}
       </p>
       <pre className="max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-lg border bg-muted/50 p-3 text-sm">
-        {text}
+        {line.text}
       </pre>
-      <Button onClick={() => copyToClipboard(text, undefined)}>
+      <Button onClick={() => copyToClipboard(line.text, undefined)}>
         {isCopied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
         {isCopied ? gt`Copied` : gt`Copy invite`}
       </Button>
+      <AgentAddressNotes address={line} />
       <div role="status" className="space-y-2">
         {joined.length === 0 ? (
           <p className="text-muted-foreground">{gt`Waiting for an agent.`}</p>
@@ -67,11 +69,6 @@ export function InviteAgents({
       <p className="text-sm text-muted-foreground">
         {gt`Works for one hour, for as many of your agents as you like, in Claude Code, Codex, OpenCode and Pi. Anyone who has it can add an agent, so don't share it.`}
       </p>
-      {thisComputerOnly ? (
-        <p className="text-sm text-muted-foreground">
-          {gt`This address only works on the computer LineCamp runs on. For an agent on another computer, open LineCamp through an address that computer can reach.`}
-        </p>
-      ) : null}
       <Button variant="ghost" size="sm" onClick={() => controller.setupAgent("live")}>
         {gt`Connect it by hand instead`}
       </Button>

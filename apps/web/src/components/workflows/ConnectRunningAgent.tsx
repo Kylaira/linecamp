@@ -7,7 +7,6 @@ import {
 } from "@linecamp/client-runtime/live-agents";
 import type { RoomController } from "@linecamp/client-runtime/room-controller";
 import type { EnvironmentId } from "@linecamp/contracts";
-import { projectDocUrl } from "@linecamp/contracts/homepage";
 import { useGT } from "gt-react";
 import * as Option from "effect/Option";
 import { useState, useSyncExternalStore } from "react";
@@ -18,8 +17,7 @@ import { CommandBlock } from "../CommandBlock";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
-
-const REMOTE_ACCESS_GUIDE_URL = projectDocUrl("user/remote-access.md");
+import { AgentAddressNotes } from "./AgentAddressNotes";
 
 export function ConnectRunningAgent({
   controller,
@@ -116,24 +114,7 @@ export function ConnectRunningAgent({
               </p>
             </li>
           </ol>
-          {commands.unencrypted ? (
-            <p role="note" className="text-warning-foreground">
-              {gt`This address is not encrypted. Someone on the same network could change what these lines install on the agent's computer. Unless you trust everyone on that network, open LineCamp through Tailscale or an SSH tunnel and get the lines again.`}{" "}
-              <a
-                href={REMOTE_ACCESS_GUIDE_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="underline underline-offset-2"
-              >
-                {gt`How to set that up`}
-              </a>
-            </p>
-          ) : null}
-          {commands.thisComputerOnly ? (
-            <p className="text-muted-foreground">
-              {gt`This address only works on the computer LineCamp runs on. For an agent on another computer, open LineCamp through an address that computer can reach.`}
-            </p>
-          ) : null}
+          <AgentAddressNotes address={commands} />
           <p role="status">{gt`Waiting for the agent to connect…`}</p>
         </>
       ) : null}
