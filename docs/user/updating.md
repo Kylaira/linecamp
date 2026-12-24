@@ -14,7 +14,7 @@ It installs the newest release, backs up the database and restarts the service. 
 
 The restart pauses running agents for a moment, so update between tasks if you can.
 
-To install a certain version, add it at the end: `sh -s -- 0.1.2`. Going back to an older version is not supported, because an older version may not understand the newer database.
+To install a certain version, add it at the end: `sh -s -- 0.1.3`. Going back to an older version is not supported, because an older version may not understand the newer database.
 
 ## Back up and move
 

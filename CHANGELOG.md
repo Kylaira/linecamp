@@ -2,12 +2,15 @@
 
 What changed in each version of LineCamp, newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a new middle number can change how something works, and this page will say so.
 
-## Unreleased
+## 0.1.3
+
+You still use LineCamp in a web browser. There is no phone or desktop app to download yet.
 
 ### Fixed
 
 - **The Mac app can reach servers on your network when T3 Code is installed too.** Both apps carried the same hidden ID, so macOS gave one app's network permission to the other. This matters only if you build the Mac app yourself, because it is not released yet.
 - **A new device says when it is waiting for access.** With **Private coordinator** on, a paired device without a role saw an empty workspace or "Still connecting". It now says that an owner has to let it in, and where.
+- **The privacy page lists the AI price list.** The server downloads public model prices from GitHub to work out what your usage costs. [What leaves your computer](docs/user/telemetry.md) left that out.
 
 ## 0.1.2
 

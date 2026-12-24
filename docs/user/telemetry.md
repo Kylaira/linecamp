@@ -8,6 +8,7 @@ LineCamp sends us nothing. There are no usage reports or crash reports, and we r
 - **Code hosts and issue trackers you connect.** GitHub, GitLab, Linear and similar services, when you or an agent use them.
 - **Services you set up yourself.** This includes MCP servers, text generation, cloud speech and your own monitoring.
 - **Download sites.** Agent programs and the preview browser come from their makers when you install them. The server also asks package registries whether your agents have updates. You can turn that off in **Settings → Maintenance**.
+- **AI prices.** To work out what your usage costs, the server downloads a public price list from [LiteLLM's GitHub project](https://github.com/BerriAI/litellm). It sends nothing about your usage.
 - **Voice downloads.** If you turn on dictation or read aloud on your own computer, their models come from Hugging Face, and the read-aloud engine and sample voices from [this GitHub project's releases](https://github.com/pingdotgg/audio.cpp/releases). Your audio stays on your computer.
 - **Web pages.** Pages, images and links shown in a chat or a preview load from their own sites.
 

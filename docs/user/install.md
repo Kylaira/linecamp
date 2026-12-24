@@ -72,7 +72,7 @@ Put options after `sh -s --`:
 
 | Option        | What it does                                                               |
 | ------------- | -------------------------------------------------------------------------- |
-| `0.1.2`       | Installs that version instead of the newest one                            |
+| `0.1.3`       | Installs that version instead of the newest one                            |
 | `--lan`       | Also lets other devices on your network connect, once you have paired them |
 | `--uninstall` | Removes the service and the command, and keeps your data                   |
 
