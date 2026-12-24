@@ -14,6 +14,9 @@ import { isEntrypoint } from "./entrypoint.ts";
 import { symlinksSupported } from "@linecamp/shared/testing/symlinks";
 
 const binPath = NodeURL.fileURLToPath(new URL("./bin.ts", import.meta.url));
+// A CLI started as its own process is the build we ship, which refuses some of upstream's commands.
+// Loading this first gives it the distribution the rest of the suite runs in.
+const hostedDistribution = new URL("./testUtils/distribution.setup.ts", import.meta.url).href;
 const isLinux = HostProcess.Platform.defaultValue() === "linux";
 
 const makeTempDir = () => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "lc-entrypoint-test-"));
@@ -144,13 +147,32 @@ describe("linecamp CLI", () => {
 
       const result = NodeChildProcess.spawnSync(
         process.execPath,
-        [binPath, "doctor", "--fix", "--base-dir", baseDir],
+        ["--import", hostedDistribution, binPath, "doctor", "--fix", "--base-dir", baseDir],
         { encoding: "utf8", env: { HOME: dir, PATH: `${binDir}:/usr/bin:/bin` } },
       );
 
       const steps = NodeFS.readFileSync(calls, "utf8").trim().split("\n");
       expect(steps, `${result.stdout}\n${result.stderr}`).toContain("stop");
       expect(steps.slice(steps.indexOf("stop"))).toContain("restart");
+    } finally {
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses doctor in the build we ship, before it creates or stops anything", () => {
+    const dir = makeTempDir();
+    try {
+      const baseDir = NodePath.join(dir, "lc-home");
+
+      const result = NodeChildProcess.spawnSync(
+        process.execPath,
+        [binPath, "doctor", "--fix", "--base-dir", baseDir],
+        { encoding: "utf8", env: { HOME: dir, PATH: "/usr/bin:/bin" } },
+      );
+
+      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+      expect(result.stderr).toContain("which this build does not support");
+      expect(NodeFS.existsSync(baseDir)).toBe(false);
     } finally {
       NodeFS.rmSync(dir, { recursive: true, force: true });
     }

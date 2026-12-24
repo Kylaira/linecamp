@@ -45,6 +45,7 @@ The script stops with the merge in your working tree and prints where its report
 7. Run the tests of the server, the web app (unit and browser), each package, the desktop app and the phone apps, then try rooms, tasks and a connected agent in a browser against a throwaway data folder (see [Development](./00_development.md)).
    - Run a package's tests with its own `test` script. A bare `vp test run` there skips the shared setup and fails tests that are fine.
    - An upstream test that expects telemetry or relay tracing to be on needs `LINECAMP_TELEMETRY_HOST` in its environment: LineCamp keeps both off until a host is set.
+   - An upstream test that starts the CLI as its own process gets the build we ship, which refuses `doctor`, `update`, `install` and a few more. If it tests one of those, start it with `--import` of `apps/server/src/testUtils/distribution.setup.ts`, as `entrypoint.test.ts` does. Some of these tests only run on Linux, so a Mac run does not show them.
    - On the throwaway server, switch off the real providers in **Settings → Providers** before the first message. A new thread asks the default provider for a title.
 8. Add what users gain to **Unreleased** in `CHANGELOG.md`, in plain words.
 9. `git commit`. The script already wrote the message and recorded the upstream commit as the second parent.
