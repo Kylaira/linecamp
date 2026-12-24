@@ -13514,6 +13514,7 @@
   "8f95e06281df2428": "In the agent's open session, type this.",
   "3031266b4b073351": "In the agent's open session, type this, with the ! in front.",
   "620634279d937bce": "The code works once and expires in 15 minutes.",
+  "c4f0139a513db472": "This address is not encrypted. Someone on the same network could change what these lines install on the agent's computer. Unless you trust everyone on that network, open LineCamp through Tailscale or an SSH tunnel and get the lines again.",
   "a3f88c233c1cf656": "This address only works on the computer LineCamp runs on. For an agent on another computer, open LineCamp through an address that computer can reach.",
   "47f5f31fef82974d": "Waiting for the agent to connect…",
   "30bbb898c5cfde05": "Paired devices",

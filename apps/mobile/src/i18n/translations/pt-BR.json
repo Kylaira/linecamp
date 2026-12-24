@@ -13734,6 +13734,7 @@
   "8f95e06281df2428": "Na sessão aberta do agente, digite isto.",
   "3031266b4b073351": "Na sessão aberta do agente, digite isto, com o ! na frente.",
   "620634279d937bce": "O código funciona uma vez e expira em 15 minutos.",
+  "c4f0139a513db472": "Este endereço não é criptografado. Alguém na mesma rede poderia alterar o que estes comandos instalam no computador do agente. Se você não confia em todos nessa rede, abra o LineCamp pelo Tailscale ou por um túnel SSH e obtenha os comandos novamente.",
   "a3f88c233c1cf656": "Este endereço só funciona no computador em que o LineCamp está em execução. Para um agente em outro computador, abra o LineCamp por um endereço que esse computador consiga acessar.",
   "47f5f31fef82974d": "Aguardando o agente se conectar…",
   "30bbb898c5cfde05": "Dispositivos pareados",

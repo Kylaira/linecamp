@@ -7,6 +7,7 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 ### Changed
 
 - **“Delete old tool calls” now says everything it deletes.** The setting always removed the record of commands, file edits and searches along with tool calls and reasoning, but its text named only the last two. It now lists them all, and says that for a connected agent this record is LineCamp's only copy. What it deletes has not changed.
+- **Connecting an agent warns you when the address is not encrypted.** Over plain `http://` on a network, someone on that network could change what the connection lines install on the agent's computer. The dialog now says so and points to Tailscale or an SSH tunnel. It stays quiet for `https://`, for the server's own computer and for Tailscale addresses.
 
 ### Fixed
 

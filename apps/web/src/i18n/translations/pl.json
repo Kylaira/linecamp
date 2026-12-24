@@ -25866,6 +25866,8 @@
   "8f95e06281df2428": "W otwartej sesji agenta wpisz to.",
   "3031266b4b073351": "W otwartej sesji agenta wpisz to, z ! na początku.",
   "620634279d937bce": "Kod działa raz i wygasa po 15 minutach.",
+  "c4f0139a513db472": "Ten adres nie jest szyfrowany. Ktoś w tej samej sieci mógłby zmienić to, co te polecenia instalują na komputerze agenta. Jeśli nie ufasz wszystkim w tej sieci, otwórz LineCamp przez Tailscale lub tunel SSH i pobierz polecenia ponownie.",
+  "963d4087cf80be0c": "Jak to skonfigurować",
   "a3f88c233c1cf656": "Ten adres działa tylko na komputerze, na którym działa LineCamp. W przypadku agenta na innym komputerze otwórz LineCamp pod adresem, z którym ten komputer może się połączyć.",
   "47f5f31fef82974d": "Oczekiwanie na połączenie agenta…",
   "571a39cf6c07616d": "Wybierz nazwę i agentów, którzy dołączą do pokoju.",

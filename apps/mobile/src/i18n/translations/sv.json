@@ -13609,6 +13609,7 @@
   "8f95e06281df2428": "Skriv detta i agentens öppna session.",
   "3031266b4b073351": "Skriv detta i agentens öppna session, med ! först.",
   "620634279d937bce": "Koden fungerar en gång och går ut efter 15 minuter.",
+  "c4f0139a513db472": "Den här adressen är inte krypterad. Någon på samma nätverk kan ändra vad de här kommandona installerar på agentens dator. Om du inte litar på alla på nätverket, öppna LineCamp via Tailscale eller en SSH-tunnel och hämta kommandona igen.",
   "a3f88c233c1cf656": "Den här adressen fungerar bara på datorn som LineCamp körs på. För en agent på en annan dator öppnar du LineCamp via en adress som den datorn kan nå.",
   "47f5f31fef82974d": "Väntar på att agenten ansluter…",
   "30bbb898c5cfde05": "Parkopplade enheter",

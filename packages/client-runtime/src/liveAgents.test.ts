@@ -18,3 +18,17 @@ it("keeps a server address from running as shell code in the lines people paste"
     "sh -s -- 'http://[::1]:13773' opencode",
   );
 });
+
+it("says when the lines would travel a network unencrypted", () => {
+  const unencrypted = (address: string) => liveAgentCommands(address, "code", "pi").unencrypted;
+  expect(unencrypted("http://192.168.1.20:13773")).toBe(true);
+  expect(unencrypted("http://server.example:13773")).toBe(true);
+  expect(unencrypted("http://100.63.0.1:13773")).toBe(true);
+  expect(unencrypted("http://100.128.0.1:13773")).toBe(true);
+  expect(unencrypted("https://server.example")).toBe(false);
+  expect(unencrypted("http://127.0.0.1:13773")).toBe(false);
+  expect(unencrypted("http://localhost:13773")).toBe(false);
+  expect(unencrypted("http://[::1]:13773")).toBe(false);
+  expect(unencrypted("http://100.100.20.30:13773")).toBe(false);
+  expect(unencrypted("http://box.tail1234.ts.net:13773")).toBe(false);
+});

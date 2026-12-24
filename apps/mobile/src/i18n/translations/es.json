@@ -13743,6 +13743,7 @@
   "8f95e06281df2428": "En la sesión abierta del agente, escribe esto.",
   "3031266b4b073351": "En la sesión abierta del agente, escribe esto, con el ! delante.",
   "620634279d937bce": "El código funciona una vez y caduca en 15 minutos.",
+  "c4f0139a513db472": "Esta dirección no está cifrada. Alguien en la misma red podría cambiar lo que estos comandos instalan en el ordenador del agente. Si no confías en todos los que usan esa red, abre LineCamp a través de Tailscale o de un túnel SSH y vuelve a obtener los comandos.",
   "a3f88c233c1cf656": "Esta dirección solo funciona en el ordenador donde se ejecuta LineCamp. Para un agente en otro ordenador, abre LineCamp con una dirección a la que ese ordenador pueda llegar.",
   "47f5f31fef82974d": "Esperando a que el agente se conecte…",
   "30bbb898c5cfde05": "Dispositivos vinculados",

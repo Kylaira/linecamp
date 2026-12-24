@@ -16,6 +16,14 @@ export function liveAgentCommands(httpBaseUrl: string, code: string, tool: Conne
   const quoted = (text: string) =>
     /^[\w.:/-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
   const download = (file: string) => quoted(`${address.origin}${LIVE_AGENT_API_PREFIX}/${file}`);
+  const thisComputerOnly =
+    address.hostname === "localhost" ||
+    address.hostname === "[::1]" ||
+    address.hostname.startsWith("127.");
+  // Tailscale encrypts what it carries, so its own addresses are safe over http.
+  const tailscale =
+    address.hostname.endsWith(".ts.net") ||
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(address.hostname);
   const command = {
     claude: "/linecamp:connect",
     codex: `!curl -fsSL ${download("codex.sh")} | sh -s --`,
@@ -32,10 +40,9 @@ export function liveAgentCommands(httpBaseUrl: string, code: string, tool: Conne
     reload: tool === "claude" ? "/reload-plugins" : tool === "pi" ? "/reload" : null,
     connect: `${command} ${tool === "codex" ? quoted(address.origin) : address.origin} ${code}`,
     /** Another computer cannot reach this address. */
-    thisComputerOnly:
-      address.hostname === "localhost" ||
-      address.hostname === "[::1]" ||
-      address.hostname.startsWith("127."),
+    thisComputerOnly,
+    /** Someone on the network between the two computers can change what the lines download. */
+    unencrypted: address.protocol === "http:" && !thisComputerOnly && !tailscale,
   };
 }
 

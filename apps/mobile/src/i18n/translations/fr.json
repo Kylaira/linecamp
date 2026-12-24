@@ -13783,6 +13783,7 @@
   "8f95e06281df2428": "Dans la session ouverte de l'agent, saisissez ceci.",
   "3031266b4b073351": "Dans la session ouverte de l'agent, saisissez ceci, avec le ! au début.",
   "620634279d937bce": "Le code fonctionne une seule fois et expire au bout de 15 minutes.",
+  "c4f0139a513db472": "Cette adresse n’est pas chiffrée. Quelqu’un sur le même réseau pourrait modifier ce que ces commandes installent sur l’ordinateur de l’agent. Si vous ne faites pas confiance à tous ceux qui utilisent ce réseau, ouvrez LineCamp via Tailscale ou un tunnel SSH, puis récupérez les commandes à nouveau.",
   "a3f88c233c1cf656": "Cette adresse ne fonctionne que sur l'ordinateur où LineCamp s'exécute. Pour un agent sur un autre ordinateur, ouvrez LineCamp avec une adresse que cet ordinateur peut atteindre.",
   "47f5f31fef82974d": "En attente de la connexion de l'agent…",
   "30bbb898c5cfde05": "Appareils associés",
