@@ -16203,6 +16203,7 @@
   "e29138233134f2b1": "Mobile",
   "b496347fa0c25ab7": "Tablette",
   "cf351d5d12aa11e4": "Bot",
+  "715839eeba5d9272": ["App ", ["appName"]],
   "3d9febf0b185622d": "Portées du client",
   "c01765f188188dcf": "Échec de la création de l’URL d’appairage.",
   "78664316c3e044ca": "Impossible de créer l’URL d’appairage",

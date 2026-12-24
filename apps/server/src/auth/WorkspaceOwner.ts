@@ -246,13 +246,29 @@ const make = Effect.gen(function* () {
       ON b.session_id = s.session_id AND b.principal_id = ${owner.principalId}
       WHERE s.audience = 'client' AND s.revoked_at IS NULL AND s.expires_at > ${now}
       ORDER BY s.issued_at, s.session_id`.pipe(Effect.mapError(storageError));
+    const active = new Map(
+      (yield* sessions.listActive().pipe(Effect.mapError(storageError))).map((session) => [
+        session.sessionId,
+        session,
+      ]),
+    );
     yield* requireOwner(caller, ["access:read"]);
-    return clients.map(({ revokedAt, ...client }) => ({
-      ...client,
-      role: revokedAt === null ? (client.role ?? UNASSIGNED_ROLE) : undefined,
-      current: client.sessionId === caller.sessionId,
-      bound: revokedAt === null,
-    }));
+    return clients.map(({ revokedAt, ...client }) => {
+      const session = active.get(client.sessionId);
+      return {
+        ...client,
+        role: revokedAt === null ? (client.role ?? UNASSIGNED_ROLE) : undefined,
+        current: client.sessionId === caller.sessionId,
+        bound: revokedAt === null,
+        device: session && {
+          deviceType: session.client.deviceType,
+          os: session.client.os,
+          browser: session.client.browser,
+          connected: session.connected,
+          lastConnectedAt: session.lastConnectedAt && DateTime.formatIso(session.lastConnectedAt),
+        },
+      };
+    });
   });
   const guardLastOwner = Effect.fn("WorkspaceOwner.guardLastOwner")(function* (
     principalId: string,

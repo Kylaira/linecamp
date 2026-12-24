@@ -1,10 +1,14 @@
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
+import {
+  clientConnectionLabel,
+  clientDeviceDetails,
+} from "@linecamp/client-runtime/state/owner-access";
 
 import { managedCapabilityDenial } from "@linecamp/client-runtime/contract-labels";
 import { AUTH_SCOPE_OPTIONS as PAIRING_SCOPE_OPTIONS } from "@linecamp/shared/authScopeOptions";
 import { CheckIcon, PlugIcon, PlusIcon, QrCodeIcon } from "lucide-react";
 import { type ReactNode, memo, useId, useRef, useState } from "react";
-import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
+import { T, useGT, useMessages, plural, part } from "gt-react";
 import {
   AuthAccessWriteScope,
   AuthDiagnosticsReadScope,
@@ -14,7 +18,6 @@ import {
   AuthStandardClientScopes,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-  type AuthClientMetadata,
   type AuthEnvironmentScope,
   type AuthGrantScope,
   type AuthPairingCredentialResult,
@@ -528,16 +531,6 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   );
 });
 
-const DEVICE_TYPE_LABELS: Record<
-  Exclude<AuthClientMetadata["deviceType"], "unknown">,
-  string | Msg
-> = {
-  desktop: msg({ context: "kind of device a signed-in client runs on" })`Desktop`,
-  mobile: msg({ context: "kind of device a signed-in client runs on" })`Mobile`,
-  tablet: msg({ context: "kind of device a signed-in client runs on" })`Tablet`,
-  bot: msg({ context: "kind of device a signed-in client runs on" })`Bot`,
-};
-
 function ConnectedDurationTooltip({ lastConnectedAt }: { lastConnectedAt: string }) {
   const gt = useGT();
   const m = useMessages();
@@ -563,18 +556,15 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const isLive = clientSession.current || clientSession.connected;
   const lastConnectedAt = clientSession.lastConnectedAt;
-  const statusLabel = isLive
-    ? gt`Connected`
-    : lastConnectedAt
-      ? gt`Last connected at ${{ time: formatAccessTimestamp(lastConnectedAt, timestampFormat) }}`
-      : gt`Not connected yet.`;
-  const { deviceType } = clientSession.client;
+  const statusLabel = clientConnectionLabel(
+    { connected: isLive, lastConnectedAt },
+    (isoDate) => formatAccessTimestamp(isoDate, timestampFormat),
+    m,
+  );
   const deviceInfoBits = [
-    deviceType !== "unknown" ? m(DEVICE_TYPE_LABELS[deviceType]) : null,
-    clientSession.client.os ?? null,
-    clientSession.client.browser ?? null,
-    clientSession.client.ipAddress ?? null,
-  ].filter((value): value is string => value !== null);
+    ...clientDeviceDetails(clientSession.client, m),
+    ...(clientSession.client.ipAddress ? [clientSession.client.ipAddress] : []),
+  ];
   const primaryLabel =
     clientSession.client.label ??
     ([clientSession.client.os, clientSession.client.browser].filter(Boolean).join(" · ") ||

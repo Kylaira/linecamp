@@ -1,5 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
+  clientConnectionLabel,
+  clientDeviceDetails,
   currentWorkspaceRole,
   ownerAccess,
   workspaceDeviceRows,
@@ -172,7 +174,12 @@ function OwnerClients({ environmentId }: { readonly environmentId: EnvironmentId
               <ListRow
                 label={client.current ? `${name} · ${m(msg("This device"))}` : name}
                 description={[
-                  `${client.sessionId.slice(0, 8)} · ${formatTime(client.expiresAt)}`,
+                  ...(client.device
+                    ? [
+                        clientDeviceDetails(client.device, m).join(" · "),
+                        clientConnectionLabel(client.device, formatTime, m),
+                      ]
+                    : [`${client.sessionId.slice(0, 8)} · ${formatTime(client.expiresAt)}`]),
                   ...(client.lastOwner ? [m(copy.lastOwner)] : []),
                 ].join("\n")}
                 detail={m(copy[client.role])}

@@ -16166,6 +16166,7 @@
   "e29138233134f2b1": "Celular",
   "b496347fa0c25ab7": "Tablet",
   "cf351d5d12aa11e4": "Bot",
+  "715839eeba5d9272": ["App ", ["appName"]],
   "3d9febf0b185622d": "Escopos do cliente",
   "c01765f188188dcf": "Falha ao criar a URL de pareamento.",
   "78664316c3e044ca": "Não foi possível criar a URL de pareamento",

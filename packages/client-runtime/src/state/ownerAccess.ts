@@ -1,11 +1,12 @@
 import type {
+  AuthClientMetadata,
   AuthSessionId,
   EnvironmentId,
   WorkspaceRole,
   WorkspaceOwnerClient,
   WorkspaceOwnerStatus,
 } from "@linecamp/contracts";
-import { msg } from "gt-i18n";
+import { mSource, msg, type M, type Msg } from "gt-i18n";
 import type { AtomRegistry } from "effect/reactivity";
 import type { createServerEnvironmentAtoms } from "./server.ts";
 import { runAtomCommand } from "./runtime.ts";
@@ -66,6 +67,47 @@ export const workspaceRoleCopy = {
   lastOwner: msg("Keep at least one owner device."),
   revoke: msg("Revoke access"),
 };
+const DEVICE_TYPE_LABELS: Record<
+  Exclude<AuthClientMetadata["deviceType"], "unknown">,
+  string | Msg
+> = {
+  desktop: msg({ context: "kind of device a signed-in client runs on" })`Desktop`,
+  mobile: msg({ context: "kind of device a signed-in client runs on" })`Mobile`,
+  tablet: msg({ context: "kind of device a signed-in client runs on" })`Tablet`,
+  bot: msg({ context: "kind of device a signed-in client runs on" })`Bot`,
+};
+
+/** The kind of device, its system, and whether it is a browser or the LineCamp app. */
+export function clientDeviceDetails(
+  client: {
+    readonly deviceType: AuthClientMetadata["deviceType"];
+    readonly os?: string | undefined;
+    readonly browser?: string | undefined;
+  },
+  resolve: M = mSource,
+): readonly string[] {
+  const { deviceType, os, browser } = client;
+  // The desktop app reports itself as Electron, and the phone app reports no browser.
+  const isApp =
+    browser === "Electron" || (!browser && (deviceType === "mobile" || deviceType === "tablet"));
+  return [
+    deviceType === "unknown" ? undefined : resolve(DEVICE_TYPE_LABELS[deviceType]),
+    os,
+    isApp ? resolve(msg`${{ appName: "LineCamp" }} app`) : browser,
+  ].filter((value) => value !== undefined);
+}
+
+export function clientConnectionLabel(
+  client: { readonly connected: boolean; readonly lastConnectedAt: string | null },
+  formatTime: (isoDate: string) => string,
+  resolve: M = mSource,
+): string {
+  if (client.connected) return resolve(msg("Connected"));
+  return client.lastConnectedAt === null
+    ? resolve(msg("Not connected yet."))
+    : resolve(msg`Last connected at ${{ time: formatTime(client.lastConnectedAt) }}`);
+}
+
 const roleActions = [
   { role: "owner", label: msg("Make Owner") },
   { role: "controller", label: msg("Make Controller") },
@@ -76,11 +118,22 @@ export function currentWorkspaceRole(status: WorkspaceOwnerStatus) {
   return status.currentRole ?? (status.currentSessionIsOwner ? "owner" : "none");
 }
 
+/** This device, then connected ones, then the latest used, so abandoned pairings sink. */
+function compareDevices(left: WorkspaceOwnerClient, right: WorkspaceOwnerClient): number {
+  const lastConnected = (client: WorkspaceOwnerClient) => client.device?.lastConnectedAt ?? "";
+  return (
+    Number(right.current) - Number(left.current) ||
+    Number(right.device?.connected ?? false) - Number(left.device?.connected ?? false) ||
+    lastConnected(right).localeCompare(lastConnected(left))
+  );
+}
+
 export function workspaceDeviceRows(clients: readonly WorkspaceOwnerClient[]) {
   const roleOf = (client: WorkspaceOwnerClient): WorkspaceRole | "none" =>
     client.bound ? (client.role ?? "owner") : "none";
   const ownerCount = clients.filter((client) => roleOf(client) === "owner").length;
-  return clients.map((client) => {
+  // Hermes has no Array.prototype.toSorted.
+  return [...clients].sort(compareDevices).map((client) => {
     const role = roleOf(client);
     const lastOwner = role === "owner" && ownerCount <= 1;
     return {

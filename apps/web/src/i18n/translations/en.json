@@ -15941,6 +15941,7 @@
   "e29138233134f2b1": "Mobile",
   "b496347fa0c25ab7": "Tablet",
   "cf351d5d12aa11e4": "Bot",
+  "715839eeba5d9272": [["appName"], " app"],
   "3d9febf0b185622d": "Client scopes",
   "c01765f188188dcf": "Failed to create pairing URL.",
   "78664316c3e044ca": "Could not create pairing URL",

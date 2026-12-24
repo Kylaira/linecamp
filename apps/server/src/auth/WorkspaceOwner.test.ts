@@ -174,12 +174,13 @@ it.layer(Layer.empty)("WorkspaceOwner", (it) => {
       const owner = yield* WorkspaceOwner.WorkspaceOwner;
       const a = yield* sessions.issue({
         ...clientInput,
-        client: { label: "Laptop", deviceType: "desktop" },
+        client: { label: "Laptop", deviceType: "desktop", os: "macOS", browser: "Safari" },
       });
       const b = yield* sessions.issue({
         ...clientInput,
         client: { label: "Phone", deviceType: "mobile" },
       });
+      yield* sessions.markConnected(a.sessionId);
       const expired = yield* sessions.issue({ ...clientInput, ttl: Duration.millis(1) });
       const revoked = yield* sessions.issue(clientInput);
       yield* sessions.revoke(revoked.sessionId);
@@ -197,12 +198,20 @@ it.layer(Layer.empty)("WorkspaceOwner", (it) => {
         label: "Laptop",
         current: true,
         bound: true,
+        device: {
+          deviceType: "desktop",
+          os: "macOS",
+          browser: "Safari",
+          connected: true,
+          lastConnectedAt: expect.any(String),
+        },
       });
       expect(clients.find((client) => client.sessionId === b.sessionId)).toMatchObject({
         label: "Phone",
         current: false,
         bound: true,
         role: "viewer",
+        device: { deviceType: "mobile", connected: false, lastConnectedAt: null },
       });
       expect(clients.some((client) => client.sessionId === expired.sessionId)).toBe(false);
       expect((yield* owner.listClients(b).pipe(Effect.flip)).reason).toBe("owner_required");
