@@ -136,10 +136,13 @@ export default {
       (item) => item.directory === directory,
     ))
       start(saved);
-    // Invites that a person ran in a session of this folder, until OpenCode says which session it was.
-    const pending = [];
+    // Invites that a person ran in a session, until OpenCode says which session it was. An invite can
+    // also update this file, and then the copy that OpenCode loads next has to know them.
+    const pending = (globalThis.__linecampInvites ??= []);
     const joinPending = async (session, command) => {
-      const at = pending.findIndex((invite) => command.includes(invite.code));
+      const at = pending.findIndex(
+        (invite) => invite.directory === directory && command.includes(invite.code),
+      );
       if (at < 0) return;
       const [{ address, code, name }] = pending.splice(at, 1);
       const [current] = await findLinecampConnections(
@@ -184,6 +187,7 @@ export default {
             address: await read("address"),
             code: await read("code"),
             name: await read("name"),
+            directory,
           };
           pending.push(invite);
           await NodeFSP.rm(folder, { recursive: true, force: true });

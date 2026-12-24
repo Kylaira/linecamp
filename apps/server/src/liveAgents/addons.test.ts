@@ -348,7 +348,7 @@ it.live("runs the OpenCode add-on inside an open session", () =>
 
     // An OpenCode restart picks the saved connection up again.
     cleanup();
-    const again = yield* Effect.promise(() => addon.setup(ctx) as Promise<() => void>);
+    let again = yield* Effect.promise(() => addon.setup(ctx) as Promise<() => void>);
     fail = true;
     yield* post("b", "Second");
     yield* until(room, statuses, (all) => all["b"]?.[0] === "failed");
@@ -390,6 +390,9 @@ it.live("runs the OpenCode add-on inside an open session", () =>
       look();
     });
     yield* Effect.promise(() => taken.promise).pipe(Effect.timeout("10 seconds"));
+    // The invite updated the add-on, so OpenCode loads it again before the command ends.
+    again();
+    again = yield* Effect.promise(() => addon.setup(ctx) as Promise<() => void>);
     const shell = { command: `! curl -fsSL ${base}/api/live-agents/invite.sh | sh -s -- ${code}` };
     const ended = { type: "session.shell.ended", data: { sessionID: "ses_2", shell } };
     // OpenCode also reports what happens in other folders.
