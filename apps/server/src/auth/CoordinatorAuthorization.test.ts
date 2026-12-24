@@ -476,6 +476,9 @@ it.effect("limits a client without a role to reading once an owner is set", () =
     const a = yield* sessions.issue(clientInput);
     const b = yield* sessions.issue(clientInput);
     const agent = yield* sessions.issue({ ...clientInput, audience: "agent" });
+    // Paired before roles existed.
+    const old = yield* sessions.issue({ scopes: clientInput.scopes });
+    expect((yield* auth.requireSession(old, ["terminal:operate"])).kind).toBe("off");
     const beforeOwner = yield* auth.requireSession(b, ["terminal:operate"]);
     const agentAdmission = yield* auth.requireSession(agent, ["terminal:operate"]);
     expect(beforeOwner.kind).toBe("off");
@@ -510,6 +513,14 @@ it.effect("limits a client without a role to reading once an owner is set", () =
       "terminal:read",
     ]);
     expect((yield* auth.bootstrap(b)).accessAllowed).toBe(true);
+    expect([...(yield* auth.effectiveScopes(old))].sort()).toEqual([
+      "filesystem:read",
+      "orchestration:read",
+      "terminal:read",
+    ]);
+    expect((yield* auth.requireSession(old, ["access:write"]).pipe(Effect.flip))._tag).toBe(
+      "CoordinatorAccessDenied",
+    );
     // Agent credentials come from the server's own command line and are not paired devices.
     yield* auth.validateAdmission(agent, agentAdmission, ["terminal:operate"]);
     expect(yield* Deferred.isDone(agentInvalidated)).toBe(false);
