@@ -54,6 +54,8 @@ it.effect("connects one running agent per code and carries its answer back to th
 
     const delivery = (yield* live.poll(token, false)).delivery;
     expect(delivery?.prompt).toMatch(/^\[LineCamp room: Operations, message [0-9a-f]{8}\]\n/);
+    // Its own session does not know the name it has in LineCamp.
+    expect(delivery?.prompt).toContain("you are called Ava.");
     expect(delivery?.prompt).toContain("What is left?");
     expect(delivery?.prompt).not.toContain("Anything else?");
     expect(

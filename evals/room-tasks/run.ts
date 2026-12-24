@@ -27,6 +27,7 @@ const prompts = {
     liveAgentPrompt({
       reference: "a1b2c3d4",
       roomTitle: "Operations",
+      name: "Nova",
       text,
       replyingTo: null,
       recent: [{ author: null, text: "Fix the footer" }],

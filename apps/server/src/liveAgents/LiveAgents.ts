@@ -484,6 +484,7 @@ const make = Effect.gen(function* () {
           liveAgentPrompt({
             reference,
             roomTitle: next.title,
+            name: agent.name,
             text: next.text,
             replyingTo: next.parentText,
             recent: recent.toReversed(),
