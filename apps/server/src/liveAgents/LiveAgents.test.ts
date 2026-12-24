@@ -9,7 +9,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as AgentProfiles from "../agents/AgentProfiles.ts";
 import * as ProfileReadiness from "../agents/ProfileReadiness.ts";
-import { layerServices, setup } from "./LiveAgents.testkit.ts";
+import { layerServices, setup, workOn } from "./LiveAgents.testkit.ts";
 import * as LiveAgentTurns from "./LiveAgentTurns.ts";
 import { stepsInToolLog } from "./toolLog.ts";
 
@@ -231,6 +231,21 @@ it.effect("turns work into a task that has a thread, and leaves an answer in the
     }
     yield* live.report(token, { id: long.id, status: "replied", text: "Migrated." });
     expect(yield* reply("long")).toMatchObject({ text: "Migrated." });
+
+    // An agent cannot make LineCamp hold as many of the longest steps as it likes.
+    const flood = yield* take("flood", "Show your work");
+    const longest = "x".repeat(100_000);
+    for (let batch = 0; batch < 5; batch += 1)
+      yield* live.activity(token, {
+        id: flood.id,
+        items: Array.from({ length: 50 }, (_, at) => ({
+          key: `${batch}.${at}`,
+          kind: "text" as const,
+          status: "completed" as const,
+          text: longest,
+        })),
+      });
+    expect(yield* workOn(flood.id, () => true)).toHaveLength(200);
     yield* live.disconnect(caller, "ava");
   }).pipe(Effect.provide(layerServices)),
 );
