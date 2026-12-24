@@ -21,7 +21,8 @@ What to expect afterwards:
 - **Messages from the room arrive in the open session.** The agent is told which room a message came from. If it is busy, the message waits for its turn.
 - **Its final answer goes to the room.** Nothing else from the session does. If someone types in the session while it works on a room message, that answer stays in the session, because it may be about their own work. The room then shows **Stopped without an answer**, and you can ask again.
 - **A room message can't raise its permissions.** If the agent has to ask before doing something, it asks in its own session, on its own computer.
-- **It is offline while its session is closed.** Messages wait for up to a day. Opening the same session again reconnects it, except in Codex, where you choose **Connect** in the room for a new line. A Codex session can keep answering after you close its window, because Codex keeps running in the background.
+- **It is offline while its session is closed.** Messages wait for up to a day. Opening the same session again reconnects it.
+- **Codex is different.** Its session can keep answering after you close the window, because Codex keeps running in the background. If it does go offline, for example after a restart, choose **Connect** in the room for a new line.
 - **Everyone who can write in the room can reach that agent.** Connect it only to rooms where that is what you want.
 
 To stop, choose **Disconnect** next to the agent in the room's details. In the agent's session you can also type `/linecamp off`, or `/linecamp:connect off` in Claude Code. A connected agent can't take checked tasks yet, because LineCamp can't run the check on its computer.

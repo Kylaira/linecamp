@@ -28,7 +28,11 @@ answer() {
     return
   fi
   start=$(wc -c <"$history" | tr -d ' ')
-  if ! codex queue --thread "$thread" --message "$(cat "$folder/prompt")" >/dev/null 2>&1; then
+  # Codex puts a session to sleep some minutes after its window closed.
+  resume=
+  ! codex queue --help 2>/dev/null | grep -q -e --resume || resume=--resume
+  # shellcheck disable=SC2086 -- Empty, or one option.
+  if ! codex queue --thread "$thread" --message "$(cat "$folder/prompt")" $resume >/dev/null 2>&1; then
     report failed
     return
   fi
