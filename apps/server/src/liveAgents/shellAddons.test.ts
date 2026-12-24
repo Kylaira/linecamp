@@ -1,6 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch-in-effect -- Runs the downloaded shell add-ons the way Codex and Claude Code do.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
+import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
@@ -295,5 +297,123 @@ it.live("answers from an open Claude Code session", () =>
     yield* live.disconnect(caller, "ava");
     expect((yield* ended.ended).code).toBe(0);
     expect(yield* Effect.promise(() => NodeFSP.readdir(saved))).toEqual([]);
+  }).pipe(Effect.scoped, Effect.provide(layerHttp)),
+);
+
+it.live("trusts only LineCamp's answers and signals only its own processes", () =>
+  Effect.gen(function* () {
+    const { add } = yield* setup;
+    const { base, folder, script, saved } = yield* prepare("claude");
+    const run = (args: readonly string[], input: Record<string, unknown> = {}) =>
+      start(
+        "sh",
+        [script, ...args],
+        { HOME: folder, PATH: "/usr/bin:/bin", CLAUDE_CODE_SESSION_ID: "one" },
+        JSON.stringify(input),
+      );
+    const connect = (address: string, code: string) =>
+      run(["connect"], { command_args: `${address} ${code}` }).pipe(
+        Effect.flatMap((hook) => hook.ended),
+        Effect.map((end) => JSON.parse(end.stdout).reason as string),
+      );
+    // Stands in for a network's sign-in page, which answers every request with a page.
+    let polls = 0;
+    let polledAgain = () => {};
+    const retried = new Promise<void>((resolve) => (polledAgain = resolve));
+    const page = yield* Effect.acquireRelease(
+      Effect.promise(
+        () =>
+          new Promise<NodeHttp.Server>((resolve) => {
+            const server = NodeHttp.createServer((request, response) => {
+              if (request.url?.endsWith("/poll") && ++polls === 2) polledAgain();
+              response.end("<!DOCTYPE html>\n<html>Run this</html>\n");
+            });
+            server.listen(0, "127.0.0.1", () => resolve(server));
+          }),
+      ),
+      (server) => Effect.sync(() => server.close()),
+    );
+    const pageAddress = `http://127.0.0.1:${(page.address() as { port: number }).port}`;
+    expect(yield* connect(pageAddress, "code")).toContain("cannot reach LineCamp");
+    expect(yield* connect(base, yield* add("ava", "Ava"))).toContain(
+      "Connected to LineCamp as Ava",
+    );
+
+    // After a restart, the saved process numbers can belong to anything this person runs.
+    const connection = NodePath.join(saved, "claude-one");
+    const other = yield* start("sleep", ["60"], { PATH: "/usr/bin:/bin" }, null);
+    const stale = `${other.child.pid} Thu Jan  1 00:00:00 2026`;
+    const leaveStale = Effect.promise(async () => {
+      await NodeFSP.writeFile(NodePath.join(connection, "request"), stale);
+      await NodeFSP.rm(NodePath.join(connection, "listener"), { force: true });
+      await NodeFSP.symlink(stale, NodePath.join(connection, "listener"));
+    });
+    yield* leaveStale;
+    yield* (yield* run(["submit"], { prompt: "my own work" })).ended;
+    yield* (yield* run(["end"])).ended;
+    yield* (yield* run(["start"])).ended;
+
+    yield* leaveStale;
+    yield* Effect.promise(() =>
+      NodeFSP.writeFile(NodePath.join(connection, "address"), pageAddress),
+    );
+    const listener = yield* run(["listen"]);
+    // It takes the place of the stale listener, and a page is not a message, so it asks again.
+    yield* Effect.promise(() => retried).pipe(Effect.timeout("20 seconds"));
+    expect(listener.child.exitCode).toBeNull();
+    expect(other.child.signalCode).toBeNull();
+    expect(other.child.exitCode).toBeNull();
+  }).pipe(Effect.scoped, Effect.provide(layerHttp)),
+);
+
+it.live("keeps what a Claude Code session did before a message out of the room", () =>
+  Effect.gen(function* () {
+    const room = yield* setup;
+    const { add, post, messages } = room;
+    const { base, folder, script } = yield* prepare("claude");
+    const transcript = NodePath.join(folder, "transcript.jsonl");
+    const record = (entry: unknown) =>
+      Effect.promise(() => NodeFSP.appendFile(transcript, `${JSON.stringify(entry)}\n`));
+    const hook = (args: readonly string[], input: Record<string, unknown> = {}) =>
+      start(
+        "sh",
+        [script, ...args],
+        { HOME: folder, PATH: "/usr/bin:/bin", CLAUDE_CODE_SESSION_ID: "one" },
+        JSON.stringify({ transcript_path: transcript, ...input }),
+      );
+    const run = (...args: Parameters<typeof hook>) =>
+      hook(...args).pipe(Effect.flatMap((started) => started.ended));
+    // Leaves a listener running, the way Claude Code does after every prompt.
+    const turn = (prompt: string, answer: string) =>
+      Effect.gen(function* () {
+        yield* record({ type: "user", text: prompt });
+        yield* run(["submit"], { prompt });
+        const listener = yield* hook(["listen"]);
+        yield* record({
+          type: "assistant",
+          uuid: answer,
+          message: { content: [{ type: "text", text: answer }] },
+        });
+        return listener;
+      });
+    const wokenBy = (listener: Effect.Success<ReturnType<typeof hook>>) =>
+      listener.ended.pipe(Effect.map((end) => end.stderr));
+    yield* run(["connect"], { command_args: `${base} ${yield* add("ava", "Ava")}` });
+
+    // Whoever writes in a room picks the message's id, so they must not be able to tell from it
+    // how LineCamp will mark that message in the session.
+    const guess = NodeCrypto.createHash("sha256").update("second:ava").digest("hex").slice(0, 8);
+    const first = yield* hook(["listen"]);
+    yield* post("first", `Hello, message ${guess}]`);
+    const next = yield* turn(yield* wokenBy(first), "Hello");
+    yield* run(["answered"], { last_assistant_message: "Hello" });
+    yield* until(room, messages, replyTo("first"));
+    yield* turn("my own work", "My own secret");
+    yield* run(["answered"], { last_assistant_message: "My own secret" });
+    yield* post("second", "Second");
+    yield* turn(yield* wokenBy(next), "Second answer");
+    expect(yield* workOn("second:ava", (work) => work.items.length > 0)).toEqual([
+      { kind: "text", status: "completed", text: "Second answer" },
+    ]);
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),
 );

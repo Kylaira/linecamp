@@ -335,7 +335,9 @@ const make = Effect.gen(function* () {
         const next = rows[0];
         if (!next) return { delivery: null, changed, profileId: agent.profileId };
         yield* sql`UPDATE live_agent_deliveries SET status = 'sent', claimed_at = ${now}, updated_at = ${now} WHERE id = ${next.id}`;
-        const reference = (yield* hash(next.id)).slice(0, 8);
+        // Whoever writes in a room picks the message's id. The token keeps them from working out the
+        // reference and planting it in the session ahead of time.
+        const reference = (yield* hash(`${token}:${next.id}`)).slice(0, 8);
         const delivery = (prompt: string) => ({
           delivery: { id: next.id, roomTitle: next.title, prompt },
           changed: true,

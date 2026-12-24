@@ -11,6 +11,9 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 - **The lines for connecting an agent are safe to paste for any server address.** An address with characters a shell acts on, such as `$(…)`, is now quoted, and so is an IPv6 address, which zsh refused before.
 - **A task's name keeps no invisible control characters.** An agent's `TASK:` line could put them in a thread title.
 - **A connected agent learns nothing about another agent's messages.** With another agent's message ID it could ask whether that message was stopped. A message ID can also no longer contain a line break, which made a connected Claude Code or Codex session lose track of the message and get it again every two minutes.
+- **A room message can no longer pull a Claude Code session's own work into the room.** Someone who writes in a room could word two messages so that LineCamp showed, as the agent's steps, what the session had done for its own person in between.
+- **A connected Claude Code or Codex session takes only LineCamp's answers.** When something else answered at LineCamp's address, such as a network's sign-in page, the session connected to it or was handed the page as a message.
+- **The Claude Code and Codex add-ons no longer stop another program after a restart.** They stopped whatever now had the process number they had saved, and a session could stay offline because of it. For this fix and the one above, run the install line again for Claude Code and connect Codex sessions again.
 
 ## 0.4.0
 
