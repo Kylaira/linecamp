@@ -391,6 +391,14 @@ export const makeLiveAgentAdapter = Effect.fn("makeLiveAgentAdapter")(function* 
         },
       };
       active = turn;
+      // Nothing has been stored for the agent yet, so a refused offer leaves the thread free.
+      yield* (turnInput.onPromptOffer ?? Effect.void).pipe(
+        Effect.onError(() =>
+          Effect.sync(() => {
+            if (active === turn) active = undefined;
+          }),
+        ),
+      );
       thread = turnInput.providerThread;
       yield* emit({
         type: "provider_turn.updated",
@@ -484,15 +492,16 @@ export const makeLiveAgentAdapter = Effect.fn("makeLiveAgentAdapter")(function* 
         attach(args.threadId ?? args.providerThread.appThreadId, args.providerThread),
       startTurn: (args) =>
         startTurn(args).pipe(
-          Effect.mapError(
-            (cause) =>
-              new ProviderAdapter.ProviderAdapterTurnStartError({
-                driver,
-                threadId: args.threadId,
-                providerThreadId: args.providerThread.id,
-                runId: args.runId,
-                cause,
-              }),
+          Effect.mapError((cause) =>
+            cause._tag === "ProviderAdapterTurnStartError"
+              ? cause
+              : new ProviderAdapter.ProviderAdapterTurnStartError({
+                  driver,
+                  threadId: args.threadId,
+                  providerThreadId: args.providerThread.id,
+                  runId: args.runId,
+                  cause,
+                }),
           ),
         ),
       steerTurn: (args) =>

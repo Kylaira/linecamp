@@ -233,7 +233,12 @@ export const make = Effect.gen(function* () {
       ),
   });
   const resolveStatus = (configuredTier: TelemetryTier | undefined): ServerTelemetryStatus => {
-    const status = resolveTelemetryStatus({ env: hostEnvironment, configuredTier, deniedByPolicy });
+    const status = resolveTelemetryStatus({
+      // The lock follows the host this service would send to, wherever its setting came from.
+      env: { ...hostEnvironment, LINECAMP_TELEMETRY_HOST: telemetryConfig.ingestHost },
+      configuredTier,
+      deniedByPolicy,
+    });
     // A cached PATH does not establish consent from the current login shell.
     return hostEnvironment.LINECAMP_DESKTOP_SHELL_DISCOVERY_PENDING === "1" &&
       status.effectiveTier !== "off"
