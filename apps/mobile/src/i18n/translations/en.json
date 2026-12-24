@@ -12449,7 +12449,7 @@
   "7a9aecbb0df4bf6b": ["Move ", ["item"], " to ", ["line"]],
   "2c1b72057929c0eb": ["Remove ", ["item"]],
   "5d4bc25be26e6736": "Delete old tool calls",
-  "770555c758a61386": "Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.",
+  "b32fc1de431873be": "Permanently delete the record of what agents did: commands, file edits, searches, other tool calls and reasoning. This happens after a subagent is idle for 2 days or another thread for 30 days. Long tool input and output from before a compaction goes after 2 days. Messages and answers stay, and files in your projects are not touched. For a connected agent this record is LineCamp’s only copy of its steps. Runs only when the database is over 1 GiB.",
   "c8c52fccfab3ed12": "Inactive days",
   "bd1801b4c1402c9f": "Auto-settle defaults differ",
   "a39859173ceced06": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",

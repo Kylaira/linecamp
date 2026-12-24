@@ -17592,7 +17592,7 @@
   "a9a30551ce8c448f": "Simlock device hosts",
   "f4384bcbb18c4a39": "On a Mac, clone new worktrees from a checkout cached in the LineCamp home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "eaa192350a5a77de": "Fast worktree checkout",
-  "770555c758a61386": "Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.",
+  "b32fc1de431873be": "Permanently delete the record of what agents did: commands, file edits, searches, other tool calls and reasoning. This happens after a subagent is idle for 2 days or another thread for 30 days. Long tool input and output from before a compaction goes after 2 days. Messages and answers stay, and files in your projects are not touched. For a connected agent this record is LineCamp’s only copy of its steps. Runs only when the database is over 1 GiB.",
   "5d4bc25be26e6736": "Delete old tool calls",
   "c883c4e2a030429c": "The selected machines use different agent feedback modes.",
   "81db114dcfa23e26": "Agent feedback",

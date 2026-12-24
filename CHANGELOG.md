@@ -4,6 +4,10 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+### Changed
+
+- **“Delete old tool calls” now says everything it deletes.** The setting always removed the record of commands, file edits and searches along with tool calls and reasoning, but its text named only the last two. It now lists them all, and says that for a connected agent this record is LineCamp's only copy. What it deletes has not changed.
+
 ### Fixed
 
 - **A device can no longer approve more access for an agent tool than its own role allows.** When an outside tool such as Claude Code signed in to LineCamp, the approval page offered **Full access** to any paired device, also a Viewer, a Controller or one still waiting for a role. Only what the device's role allows is offered now, which for those devices is nothing.

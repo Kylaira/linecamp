@@ -12640,7 +12640,7 @@
   "7a9aecbb0df4bf6b": ["Mover ", ["item"], " para ", ["line"]],
   "2c1b72057929c0eb": ["Remover ", ["item"]],
   "5d4bc25be26e6736": "Excluir chamadas de ferramenta antigas",
-  "770555c758a61386": "Exclui permanentemente chamadas de ferramenta e raciocínio quando um subagente fica 2 dias inativo ou outra thread fica 30 dias, e as entradas e saídas longas de ferramentas anteriores a uma compactação após 2 dias. Mensagens e respostas permanecem. Só é executado quando o banco de dados passa de 1 GiB.",
+  "b32fc1de431873be": "Exclui permanentemente o registro do que os agentes fizeram: comandos, edições de arquivos, buscas, outras chamadas de ferramenta e raciocínio. Isso acontece quando um subagente fica 2 dias inativo ou outra thread fica 30 dias. As entradas e saídas longas de ferramentas anteriores a uma compactação são excluídas após 2 dias. Mensagens e respostas permanecem, e os arquivos dos seus projetos não são alterados. Para um agente conectado, esse registro é a única cópia dos passos dele que o LineCamp tem. Só é executado quando o banco de dados passa de 1 GiB.",
   "c8c52fccfab3ed12": "Dias inativos",
   "bd1801b4c1402c9f": "Os padrões de conclusão automática diferem",
   "a39859173ceced06": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam ao topo da lista quando precisam de você. Enquanto isso estiver ativado, as threads ativas são ordenadas por tempo e não podem ser movidas.",

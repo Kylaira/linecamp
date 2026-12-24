@@ -12681,7 +12681,7 @@
   "7a9aecbb0df4bf6b": [["item"], " nach ", ["line"], " verschieben"],
   "2c1b72057929c0eb": [["item"], " entfernen"],
   "5d4bc25be26e6736": "Alte Tool-Aufrufe löschen",
-  "770555c758a61386": "Löscht Tool-Aufrufe und Denkschritte dauerhaft, wenn ein Subagent 2 Tage oder ein anderer Thread 30 Tage inaktiv war, und lange Tool-Eingaben und -Ausgaben von vor einer Komprimierung nach 2 Tagen. Nachrichten und Antworten bleiben. Läuft nur, wenn die Datenbank größer als 1 GiB ist.",
+  "b32fc1de431873be": "Löscht dauerhaft die Aufzeichnung dessen, was Agenten getan haben: Befehle, Dateiänderungen, Suchen, andere Tool-Aufrufe und Denkschritte. Das geschieht, wenn ein Subagent 2 Tage oder ein anderer Thread 30 Tage inaktiv war. Lange Tool-Eingaben und -Ausgaben von vor einer Komprimierung werden nach 2 Tagen gelöscht. Nachrichten und Antworten bleiben, und die Dateien in deinen Projekten werden nicht angerührt. Bei einem verbundenen Agenten ist diese Aufzeichnung LineCamps einzige Kopie seiner Schritte. Läuft nur, wenn die Datenbank größer als 1 GiB ist.",
   "c8c52fccfab3ed12": "Inaktive Tage",
   "bd1801b4c1402c9f": "Standards für automatisches Erledigen unterscheiden sich",
   "a39859173ceced06": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken in der Liste wieder nach oben, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden.",

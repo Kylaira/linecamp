@@ -12658,7 +12658,7 @@
   "7a9aecbb0df4bf6b": ["Mover ", ["item"], " a ", ["line"]],
   "2c1b72057929c0eb": ["Quitar ", ["item"]],
   "5d4bc25be26e6736": "Eliminar llamadas a herramientas antiguas",
-  "770555c758a61386": "Elimina de forma permanente las llamadas a herramientas y el razonamiento cuando un subagente lleva 2 días inactivo u otro hilo lleva 30 días, y las entradas y salidas largas de herramientas anteriores a una compactación después de 2 días. Los mensajes y las respuestas se conservan. Solo se ejecuta cuando la base de datos supera 1 GiB.",
+  "b32fc1de431873be": "Elimina de forma permanente el registro de lo que hicieron los agentes: comandos, ediciones de archivos, búsquedas, otras llamadas a herramientas y razonamiento. Ocurre cuando un subagente lleva 2 días inactivo u otro hilo lleva 30 días. Las entradas y salidas largas de herramientas anteriores a una compactación se eliminan después de 2 días. Los mensajes y las respuestas se conservan, y los archivos de tus proyectos no se tocan. En un agente conectado, este registro es la única copia de sus pasos que tiene LineCamp. Solo se ejecuta cuando la base de datos supera 1 GiB.",
   "c8c52fccfab3ed12": "Días de inactividad",
   "bd1801b4c1402c9f": "Los valores predeterminados de resolución automática difieren",
   "a39859173ceced06": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven arriba de la lista cuando te necesitan. Mientras esté activado, los hilos activos se ordenan por tiempo y no se pueden mover.",

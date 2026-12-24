@@ -13751,7 +13751,7 @@
   "7a9aecbb0df4bf6b": ["Przenieś ", ["item"], " do: ", ["line"]],
   "2c1b72057929c0eb": ["Usuń: ", ["item"]],
   "5d4bc25be26e6736": "Usuwaj stare wywołania narzędzi",
-  "770555c758a61386": "Trwale usuwa wywołania narzędzi i rozumowanie, gdy subagent jest nieaktywny przez 2 dni, a inny wątek przez 30 dni, oraz długie dane wejściowe i wyjściowe narzędzi sprzed kompaktowania po 2 dniach. Wiadomości i odpowiedzi pozostają. Działa tylko wtedy, gdy baza danych przekracza 1 GiB.",
+  "b32fc1de431873be": "Trwale usuwa zapis tego, co zrobili agenci: polecenia, edycje plików, wyszukiwania, inne wywołania narzędzi i rozumowanie. Dzieje się to, gdy subagent jest nieaktywny przez 2 dni, a inny wątek przez 30 dni. Długie dane wejściowe i wyjściowe narzędzi sprzed kompaktowania są usuwane po 2 dniach. Wiadomości i odpowiedzi pozostają, a pliki w Twoich projektach nie są ruszane. W przypadku połączonego agenta ten zapis jest jedyną kopią jego kroków, jaką ma LineCamp. Działa tylko wtedy, gdy baza danych przekracza 1 GiB.",
   "c8c52fccfab3ed12": "Dni bezczynności",
   "bd1801b4c1402c9f": "Domyślne automatyczne dokańczanie różni się",
   "a39859173ceced06": "Składaj wątki robocze i monitorujące do Sekcji roboczej. Wracają na górę listy, gdy Cię potrzebują. Gdy to jest włączone, aktywne wątki są uporządkowane według czasu i nie można ich przenosić.",
