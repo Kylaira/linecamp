@@ -1,4 +1,3 @@
-import { DEFAULT_HOSTED_APP_URL } from "@linecamp/shared/connectAuth";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 // Keep config parsing independent of local env files and build credentials.
@@ -11,6 +10,12 @@ vi.mock("../../scripts/lib/public-config.ts", () => ({
       : {}),
     ...(process.env.LINECAMP_IOS_TEAM_ID
       ? { LINECAMP_IOS_TEAM_ID: process.env.LINECAMP_IOS_TEAM_ID }
+      : {}),
+    ...(process.env.LINECAMP_HOSTED_APP_URL
+      ? { LINECAMP_HOSTED_APP_URL: process.env.LINECAMP_HOSTED_APP_URL }
+      : {}),
+    ...(process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY
+      ? { EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY }
       : {}),
   }),
 }));
@@ -38,11 +43,28 @@ it.each([
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
   expect(config.android?.package).toBe(identifier);
-  const host = new URL(DEFAULT_HOSTED_APP_URL).host;
-  expect(config.ios?.associatedDomains).toContain(`applinks:${host}`);
-  expect(config.android?.intentFilters?.[0]?.data).toEqual([
-    { scheme: "https", host, pathPrefix: "/threads/" },
+});
+
+it("claims web domains and Sign in with Apple only for services that are set", async () => {
+  const appleSignIn = (config: Awaited<ReturnType<typeof loadConfig>>) =>
+    config.plugins?.find((plugin) => Array.isArray(plugin) && plugin[0] === "@clerk/expo")?.[1];
+  const bare = await loadConfig(undefined);
+  expect(bare.ios).not.toHaveProperty("associatedDomains");
+  expect(bare.android?.intentFilters).toEqual([]);
+  expect(appleSignIn(bare)).toMatchObject({ appleSignIn: false });
+
+  vi.stubEnv("LINECAMP_HOSTED_APP_URL", "https://app.example.com");
+  vi.stubEnv("EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY", `pk_test_${btoa("clerk.example.com$")}`);
+  const own = await loadConfig(undefined);
+  expect(own.ios?.associatedDomains).toEqual([
+    "applinks:clerk.example.com",
+    "webcredentials:clerk.example.com",
+    "applinks:app.example.com",
   ]);
+  expect(own.android?.intentFilters?.[0]?.data).toEqual([
+    { scheme: "https", host: "app.example.com", pathPrefix: "/threads/" },
+  ]);
+  expect(appleSignIn(own)).toMatchObject({ appleSignIn: true });
 });
 
 it("contacts no Expo project and names no Apple team until they are set", async () => {

@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { useDeadlinePassed } from "../../lib/clock";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import {
   type AppUpdateCheckState,
   isAppUpdateCheckAvailable,
@@ -20,6 +21,7 @@ import {
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { SUPPORT_URL } from "./lib/legal-document-url";
 
 export function SettingsAboutRouteScreen() {
   const gt = useGT();
@@ -136,7 +138,12 @@ function AppSettingsSection() {
         label={gt`Open source licenses`}
         target="SettingsOpenSourceLicenses"
       />
-      <SettingsRow icon="doc.text" label={gt`Legal`} fullScreenTarget="SettingsLegal" />
+      <SettingsRow icon="hand.raised" label={gt`Privacy policy`} fullScreenTarget="SettingsLegal" />
+      <SettingsRow
+        icon="questionmark.circle"
+        label={gt`Support`}
+        onPress={() => void tryOpenExternalUrl(SUPPORT_URL)}
+      />
       {updateCheckAvailable ? (
         <Pressable
           accessibilityLabel={gt`Version ${{ version: versionLabel }}`}

@@ -23,6 +23,7 @@ import {
   DESKTOP_FILE_EXCLUSIONS,
   packWindowsServerAsar,
   pruneOnnxBindings,
+  renderMacEntitlements,
   renderMacPasskeyEntitlements,
   resolveMacFileExclusions,
   resolveMacWebAuthnEntitlements,
@@ -44,6 +45,7 @@ import {
   WSL_RUNTIME_ARCHIVE_HASH_NAME,
   WSL_RUNTIME_ARCHIVE_NAME,
   wslRuntimeArchiveStem,
+  wantsMacPasskeys,
 } from "./build-desktop-artifact.ts";
 import {
   ReleasePackageManifestError,
@@ -959,6 +961,26 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     assert.notInclude(entitlements, "keychain-access-groups");
     assert.notInclude(entitlements, "com.apple.developer.web-browser.public-key-credential");
   });
+
+  it.effect("signs a Mac app without accounts and without a provisioning profile", () =>
+    Effect.gen(function* () {
+      assert.isFalse(wantsMacPasskeys({ LINECAMP_APPLE_TEAM_ID: "ABC1234567" }));
+      assert.isTrue(wantsMacPasskeys({ LINECAMP_MACOS_PROVISIONING_PROFILE: "/tmp/profile" }));
+      const entitlements = renderMacEntitlements();
+      assert.include(entitlements, "<key>com.apple.security.cs.allow-jit</key>");
+      assert.include(entitlements, "<key>com.apple.security.device.audio-input</key>");
+      // macOS refuses to start an app that claims one of these without a profile.
+      assert.notInclude(entitlements, "com.apple.developer.");
+      assert.notInclude(entitlements, "com.apple.application-identifier");
+
+      const config = yield* createBuildConfig("mac", "dmg", "1.2.3", true, false, undefined, {
+        entitlementsPath: "/stage/entitlements.mac.plist",
+        provisioningProfilePath: undefined,
+      });
+      assert.propertyVal(config.mac, "entitlements", "/stage/entitlements.mac.plist");
+      assert.notProperty(config.mac, "provisioningProfile");
+    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
+  );
 
   it("grants in-app browser passkey entitlements only when the provisioning profile does", () => {
     const configuration = { appId: "com.kylaira.linecamp", teamId: "ABC1234567" };

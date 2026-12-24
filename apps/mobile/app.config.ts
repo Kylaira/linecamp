@@ -81,7 +81,6 @@ const VARIANT_CONFIG = {
     scheme: "linecamp-dev",
     iosBundleIdentifier: "com.kylaira.linecamp.dev",
     androidPackage: "com.kylaira.linecamp.dev",
-    relyingParty: "clerk.linecamp.invalid",
     assets: DEVELOPMENT_ASSETS,
   },
   preview: {
@@ -89,7 +88,6 @@ const VARIANT_CONFIG = {
     scheme: "linecamp-preview",
     iosBundleIdentifier: "com.kylaira.linecamp.preview",
     androidPackage: "com.kylaira.linecamp.preview",
-    relyingParty: "clerk.linecamp.invalid",
     assets: PREVIEW_ASSETS,
   },
   production: {
@@ -97,7 +95,6 @@ const VARIANT_CONFIG = {
     scheme: "linecamp",
     iosBundleIdentifier: "com.kylaira.linecamp",
     androidPackage: "com.kylaira.linecamp",
-    relyingParty: "clerk.linecamp.invalid",
     assets: RELEASE_ASSETS,
   },
 } as const;
@@ -117,7 +114,17 @@ function resolveAppVariant(value: string | undefined): AppVariant {
 
 const variant = VARIANT_CONFIG[APP_VARIANT];
 // Copied thread links open the app. Its /.well-known lists every variant's identifiers.
-const HOSTED_APP_HOST = "app.linecamp.invalid";
+const hostedAppUrl = repoEnv.LINECAMP_HOSTED_APP_URL?.trim();
+const hostedAppHost = hostedAppUrl ? new URL(hostedAppUrl).host : undefined;
+const clerkPublishableKey = repoEnv.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim();
+// The key is `pk_live_` or `pk_test_`, then the sign-in host and a `$` in base64.
+const clerkHost = clerkPublishableKey
+  ? atob(clerkPublishableKey.replace(/^pk_(?:live|test)_/, "")).replace(/\$$/, "")
+  : undefined;
+const associatedDomains = [
+  ...(clerkHost ? [`applinks:${clerkHost}`, `webcredentials:${clerkHost}`] : []),
+  ...(hostedAppHost ? [`applinks:${hostedAppHost}`] : []),
+];
 const iosBundleIdentifier = isIosPersonalTeamBuild
   ? personalTeamBundleIdentifier!
   : variant.iosBundleIdentifier;
@@ -266,11 +273,8 @@ const config: ExpoConfig = {
     bundleIdentifier: iosBundleIdentifier,
     // A Personal Team cannot sign App Groups, Apple sign-in or push entitlements.
     ...(appleTeamId ? { appleTeamId } : {}),
-    associatedDomains: [
-      `applinks:${variant.relyingParty}`,
-      `webcredentials:${variant.relyingParty}`,
-      `applinks:${HOSTED_APP_HOST}`,
-    ],
+    // Without a hosted app or sign-in there is no site to verify, so the app claims no domain.
+    ...(associatedDomains.length > 0 ? { associatedDomains } : {}),
     entitlements: {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${iosBundleIdentifier}`],
     },
@@ -323,14 +327,16 @@ const config: ExpoConfig = {
     predictiveBackGestureEnabled: true,
     // expo-sensors declares this for its pedometer, which the app does not use.
     blockedPermissions: ["android.permission.ACTIVITY_RECOGNITION"],
-    intentFilters: [
-      {
-        action: "VIEW",
-        autoVerify: true,
-        data: [{ scheme: "https", host: HOSTED_APP_HOST, pathPrefix: "/threads/" }],
-        category: ["BROWSABLE", "DEFAULT"],
-      },
-    ],
+    intentFilters: hostedAppHost
+      ? [
+          {
+            action: "VIEW",
+            autoVerify: true,
+            data: [{ scheme: "https", host: hostedAppHost, pathPrefix: "/threads/" }],
+            category: ["BROWSABLE", "DEFAULT"],
+          },
+        ]
+      : [],
   },
   web: {
     favicon: variant.assets.appIcon,
@@ -396,7 +402,13 @@ const config: ExpoConfig = {
       },
     ],
     // A Personal Team cannot sign native Sign in with Apple.
-    ["@clerk/expo", { theme: "./clerk-theme.json", appleSignIn: !isIosPersonalTeamBuild }],
+    [
+      "@clerk/expo",
+      {
+        theme: "./clerk-theme.json",
+        appleSignIn: clerkPublishableKey !== undefined && !isIosPersonalTeamBuild,
+      },
+    ],
     "expo-web-browser",
     [
       "expo-quick-actions",

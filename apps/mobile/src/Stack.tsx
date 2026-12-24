@@ -234,7 +234,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ThreadFiles: msg("Files"),
   Rooms: msg("Rooms"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
-  SettingsLegal: msg("Legal"),
+  SettingsLegal: msg("Privacy policy"),
   ConnectOnboarding: msg`Set up ${{ product: "LineCamp Connect" }}`,
   Connections: msg("Environments"),
   ConnectionsNew: msg("Add Environment"),
