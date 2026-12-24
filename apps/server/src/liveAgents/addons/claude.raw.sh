@@ -9,8 +9,10 @@ block() {
 }
 connect() {
   input=$(sed -n 's/.*"command_args" *: *"\([^"\\]*\)".*/\1/p')
+  set -f
   # shellcheck disable=SC2086 -- The address and the code are two words.
   set -- $input
+  set +f
   if [ "${1:-}" = off ]; then
     stop_listener
     rm -rf "$folder"
