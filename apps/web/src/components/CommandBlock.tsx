@@ -10,10 +10,13 @@ export function CommandBlock({
   command,
   className,
   prominent = false,
+  shell = true,
 }: {
   readonly command: string;
   readonly className?: string;
   readonly prominent?: boolean;
+  /** Off for a line typed somewhere other than a terminal prompt. */
+  readonly shell?: boolean;
 }) {
   const gt = useGT();
   const { copyToClipboard, isCopied } = useCopyToClipboard({
@@ -33,7 +36,7 @@ export function CommandBlock({
       )}
     >
       <span className="min-w-0 truncate">
-        <span className="mr-2 text-muted-foreground">$</span>
+        {shell ? <span className="mr-2 text-muted-foreground">$</span> : null}
         {command}
       </span>
       <Button

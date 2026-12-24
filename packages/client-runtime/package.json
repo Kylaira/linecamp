@@ -6,6 +6,7 @@
     "./coordinator-setup": "./src/coordinatorSetupController.ts",
     "./room-controller": "./src/roomController.ts",
     "./rooms": "./src/rooms.ts",
+    "./live-agents": "./src/liveAgents.ts",
     "./verified-tasks": "./src/verifiedTasks.ts",
     "./mobile-terminal-input": "./src/mobileTerminalInput.ts",
     "./mobile-thread-title": "./src/mobileThreadTitle.ts",

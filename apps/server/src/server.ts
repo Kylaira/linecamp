@@ -5,6 +5,8 @@ import * as CoordinatorAuthorization from "./auth/CoordinatorAuthorization.ts";
 import * as CoordinatorPolicy from "./auth/CoordinatorPolicy.ts";
 import * as WorkspaceOwner from "./auth/WorkspaceOwner.ts";
 import * as Rooms from "./rooms/Rooms.ts";
+import * as LiveAgents from "./liveAgents/LiveAgents.ts";
+import * as LiveAgentsHttp from "./liveAgents/http.ts";
 import * as ProviderEventLoggers from "@linecamp/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
 import type { RelayManagedEndpointRuntimeConfig } from "@linecamp/contracts/relay";
@@ -886,6 +888,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       Layer.mergeAll(
         layerOrchestrationApplication,
         RuntimeLayer.layerAgentProfiles,
+        LiveAgents.layer,
         Rooms.layer.pipe(
           Layer.provide(
             RoomConversationAdmission.layer.pipe(Layer.provide(layerOrchestrationApplication)),
@@ -1040,6 +1043,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerHttp.layerAssetRoute,
     ServerHttp.layerAttachmentUploadRoute,
     GuestHttp.layer,
+    LiveAgentsHttp.layer,
     LinkThreadHttp.layer,
     DeviceHubProxy.layer,
     ServerBrowserStream.routeLayer,

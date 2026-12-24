@@ -27,6 +27,13 @@ import {
   RoomSetMember,
   RoomError,
 } from "./room.ts";
+import {
+  LiveAgentCode,
+  LiveAgentCreate,
+  LiveAgentError,
+  LiveAgentsSnapshot,
+  LiveAgentTarget,
+} from "./liveAgent.ts";
 import { CoordinatorTransportError } from "./coordinatorAuthorization.ts";
 import { OrchestratorMcpCapabilitiesResult } from "./orchestratorMcp.ts";
 import {
@@ -732,6 +739,10 @@ export const WS_METHODS = {
   agentProfilesUpdate: "agentProfiles.update",
   agentProfilesSetArchived: "agentProfiles.setArchived",
   agentProfilesReadiness: "agentProfiles.readiness",
+  liveAgentsCreate: "liveAgents.create",
+  liveAgentsRenewCode: "liveAgents.renewCode",
+  liveAgentsDisconnect: "liveAgents.disconnect",
+  liveAgentsSubscribe: "liveAgents.subscribe",
   coordinatorSetupStatus: "coordinatorSetup.status",
   coordinatorSetupActivate: "coordinatorSetup.activate",
   coordinatorSetupReverse: "coordinatorSetup.reverse",
@@ -1319,6 +1330,27 @@ const WsAgentProfilesRemoteProjectsRpc = Rpc.make(WS_METHODS.agentProfilesRemote
   payload: AgentProfileRemoteProjectsInput,
   success: AgentProfileRemoteProjects,
   error: Schema.Union([AgentProfileError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+
+const WsLiveAgentsCreateRpc = Rpc.make(WS_METHODS.liveAgentsCreate, {
+  payload: LiveAgentCreate,
+  success: LiveAgentCode,
+  error: Schema.Union([LiveAgentError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsLiveAgentsRenewCodeRpc = Rpc.make(WS_METHODS.liveAgentsRenewCode, {
+  payload: LiveAgentTarget,
+  success: LiveAgentCode,
+  error: Schema.Union([LiveAgentError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsLiveAgentsDisconnectRpc = Rpc.make(WS_METHODS.liveAgentsDisconnect, {
+  payload: LiveAgentTarget,
+  error: Schema.Union([LiveAgentError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsLiveAgentsSubscribeRpc = Rpc.make(WS_METHODS.liveAgentsSubscribe, {
+  payload: Schema.Struct({}),
+  success: LiveAgentsSnapshot,
+  stream: true,
+  error: Schema.Union([LiveAgentError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
 });
 
 const WsCoordinatorSetupStatusRpc = Rpc.make(WS_METHODS.coordinatorSetupStatus, {
@@ -3108,6 +3140,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentProfilesReadinessRpc,
   WsAgentProfilesRemoteCatalogRpc,
   WsAgentProfilesRemoteProjectsRpc,
+  WsLiveAgentsCreateRpc,
+  WsLiveAgentsRenewCodeRpc,
+  WsLiveAgentsDisconnectRpc,
+  WsLiveAgentsSubscribeRpc,
   WsCoordinatorSetupStatusRpc,
   WsCoordinatorSetupActivateRpc,
   WsCoordinatorSetupReverseRpc,

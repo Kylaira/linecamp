@@ -16,6 +16,7 @@ import {
   agentReadinessMessages,
   type AgentProfileDraft,
 } from "@linecamp/client-runtime/agent-profiles";
+import { liveAgentPlace, liveAgentStatusLabel } from "@linecamp/client-runtime/live-agents";
 import { verifiedTaskRuntimeModes } from "@linecamp/client-runtime/verified-tasks";
 import type { AgentProfile, EnvironmentId } from "@linecamp/contracts";
 import { useContext, useState, useEffect, useRef } from "react";
@@ -129,13 +130,19 @@ function ProfileRow({
     <article className="space-y-3 rounded-lg border p-4">
       <h3 className="font-medium">{profile.name}</h3>
       {profile.archivedAt !== null ? <p>{gt`Archived`}</p> : null}
-      <p>
-        {gt`Concurrency`}: {profile.concurrency}
-      </p>
-      <p className="whitespace-pre-wrap text-sm text-muted-foreground">{profile.purpose}</p>
-      <p className="text-xs">
-        {hostLabel ?? gt`Unavailable host`} · {modelLabel ?? profile.modelSelection.model}
-      </p>
+      {profile.live ? (
+        <LiveAgentLine environmentId={environmentId} profileId={profile.id} />
+      ) : (
+        <>
+          <p>
+            {gt`Concurrency`}: {profile.concurrency}
+          </p>
+          <p className="whitespace-pre-wrap text-sm text-muted-foreground">{profile.purpose}</p>
+          <p className="text-xs">
+            {hostLabel ?? gt`Unavailable host`} · {modelLabel ?? profile.modelSelection.model}
+          </p>
+        </>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
@@ -169,19 +176,21 @@ function ProfileRow({
         >
           {profile.archivedAt === null ? gt`Archive` : gt`Restore`}
         </Button>
-        <Button
-          variant="outline"
-          onClick={() => {
-            if (!checking)
-              registry.refresh(
-                serverEnvironment.agentProfilesReadiness({
-                  environmentId,
-                  input: { id: profile.id },
-                }),
-              );
-            setChecking(!checking);
-          }}
-        >{gt`Check readiness`}</Button>
+        {profile.live ? null : (
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (!checking)
+                registry.refresh(
+                  serverEnvironment.agentProfilesReadiness({
+                    environmentId,
+                    input: { id: profile.id },
+                  }),
+                );
+              setChecking(!checking);
+            }}
+          >{gt`Check readiness`}</Button>
+        )}
       </div>
       {checking ? (
         <ProfileReadiness key={profile.revision} environmentId={environmentId} profile={profile} />
@@ -189,12 +198,33 @@ function ProfileRow({
       {failed ? (
         <p role="alert">{gt`The agent changed or the request failed. Refresh before retrying.`}</p>
       ) : null}
-      <p className="text-xs text-muted-foreground">
-        {m(
-          verifiedTaskRuntimeModes.find((mode) => mode.value === profile.runtimeModeCeiling)!.label,
-        )}
-      </p>
+      {profile.live ? null : (
+        <p className="text-xs text-muted-foreground">
+          {m(
+            verifiedTaskRuntimeModes.find((mode) => mode.value === profile.runtimeModeCeiling)!
+              .label,
+          )}
+        </p>
+      )}
     </article>
+  );
+}
+export function LiveAgentLine({
+  environmentId,
+  profileId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly profileId: string;
+}) {
+  const m = useMessages();
+  const agent = useAtomValue(serverEnvironment.liveAgentsAtom(environmentId))?.agents.find(
+    (candidate) => candidate.profileId === profileId,
+  );
+  if (!agent) return null;
+  return (
+    <span className="text-sm text-muted-foreground">
+      {[liveAgentStatusLabel(agent.status, m), liveAgentPlace(agent)].filter(Boolean).join(" · ")}
+    </span>
   );
 }
 function ProfileReadiness({
@@ -313,203 +343,213 @@ export function ProfileEditor({
           onChange={(event) => change("name", event.target.value)}
         />
       </label>
-      <label className="block">
-        {gt`Purpose`}
-        <Textarea
-          aria-label={gt`Purpose`}
-          value={draft.purpose}
-          disabled={pending}
-          onChange={(event) => change("purpose", event.target.value)}
-        />
-      </label>
-      <label className="block">
-        {gt`Host`}
-        <Select
-          disabled={pending}
-          value={draft.environmentId}
-          onValueChange={(value) => {
-            if (value) {
-              request.current++;
-              setDraft({ ...draft, environmentId: value, model: null });
-            }
-          }}
-        >
-          <SelectTrigger>
-            <SelectValue>
-              {draft.environmentId === environmentId
-                ? config?.hostname
-                : peers._tag === "Success"
-                  ? (peers.value.links.find((peer) => peer.environmentId === draft.environmentId)
-                      ?.label ?? gt`Unavailable host`)
-                  : gt`Unavailable host`}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup>
-            <SelectItem value={environmentId}>{config?.hostname ?? gt`This server`}</SelectItem>
-            {peers._tag === "Success"
-              ? peers.value.links.map((peer) => (
-                  <SelectItem key={peer.environmentId} value={peer.environmentId}>
-                    {peer.label}
-                  </SelectItem>
-                ))
-              : null}
-          </SelectPopup>
-        </Select>
-      </label>
-      {draft.environmentId !== environmentId ? (
-        <label className="block">
-          {gt`Search models`}
-          <Input
-            aria-label={gt`Search models`}
-            value={modelSearch}
-            maxLength={200}
-            disabled={pending}
-            onChange={(event) => setModelSearch(event.target.value)}
-          />
-        </label>
-      ) : null}
-      {draft.environmentId !== environmentId ? (
-        <Button
-          variant="outline"
-          disabled={pending}
-          onClick={async () => {
-            const nonce = ++request.current;
-            setPending(true);
-            const result = await loadAgentProfileModels(
-              registry,
-              serverEnvironment,
-              environmentId,
-              {
-                environmentId: draft.environmentId,
-                search: modelSearch,
-                runtimeModeCeiling: draft.runtimeModeCeiling,
-                selected: draft.model,
-              },
-            );
-            if (nonce !== request.current) return;
-            if (result._tag === "Success") {
-              setAutoModelsFailed(false);
-              setRemoteModels(result.value.choices);
-              setOmittedModels(result.value.omittedModels);
-              setRemoteTarget(JSON.stringify([draft.environmentId, draft.runtimeModeCeiling]));
-            } else
-              setError(
-                gt`The remote model catalog is unavailable. Check the host connection and retry.`,
-              );
-            setPending(false);
-          }}
-        >{gt`Load remote models`}</Button>
-      ) : null}
-      {omittedModels > 0 &&
-      remoteTarget === JSON.stringify([draft.environmentId, draft.runtimeModeCeiling]) ? (
-        <p>{gt`More models are available. Search by model name.`}</p>
-      ) : null}
-      <label className="block">
-        {gt`Provider and model`}
-        <Select
-          disabled={pending}
-          value={draft.model ? agentModelKey(draft.model) : ""}
-          onValueChange={(key) =>
-            change("model", models.find((model) => model.key === key)?.selection ?? null)
-          }
-        >
-          <SelectTrigger>
-            <SelectValue>
-              {models.find((model) => draft.model && model.key === agentModelKey(draft.model))
-                ?.label ??
-                draft.model?.model ??
-                gt`Provider and model`}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup>
-            {models.map((model) => (
-              <SelectItem key={model.key} value={model.key}>
-                {model.label}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-      </label>
-      {(selected?.options ?? []).map((option) => (
-        <label key={option.id} className="block">
-          {option.label}
-          <Select
-            disabled={pending}
-            value={
-              JSON.stringify(
-                draft.model?.options?.find((value) => value.id === option.id)?.value,
-              ) ?? "default"
-            }
-            onValueChange={(key) => {
-              if (draft.model)
-                change(
-                  "model",
-                  selectAgentModelOption(
-                    draft.model,
-                    option.id,
-                    key === "default"
-                      ? undefined
-                      : option.values.find((value) => JSON.stringify(value.value) === key)?.value,
-                  ),
+      {profile?.live ? null : (
+        <>
+          <label className="block">
+            {gt`Purpose`}
+            <Textarea
+              aria-label={gt`Purpose`}
+              value={draft.purpose}
+              disabled={pending}
+              onChange={(event) => change("purpose", event.target.value)}
+            />
+          </label>
+          <label className="block">
+            {gt`Host`}
+            <Select
+              disabled={pending}
+              value={draft.environmentId}
+              onValueChange={(value) => {
+                if (value) {
+                  request.current++;
+                  setDraft({ ...draft, environmentId: value, model: null });
+                }
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue>
+                  {draft.environmentId === environmentId
+                    ? config?.hostname
+                    : peers._tag === "Success"
+                      ? (peers.value.links.find(
+                          (peer) => peer.environmentId === draft.environmentId,
+                        )?.label ?? gt`Unavailable host`)
+                      : gt`Unavailable host`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                <SelectItem value={environmentId}>{config?.hostname ?? gt`This server`}</SelectItem>
+                {peers._tag === "Success"
+                  ? peers.value.links.map((peer) => (
+                      <SelectItem key={peer.environmentId} value={peer.environmentId}>
+                        {peer.label}
+                      </SelectItem>
+                    ))
+                  : null}
+              </SelectPopup>
+            </Select>
+          </label>
+          {draft.environmentId !== environmentId ? (
+            <label className="block">
+              {gt`Search models`}
+              <Input
+                aria-label={gt`Search models`}
+                value={modelSearch}
+                maxLength={200}
+                disabled={pending}
+                onChange={(event) => setModelSearch(event.target.value)}
+              />
+            </label>
+          ) : null}
+          {draft.environmentId !== environmentId ? (
+            <Button
+              variant="outline"
+              disabled={pending}
+              onClick={async () => {
+                const nonce = ++request.current;
+                setPending(true);
+                const result = await loadAgentProfileModels(
+                  registry,
+                  serverEnvironment,
+                  environmentId,
+                  {
+                    environmentId: draft.environmentId,
+                    search: modelSearch,
+                    runtimeModeCeiling: draft.runtimeModeCeiling,
+                    selected: draft.model,
+                  },
                 );
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue>
-                {String(
-                  draft.model?.options?.find((value) => value.id === option.id)?.value ??
-                    gt`Default`,
-                )}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectPopup>
-              <SelectItem value="default">{gt`Default`}</SelectItem>
-              {option.values.map((value) => (
-                <SelectItem key={JSON.stringify(value.value)} value={JSON.stringify(value.value)}>
-                  {value.label}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        </label>
-      ))}
-      <label className="block">
-        {gt`Agent permissions`}
-        <Select
-          disabled={pending}
-          value={draft.runtimeModeCeiling}
-          onValueChange={(value) => {
-            if (value) change("runtimeModeCeiling", value);
-          }}
-        >
-          <SelectTrigger>
-            <SelectValue>
-              {m(
-                verifiedTaskRuntimeModes.find((mode) => mode.value === draft.runtimeModeCeiling)!
-                  .label,
-              )}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup>
-            {verifiedTaskRuntimeModes.map((mode) => (
-              <SelectItem key={mode.value} value={mode.value}>
-                {m(mode.label)}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-      </label>
-      <label className="block">
-        {gt`Concurrent tasks (1–32)`}
-        <Input
-          value={draft.concurrency}
-          disabled={pending}
-          onChange={(event) => change("concurrency", event.target.value)}
-        />
-      </label>
-      {autoModelsFailed && draft.environmentId !== environmentId ? (
-        <p role="alert">{gt`The remote model catalog is unavailable. Check the host connection and retry.`}</p>
-      ) : null}
+                if (nonce !== request.current) return;
+                if (result._tag === "Success") {
+                  setAutoModelsFailed(false);
+                  setRemoteModels(result.value.choices);
+                  setOmittedModels(result.value.omittedModels);
+                  setRemoteTarget(JSON.stringify([draft.environmentId, draft.runtimeModeCeiling]));
+                } else
+                  setError(
+                    gt`The remote model catalog is unavailable. Check the host connection and retry.`,
+                  );
+                setPending(false);
+              }}
+            >{gt`Load remote models`}</Button>
+          ) : null}
+          {omittedModels > 0 &&
+          remoteTarget === JSON.stringify([draft.environmentId, draft.runtimeModeCeiling]) ? (
+            <p>{gt`More models are available. Search by model name.`}</p>
+          ) : null}
+          <label className="block">
+            {gt`Provider and model`}
+            <Select
+              disabled={pending}
+              value={draft.model ? agentModelKey(draft.model) : ""}
+              onValueChange={(key) =>
+                change("model", models.find((model) => model.key === key)?.selection ?? null)
+              }
+            >
+              <SelectTrigger>
+                <SelectValue>
+                  {models.find((model) => draft.model && model.key === agentModelKey(draft.model))
+                    ?.label ??
+                    draft.model?.model ??
+                    gt`Provider and model`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                {models.map((model) => (
+                  <SelectItem key={model.key} value={model.key}>
+                    {model.label}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </label>
+          {(selected?.options ?? []).map((option) => (
+            <label key={option.id} className="block">
+              {option.label}
+              <Select
+                disabled={pending}
+                value={
+                  JSON.stringify(
+                    draft.model?.options?.find((value) => value.id === option.id)?.value,
+                  ) ?? "default"
+                }
+                onValueChange={(key) => {
+                  if (draft.model)
+                    change(
+                      "model",
+                      selectAgentModelOption(
+                        draft.model,
+                        option.id,
+                        key === "default"
+                          ? undefined
+                          : option.values.find((value) => JSON.stringify(value.value) === key)
+                              ?.value,
+                      ),
+                    );
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue>
+                    {String(
+                      draft.model?.options?.find((value) => value.id === option.id)?.value ??
+                        gt`Default`,
+                    )}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup>
+                  <SelectItem value="default">{gt`Default`}</SelectItem>
+                  {option.values.map((value) => (
+                    <SelectItem
+                      key={JSON.stringify(value.value)}
+                      value={JSON.stringify(value.value)}
+                    >
+                      {value.label}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            </label>
+          ))}
+          <label className="block">
+            {gt`Agent permissions`}
+            <Select
+              disabled={pending}
+              value={draft.runtimeModeCeiling}
+              onValueChange={(value) => {
+                if (value) change("runtimeModeCeiling", value);
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue>
+                  {m(
+                    verifiedTaskRuntimeModes.find(
+                      (mode) => mode.value === draft.runtimeModeCeiling,
+                    )!.label,
+                  )}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                {verifiedTaskRuntimeModes.map((mode) => (
+                  <SelectItem key={mode.value} value={mode.value}>
+                    {m(mode.label)}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </label>
+          <label className="block">
+            {gt`Concurrent tasks (1–32)`}
+            <Input
+              value={draft.concurrency}
+              disabled={pending}
+              onChange={(event) => change("concurrency", event.target.value)}
+            />
+          </label>
+          {autoModelsFailed && draft.environmentId !== environmentId ? (
+            <p role="alert">{gt`The remote model catalog is unavailable. Check the host connection and retry.`}</p>
+          ) : null}
+        </>
+      )}
       {error ? <p role="alert">{error}</p> : null}
       {profile ? (
         <Button

@@ -231,6 +231,7 @@ export const make = Effect.gen(function* () {
       verifiedTasks: true,
       workspaceOwner: true,
       agentProfiles: true,
+      liveAgents: true,
       agentAssignments: true,
       rooms: true,
       roomMentions: true,

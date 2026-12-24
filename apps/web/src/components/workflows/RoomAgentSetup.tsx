@@ -8,6 +8,7 @@ import { peerLinkEnvironment } from "../../state/peerLinks";
 import { Button } from "../ui/button";
 import { LinkEnvironmentDialog } from "../settings/LinkedEnvironmentsSettings";
 import { ProfileEditor } from "./AgentProfilesPanel";
+import { ConnectRunningAgent } from "./ConnectRunningAgent";
 
 export function RoomAgentSetup({
   controller,
@@ -33,6 +34,9 @@ export function RoomAgentSetup({
   const canCreate = useAtomValue(
     serverEnvironment.agentProfilesCreate.permissionAtom(environmentId),
   );
+  const canConnectRunning =
+    useAtomValue(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
+      .liveAgents === true;
   const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(environmentId));
   if (detail._tag !== "Success" || detail.value.room.archivedAt !== null) return null;
   if (agentSetup === "closed")
@@ -71,6 +75,8 @@ export function RoomAgentSetup({
           }
           onClose={() => controller.setupAgent("choose")}
         />
+      ) : agentSetup === "live" && canCreate ? (
+        <ConnectRunningAgent controller={controller} environmentId={environmentId} />
       ) : (
         <>
           <p>{m(msg("Choose an existing agent, or create one for this room."))}</p>
@@ -113,6 +119,11 @@ export function RoomAgentSetup({
                 )}
               </p>
             )}
+            {canCreate && canConnectRunning ? (
+              <Button disabled={busy} onClick={() => controller.setupAgent("live")}>
+                {m(msg("Connect a running agent"))}
+              </Button>
+            ) : null}
             {canCreate && canLink ? (
               <Button disabled={busy} onClick={() => controller.setupAgent("connect")}>
                 {m(msg("Connect machine"))}

@@ -55,7 +55,8 @@ export class AssignmentController {
           access: state.access,
           profiles:
             state.access === "allowed" && state.profiles._tag === "Success"
-              ? state.profiles.value
+              ? // A live agent's own session cannot be started for a task.
+                state.profiles.value.filter((profile) => !profile.live)
               : [],
         });
       if (state.access === "allowed" && previousAccess !== "allowed") void this.refresh();

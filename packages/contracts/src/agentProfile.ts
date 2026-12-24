@@ -16,6 +16,8 @@ const Fields = {
 export const AgentProfile = Schema.Struct({
   id: AgentProfileId,
   ...Fields,
+  /** Answers from a session that is already running, so it has no model or machine to choose. */
+  live: Schema.optionalKey(Schema.Boolean),
   revision: Revision,
   archivedAt: Schema.NullOr(Schema.String),
   createdAt: Schema.String,

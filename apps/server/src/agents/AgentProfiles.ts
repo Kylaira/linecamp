@@ -79,15 +79,22 @@ const make = Effect.gen(function* () {
   const select = sql`SELECT json_object('id', id, 'revision', revision, 'name', name, 'purpose', purpose,
     'environmentId', environment_id, 'modelSelection', json(model_selection_json),
     'runtimeModeCeiling', runtime_mode_ceiling, 'concurrency', concurrency, 'archivedAt', archived_at,
-    'createdAt', created_at, 'updatedAt', updated_at) AS payload FROM agent_profiles`;
+    'createdAt', created_at, 'updatedAt', updated_at) AS payload,
+    EXISTS(SELECT 1 FROM live_agents WHERE profile_id = agent_profiles.id) AS live FROM agent_profiles`;
+  const decodeRow = (row: { readonly payload: string; readonly live: number }) =>
+    decode(row.payload).pipe(
+      Effect.map((profile): AgentProfile => (row.live ? { ...profile, live: true } : profile)),
+      Effect.mapError(storageError),
+    );
   const read = Effect.fn("AgentProfiles.read")(function* (principalId: string, id: string) {
     const rows = yield* sql<{
       readonly payload: string;
+      readonly live: number;
     }>` ${select} WHERE owner_principal_id = ${principalId} AND id = ${id}`.pipe(
       Effect.mapError(storageError),
     );
     if (!rows[0]) return yield* new AgentProfileError({ reason: "not_found" });
-    return yield* decode(rows[0].payload).pipe(Effect.mapError(storageError));
+    return yield* decodeRow(rows[0]);
   });
   const get = Effect.fn("AgentProfiles.get")(function* (caller: Caller, id: string) {
     const authority = yield* owner.requireWorkspaceAccess(caller, ["orchestration:read"]);
@@ -99,13 +106,12 @@ const make = Effect.gen(function* () {
     const authority = yield* owner.requireWorkspaceAccess(caller, ["orchestration:read"]);
     const rows = yield* sql<{
       readonly payload: string;
+      readonly live: number;
     }>` ${select} WHERE owner_principal_id = ${authority.principalId}
       AND (${includeArchived ? 1 : 0} = 1 OR archived_at IS NULL) ORDER BY created_at, id`.pipe(
       Effect.mapError(storageError),
     );
-    const result = yield* Effect.forEach(rows, (row) =>
-      decode(row.payload).pipe(Effect.mapError(storageError)),
-    );
+    const result = yield* Effect.forEach(rows, decodeRow);
     yield* owner.requireWorkspaceAccess(caller, ["orchestration:read"]);
     return result;
   });
@@ -157,14 +163,18 @@ const make = Effect.gen(function* () {
     caller: Caller,
     input: AgentProfileUpdate,
   ) {
-    const values = yield* decodeUpdate(input).pipe(
+    const requested = yield* decodeUpdate(input).pipe(
       Effect.mapError((cause) => new AgentProfileError({ reason: "invalid_profile", cause })),
     );
     return yield* sql
       .withTransaction(
         Effect.gen(function* () {
           const authority = yield* owner.requireOwner(caller, ["settings:write"]);
-          const current = yield* read(authority.principalId, values.id);
+          const current = yield* read(authority.principalId, requested.id);
+          // A model here would let LineCamp start a session for an agent that already has one.
+          const values = current.live
+            ? { ...current, name: requested.name, expectedRevision: requested.expectedRevision }
+            : requested;
           if (current.revision !== values.expectedRevision)
             return yield* new AgentProfileError({ reason: "revision_conflict" });
           const now = DateTime.formatIso(yield* DateTime.now);

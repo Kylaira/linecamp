@@ -51,6 +51,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.agentProfilesList]: AuthOrchestrationReadScope,
   [WS_METHODS.agentProfilesGet]: AuthOrchestrationReadScope,
   [WS_METHODS.agentProfilesReadiness]: AuthOrchestrationReadScope,
+  [WS_METHODS.liveAgentsSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.roomsList]: AuthOrchestrationReadScope,
   [WS_METHODS.roomsGet]: AuthOrchestrationReadScope,
   [WS_METHODS.roomsHistory]: AuthOrchestrationReadScope,

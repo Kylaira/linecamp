@@ -1,0 +1,410 @@
+import {
+  LIVE_AGENT_MODEL_SELECTION,
+  type LiveAgent,
+  type LiveAgentCode,
+  LiveAgentCreate,
+  LiveAgentError,
+  type LiveAgentJoinRequest,
+  type LiveAgentJoinResult,
+  type LiveAgentPollResult,
+  type LiveAgentReport,
+  type LiveAgentsSnapshot,
+  LiveAgentTool,
+  ModelSelection,
+  RoomAgentReply,
+  type WorkspaceOwnerError,
+} from "@linecamp/contracts";
+import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
+import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
+import type { SqlError } from "effect/sql/SqlError";
+
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as LiveAgentChanges from "./LiveAgentChanges.ts";
+import { liveAgentPrompt } from "./liveAgentPrompt.ts";
+
+type Caller = Parameters<WorkspaceOwner.WorkspaceOwner["Service"]["requireOwner"]>[0];
+type Failure = LiveAgentError | WorkspaceOwnerError;
+
+const CODE_TTL = Duration.minutes(15);
+/** A claimed message goes out again when its add-on never confirmed it, such as after a crash. */
+const CLAIM_LEASE = Duration.minutes(2);
+/** A question from yesterday should not start work when an agent comes back. */
+const DELIVERY_TTL = Duration.hours(24);
+const EXPIRY_CHECK = Duration.minutes(10);
+const POLL_WAIT = Duration.seconds(25);
+const ONLINE_WINDOW = Duration.seconds(60);
+const STATUS_REFRESH = Duration.seconds(20);
+const CONTEXT_MESSAGES = 20;
+/** Longer than any message ID a client may choose, so no client can take a reply's ID first. */
+const REPLY_ID_PREFIX = `room-reply:${"0".repeat(128)}:live:`;
+
+export class LiveAgents extends Context.Service<
+  LiveAgents,
+  {
+    /** Adds the agent, or replaces its unused code when the same request is sent again. */
+    readonly create: (
+      caller: Caller,
+      input: LiveAgentCreate,
+    ) => Effect.Effect<LiveAgentCode, Failure>;
+    readonly renewCode: (
+      caller: Caller,
+      profileId: string,
+    ) => Effect.Effect<LiveAgentCode, Failure>;
+    readonly disconnect: (caller: Caller, profileId: string) => Effect.Effect<void, Failure>;
+    readonly subscribe: (caller: Caller) => Stream.Stream<LiveAgentsSnapshot, Failure>;
+    readonly join: (
+      input: LiveAgentJoinRequest,
+    ) => Effect.Effect<LiveAgentJoinResult, LiveAgentError>;
+    /** The next message for this agent, waiting a while for one to arrive. */
+    readonly poll: (
+      token: string,
+      busy: boolean,
+    ) => Effect.Effect<LiveAgentPollResult, LiveAgentError>;
+    readonly report: (token: string, input: LiveAgentReport) => Effect.Effect<void, LiveAgentError>;
+  }
+>()("linecamp/liveAgents/LiveAgents") {}
+
+const decodeCreate = Schema.decodeEffect(LiveAgentCreate);
+const decodeTool = Schema.decodeUnknownOption(LiveAgentTool);
+const encodeReply = Schema.encodeEffect(Schema.fromJsonString(RoomAgentReply));
+const encodeModel = Schema.encodeEffect(Schema.fromJsonString(ModelSelection));
+
+const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const owner = yield* WorkspaceOwner.WorkspaceOwner;
+  const identity = yield* ServerEnvironment.ServerEnvironmentIdentity;
+  const changes = yield* LiveAgentChanges.LiveAgentChanges;
+  const random = yield* SecureRandom.SecureRandom;
+  const digest = yield* Digest.Digest;
+
+  const storage = (cause: unknown) => new LiveAgentError({ reason: "storage_failed", cause });
+  const secret = random.randomBytes(24).pipe(
+    Effect.map((bytes) => Buffer.from(bytes).toString("base64url")),
+    Effect.orDie,
+  );
+  const hash = (value: string) =>
+    digest.digest(Digest.sha256, new TextEncoder().encode(value)).pipe(
+      Effect.map((bytes) => Buffer.from(bytes).toString("hex")),
+      Effect.orDie,
+    );
+  const isoIn = (offset: Duration.Duration) =>
+    DateTime.now.pipe(Effect.map((now) => DateTime.formatIso(DateTime.addDuration(now, offset))));
+  const isoAgo = (offset: Duration.Duration) =>
+    DateTime.now.pipe(
+      Effect.map((now) => DateTime.formatIso(DateTime.subtractDuration(now, offset))),
+    );
+  const isoNow = DateTime.now.pipe(Effect.map(DateTime.formatIso));
+
+  const transaction = <A, E>(body: Effect.Effect<A, E | SqlError>) =>
+    sql.withTransaction(body).pipe(Effect.catchTags({ SqlError: storage }));
+
+  const issueCode = Effect.fn("LiveAgents.issueCode")(function* (profileId: string) {
+    const code = yield* secret;
+    const expiresAt = yield* isoIn(CODE_TTL);
+    yield* sql`UPDATE live_agents SET code_hash = ${yield* hash(code)}, code_expires_at = ${expiresAt} WHERE profile_id = ${profileId}`;
+    return { profileId, code, expiresAt };
+  });
+  const requireLive = Effect.fn("LiveAgents.requireLive")(function* (
+    principalId: string,
+    profileId: string,
+  ) {
+    const rows = yield* sql`SELECT l.profile_id FROM live_agents l
+      JOIN agent_profiles p ON p.id = l.profile_id
+      WHERE l.profile_id = ${profileId} AND p.owner_principal_id = ${principalId} AND p.archived_at IS NULL`;
+    if (!rows.length) return yield* new LiveAgentError({ reason: "not_found" });
+  });
+
+  const create = Effect.fn("LiveAgents.create")(function* (caller: Caller, input: LiveAgentCreate) {
+    const value = yield* decodeCreate(input).pipe(
+      Effect.mapError((cause) => new LiveAgentError({ reason: "invalid_input", cause })),
+    );
+    const environmentId = yield* identity.getEnvironmentId;
+    const model = yield* encodeModel(LIVE_AGENT_MODEL_SELECTION).pipe(Effect.mapError(storage));
+    const result = yield* transaction(
+      Effect.gen(function* () {
+        const authority = yield* owner.requireOwner(caller, ["settings:write"]);
+        const existing = yield* sql<{ name: string; live: number; token: string | null }>`
+          SELECT p.name, l.profile_id IS NOT NULL AS live, l.token_hash AS token FROM agent_profiles p
+          LEFT JOIN live_agents l ON l.profile_id = p.id WHERE p.id = ${value.id}`;
+        if (existing[0]) {
+          if (!existing[0].live || existing[0].token !== null || existing[0].name !== value.name)
+            return yield* new LiveAgentError({ reason: "id_conflict" });
+          yield* requireLive(authority.principalId, value.id);
+          return yield* issueCode(value.id);
+        }
+        const now = yield* isoNow;
+        yield* sql`INSERT INTO agent_profiles (id, owner_principal_id, revision, name, purpose, environment_id,
+          model_selection_json, runtime_mode_ceiling, concurrency, archived_at, created_at, updated_at,
+          create_request_json, create_result_json)
+          VALUES (${value.id}, ${authority.principalId}, 1, ${value.name}, '', ${environmentId}, ${model},
+            'approval-required', 1, NULL, ${now}, ${now}, '', '')`;
+        yield* sql`INSERT INTO live_agents (profile_id) VALUES (${value.id})`;
+        return yield* issueCode(value.id);
+      }),
+    );
+    yield* changes.notify;
+    return result;
+  });
+
+  const renewCode = Effect.fn("LiveAgents.renewCode")((caller: Caller, profileId: string) =>
+    transaction(
+      Effect.gen(function* () {
+        const authority = yield* owner.requireOwner(caller, ["settings:write"]);
+        yield* requireLive(authority.principalId, profileId);
+        return yield* issueCode(profileId);
+      }),
+    ),
+  );
+
+  const disconnect = Effect.fn("LiveAgents.disconnect")(function* (
+    caller: Caller,
+    profileId: string,
+  ) {
+    yield* transaction(
+      Effect.gen(function* () {
+        const authority = yield* owner.requireOwner(caller, ["settings:write"]);
+        yield* requireLive(authority.principalId, profileId);
+        yield* sql`UPDATE live_agents SET token_hash = NULL, code_hash = NULL, code_expires_at = NULL WHERE profile_id = ${profileId}`;
+        yield* sql`UPDATE live_agent_deliveries SET status = 'cancelled', updated_at = ${yield* isoNow}
+          WHERE profile_id = ${profileId} AND status IN ('queued','sent','delivered')`;
+      }),
+    );
+    yield* changes.notify;
+  });
+
+  const snapshot = Effect.fn("LiveAgents.snapshot")(function* (caller: Caller) {
+    const authority = yield* owner.requireWorkspaceAccess(caller, ["orchestration:read"]);
+    const onlineSince = yield* isoAgo(ONLINE_WINDOW);
+    const rows = yield* sql<{
+      profileId: string;
+      name: string;
+      token: string | null;
+      tool: string | null;
+      host: string | null;
+      session: string | null;
+      connectedAt: string | null;
+      lastSeenAt: string | null;
+    }>`SELECT l.profile_id AS "profileId", p.name, l.token_hash AS token, l.tool, l.host, l.session,
+        l.connected_at AS "connectedAt", l.last_seen_at AS "lastSeenAt"
+      FROM live_agents l JOIN agent_profiles p ON p.id = l.profile_id
+      WHERE p.owner_principal_id = ${authority.principalId} AND p.archived_at IS NULL
+      ORDER BY p.created_at, p.id`.pipe(Effect.mapError(storage));
+    const agents = rows.map((row): LiveAgent => {
+      const tool = decodeTool(row.tool);
+      return {
+        profileId: row.profileId,
+        name: row.name,
+        status:
+          row.token !== null
+            ? row.lastSeenAt !== null && row.lastSeenAt >= onlineSince
+              ? "online"
+              : "offline"
+            : row.connectedAt === null
+              ? "waiting"
+              : "disconnected",
+        tool: tool._tag === "Some" ? tool.value : null,
+        host: row.host,
+        session: row.session,
+        lastSeenAt: row.lastSeenAt,
+      };
+    });
+    return { agents, revision: yield* changes.revision };
+  });
+  const subscribe = (caller: Caller) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        // Subscribed before the first read, so a change in between is not missed.
+        const subscription = yield* PubSub.subscribe(changes.hub);
+        const next = PubSub.take(subscription).pipe(Effect.timeoutOption(STATUS_REFRESH));
+        return Stream.concat(
+          Stream.fromEffect(snapshot(caller)),
+          Stream.fromEffectRepeat(next.pipe(Effect.andThen(snapshot(caller)))),
+        ).pipe(Stream.changesWith((a, b) => JSON.stringify(a) === JSON.stringify(b)));
+      }),
+    );
+
+  const join = Effect.fn("LiveAgents.join")(function* (input: LiveAgentJoinRequest) {
+    const token = yield* secret;
+    const result = yield* transaction(
+      Effect.gen(function* () {
+        const now = yield* isoNow;
+        const rows = yield* sql<{ profileId: string; name: string }>`
+          SELECT l.profile_id AS "profileId", p.name FROM live_agents l
+          JOIN agent_profiles p ON p.id = l.profile_id
+          WHERE l.code_hash = ${yield* hash(input.code)} AND l.code_expires_at > ${now} AND p.archived_at IS NULL`;
+        const agent = rows[0];
+        if (!agent) return yield* new LiveAgentError({ reason: "invalid_code" });
+        yield* sql`UPDATE live_agents SET code_hash = NULL, code_expires_at = NULL, token_hash = ${yield* hash(token)},
+          tool = ${input.tool}, host = ${input.host}, session = ${input.session}, connected_at = ${now}, last_seen_at = ${now}
+          WHERE profile_id = ${agent.profileId}`;
+        // The new session never saw what the old one was working on.
+        yield* sql`UPDATE live_agent_deliveries SET status = 'failed', updated_at = ${now}
+          WHERE profile_id = ${agent.profileId} AND status = 'delivered'`;
+        return { ...agent, token };
+      }),
+    );
+    yield* changes.notify;
+    return result;
+  });
+
+  const authenticate = Effect.fn("LiveAgents.authenticate")(function* (token: string) {
+    const rows = yield* sql<{ profileId: string; name: string }>`
+      SELECT l.profile_id AS "profileId", p.name FROM live_agents l
+      JOIN agent_profiles p ON p.id = l.profile_id
+      WHERE l.token_hash = ${yield* hash(token)} AND p.archived_at IS NULL`.pipe(
+      Effect.mapError(storage),
+    );
+    if (!rows[0]) return yield* new LiveAgentError({ reason: "unauthorized" });
+    return rows[0];
+  });
+
+  const expireOld = Effect.gen(function* () {
+    return yield* sql`UPDATE live_agent_deliveries SET status = 'expired', updated_at = ${yield* isoNow}
+      WHERE status IN ('queued','sent','delivered') AND created_at < ${yield* isoAgo(DELIVERY_TTL)} RETURNING id`;
+  });
+  // An agent that never comes back would otherwise leave its messages waiting forever.
+  yield* expireOld.pipe(
+    Effect.tap((expired) => (expired.length ? changes.notify : Effect.void)),
+    Effect.ignore({ log: true }),
+    Effect.repeat(Schedule.spaced(EXPIRY_CHECK)),
+    Effect.forkScoped,
+  );
+
+  const claim = Effect.fn("LiveAgents.claim")(function* (token: string, busy: boolean) {
+    return yield* transaction(
+      Effect.gen(function* () {
+        const agent = yield* authenticate(token);
+        const now = yield* isoNow;
+        const seen = yield* sql<{ lastSeenAt: string | null }>`
+          SELECT last_seen_at AS "lastSeenAt" FROM live_agents WHERE profile_id = ${agent.profileId}`;
+        const wasOnline = (seen[0]?.lastSeenAt ?? "") >= (yield* isoAgo(ONLINE_WINDOW));
+        yield* sql`UPDATE live_agents SET last_seen_at = ${now} WHERE profile_id = ${agent.profileId}`;
+        const expired = yield* expireOld;
+        const moved = !wasOnline || expired.length > 0;
+        if (busy) return { delivery: null, changed: moved };
+        // An agent takes one message at a time, so asking for the next means it lost this one.
+        const lost =
+          yield* sql`UPDATE live_agent_deliveries SET status = 'failed', updated_at = ${now}
+          WHERE profile_id = ${agent.profileId} AND status = 'delivered' RETURNING id`;
+        const changed = moved || lost.length > 0;
+        const rows = yield* sql<{
+          id: string;
+          messageId: string;
+          roomId: string;
+          roomTitle: string;
+          text: string;
+          sequence: number;
+          parentText: string | null;
+        }>`SELECT d.id, d.message_id AS "messageId", d.room_id AS "roomId", r.title AS "roomTitle", m.text, m.sequence,
+            parent.text AS "parentText"
+          FROM live_agent_deliveries d JOIN room_messages m ON m.id = d.message_id JOIN rooms r ON r.id = d.room_id
+          LEFT JOIN room_messages parent ON parent.id = m.parent_id
+          WHERE d.profile_id = ${agent.profileId}
+            AND (d.status = 'queued' OR (d.status = 'sent' AND d.claimed_at < ${yield* isoAgo(CLAIM_LEASE)}))
+          ORDER BY m.sequence LIMIT 1`;
+        const next = rows[0];
+        if (!next) return { delivery: null, changed };
+        yield* sql`UPDATE live_agent_deliveries SET status = 'sent', claimed_at = ${now}, updated_at = ${now} WHERE id = ${next.id}`;
+        // The session remembers its own turns, so it only needs what the room said since then.
+        const recent = yield* sql<{ author: string | null; text: string }>`
+          SELECT json_extract(m.agent_reply, '$.profileName') AS author, m.text FROM room_messages m
+          WHERE m.room_id = ${next.roomId} AND m.sequence < ${next.sequence}
+            AND m.sequence > COALESCE((SELECT MAX(seen.sequence) FROM live_agent_deliveries d
+              JOIN room_messages seen ON seen.id = d.message_id
+              WHERE d.profile_id = ${agent.profileId} AND d.room_id = ${next.roomId}
+                AND d.status IN ('delivered','replied','failed') AND d.id <> ${next.id}), 0)
+            AND COALESCE(json_extract(m.agent_reply, '$.profileId'), '') <> ${agent.profileId}
+          ORDER BY m.sequence DESC LIMIT ${CONTEXT_MESSAGES}`;
+        return {
+          delivery: {
+            id: next.id,
+            roomTitle: next.roomTitle,
+            prompt: liveAgentPrompt({
+              roomTitle: next.roomTitle,
+              text: next.text,
+              replyingTo: next.parentText,
+              recent: recent.toReversed(),
+            }),
+          },
+          changed: true,
+        };
+      }),
+    ).pipe(Effect.tap((result) => (result.changed ? changes.notify : Effect.void)));
+  });
+
+  const poll = Effect.fn("LiveAgents.poll")(function* (token: string, busy: boolean) {
+    return yield* Effect.scoped(
+      Effect.gen(function* () {
+        const subscription = yield* PubSub.subscribe(changes.hub);
+        const first = yield* claim(token, busy);
+        if (first.delivery || busy) return { delivery: first.delivery };
+        const waiting = Effect.gen(function* () {
+          while (true) {
+            yield* PubSub.take(subscription);
+            // Every wake rechecks the token, so a disconnect also ends a waiting request.
+            const result = yield* claim(token, false);
+            if (result.delivery) return { delivery: result.delivery };
+          }
+        });
+        return yield* waiting.pipe(
+          Effect.timeoutOrElse({
+            duration: POLL_WAIT,
+            orElse: () => Effect.succeed({ delivery: null }),
+          }),
+        );
+      }),
+    );
+  });
+
+  const report = Effect.fn("LiveAgents.report")(function* (token: string, input: LiveAgentReport) {
+    yield* transaction(
+      Effect.gen(function* () {
+        const agent = yield* authenticate(token);
+        const rows = yield* sql<{ status: string; roomId: string; messageId: string }>`
+          SELECT status, room_id AS "roomId", message_id AS "messageId" FROM live_agent_deliveries
+          WHERE id = ${input.id} AND profile_id = ${agent.profileId}`;
+        const delivery = rows[0];
+        if (!delivery) return yield* new LiveAgentError({ reason: "not_found" });
+        // A repeated report, or one for a message an owner already cancelled, changes nothing.
+        if (["replied", "cancelled"].includes(delivery.status)) return;
+        const now = yield* isoNow;
+        if (input.status === "delivered") {
+          yield* sql`UPDATE live_agent_deliveries SET status = 'delivered', updated_at = ${now}
+            WHERE id = ${input.id} AND status IN ('queued','sent')`;
+          return;
+        }
+        const text = input.text?.trim() ?? "";
+        const status = input.status === "replied" && text !== "" ? "replied" : "failed";
+        yield* sql`UPDATE live_agent_deliveries SET status = ${status}, updated_at = ${now} WHERE id = ${input.id}`;
+        if (text === "") return;
+        const reply = yield* encodeReply({
+          profileId: agent.profileId,
+          profileName: agent.name,
+          workflowRunId: `live:${input.id}`,
+          threadId: null,
+          runId: null,
+          status: status === "replied" ? "completed" : "failed",
+        }).pipe(Effect.mapError(storage));
+        yield* sql`INSERT OR IGNORE INTO room_messages(id, room_id, author_principal_id, text, parent_id, created_at, request, agent_reply)
+          SELECT ${REPLY_ID_PREFIX + input.id}, m.room_id, m.author_principal_id, ${text}, m.id, ${now}, '', ${reply}
+          FROM room_messages m WHERE m.id = ${delivery.messageId}`;
+      }),
+    );
+    yield* changes.notify;
+  });
+
+  return LiveAgents.of({ create, renewCode, disconnect, subscribe, join, poll, report });
+});
+
+export const layer = Layer.effect(LiveAgents, make).pipe(Layer.provide(LiveAgentChanges.layer));

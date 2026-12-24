@@ -52,6 +52,31 @@ export function createRoomRuntime<R, E>(
     idleTtlMs: 0,
     tag: WS_METHODS.workspaceOwnerSubscribeAccess,
   });
+  const liveAgents = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "rooms:live-agents",
+    idleTtlMs: 0,
+    tag: WS_METHODS.liveAgentsSubscribe,
+  });
+  const createLive = createEnvironmentRpcCommand(runtime, {
+    label: "rooms:live-agents:create",
+    tag: WS_METHODS.liveAgentsCreate,
+  });
+  const renewLiveCode = createEnvironmentRpcCommand(runtime, {
+    label: "rooms:live-agents:renew-code",
+    tag: WS_METHODS.liveAgentsRenewCode,
+  });
+  const disconnectLive = createEnvironmentRpcCommand(runtime, {
+    label: "rooms:live-agents:disconnect",
+    tag: WS_METHODS.liveAgentsDisconnect,
+  });
+  /** Null while this server cannot connect running agents. */
+  const liveAgentsAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      if (get(config(environmentId))?.environment.capabilities.liveAgents !== true) return null;
+      const result = get(liveAgents({ environmentId, input: {} }));
+      return result._tag === "Success" ? result.value : null;
+    }),
+  );
   const list = createEnvironmentRpcCommand(runtime, {
     label: "rooms:list",
     tag: WS_METHODS.roomsList,
@@ -148,6 +173,21 @@ export function createRoomRuntime<R, E>(
             const seen = new Map<string, string>();
             let queued = false;
             let active = true;
+            const schedule = () => {
+              if (queued) return;
+              queued = true;
+              queueMicrotask(() => {
+                queued = false;
+                if (active) listener();
+              });
+            };
+            const stopLive = registry.subscribe(
+              // Follows the messages and leaves out the regular online checks.
+              Atom.make((get) => get(liveAgentsAtom(environmentId))?.revision ?? null),
+              (revision) => {
+                if (revision !== null) schedule();
+              },
+            );
             const stop = registry.subscribe(
               updates({ environmentId, input: { changes: true } }),
               (result) => {
@@ -160,17 +200,13 @@ export function createRoomRuntime<R, E>(
                   if (seen.size > 512) seen.delete(seen.keys().next().value!);
                   return true;
                 });
-                if (!changed.length || queued) return;
-                queued = true;
-                queueMicrotask(() => {
-                  queued = false;
-                  if (active) listener();
-                });
+                if (changed.length) schedule();
               },
             );
             return () => {
               active = false;
               stop();
+              stopLive();
             };
           },
           list: (after) => run(list, { environmentId, input: { after } }),
@@ -187,6 +223,10 @@ export function createRoomRuntime<R, E>(
             run(archive, { environmentId, input: { roomId, archived } }),
           member: (roomId, profileId, present) =>
             run(member, { environmentId, input: { roomId, profileId, present } }),
+          createLive: (input) => run(createLive, { environmentId, input }),
+          renewLiveCode: (profileId) => run(renewLiveCode, { environmentId, input: { profileId } }),
+          disconnectLive: (profileId) =>
+            run(disconnectLive, { environmentId, input: { profileId } }),
         },
         newId,
       );
@@ -197,6 +237,8 @@ export function createRoomRuntime<R, E>(
     (environmentId) => workspaceOwnerConnectionAtom(runtime, environmentId),
   );
   return {
+    liveAgentsAtom,
+    liveAgentsCreate: createLive,
     roomController(
       registry: AtomRegistry.AtomRegistry,
       environmentId: EnvironmentId,

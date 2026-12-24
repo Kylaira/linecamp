@@ -1,12 +1,14 @@
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { OwnerClaimPrompt } from "./OwnerAccessPanel";
+import { LiveAgentLine } from "./AgentProfilesPanel";
 import { RoomAgentSetup } from "./RoomAgentSetup";
 import { Link } from "@tanstack/react-router";
 import { AgentAssignmentsPanel, AssignmentRow } from "./AgentAssignmentsPanel";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ThreadId, type EnvironmentId } from "@linecamp/contracts";
+import { liveDeliveryLabel } from "@linecamp/client-runtime/live-agents";
 import { roomReplyPreview } from "@linecamp/client-runtime/rooms";
 import { msg, useMessages } from "gt-react";
 import { serverEnvironment } from "../../state/server";
@@ -167,6 +169,9 @@ function RoomConversation({
   const canChangeMember = useAtomValue(
     serverEnvironment.roomsSetMember.permissionAtom(environmentId),
   );
+  const canManageAgents = useAtomValue(
+    serverEnvironment.agentProfilesCreate.permissionAtom(environmentId),
+  );
   const [detailsOpen, setDetailsOpen] = useState(false);
   const historyViewport = useRef<HTMLDivElement>(null);
   const followHistory = useRef(true);
@@ -199,6 +204,11 @@ function RoomConversation({
   const setParentId = (value: string | null) => controller.setParent(value);
   const setAfter = (value: number) => controller.messages(value);
   const refresh = () => void controller.refresh();
+  const members =
+    detail._tag === "Success" && profiles._tag === "Success"
+      ? profiles.value.filter((profile) => detail.value.memberIds.includes(profile.id))
+      : [];
+  const onlyLiveAgents = members.length > 0 && members.every((profile) => profile.live);
   const blockers =
     history._tag === "Success"
       ? history.value.messages.flatMap((message) => {
@@ -249,7 +259,7 @@ function RoomConversation({
       ) : null}
       {detail._tag === "Success" ? (
         <>
-          {!settings.workflowsEnabled ? (
+          {!settings.workflowsEnabled && !onlyLiveAgents ? (
             <p role="status" className="shrink-0 border-b border-border/50 px-4 py-2 text-sm">
               {m(msg("Agents can't answer here while Workflows is off in Settings → Labs."))}
             </p>
@@ -304,6 +314,29 @@ function RoomConversation({
                     return (
                       <div key={profile.id} className="flex flex-wrap items-center gap-3">
                         <span>{profile.name}</span>
+                        {profile.live ? (
+                          <>
+                            <LiveAgentLine environmentId={environmentId} profileId={profile.id} />
+                            {canManageAgents ? (
+                              <>
+                                <Button
+                                  variant="outline"
+                                  disabled={busy}
+                                  onClick={() => void controller.renewLiveCode(profile.id)}
+                                >
+                                  {m(msg("New connection code"))}
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  disabled={busy}
+                                  onClick={() => void controller.disconnectLive(profile.id)}
+                                >
+                                  {m(msg("Disconnect"))}
+                                </Button>
+                              </>
+                            ) : null}
+                          </>
+                        ) : null}
                         <Button
                           disabled={!canChangeMember || !controller.canChangeMember(profile)}
                           onClick={() => void controller.member(profile)}
@@ -465,6 +498,17 @@ function RoomConversation({
                               </div>
                             </details>
                           ))}
+                          {message.liveRequests?.map((request) => {
+                            const label = liveDeliveryLabel(request.status, m);
+                            return label === null ? null : (
+                              <p
+                                key={request.profileId}
+                                className="w-full py-1 text-sm text-muted-foreground"
+                              >
+                                {request.profileName} · {label}
+                              </p>
+                            );
+                          })}
                           <div
                             className={cn(
                               "flex min-h-7 gap-1",

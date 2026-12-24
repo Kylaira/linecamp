@@ -2,6 +2,7 @@ import { WorkflowRunStatus } from "./workflow.ts";
 import * as Schema from "effect/Schema";
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { AgentProfileId } from "./agentProfile.ts";
+import { LiveAgentDeliveryStatus } from "./liveAgent.ts";
 export const RoomId = TrimmedNonEmptyString.check(Schema.isMaxLength(128));
 const MessageId = TrimmedNonEmptyString.check(Schema.isMaxLength(512));
 const Cursor = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
@@ -48,6 +49,16 @@ export const RoomAgentRequest = Schema.Struct({
 export const RoomMessage = Schema.Struct({
   agentRequest: Schema.optional(Schema.NullOr(RoomAgentRequest)),
   agentReply: Schema.optional(Schema.NullOr(RoomAgentReply)),
+  /** Where this message stands with each live agent it was sent to. */
+  liveRequests: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        profileId: AgentProfileId,
+        profileName: Schema.String,
+        status: LiveAgentDeliveryStatus,
+      }),
+    ),
+  ),
   id: MessageId,
   assignment: Schema.optional(Schema.NullOr(RoomAssignmentResult)),
   roomId: RoomId,

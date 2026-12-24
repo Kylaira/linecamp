@@ -93,5 +93,6 @@ export * from "./agentAssignment.ts";
 export * from "./coordinatorAuthorization.ts";
 
 export * from "./room.ts";
+export * from "./liveAgent.ts";
 
 export * from "./coordinatorSetup.ts";

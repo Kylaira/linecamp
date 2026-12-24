@@ -1,0 +1,184 @@
+// linecamp-live-agent
+// oxlint-disable no-unused-vars -- The add-on that the server joins to this file uses these.
+// Downloaded from a LineCamp server. Connects an agent session that is already open to LineCamp
+// rooms. It only makes outgoing requests to that server, and /linecamp off disconnects it.
+import * as NodeCrypto from "node:crypto";
+import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+
+const linecampFolder = NodePath.join(
+  process.env.XDG_CONFIG_HOME || NodePath.join(NodeOS.homedir(), ".config"),
+  "linecamp",
+  "live",
+);
+const linecampBusyInterval = 20_000;
+const linecampReplyLimit = 90_000;
+
+const linecampFile = (tool, session) =>
+  NodePath.join(
+    linecampFolder,
+    `${tool}-${NodeCrypto.createHash("sha256").update(session).digest("hex").slice(0, 32)}.json`,
+  );
+
+/** Every saved connection of this tool that `matches` accepts. */
+async function findLinecampConnections(tool, matches) {
+  const names = await NodeFSP.readdir(linecampFolder).catch(() => []);
+  const found = [];
+  for (const name of names) {
+    if (!name.startsWith(`${tool}-`) || !name.endsWith(".json")) continue;
+    try {
+      const saved = JSON.parse(await NodeFSP.readFile(NodePath.join(linecampFolder, name), "utf8"));
+      if (saved.address && saved.token && saved.session && matches(saved)) found.push(saved);
+    } catch {
+      // A damaged file only means this session has to be connected again.
+    }
+  }
+  return found;
+}
+async function saveLinecampConnection(tool, connection) {
+  await NodeFSP.mkdir(linecampFolder, { recursive: true, mode: 0o700 });
+  const file = linecampFile(tool, connection.session);
+  // The token lets its holder answer as this agent, so other accounts must not read it.
+  await NodeFSP.writeFile(`${file}.new`, JSON.stringify(connection), { mode: 0o600 });
+  await NodeFSP.rename(`${file}.new`, file);
+}
+const forgetLinecampConnection = (tool, session) =>
+  NodeFSP.rm(linecampFile(tool, session), { force: true });
+
+async function linecampRequest(address, path, token, body, signal) {
+  const timeout = AbortSignal.timeout(45_000);
+  const response = await fetch(`${address}/api/live-agents/${path}`, {
+    method: "POST",
+    // Following a redirect could hand the token to another server.
+    redirect: "error",
+    headers: {
+      "content-type": "application/json",
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
+  const result = await response.json().catch(() => null);
+  if (response.ok && result) return result;
+  const error = new Error(result?.message || `LineCamp answered with status ${response.status}.`);
+  error.status = response.status;
+  throw error;
+}
+
+/** Reads what someone typed after /linecamp. */
+function parseLinecampCommand(text) {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return { action: "status" };
+  if (words.length === 1 && words[0].toLowerCase() === "off") return { action: "off" };
+  if (words.length === 2) {
+    try {
+      const url = new URL(words[0]);
+      if (url.protocol === "https:" || url.protocol === "http:")
+        return { action: "join", address: url.origin, code: words[1] };
+    } catch {
+      // Falls through to the usage message.
+    }
+  }
+  return { action: "help" };
+}
+const linecampUsage =
+  "Copy the /linecamp line from LineCamp: open a room, choose Add agent, then Connect a running agent. /linecamp off disconnects.";
+
+async function joinLinecamp(tool, address, code, session, label) {
+  let result;
+  try {
+    result = await linecampRequest(address, "join", undefined, {
+      code,
+      tool,
+      host: NodeOS.hostname().slice(0, 200),
+      session: label.slice(0, 200),
+    });
+  } catch (error) {
+    if (error.status) throw error;
+    throw new Error(`This computer cannot reach LineCamp at ${address}.`, { cause: error });
+  }
+  return { address, session, token: result.token, name: result.name };
+}
+
+const linecampPause = (milliseconds, signal) =>
+  new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, milliseconds);
+    signal.addEventListener("abort", done);
+    if (signal.aborted) done();
+  });
+
+/**
+ * Takes one message at a time. `ask` puts the text in the session, calls `accepted` once the
+ * session has it, and returns the agent's final answer. Returns a function that stops the loop.
+ */
+function runLinecampConnection(connection, { ask, disconnected }) {
+  const stopped = new AbortController();
+  const { signal } = stopped;
+  const send = (path, body) =>
+    linecampRequest(connection.address, path, connection.token, body, signal);
+  const refused = (error) => error.status === 401;
+  const report = async (body) => {
+    for (let wait = 1_000; !signal.aborted; wait = Math.min(wait * 2, 60_000)) {
+      try {
+        return await send("report", body);
+      } catch (error) {
+        if (refused(error)) throw error;
+        // Any other refusal would be repeated, and the agent can still take the next message.
+        if (error.status >= 400 && error.status < 500) return undefined;
+        await linecampPause(wait, signal);
+      }
+    }
+  };
+  const answer = async (delivery) => {
+    const busy = setInterval(
+      () => void send("poll", { busy: true }).catch(() => {}),
+      linecampBusyInterval,
+    );
+    busy.unref?.();
+    let result;
+    try {
+      const text = await ask(delivery.prompt, {
+        signal,
+        accepted: () => report({ id: delivery.id, status: "delivered" }),
+      });
+      const cut = text.length > linecampReplyLimit;
+      result = {
+        id: delivery.id,
+        status: "replied",
+        text: cut ? `${text.slice(0, linecampReplyLimit)}\n\n[The rest did not fit.]` : text,
+      };
+    } catch (error) {
+      if (signal.aborted || refused(error)) throw error;
+      result = { id: delivery.id, status: "failed" };
+    } finally {
+      clearInterval(busy);
+    }
+    await report(result);
+  };
+  void (async () => {
+    let wait = 1_000;
+    while (!signal.aborted) {
+      try {
+        const { delivery } = await send("poll", {});
+        wait = 1_000;
+        if (delivery) await answer(delivery);
+      } catch (error) {
+        if (signal.aborted) return;
+        if (refused(error)) {
+          stopped.abort();
+          await disconnected();
+          return;
+        }
+        await linecampPause(wait, signal);
+        wait = Math.min(wait * 2, 60_000);
+      }
+    }
+  })();
+  return () => stopped.abort();
+}

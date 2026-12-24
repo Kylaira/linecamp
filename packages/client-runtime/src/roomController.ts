@@ -1,5 +1,7 @@
 import type {
   AgentProfile,
+  LiveAgentCode,
+  LiveAgentCreate,
   EnvironmentId,
   Room,
   RoomCreate,
@@ -41,9 +43,14 @@ export interface RoomPort {
   post(input: RoomPost): Promise<RoomMessage>;
   archive(roomId: string, archived: boolean): Promise<Room>;
   member(roomId: string, profileId: string, present: boolean): Promise<RoomDetail>;
+  createLive?(input: LiveAgentCreate): Promise<LiveAgentCode>;
+  renewLiveCode?(profileId: string): Promise<LiveAgentCode>;
+  disconnectLive?(profileId: string): Promise<void>;
 }
 export interface RoomView {
-  readonly agentSetup: "closed" | "choose" | "create" | "connect";
+  readonly agentSetup: "closed" | "choose" | "create" | "connect" | "live";
+  /** Shown once, for the person who asked for it. */
+  readonly liveCode: LiveAgentCode | null;
   readonly agentSetupGeneration: number;
   readonly agentHost: EnvironmentId | null;
   readonly savedAgent: AgentProfile | null;
@@ -76,6 +83,7 @@ const empty = (): RoomView => ({
   agentSetupGeneration: 0,
   agentHost: null,
   savedAgent: null,
+  liveCode: null,
   access: "checking",
   title: "",
   createMemberIds: [],
@@ -110,6 +118,7 @@ export class RoomController {
   private createAttempt: ReturnType<typeof roomRequest> | null = null;
   private createdRoom: Room | null = null;
   private postAttempt: ReturnType<typeof roomRequest> | null = null;
+  private liveAttempt: ReturnType<typeof roomRequest> | null = null;
   private listeners = new Set<() => void>();
   private stopSuggestion: (() => void) | undefined;
   private suggestionSource: string | null = null;
@@ -167,6 +176,7 @@ export class RoomController {
     this.createAttempt = null;
     this.createdRoom = null;
     this.postAttempt = null;
+    this.liveAttempt = null;
     this.value = {
       ...empty(),
       mentionsEnabled: this.supportsMentions,
@@ -464,6 +474,7 @@ export class RoomController {
       agentSetup: "closed",
       agentHost: null,
       savedAgent: null,
+      liveCode: null,
       mentions: [],
       caret: 0,
       text: "",
@@ -626,8 +637,45 @@ export class RoomController {
       agentHost,
       agentSetupGeneration: this.value.agentSetupGeneration + 1,
       savedAgent: null,
+      liveCode: null,
       error: false,
     });
+  }
+  /** Adds an agent that is already running to this room and shows the code that connects it. */
+  connectLive(name: string) {
+    const { selected } = this.value;
+    const createLive = this.port.createLive;
+    if (!selected || !createLive || !name.trim()) return Promise.resolve();
+    this.liveAttempt = roomRequest(this.liveAttempt, [selected, name.trim()], this.newId);
+    const { id } = this.liveAttempt;
+    return this.mutate(
+      async () => {
+        const liveCode = await createLive({ id, name: name.trim() });
+        return { liveCode, detail: await this.port.member(selected, id, true) };
+      },
+      ({ liveCode, detail }) => {
+        this.liveAttempt = null;
+        this.patch({ liveCode, detail: { _tag: "Success", value: detail } });
+      },
+    );
+  }
+  renewLiveCode(profileId: string) {
+    const renew = this.port.renewLiveCode;
+    if (!renew) return Promise.resolve();
+    return this.mutate(
+      () => renew(profileId),
+      (liveCode) => this.patch({ agentSetup: "live", savedAgent: null, liveCode }),
+    );
+  }
+  disconnectLive(profileId: string) {
+    const disconnect = this.port.disconnectLive;
+    if (!disconnect) return Promise.resolve();
+    return this.mutate(
+      () => disconnect(profileId),
+      () => {
+        if (this.value.liveCode?.profileId === profileId) this.setupAgent("closed");
+      },
+    );
   }
   availableAgents() {
     const { profiles, detail } = this.value;

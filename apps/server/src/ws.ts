@@ -1,6 +1,7 @@
 import { coordinatorSetupRpcHandlers } from "./auth/coordinatorSetupRpc.ts";
 import * as AgentAssignments from "./agents/AgentAssignments.ts";
 import * as Rooms from "./rooms/Rooms.ts";
+import * as LiveAgents from "./liveAgents/LiveAgents.ts";
 import * as CoordinatorAuthorization from "./auth/CoordinatorAuthorization.ts";
 import { CoordinatorTransportError } from "@linecamp/contracts";
 import * as AgentProfiles from "./agents/AgentProfiles.ts";
@@ -3379,6 +3380,7 @@ const layerWsRpc = (
         const setupHandlers = yield* coordinatorSetupRpcHandlers(currentSession);
         const rooms = yield* Rooms.Rooms;
         const agentProfiles = yield* AgentProfiles.AgentProfiles;
+        const liveAgents = yield* LiveAgents.LiveAgents;
         const assignments = yield* AgentAssignments.AgentAssignments;
         const sql = yield* SqlClient.SqlClient;
         const threadManagement = yield* ThreadManagementService.ThreadManagementService;
@@ -4011,6 +4013,12 @@ const layerWsRpc = (
             agentProfiles.remoteProjects(currentSession, input),
           [WS_METHODS.agentProfilesReadiness]: (input) =>
             agentProfiles.readiness(currentSession, input),
+          [WS_METHODS.liveAgentsCreate]: (input) => liveAgents.create(currentSession, input),
+          [WS_METHODS.liveAgentsRenewCode]: (input) =>
+            liveAgents.renewCode(currentSession, input.profileId),
+          [WS_METHODS.liveAgentsDisconnect]: (input) =>
+            liveAgents.disconnect(currentSession, input.profileId),
+          [WS_METHODS.liveAgentsSubscribe]: () => liveAgents.subscribe(currentSession),
           [WS_METHODS.workspaceOwnerSubscribeAccess]: () =>
             workspaceOwner.subscribeAccess(currentSession),
           ...setupHandlers,
