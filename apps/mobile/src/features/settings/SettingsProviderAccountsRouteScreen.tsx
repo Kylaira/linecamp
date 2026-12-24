@@ -24,6 +24,7 @@ import type { MenuAction } from "@react-native-menu/menu";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { Menu } from "../../components/ui/Menu";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
@@ -456,10 +457,9 @@ function ProviderAccount({
         </View>
         {trailing}
       </View>
-      {interaction?.type === "deviceCode" ||
+      {url ||
       interaction?.type === "terminal" ||
       interaction?.type === "credentials" ||
-      showCallback ||
       error ||
       auth.error ? (
         <View className="gap-2 px-4 pb-3">
@@ -469,6 +469,27 @@ function ProviderAccount({
                 Enter code <Var>{interaction.userCode}</Var> on the sign-in page.
               </T>
             </Text>
+          ) : null}
+          {url ? (
+            <Button
+              fullWidth
+              tone="primary"
+              icon="globe"
+              label={gt`Open sign-in page`}
+              disabled={disabled}
+              onPress={() => {
+                void (async () => {
+                  if (
+                    interaction?.type === "browser" &&
+                    interaction.requiresConsent &&
+                    !(await send({ type: "browser", action: "accept" }))
+                  )
+                    return;
+                  if (!(await tryOpenExternalUrl(url, "provider-auth")))
+                    setError(gt`Could not open the sign-in page.`);
+                })().catch(() => setError(gt`Could not open the sign-in page.`));
+              }}
+            />
           ) : null}
           {interaction?.type === "terminal" ? (
             <>
@@ -536,25 +557,6 @@ function ProviderAccount({
             </Text>
           ) : null}
         </View>
-      ) : null}
-      {url ? (
-        <SettingsActionRow
-          icon="globe"
-          label={gt`Open sign-in page`}
-          disabled={disabled}
-          onPress={() => {
-            void (async () => {
-              if (
-                interaction?.type === "browser" &&
-                interaction.requiresConsent &&
-                !(await send({ type: "browser", action: "accept" }))
-              )
-                return;
-              if (!(await tryOpenExternalUrl(url, "provider-auth")))
-                setError(gt`Could not open the sign-in page.`);
-            })().catch(() => setError(gt`Could not open the sign-in page.`));
-          }}
-        />
       ) : null}
     </View>
   );
