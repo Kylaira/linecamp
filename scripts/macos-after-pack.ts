@@ -5,9 +5,13 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import { rewriteMachOUuids } from "./lib/mach-o-uuid.ts";
+
 interface AfterPackContext {
   readonly appOutDir: string;
-  readonly packager: { readonly appInfo: { readonly productFilename: string } };
+  readonly packager: {
+    readonly appInfo: { readonly id: string; readonly productFilename: string };
+  };
 }
 
 const prepareServerCompileCache: (context: AfterPackContext) => Promise<void> =
@@ -35,6 +39,41 @@ class ServerCompileCacheError extends Schema.TaggedError<ServerCompileCacheError
     return "Preparing the server compile cache failed";
   }
 }
+
+class MissingExecutableUuidError extends Schema.TaggedError<MissingExecutableUuidError>()(
+  "MissingExecutableUuidError",
+  { path: Schema.String },
+) {
+  override get message() {
+    return `No Mach-O UUID to replace in ${this.path}`;
+  }
+}
+
+// macOS keys Local Network access by the executable's UUID. Electron apps ship Electron's own, so
+// LineCamp would share its permission with every other app built on the same Electron version.
+const giveExecutablesOwnUuids = Effect.fn("giveExecutablesOwnUuids")(function* (
+  context: AfterPackContext,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { id, productFilename } = context.packager.appInfo;
+  const contents = path.join(context.appOutDir, `${productFilename}.app`, "Contents");
+  const frameworks = path.join(contents, "Frameworks");
+  const helpers = (yield* fs.readDirectory(frameworks))
+    .filter((name) => name.endsWith(".app"))
+    .map((name) => path.basename(name, ".app"));
+  const executables = [
+    path.join(contents, "MacOS", productFilename),
+    ...helpers.map((name) => path.join(frameworks, `${name}.app`, "Contents/MacOS", name)),
+  ];
+  for (const executable of executables) {
+    const bytes = yield* fs.readFile(executable);
+    if (rewriteMachOUuids(bytes, `${id}/${path.basename(executable)}`) === 0) {
+      return yield* new MissingExecutableUuidError({ path: executable });
+    }
+    yield* fs.writeFile(executable, bytes);
+  }
+});
 
 const pinUnpackedAssetTimes = Effect.fn("pinUnpackedAssetTimes")(function* (
   context: AfterPackContext,
@@ -70,6 +109,8 @@ const afterPackEffect = Effect.fn("macosAfterPack")(function* (context: AfterPac
     try: () => prepareServerCompileCache(context),
     catch: (cause) => new ServerCompileCacheError({ cause }),
   });
+  // Last, because the compile cache step runs the packed app, and this voids its signature.
+  yield* giveExecutablesOwnUuids(context);
 });
 
 export default function afterPack(context: AfterPackContext): Promise<void> {

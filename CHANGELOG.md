@@ -4,6 +4,10 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+### Fixed
+
+- **The Mac app can reach servers on your network when T3 Code is installed too.** Both apps carried the same hidden ID, so macOS gave one app's network permission to the other. This matters only if you build the Mac app yourself, because it is not released yet.
+
 ## 0.1.2
 
 You still use LineCamp in a web browser. There is no phone or desktop app to download yet.
