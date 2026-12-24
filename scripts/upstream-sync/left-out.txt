@@ -1,0 +1,66 @@
+# Upstream paths LineCamp does not carry, in LineCamp's names. One git pathspec per line; a folder
+# covers everything in it, and "!" keeps a path inside a folder that is left out.
+# sync.sh removes these from the old and the new upstream copy before merging, so upstream's
+# changes to them never show up. When LineCamp deletes another upstream file, add it here.
+
+# Upstream's website, hosted docs, relay and build cache
+apps/marketing
+apps/docs
+infra
+.repos/alchemy
+patches/@alchemy.run__test@*
+.task-cache.json
+.vercelignore
+apps/web/vercel.ts
+
+# Release jobs, packaging and upstream's project automation
+.github/workflows
+!.github/workflows/ci.yml
+.github/actions
+.github/scripts
+!.github/scripts/ci-changes.cjs
+!.github/scripts/ci-changes.d.cts
+.github/TRIAGE_EXEMPTIONS.td
+.github/VOUCHED.td
+.github/readme
+.coderabbit.config.ts
+.cursor
+.macroscope
+packaging
+scripts/aur-release.test.ts
+scripts/build-npm-launcher.test.ts
+scripts/build-npm-launcher.ts
+scripts/generate-release-notes.test.ts
+scripts/generate-release-notes.ts
+scripts/install.ps1
+scripts/merge-release-update-manifests.test.ts
+scripts/merge-release-update-manifests.ts
+scripts/merge-update-manifests.test.ts
+scripts/merge-update-manifests.ts
+scripts/notify-discord-release.test.ts
+scripts/notify-discord-release.ts
+scripts/npm-launcher
+scripts/release-smoke.ts
+scripts/resolve-nightly-release.ts
+scripts/resolve-previous-release-tag.test.ts
+scripts/resolve-previous-release-tag.ts
+scripts/seed-issue-21397.py
+scripts/whats-new-clip.ts
+evals/test-signal
+
+# Skills for upstream's own launches and triage
+.agents/skills/contribution-triage
+.agents/skills/launch-video
+.agents/skills/record-feature-clip
+
+# Hosted sign-in, relay and phone-store features
+apps/web/src/components/LCWordmark.tsx
+apps/web/src/components/settings/MobileAppSettingsRow.tsx
+docs/internals/06_lc-connect.md
+docs/operations/02_connect-setup.md
+docs/operations/05_relay-observability.md
+docs/user/guest-links.md
+docs/user/home-screen-widgets.md
+docs/user/lc-connect-troubleshooting.md
+docs/user/mobile-notifications.md
+docs/user/thread-migration.md
