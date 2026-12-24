@@ -408,6 +408,58 @@ it.live("trusts only LineCamp's answers and signals only its own processes", () 
     expect(listener.child.exitCode).toBeNull();
     expect(other.child.signalCode).toBeNull();
     expect(other.child.exitCode).toBeNull();
+
+    // Another service can also answer at once with nothing, which LineCamp never does.
+    let asked = 0;
+    const third = Promise.withResolvers<void>();
+    const busy = Promise.withResolvers<void>();
+    const blank = yield* Effect.acquireRelease(
+      Effect.promise(
+        () =>
+          new Promise<NodeHttp.Server>((resolve) => {
+            const server = NodeHttp.createServer((request, response) => {
+              let body = "";
+              request.on("data", (chunk) => (body += chunk));
+              request.on("end", () => {
+                if (body === "busy=1") busy.resolve();
+                else if (++asked === 3) third.resolve();
+                response.end();
+              });
+            });
+            server.listen(0, "127.0.0.1", () => resolve(server));
+          }),
+      ),
+      (server) => Effect.sync(() => server.close()),
+    );
+    listener.child.kill();
+    yield* listener.ended;
+    const signals = NodePath.join(folder, "signals");
+    yield* Effect.promise(async () => {
+      await NodeFSP.writeFile(
+        NodePath.join(connection, "address"),
+        `http://127.0.0.1:${(blank.address() as { port: number }).port}`,
+      );
+      // Records the add-on's waits and what it signals. "-0" only asks whether a process is there.
+      const record = (command: string, unless = "false") =>
+        `${command}() { ${unless} || echo "${command} $*" >>"${signals}"; command ${command} "$@"; }\n`;
+      await NodeFSP.writeFile(
+        script,
+        `${record("sleep")}${record("kill", '[ "$1" = -0 ]')}${await NodeFSP.readFile(script, "utf8")}`,
+      );
+      await NodeFSP.writeFile(signals, "");
+    });
+    const recorded = Effect.promise(async () =>
+      (await NodeFSP.readFile(signals, "utf8")).split("\n").filter(Boolean),
+    );
+    const patient = yield* run(["listen"]);
+    yield* Effect.promise(() => third.promise).pipe(Effect.timeout("20 seconds"));
+    expect(yield* recorded).toEqual(["sleep 1", "sleep 1"]);
+    // While the session works, no request is open, so stopping the listener signals nothing.
+    yield* Effect.promise(() => NodeFSP.writeFile(NodePath.join(connection, "busy"), ""));
+    yield* Effect.promise(() => busy.promise).pipe(Effect.timeout("20 seconds"));
+    patient.child.kill();
+    yield* patient.ended;
+    expect((yield* recorded).filter((line) => line !== "sleep 1")).toEqual([]);
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),
 );
 

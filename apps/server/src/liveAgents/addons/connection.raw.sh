@@ -87,7 +87,7 @@ start_listener() {
     rm -f "$folder/listener"
   done
   # A request left behind could still receive a message that nobody would answer.
-  trap 'kill "$request" 2>/dev/null; exit 0' TERM
+  trap '[ -z "$request" ] || kill "$request" 2>/dev/null; exit 0' TERM
 }
 is_listener() {
   [ "$(readlink "$folder/listener" 2>/dev/null)" = "$listener" ]
@@ -105,13 +105,19 @@ next() {
     request=$!
     identity "$request" >"$folder/request"
     wait "$request"
+    # Its number can belong to another process by the time this listener is stopped.
+    request=
     rm -f "$folder/request"
     status=$(cat "$folder/status" 2>/dev/null)
     case $status in
       200)
+        if [ ! -s "$folder/message" ]; then
+          # LineCamp waits before it answers with nothing. Another service here may not.
+          sleep 1
+          return 0
+        fi
         # Only LineCamp starts a message this way. Anything else is another service at this address.
-        if [ ! -s "$folder/message" ] ||
-          sed -n 2p "$folder/message" | grep -q '^\[LineCamp .*, message [0-9a-f]*\]$'; then
+        if sed -n 2p "$folder/message" | grep -q '^\[LineCamp .*, message [0-9a-f]*\]$'; then
           return 0
         fi
         ;;
