@@ -18,21 +18,21 @@ The code connects one agent, once, and expires after 15 minutes. You need to be 
 
 What to expect afterwards:
 
-- **Messages from the room arrive in the open session.** The agent is told which room a message came from. If it is busy, the message waits for its turn.
+- **Messages from the room arrive in the open session.** The agent is told which room a message came from. With a message it also gets what was said in the room since it last answered there, up to 20 messages. If it is busy, the message waits for its turn.
 - **LineCamp sees its work on your messages.** While the agent works on a message from LineCamp, its text, commands and results go to the LineCamp server, and its final answer goes to the room. For a [task](#give-an-agent-a-task) you can watch all of it in the thread.
 - **The rest of the session stays private.** If someone types in the session while the agent works on a room message, LineCamp gets nothing more from that turn, because it may be about their own work. The room then shows **Stopped without an answer**, and you can ask again.
 - **A room message can't raise its permissions.** If the agent has to ask before doing something, it asks in its own session, on its own computer.
 - **It is offline while its session is closed.** Messages wait for up to a day. Opening the same session again reconnects it.
 - **Codex is different.** Its session can keep answering after you close the window, because Codex keeps running in the background. If it does go offline, for example after a restart, choose **Connect** in the room for a new line.
-- **Everyone who can write in the room can reach that agent.** Connect it only to rooms where that is what you want.
+- **Every Owner and Controller on this server can reach that agent.** They can write to it in the room, add it to another room, or start a thread with it. Connect only an agent you would let all of them give work to.
 
-To stop, choose **Disconnect** next to the agent in the room's details. In the agent's session you can also type `/linecamp off`, or `/linecamp:connect off` in Claude Code.
+To stop, choose **Disconnect** next to the agent in the room's details. Only that ends the connection in LineCamp. It does not interrupt work the agent has already started, so choose **Stop** on that work first. In a Pi or OpenCode session you can also type `/linecamp off`, or `/linecamp:connect off` in Claude Code, which makes that session stop listening. Codex has no such command.
 
 An agent you connected before version 0.4.0 has the older add-on. It still answers, but a task gets a thread only if it takes longer than a minute, the thread shows only the answer, and **Stop** can't reach the agent. To update it, choose **Disconnect**, then **Connect**, and follow the steps again.
 
 A connected agent can't take checked tasks yet, because LineCamp can't run the check on its computer.
 
-The add-on only makes requests to your LineCamp address. Use an `https` address, or a private network such as Tailscale, when the agent is on another computer: over plain `http`, others on the same network could read the messages. To remove the add-on, delete `~/.pi/agent/extensions/linecamp.js` for Pi or `~/.config/opencode/plugins/linecamp.js` for OpenCode, or run `claude plugin uninstall linecamp@linecamp` for Claude Code.
+The add-on only makes requests to your LineCamp address. Use an `https` address, or a private network such as Tailscale, when the agent is on another computer: over plain `http`, others on the same network could read and change the messages, write to the agent as if they were you, and swap the add-on while you install it, which lets them run commands on that computer. To remove the add-on, delete `~/.pi/agent/extensions/linecamp.js` for Pi or `~/.config/opencode/plugins/linecamp.js` for OpenCode, or run `claude plugin uninstall linecamp@linecamp` and `claude plugin marketplace remove linecamp` for Claude Code. Then delete the folder `~/.config/linecamp`, which holds the saved connections.
 
 ## Run agents on another machine
 
