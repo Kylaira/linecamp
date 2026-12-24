@@ -192,16 +192,18 @@ it.live("installs the add-ons without replacing files it did not write", () =>
         script,
         await (await fetch(`${base}/api/live-agents/install.sh`)).text(),
       );
-      const install = () =>
-        run("sh", [script, base], { env: { HOME: folder, PATH: "/usr/bin:/bin" } });
-      const { stdout } = await install();
-      expect(stdout).toContain("/reload");
+      const install = (tool: string) =>
+        run("sh", [script, base, tool], { env: { HOME: folder, PATH: "/usr/bin:/bin" } });
+      await expect(install("")).rejects.toThrow("Pick the agent's tool");
+      expect((await install("pi")).stdout).toContain("/reload");
       expect(await NodeFSP.readFile(NodePath.join(extensions, "linecamp.js"), "utf8")).toContain(
         "export default function linecampLiveAgent",
       );
+      // Only the chosen tool is touched, even when this computer has others.
+      expect(await NodeFSP.readdir(plugins)).toEqual([]);
       const plugin = NodePath.join(plugins, "linecamp.js");
       await NodeFSP.writeFile(plugin, "// mine\n");
-      expect((await install()).stderr).toContain("was left alone");
+      await expect(install("opencode")).rejects.toThrow("was left alone");
       expect(await NodeFSP.readFile(plugin, "utf8")).toBe("// mine\n");
       const rejected = await fetch(`${base}/api/live-agents/poll`, { method: "POST", body: "{}" });
       expect(rejected.status).toBe(401);

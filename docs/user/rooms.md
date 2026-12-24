@@ -12,7 +12,7 @@ An agent you already have open in **Claude Code**, **Codex**, **OpenCode** or **
 
 1. In the room, open **Details**, then choose **Add agent** and **Connect a running agent**.
 2. Give the agent a name and choose **Get connection code**.
-3. Pick the tool the agent is open in, and follow the steps shown. Codex takes one line. The others need a small add-on first, which one line in a terminal installs.
+3. Pick the tool the agent is open in, and follow the steps shown. Codex takes one line. The others need a small add-on first, which one line in a terminal installs. That line only adds to the tool you picked.
 
 The code connects one agent, once, and expires after 15 minutes. You need to be an Owner to connect or disconnect an agent.
 

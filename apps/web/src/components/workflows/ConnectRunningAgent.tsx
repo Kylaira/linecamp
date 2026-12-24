@@ -30,7 +30,7 @@ export function ConnectRunningAgent({
   const agents = useAtomValue(serverEnvironment.liveAgentsAtom(environmentId))?.agents;
   const connection = usePreparedConnection(environmentId);
   const [name, setName] = useState("");
-  const [tool, setTool] = useState<ConnectableTool>("claude");
+  const [tool, setTool] = useState<ConnectableTool | null>(null);
   if (!liveCode)
     return (
       <form
@@ -63,8 +63,7 @@ export function ConnectRunningAgent({
       </p>
     );
   if (Option.isNone(connection)) return <p>{gt`Reconnect to this server to see the commands.`}</p>;
-  const commands = liveAgentCommands(connection.value.httpBaseUrl, liveCode.code, tool);
-  const { install, reload } = commands;
+  const commands = tool && liveAgentCommands(connection.value.httpBaseUrl, liveCode.code, tool);
   return (
     <div className="space-y-4">
       <div className="space-y-1">
@@ -72,7 +71,7 @@ export function ConnectRunningAgent({
         <ToggleGroup
           variant="outline"
           aria-label={gt`Which tool is the agent open in?`}
-          value={[tool]}
+          value={tool ? [tool] : []}
           onValueChange={([next]) => {
             const chosen = CONNECTABLE_TOOLS.find((candidate) => candidate === next);
             if (chosen) setTool(chosen);
@@ -85,39 +84,43 @@ export function ConnectRunningAgent({
           ))}
         </ToggleGroup>
       </div>
-      <ol className="list-decimal space-y-4 ps-5">
-        {install ? (
-          <li className="space-y-2">
-            <p>{gt`On the agent's computer, run this once in a terminal, from the account the agent uses.`}</p>
-            <CommandBlock command={install} />
-          </li>
-        ) : null}
-        {reload ? (
-          <li className="space-y-2">
-            <p>{gt`In the agent's open session, type this so it loads the add-on.`}</p>
-            <CommandBlock command={reload} shell={false} />
-          </li>
-        ) : null}
-        <li className="space-y-2">
-          <p>
-            {install
-              ? reload
-                ? gt`In the same session, type this.`
-                : gt`In the agent's open session, type this.`
-              : gt`In the agent's open session, type this, with the ! in front.`}
-          </p>
-          <CommandBlock command={commands.connect} shell={false} />
-          <p className="text-muted-foreground">
-            {gt`The code works once and expires in 15 minutes.`}
-          </p>
-        </li>
-      </ol>
-      {commands.thisComputerOnly ? (
-        <p className="text-muted-foreground">
-          {gt`This address only works on the computer LineCamp runs on. For an agent on another computer, open LineCamp through an address that computer can reach.`}
-        </p>
+      {commands ? (
+        <>
+          <ol className="list-decimal space-y-4 ps-5">
+            {commands.install ? (
+              <li className="space-y-2">
+                <p>{gt`On the agent's computer, run this once in a terminal, from the account the agent uses.`}</p>
+                <CommandBlock command={commands.install} />
+              </li>
+            ) : null}
+            {commands.reload ? (
+              <li className="space-y-2">
+                <p>{gt`In the agent's open session, type this so it loads the add-on.`}</p>
+                <CommandBlock command={commands.reload} shell={false} />
+              </li>
+            ) : null}
+            <li className="space-y-2">
+              <p>
+                {commands.install
+                  ? commands.reload
+                    ? gt`In the same session, type this.`
+                    : gt`In the agent's open session, type this.`
+                  : gt`In the agent's open session, type this, with the ! in front.`}
+              </p>
+              <CommandBlock command={commands.connect} shell={false} />
+              <p className="text-muted-foreground">
+                {gt`The code works once and expires in 15 minutes.`}
+              </p>
+            </li>
+          </ol>
+          {commands.thisComputerOnly ? (
+            <p className="text-muted-foreground">
+              {gt`This address only works on the computer LineCamp runs on. For an agent on another computer, open LineCamp through an address that computer can reach.`}
+            </p>
+          ) : null}
+          <p role="status">{gt`Waiting for the agent to connect…`}</p>
+        </>
       ) : null}
-      <p role="status">{gt`Waiting for the agent to connect…`}</p>
     </div>
   );
 }

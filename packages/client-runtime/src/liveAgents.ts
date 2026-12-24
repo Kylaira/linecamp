@@ -22,7 +22,9 @@ export function liveAgentCommands(httpBaseUrl: string, code: string, tool: Conne
   return {
     /** Codex can run the add-on from its session, so nothing is installed. */
     install:
-      tool === "codex" ? null : `curl -fsSL ${downloads}/install.sh | sh -s -- ${address.origin}`,
+      tool === "codex"
+        ? null
+        : `curl -fsSL ${downloads}/install.sh | sh -s -- ${address.origin} ${tool}`,
     /** Makes a session that was open during the install load the add-on. */
     reload: tool === "claude" ? "/reload-plugins" : tool === "pi" ? "/reload" : null,
     connect: `${command} ${address.origin} ${code}`,

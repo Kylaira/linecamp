@@ -1,5 +1,10 @@
 import { useMediaQuery } from "../../hooks/useMediaQuery";
-import { useEnvironmentSettings } from "../../hooks/useSettings";
+import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
+import {
+  useHasSoftwareKeyboard,
+  useSoftwareKeyboardOpen,
+} from "../../hooks/useSoftwareKeyboardOpen";
+import { composerSubmissionIntentForKey } from "../../composer-logic";
 import { OwnerClaimPrompt } from "./OwnerAccessPanel";
 import { LiveAgentControls, LiveAgentLine } from "./LiveAgentLine";
 import { RoomAgentSetup } from "./RoomAgentSetup";
@@ -165,6 +170,9 @@ function RoomConversation({
     profiles,
   } = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const settings = useEnvironmentSettings(environmentId);
+  const sendShortcut = useClientSettings((client) => client.sendShortcut);
+  const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
+  const hasSoftwareKeyboard = useHasSoftwareKeyboard();
   const permitted = useAtomValue(serverEnvironment.roomsPost.permissionAtom(environmentId));
   const canChangeMember = useAtomValue(
     serverEnvironment.roomsSetMember.permissionAtom(environmentId),
@@ -196,6 +204,12 @@ function RoomConversation({
       const caret = controller.getSnapshot().caret;
       composer.current?.setSelectionRange(caret, caret);
     });
+  };
+  const send = async () => {
+    // The field is disabled while the message is on its way, which takes the focus away.
+    const focused = document.activeElement === composer.current;
+    await controller.post();
+    if (focused) syncCaret();
   };
   const setText = (value: string) => controller.setText(value);
   const setParentId = (value: string | null) => controller.setParent(value);
@@ -702,7 +716,33 @@ function RoomConversation({
                         ) {
                           event.preventDefault();
                           if (event.key === "Tab" || event.key === "Enter") syncCaret();
+                          return;
                         }
+                        const intent = composerSubmissionIntentForKey({
+                          event: {
+                            type: event.type,
+                            key: event.key,
+                            code: event.code,
+                            shiftKey: event.shiftKey,
+                            altKey: event.altKey,
+                            metaKey: event.metaKey,
+                            ctrlKey: event.ctrlKey,
+                            isComposing: event.nativeEvent.isComposing,
+                            keyCode: event.keyCode,
+                            repeat: event.repeat,
+                          },
+                          // A room has no turn to steer or thread to open, so only plain sending applies.
+                          keybindings: [],
+                          context: {},
+                          isSoftwareKeyboardOpen,
+                          hasSoftwareKeyboard,
+                          isDraftThread: false,
+                          sendShortcut,
+                          prompt: text,
+                        });
+                        if (intent === null) return;
+                        event.preventDefault();
+                        if (text.trim()) void send();
                       }}
                       aria-label={m(msg("Message"))}
                       value={text}
@@ -764,7 +804,7 @@ function RoomConversation({
                           preserveComposerFocusOnPointerDown
                           onSubmitMessage={(event) => {
                             event.preventDefault();
-                            void controller.post();
+                            void send();
                           }}
                           onPreviousPendingQuestion={() => {}}
                           onInterrupt={() => {}}
