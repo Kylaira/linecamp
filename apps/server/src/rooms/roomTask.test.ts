@@ -12,6 +12,7 @@ const answers: ReadonlyArray<readonly [string, ReturnType<typeof parseRoomTask>]
   ["Sure.\n\n**TASK:** `Fix it`", { title: "Fix it", project: null }],
   ["TASK:", { title: "Room task", project: null }],
   [`TASK: ${"x".repeat(300)}`, { title: "x".repeat(120), project: null }],
+  ["TASK: Fix\u001b\u0008 \u202Eit\u0007", { title: "Fix it", project: null }],
   ["The TASK: line is for work.", null],
   ["task: lower case is ordinary text", null],
   [`${"An answer. ".repeat(30)}\nTASK: quoted`, null],

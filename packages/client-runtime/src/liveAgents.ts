@@ -12,10 +12,13 @@ export type ConnectableTool = (typeof CONNECTABLE_TOOLS)[number];
 /** The lines that connect an agent: one for its computer's shell, the others for its open session. */
 export function liveAgentCommands(httpBaseUrl: string, code: string, tool: ConnectableTool) {
   const address = new URL(httpBaseUrl);
-  const downloads = `${address.origin}${LIVE_AGENT_API_PREFIX}`;
+  // A host name may hold characters that a shell would run or expand, such as $( ) or [ ].
+  const quoted = (text: string) =>
+    /^[\w.:/-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
+  const download = (file: string) => quoted(`${address.origin}${LIVE_AGENT_API_PREFIX}/${file}`);
   const command = {
     claude: "/linecamp:connect",
-    codex: `!curl -fsSL ${downloads}/codex.sh | sh -s --`,
+    codex: `!curl -fsSL ${download("codex.sh")} | sh -s --`,
     opencode: "/linecamp",
     pi: "/linecamp",
   }[tool];
@@ -24,10 +27,10 @@ export function liveAgentCommands(httpBaseUrl: string, code: string, tool: Conne
     install:
       tool === "codex"
         ? null
-        : `curl -fsSL ${downloads}/install.sh | sh -s -- ${address.origin} ${tool}`,
+        : `curl -fsSL ${download("install.sh")} | sh -s -- ${quoted(address.origin)} ${tool}`,
     /** Makes a session that was open during the install load the add-on. */
     reload: tool === "claude" ? "/reload-plugins" : tool === "pi" ? "/reload" : null,
-    connect: `${command} ${address.origin} ${code}`,
+    connect: `${command} ${tool === "codex" ? quoted(address.origin) : address.origin} ${code}`,
     /** Another computer cannot reach this address. */
     thisComputerOnly:
       address.hostname === "localhost" ||

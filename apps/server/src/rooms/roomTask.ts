@@ -16,8 +16,10 @@ export function parseRoomTask(answer: string): RoomTaskRequest | null {
   if (start < 0 || start >= TASK_LINE_WITHIN) return null;
   const lines = text.slice(start + "TASK:".length).split("\n");
   const project = lines.find((line) => line.startsWith("PROJECT:"));
+  // The name becomes a thread title, so it keeps no control or text-direction characters.
+  const title = lines[0]!.replaceAll(/[\p{Cc}\u202A-\u202E\u2066-\u2069\s]+/gu, " ").trim();
   return {
-    title: lines[0]!.trim().slice(0, MAX_TITLE_LENGTH).trim() || "Room task",
+    title: title.slice(0, MAX_TITLE_LENGTH).trim() || "Room task",
     project: project?.slice("PROJECT:".length).trim() || null,
   };
 }

