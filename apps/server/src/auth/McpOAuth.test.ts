@@ -63,12 +63,17 @@ const notLinked: McpOAuthHttp.McpOAuthCloudLinkState = {
 };
 
 const makeLayerRoutes = (
-  capture: (auth: EnvironmentAuth.EnvironmentAuth["Service"]) => void,
+  capture: (
+    auth: EnvironmentAuth.EnvironmentAuth["Service"],
+    workspace: WorkspaceOwner.WorkspaceOwner["Service"],
+  ) => void,
   linkState: McpOAuthHttp.McpOAuthCloudLinkState,
 ) =>
   Layer.mergeAll(
     Layer.effectDiscard(
-      EnvironmentAuth.EnvironmentAuth.pipe(Effect.tap((auth) => Effect.sync(() => capture(auth)))),
+      Effect.gen(function* () {
+        capture(yield* EnvironmentAuth.EnvironmentAuth, yield* WorkspaceOwner.WorkspaceOwner);
+      }),
     ),
     HttpApiBuilder.layer(AuthTestApi).pipe(
       Layer.provide(AuthHttp.layer),
@@ -112,14 +117,20 @@ const form = (body: Record<string, string>) => ({
 type Handler = (request: Request) => Effect.Effect<Response>;
 
 const withRoutes = <A, E>(
-  use: (handler: Handler, auth: EnvironmentAuth.EnvironmentAuth["Service"]) => Effect.Effect<A, E>,
+  use: (
+    handler: Handler,
+    auth: EnvironmentAuth.EnvironmentAuth["Service"],
+    workspace: WorkspaceOwner.WorkspaceOwner["Service"],
+  ) => Effect.Effect<A, E>,
   linkState = notLinked,
 ) =>
   Effect.gen(function* () {
     const clock = yield* Clock.Clock;
     let routerAuth: EnvironmentAuth.EnvironmentAuth["Service"] | undefined;
-    const layerRoutes = makeLayerRoutes((auth) => {
+    let routerWorkspace: WorkspaceOwner.WorkspaceOwner["Service"] | undefined;
+    const layerRoutes = makeLayerRoutes((auth, workspace) => {
       routerAuth = auth;
+      routerWorkspace = workspace;
     }, linkState).pipe(Layer.provideMerge(Layer.succeed(Clock.Clock, clock)));
     return yield* Effect.acquireUseRelease(
       Effect.sync(() => HttpRouter.toWebHandler(layerRoutes, { disableLogger: true })),
@@ -127,7 +138,7 @@ const withRoutes = <A, E>(
         Effect.gen(function* () {
           const handler: Handler = (request) => Effect.promise(() => web.handler(request));
           yield* handler(at("/.well-known/oauth-authorization-server"));
-          return yield* use(handler, routerAuth!);
+          return yield* use(handler, routerAuth!, routerWorkspace!);
         }),
       (web) => Effect.promise(() => web.dispose()),
     );
@@ -904,6 +915,50 @@ it.effect("one-click approves only access the browser session holds the scopes f
         dpopHeaders(otherKey, yield* dpopSession(otherKey.thumbprint), "/oauth/mcp/decision"),
       );
       expect(elsewhere.status).toBe(400);
+    }),
+  ),
+);
+
+it.effect("one-click approves nothing a device's role does not allow", () =>
+  withRoutes((handler, auth, workspace) =>
+    Effect.gen(function* () {
+      const params = authorizeParams(yield* registeredClientId(handler));
+      const scopes = [...AuthStandardClientScopes];
+      const pair = Effect.gen(function* () {
+        const known = new Set((yield* auth.listSessions()).map((session) => session.sessionId));
+        const pairing = yield* auth.issuePairingCredential({ scopes });
+        const response = yield* handler(
+          at("/api/auth/browser-session", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: encodeJson({ credential: pairing.credential }),
+          }),
+        );
+        const session = (yield* auth.listSessions()).find((row) => !known.has(row.sessionId))!;
+        return {
+          cookie: response.headers.getSetCookie()[0]!.split(";", 1)[0]!,
+          caller: { sessionId: session.sessionId, scopes },
+        };
+      });
+      const oneClick = (cookie: string) =>
+        handler(postJson("/oauth/mcp/approval", params, cookie)).pipe(
+          Effect.flatMap(json<{ csrfToken?: string; oneClickAccess?: ReadonlyArray<string> }>),
+        );
+
+      const owner = yield* pair;
+      const waiting = yield* pair;
+      const controller = yield* pair;
+      // Before anyone is the owner, every paired device has full control.
+      expect((yield* oneClick(waiting.cookie)).oneClickAccess).toContain("full-access");
+      yield* workspace.claim(owner.caller);
+      yield* workspace.bindSession(owner.caller, controller.caller.sessionId, "controller");
+
+      expect((yield* oneClick(owner.cookie)).oneClickAccess).toContain("full-access");
+      for (const device of [waiting, controller]) {
+        const details = yield* oneClick(device.cookie);
+        expect(details.csrfToken).toBeUndefined();
+        expect(details.oneClickAccess ?? []).toEqual([]);
+      }
     }),
   ),
 );

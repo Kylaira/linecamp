@@ -41,6 +41,7 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as PayloadSigner from "./PayloadSigner.ts";
+import * as CoordinatorAuthorization from "./CoordinatorAuthorization.ts";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
 import {
@@ -267,6 +268,7 @@ export const redirectForError = (error: McpOAuthRedirectError, issuer: string) =
 
 const make = Effect.gen(function* () {
   const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
+  const coordinator = yield* CoordinatorAuthorization.CoordinatorAuthorization;
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
   const random = yield* SecureRandom.SecureRandom;
   const digester = yield* Digest.Digest;
@@ -434,17 +436,21 @@ const make = Effect.gen(function* () {
   const approvingSession: McpOAuth["Service"]["approvingSession"] = (request, authorization) =>
     environmentAuth.authenticateHttpRequest(request).pipe(
       Effect.flatMap((session) =>
-        // Approving manages access, and a session may only hand out scopes it holds.
-        session.scopes.includes(AuthAccessWriteScope) &&
-        session.scopes.includes(AuthOrchestrationReadScope)
-          ? // The hosted app may get a fresh credential per call, all bound to one browser key.
-            csrfToken(
-              session.proofKeyThumbprint === undefined
-                ? session.sessionId
-                : `dpop:${session.proofKeyThumbprint}`,
-              authorization,
-            ).pipe(Effect.map((token) => ({ csrfToken: token, scopes: session.scopes })))
-          : Effect.undefined,
+        // A device hands out what its role allows now, which can be less than it was paired with.
+        coordinator.effectiveScopes(session).pipe(
+          Effect.flatMap((scopes) =>
+            // Approving manages access, and a session may only hand out scopes it holds.
+            scopes.includes(AuthAccessWriteScope) && scopes.includes(AuthOrchestrationReadScope)
+              ? // The hosted app may get a fresh credential per call, all bound to one browser key.
+                csrfToken(
+                  session.proofKeyThumbprint === undefined
+                    ? session.sessionId
+                    : `dpop:${session.proofKeyThumbprint}`,
+                  authorization,
+                ).pipe(Effect.map((token) => ({ csrfToken: token, scopes })))
+              : Effect.undefined,
+          ),
+        ),
       ),
       Effect.orElseSucceed(() => undefined),
     );
