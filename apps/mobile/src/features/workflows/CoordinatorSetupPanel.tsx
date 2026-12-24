@@ -1,11 +1,16 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { useContext, useSyncExternalStore } from "react";
-import type { EnvironmentId } from "@linecamp/contracts";
 import { coordinatorSetupCopy as copy } from "@linecamp/client-runtime/coordinator-setup";
-import { serverEnvironment } from "../../state/server";
+import type { EnvironmentId } from "@linecamp/contracts";
 import { useMessages } from "gt-react-native";
-import { View, Pressable } from "react-native";
+import { useContext, useSyncExternalStore } from "react";
+import { View } from "react-native";
+
 import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
+import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import { ListSection } from "../../components/ui/ListSection";
+import { serverEnvironment } from "../../state/server";
+
 export function CoordinatorSetupPanel({
   environmentId,
   recovery = false,
@@ -26,6 +31,7 @@ export function CoordinatorSetupPanel({
     <SetupContent environmentId={environmentId} recovery={recovery} />
   ) : null;
 }
+
 function SetupContent({
   environmentId,
   recovery,
@@ -49,48 +55,48 @@ function SetupContent({
     if (!recovery) serverEnvironment.refreshCoordinatorSetupAccess(registry, environmentId);
     void controller.refresh();
   };
+  const allowed = access === "allowed";
+  const locked = busy || error || (!recovery && !permitted);
   return (
-    <View className="gap-3 rounded border border-border-subtle p-4">
-      <Text>{m(copy.title)}</Text>
-      {access !== "allowed" ? (
-        <Text>{m(error ? copy.error : copy.waiting)}</Text>
-      ) : (
-        <>
-          <Text>{m(status ? copy[status.state] : copy.waiting)}</Text>
-          {status?.supervised === false && status.state === "setup" ? (
-            <Text>{m(copy.restart_required)}</Text>
-          ) : null}
-          <Text>{m(copy.restrictions)}</Text>
-          <Text>{m(copy.relay)}</Text>
-          {status && status.blockers.length > 0 ? <Text>{status.blockers.join(", ")}</Text> : null}
-          {error ? <Text>{m(copy.error)}</Text> : null}
-          {!recovery && status?.state === "setup" ? (
-            <Pressable
-              className="min-h-11 justify-center rounded border border-border-subtle px-3"
+    <ListSection title={m(copy.title)}>
+      <View className="gap-3 p-4">
+        <Text>{m(allowed && status ? copy[status.state] : copy.waiting)}</Text>
+        {allowed ? (
+          <Text textRole="footnote" className="text-foreground-muted">
+            {[
+              ...(status?.supervised === false && status.state === "setup"
+                ? [m(copy.restart_required)]
+                : []),
+              m(copy.restrictions),
+              m(copy.relay),
+            ].join("\n\n")}
+          </Text>
+        ) : null}
+        {allowed && status && status.blockers.length > 0 ? (
+          <Text textRole="footnote">{status.blockers.join(", ")}</Text>
+        ) : null}
+        {error ? <ErrorBanner message={m(copy.error)} /> : null}
+        <View className="flex-row flex-wrap gap-2">
+          {allowed && !recovery && status?.state === "setup" ? (
+            <Button
+              size="compact"
+              tone="primary"
+              label={m(copy.activate)}
+              disabled={locked}
               onPress={() => void controller.change(false)}
-              disabled={busy || error || (!recovery && !permitted)}
-            >
-              <Text>{m(copy.activate)}</Text>
-            </Pressable>
+            />
           ) : null}
-          {status && status.enforcement !== "off" ? (
-            <Pressable
-              className="min-h-11 justify-center rounded border border-border-subtle px-3"
+          {allowed && status && status.enforcement !== "off" ? (
+            <Button
+              size="compact"
+              label={m(copy.reverse)}
+              disabled={locked}
               onPress={() => void controller.change(true)}
-              disabled={busy || error || (!recovery && !permitted)}
-            >
-              <Text>{m(copy.reverse)}</Text>
-            </Pressable>
+            />
           ) : null}
-        </>
-      )}
-      <Pressable
-        className="min-h-11 justify-center rounded border border-border-subtle px-3"
-        onPress={refresh}
-        disabled={busy}
-      >
-        <Text>{m(copy.retry)}</Text>
-      </Pressable>
-    </View>
+          <Button size="compact" label={m(copy.retry)} disabled={busy} onPress={refresh} />
+        </View>
+      </View>
+    </ListSection>
   );
 }

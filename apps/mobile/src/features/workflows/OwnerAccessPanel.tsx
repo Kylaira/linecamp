@@ -1,15 +1,23 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
-  ownerAccess,
-  workspaceRoleCopy as copy,
   currentWorkspaceRole,
+  ownerAccess,
   workspaceDeviceRows,
+  workspaceRoleCopy as copy,
 } from "@linecamp/client-runtime/state/owner-access";
 import type { EnvironmentId } from "@linecamp/contracts";
-import { useContext, useState } from "react";
 import { msg, useMessages } from "gt-react-native";
-import { View, Pressable } from "react-native";
-import { AppText as Text } from "../../components/ui/AppText";
+import { useContext, useState } from "react";
+import { View } from "react-native";
+
+import { Button } from "../../components/ui/Button";
+import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListRow } from "../../components/ui/ListRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { ListSection } from "../../components/ui/ListSection";
+import { Menu } from "../../components/ui/Menu";
+import { useMessageTimeFormatter } from "../threads/useMessageTimeFormatter";
 import { serverEnvironment } from "../../state/server";
 
 export function OwnerAccessPanel({ environmentId }: { readonly environmentId: EnvironmentId }) {
@@ -18,46 +26,51 @@ export function OwnerAccessPanel({ environmentId }: { readonly environmentId: En
   const access = ownerAccess(registry, serverEnvironment, environmentId);
   const status = useAtomValue(access.status);
   const [open, setOpen] = useState(false);
-  return (
-    <View className="gap-3">
-      <Pressable
-        className="min-h-11 justify-center rounded border border-border-subtle px-3"
-        onPress={() => setOpen(!open)}
-      >
-        <Text>{m(copy.title)}</Text>
-      </Pressable>
-      {status._tag === "Success" ? (
-        <Text>{m(copy[currentWorkspaceRole(status.value)])}</Text>
-      ) : null}
-      {open || status._tag !== "Success" || !status.value.currentSessionIsOwner ? (
-        <View className="gap-3">
-          <Text>{m(copy.description)}</Text>
-          {status._tag === "Success" ? (
-            status.value.currentSessionIsOwner ? (
-              <OwnerClients environmentId={environmentId} />
-            ) : status.value.claimed ? (
-              <Text>{m(copy.restricted)}</Text>
-            ) : (
-              <OwnerClaim environmentId={environmentId} />
-            )
-          ) : (
-            <Text>
-              {status._tag === "Failure"
-                ? m(msg("Owner status unavailable. Refresh to retry."))
-                : m(msg("Loading…"))}
-            </Text>
-          )}
-          <Pressable
-            className="min-h-11 justify-center rounded border border-border-subtle px-3"
+  if (status._tag !== "Success")
+    return (
+      <ListSection title={m(copy.title)}>
+        {status._tag === "Failure" ? (
+          <ListActionRow
+            icon="arrow.clockwise"
+            label={m(msg("Refresh"))}
+            description={m(msg("Owner status unavailable. Refresh to retry."))}
             onPress={access.refresh}
-          >
-            <Text>{m(msg("Refresh"))}</Text>
-          </Pressable>
-        </View>
-      ) : null}
-    </View>
+          />
+        ) : (
+          <ListRowLayout label={m(msg("Loading…"))} />
+        )}
+      </ListSection>
+    );
+  const { currentSessionIsOwner, claimed } = status.value;
+  return (
+    <>
+      <ListSection
+        title={m(copy.title)}
+        footer={currentSessionIsOwner || !claimed ? m(copy.description) : m(copy.restricted)}
+      >
+        <ListRowLayout
+          label={m(msg("This device"))}
+          detail={m(copy[currentWorkspaceRole(status.value)])}
+        />
+        {currentSessionIsOwner ? (
+          <ListActionRow
+            icon="person.2"
+            label={m(msg("Paired devices"))}
+            onPress={() => setOpen(!open)}
+          />
+        ) : null}
+      </ListSection>
+      {currentSessionIsOwner ? (
+        open ? (
+          <OwnerClients environmentId={environmentId} />
+        ) : null
+      ) : claimed ? null : (
+        <OwnerClaim environmentId={environmentId} />
+      )}
+    </>
   );
 }
+
 function OwnerClaim({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const m = useMessages();
   const access = ownerAccess(useContext(RegistryContext), serverEnvironment, environmentId);
@@ -68,31 +81,36 @@ function OwnerClaim({ environmentId }: { readonly environmentId: EnvironmentId }
   const [failed, setFailed] = useState(false);
   return (
     <View className="gap-3">
-      <Pressable
-        className="min-h-11 justify-center rounded border border-border-subtle px-3"
-        disabled={pending || !permitted}
+      <Button
+        tone="primary"
+        fullWidth
+        label={m(msg("Set up workspace owner"))}
+        loading={pending}
+        disabled={!permitted}
         onPress={async () => {
           setPending(true);
           setFailed((await access.claim())._tag !== "Success");
           setPending(false);
         }}
-      >
-        <Text>{m(msg("Set up workspace owner"))}</Text>
-      </Pressable>
+      />
       {failed ? (
-        <Text>
-          {m(
+        <ErrorBanner
+          message={m(
             msg(
               "Owner setup failed. Pair this client again with a fresh local pairing code, then retry.",
             ),
           )}
-        </Text>
+        />
       ) : null}
     </View>
   );
 }
+
+const REVOKE = "revoke";
+
 function OwnerClients({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const m = useMessages();
+  const formatTime = useMessageTimeFormatter();
   const access = ownerAccess(useContext(RegistryContext), serverEnvironment, environmentId);
   const clients = useAtomValue(access.clients);
   const permitted = useAtomValue(
@@ -100,61 +118,76 @@ function OwnerClients({ environmentId }: { readonly environmentId: EnvironmentId
   );
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const change = async (request: Promise<{ readonly _tag: string }>) => {
+    setPending(true);
+    setFailed((await request)._tag !== "Success");
+    setPending(false);
+  };
+  if (clients._tag !== "Success")
+    return (
+      <ListSection title={m(msg("Paired devices"))}>
+        <ListActionRow
+          icon="arrow.clockwise"
+          label={m(msg("Refresh"))}
+          description={m(msg("Paired devices unavailable. Refresh to retry."))}
+          onPress={access.refresh}
+        />
+      </ListSection>
+    );
   return (
-    <View className="gap-3">
-      {clients._tag === "Success" ? (
-        workspaceDeviceRows(clients.value).map((client) => (
-          <View key={client.sessionId} className="gap-2 rounded-lg border border-border-subtle p-3">
-            <Text>
-              {client.label ?? m(msg("Paired device"))}
-              {client.current ? ` · ${m(msg("This device"))}` : ""}
-            </Text>
-            <View className="gap-3">
-              <Text>{m(msg("Session details"))}</Text>
-              <Text>{client.sessionId}</Text>
-              <Text>{client.expiresAt}</Text>
-            </View>
-            <Text>{m(copy[client.role])}</Text>
-            {client.lastOwner ? <Text>{m(copy.lastOwner)}</Text> : null}
-            <View className="flex-row flex-wrap gap-2">
-              {client.actions.map((action) => (
-                <Pressable
-                  key={action.role}
-                  className="min-h-11 justify-center rounded border border-border-subtle px-3 disabled:opacity-50"
-                  disabled={pending || !permitted || action.disabled}
-                  onPress={async () => {
-                    setPending(true);
-                    setFailed(
-                      (await access.setRole(client.sessionId, action.role))._tag !== "Success",
-                    );
-                    setPending(false);
-                  }}
-                >
-                  <Text>{m(action.label)}</Text>
-                </Pressable>
-              ))}
-              {client.bound ? (
-                <Pressable
-                  className="min-h-11 justify-center rounded border border-border-subtle px-3 disabled:opacity-50"
-                  disabled={pending || !permitted || client.lastOwner}
-                  onPress={async () => {
-                    setPending(true);
-                    setFailed((await access.bind(client.sessionId, true))._tag !== "Success");
-                    setPending(false);
-                  }}
-                >
-                  <Text>{m(copy.revoke)}</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          </View>
-        ))
-      ) : (
-        <Text>{m(msg("Paired devices unavailable. Refresh to retry."))}</Text>
-      )}
+    <>
+      <ListSection title={m(msg("Paired devices"))}>
+        {workspaceDeviceRows(clients.value).map((client) => {
+          const name = client.label ?? m(msg("Paired device"));
+          return (
+            <Menu
+              key={client.sessionId}
+              title={name}
+              actions={[
+                ...client.actions.map((action) => ({
+                  id: action.role,
+                  title: m(action.label),
+                  attributes: { disabled: !permitted || action.disabled },
+                })),
+                ...(client.bound
+                  ? [
+                      {
+                        id: REVOKE,
+                        title: m(copy.revoke),
+                        attributes: {
+                          destructive: true,
+                          disabled: !permitted || client.lastOwner,
+                        },
+                      },
+                    ]
+                  : []),
+              ]}
+              onPressAction={({ nativeEvent }) => {
+                if (nativeEvent.event === REVOKE)
+                  return void change(access.bind(client.sessionId, true));
+                const action = client.actions.find((item) => item.role === nativeEvent.event);
+                if (action) void change(access.setRole(client.sessionId, action.role));
+              }}
+            >
+              <ListRow
+                label={client.current ? `${name} · ${m(msg("This device"))}` : name}
+                description={[
+                  `${client.sessionId.slice(0, 8)} · ${formatTime(client.expiresAt)}`,
+                  ...(client.lastOwner ? [m(copy.lastOwner)] : []),
+                ].join("\n")}
+                detail={m(copy[client.role])}
+                disabled={pending}
+                onPress={() => {}}
+              />
+            </Menu>
+          );
+        })}
+      </ListSection>
       {failed ? (
-        <Text>{m(msg("Access was not changed. Refresh the device list and retry."))}</Text>
+        <ErrorBanner
+          message={m(msg("Access was not changed. Refresh the device list and retry."))}
+        />
       ) : null}
-    </View>
+    </>
   );
 }

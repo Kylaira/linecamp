@@ -1,38 +1,15 @@
 import { type StaticScreenProps } from "@react-navigation/native";
 import type { EnvironmentId } from "@linecamp/contracts";
-import { useState, type ReactNode } from "react";
-import { T, useGT } from "gt-react-native";
-import { Pressable, View } from "react-native";
+import { useState } from "react";
+import { useGT } from "gt-react-native";
+import { View } from "react-native";
+
 import { AppBar } from "../../components/ui/AppBar";
-import { AppText as Text } from "../../components/ui/AppText";
+import type { AppBarMenu } from "../../components/ui/AppBar.types";
+import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { useSettingsEnvironmentFilter } from "../settings/settings-environment-filter";
-import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
-import { RoomConversation } from "./RoomConversation";
 import { RoomsPanel } from "./RoomsPanel";
-
-function RoomsHeader() {
-  const gt = useGT();
-  return <AppBar title={gt`Rooms`} />;
-}
-
-function RoomsPage({ children }: { readonly children: ReactNode }) {
-  return (
-    <>
-      <RoomsHeader />
-      <ScreenScrollView
-        automaticallyAdjustKeyboardInsets
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="p-4"
-        keyboardShouldPersistTaps="handled"
-      >
-        {children}
-      </ScreenScrollView>
-    </>
-  );
-}
-
-const ROOMS_SCREEN = { Header: RoomsHeader, Page: RoomsPage, Conversation: RoomConversation };
 
 export function RoomsRouteScreen({
   route,
@@ -45,38 +22,44 @@ export function RoomsRouteScreen({
   const targets = availableTargets.filter(
     (target) => target.serverConfig.environment.capabilities.rooms === true,
   );
-  const targetId = route.params?.environmentId ?? chosen;
+  const targetId = chosen ?? route.params?.environmentId;
   const target = targetId ? targets.find((entry) => entry.environmentId === targetId) : targets[0];
+  const environmentMenu: AppBarMenu | null =
+    target && targets.length > 1
+      ? {
+          title: gt`Choose environment`,
+          icon: "desktopcomputer",
+          items: targets.map((entry) => ({
+            id: entry.environmentId,
+            title: entry.label,
+            selected: entry.environmentId === target.environmentId,
+            onPress: () => setChosen(entry.environmentId),
+          })),
+        }
+      : null;
   return (
     <View className="flex-1 bg-screen">
-      {!target ? <AppBar title={gt`Rooms`} /> : null}
-      <ScreenContent>
-        {target ? (
-          <View className="flex-1">
-            {targets.length > 1 && !route.params?.environmentId ? (
-              <View className="flex-row flex-wrap">
-                {targets.map((entry) => (
-                  <Pressable
-                    key={entry.environmentId}
-                    className="min-h-11 justify-center px-3"
-                    onPress={() => setChosen(entry.environmentId)}
-                  >
-                    <Text>{entry.label}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            ) : null}
-            <RoomsPanel
-              key={`${target.environmentId}:${route.params?.request ?? 0}:${route.params?.create ?? false}`}
-              environmentId={target.environmentId}
-              createInitially={route.params?.create ?? false}
-              screen={ROOMS_SCREEN}
-            />
-          </View>
-        ) : (
-          <Text>{configPending ? <T>Loading…</T> : <T>Select a connected environment.</T>}</Text>
-        )}
-      </ScreenContent>
+      {target ? (
+        <RoomsPanel
+          key={`${target.environmentId}:${route.params?.request ?? 0}:${route.params?.create ?? false}`}
+          environmentId={target.environmentId}
+          createInitially={route.params?.create ?? false}
+          environmentMenu={environmentMenu}
+        />
+      ) : (
+        <>
+          <AppBar title={gt`Rooms`} />
+          <ScreenContent surface="screen">
+            <View className="flex-1 items-center justify-center">
+              <EmptyState
+                variant="plain"
+                title={gt`Rooms`}
+                detail={configPending ? gt`Loading…` : gt`Select a connected environment.`}
+              />
+            </View>
+          </ScreenContent>
+        </>
+      )}
     </View>
   );
 }

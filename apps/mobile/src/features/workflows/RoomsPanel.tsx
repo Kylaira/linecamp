@@ -1,265 +1,281 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { type EnvironmentId } from "@linecamp/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId, Room } from "@linecamp/contracts";
+import { useNavigation } from "@react-navigation/native";
 import { msg, useMessages } from "gt-react-native";
-import { serverEnvironment } from "../../state/server";
-import { uuidv4 as randomUUID } from "../../lib/uuid";
-import { View, TextInput, Pressable } from "react-native";
-import { AppText as Text } from "../../components/ui/AppText";
-import {
-  useContext,
-  useState,
-  useSyncExternalStore,
-  type ComponentType,
-  type ReactNode,
-} from "react";
+import { useState } from "react";
+import { View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-// The sidebar draws this list, so it must not import the page parts: they reach the sidebar again.
-export interface RoomsScreenParts {
-  readonly Header: ComponentType;
-  readonly Page: ComponentType<{ readonly children: ReactNode }>;
-  readonly Conversation: ComponentType<{
-    readonly environmentId: EnvironmentId;
-    readonly roomId: string;
-    readonly onClose: () => void;
-  }>;
-}
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { AppBar } from "../../components/ui/AppBar";
+import type { AppBarMenu } from "../../components/ui/AppBar.types";
+import { AppTextInput } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListRow } from "../../components/ui/ListRow";
+import { ListSection } from "../../components/ui/ListSection";
+import { ListToggleRow } from "../../components/ui/ListToggleRow";
+import { RefreshControl } from "../../components/ui/RefreshControl";
+import { ScreenContent } from "../../components/ui/ScreenContent";
+import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { serverEnvironment } from "../../state/server";
+import { RoomConversation } from "./RoomConversation";
+import { ROOM_ICON, usePullToRefresh, useRooms } from "./useRooms";
 
 export function RoomsPanel({
   environmentId,
-  screen,
-  onOpen,
-  createInitially = false,
-  scopeLabel,
+  createInitially,
+  environmentMenu,
 }: {
   readonly environmentId: EnvironmentId;
-  /** The parts of the full page. Without them this is the short list in the sidebar. */
-  readonly screen?: RoomsScreenParts;
-  readonly scopeLabel?: string;
-  readonly onOpen?: (create: boolean) => void;
-  readonly createInitially?: boolean;
+  readonly createInitially: boolean;
+  readonly environmentMenu: AppBarMenu | null;
 }) {
-  const navigationOnly = screen === undefined;
-  // The full page pads its content. The short list does not, so its messages line up with its rooms.
-  const messageInset = navigationOnly ? "px-6" : "";
+  const navigation = useNavigation();
+  const { controller, view } = useRooms(environmentId);
   const [creating, setCreating] = useState(createInitially);
-  const m = useMessages();
-  const registry = useContext(RegistryContext);
-  const controller = serverEnvironment.roomController(registry, environmentId, randomUUID);
-  const {
-    after,
-    selected,
-    title,
-    busy,
-    error,
-    profiles,
-    createMemberIds,
-    createPending,
-    rooms,
-    access,
-  } = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
-  const permitted = useAtomValue(serverEnvironment.roomsCreate.permissionAtom(environmentId));
-  const setTitle = (value: string) => controller.setTitle(value);
-  const setSelected = (value: string | null) => controller.open(value);
-  const setAfter = (value: string | null) => controller.page(value);
-  const refresh = () => {
-    serverEnvironment.refreshRoomAccess(registry, environmentId);
-    void controller.refresh();
-  };
-  if (access !== "allowed")
+  // A room opened from this list goes back to it. One opened from the chat list leaves the screen.
+  const [openedFromList, setOpenedFromList] = useState(false);
+  const { access, selected } = view;
+  if (access === "allowed" && creating)
     return (
-      <View className="gap-3">
-        {screen ? <screen.Header /> : null}
-        <Text className={messageInset}>
-          {access === "checking"
-            ? m(msg("Checking workspace access…"))
-            : m(
-                msg(
-                  "This device needs workspace access. Ask an owner to grant Controller or Viewer access.",
-                ),
-              )}
-        </Text>
-        <Pressable
-          className="min-h-11 justify-center rounded border border-border-subtle px-3"
-          onPress={refresh}
-        >
-          <Text>{m(msg("Refresh"))}</Text>
-        </Pressable>
-      </View>
-    );
-  if (selected && screen && !creating)
-    return (
-      <screen.Conversation
-        key={selected}
+      <CreateRoom
         environmentId={environmentId}
-        roomId={selected}
-        onClose={() => {
-          setSelected(null);
-          refresh();
+        onCreated={() => setCreating(false)}
+        onCancel={() => {
+          controller.cancelCreate();
+          if (createInitially && navigation.canGoBack()) navigation.goBack();
+          else setCreating(false);
         }}
       />
     );
-  const content = (
-    <View className="gap-4">
-      <View className="flex-row items-center justify-between">
-        <Pressable
-          className="min-h-11 justify-center px-3"
-          onPress={() => {
-            controller.open(null);
-            onOpen?.(false);
-          }}
+  if (access === "allowed" && selected)
+    return (
+      <RoomConversation
+        key={selected}
+        environmentId={environmentId}
+        roomId={selected}
+        backToRooms={openedFromList}
+        onClose={() => {
+          controller.open(null);
+          setOpenedFromList(false);
+        }}
+      />
+    );
+  return (
+    <RoomList
+      environmentId={environmentId}
+      environmentMenu={environmentMenu}
+      onOpen={(roomId) => {
+        setOpenedFromList(true);
+        controller.open(roomId);
+      }}
+      onCreate={() => setCreating(true)}
+    />
+  );
+}
+
+function RoomList({
+  environmentId,
+  environmentMenu,
+  onOpen,
+  onCreate,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly environmentMenu: AppBarMenu | null;
+  readonly onOpen: (roomId: string) => void;
+  readonly onCreate: () => void;
+}) {
+  const m = useMessages();
+  const insets = useSafeAreaInsets();
+  const { controller, view, refresh } = useRooms(environmentId);
+  const { access, after, rooms, busy, error } = view;
+  const pull = usePullToRefresh(refresh);
+  const permitted = useAtomValue(serverEnvironment.roomsCreate.permissionAtom(environmentId));
+  const canCreate = access === "allowed" && permitted;
+  const all = rooms._tag === "Success" ? rooms.value.rooms : [];
+  const next = rooms._tag === "Success" ? rooms.value.next : null;
+  const row = (room: Room) => (
+    <ListRow
+      key={room.id}
+      icon={ROOM_ICON}
+      label={room.title}
+      disabled={busy}
+      onPress={() => onOpen(room.id)}
+    />
+  );
+  const open = all.filter((room) => room.archivedAt === null);
+  const archived = all.filter((room) => room.archivedAt !== null);
+  const unavailable = access === "denied" || rooms._tag === "Failure";
+  return (
+    <>
+      <AppBar
+        title={m(msg("Rooms"))}
+        guardBack={false}
+        actions={
+          canCreate
+            ? [
+                {
+                  accessibilityLabel: m(msg("Create room")),
+                  icon: "plus",
+                  disabled: busy,
+                  onPress: onCreate,
+                },
+              ]
+            : []
+        }
+        {...(environmentMenu ? { menus: [environmentMenu] } : {})}
+        refresh={{ accessibilityLabel: m(msg("Refresh")), onPress: pull.onRefresh }}
+      />
+      <ScreenContent surface="screen">
+        <ScreenScrollView
+          className="flex-1"
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerClassName="grow gap-6 px-5 pt-4"
+          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
+          refreshControl={
+            <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />
+          }
         >
-          <Text>
-            {m(msg("Rooms"))}
-            {scopeLabel ? ` · ${scopeLabel}` : ""}
-          </Text>
-        </Pressable>
-        <Pressable
-          className="min-h-11 justify-center px-3"
-          accessibilityRole="button"
-          accessibilityLabel={m(msg("Create room"))}
-          disabled={!permitted || busy}
-          onPress={() => {
-            controller.open(null);
-            if (onOpen) onOpen(true);
-            else setCreating(true);
-          }}
+          {error ? (
+            <ErrorBanner message={m(msg("Room request failed. Refresh and retry."))} />
+          ) : null}
+          {unavailable ? (
+            <View className="grow justify-center">
+              <EmptyState
+                variant="plain"
+                title={access === "denied" ? m(msg("Workspace access")) : m(msg("Rooms"))}
+                detail={
+                  access === "denied"
+                    ? m(
+                        msg(
+                          "This device needs workspace access. Ask an owner to grant Controller or Viewer access.",
+                        ),
+                      )
+                    : m(msg("Rooms unavailable. Refresh to retry."))
+                }
+                actionLabel={m(msg("Refresh"))}
+                onAction={pull.onRefresh}
+              />
+            </View>
+          ) : access === "checking" || rooms._tag !== "Success" ? (
+            <View className="grow items-center justify-center">
+              <AppActivityIndicator colorClassName="accent-icon" />
+            </View>
+          ) : all.length === 0 && after === null ? (
+            <View className="grow justify-center">
+              <EmptyState
+                variant="plain"
+                title={m(msg("No rooms yet."))}
+                detail={m(msg("Create a room to bring your agents together."))}
+                {...(canCreate ? { actionLabel: m(msg("Create room")), onAction: onCreate } : {})}
+              />
+            </View>
+          ) : (
+            <>
+              {open.length > 0 ? <ListSection>{open.map(row)}</ListSection> : null}
+              {archived.length > 0 ? (
+                <ListSection title={m(msg("Archived"))}>{archived.map(row)}</ListSection>
+              ) : null}
+              {after !== null || next !== null ? (
+                <ListSection>
+                  {next !== null ? (
+                    <ListActionRow
+                      label={m(msg("Next rooms"))}
+                      onPress={() => controller.page(next)}
+                    />
+                  ) : null}
+                  {after !== null ? (
+                    <ListActionRow
+                      label={m(msg("First page"))}
+                      onPress={() => controller.page(null)}
+                    />
+                  ) : null}
+                </ListSection>
+              ) : null}
+            </>
+          )}
+        </ScreenScrollView>
+      </ScreenContent>
+    </>
+  );
+}
+
+function CreateRoom({
+  environmentId,
+  onCreated,
+  onCancel,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly onCreated: () => void;
+  readonly onCancel: () => void;
+}) {
+  const m = useMessages();
+  const insets = useSafeAreaInsets();
+  const { controller, view } = useRooms(environmentId);
+  const { title, busy, error, profiles, createMemberIds, createPending } = view;
+  const permitted = useAtomValue(serverEnvironment.roomsCreate.permissionAtom(environmentId));
+  const agents =
+    profiles._tag === "Success"
+      ? profiles.value.filter((profile) => profile.archivedAt === null)
+      : [];
+  const canCreate = permitted && !busy && title.trim().length > 0;
+  const create = () =>
+    void controller.create().then(() => {
+      if (controller.getSnapshot().selected) onCreated();
+    });
+  return (
+    <>
+      <AppBar title={m(msg("Create room"))} guardBack onBack={onCancel} />
+      <ScreenContent surface="screen" avoidsKeyboard>
+        <ScreenScrollView
+          className="flex-1"
+          automaticallyAdjustKeyboardInsets
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardShouldPersistTaps="handled"
+          contentContainerClassName="gap-6 px-5 pt-4"
+          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
         >
-          <Text accessibilityLabel={m(msg("Create room"))}>＋</Text>
-        </Pressable>
-      </View>
-      {creating && !navigationOnly ? (
-        <>
-          <Text>{m(msg("Room title"))}</Text>
-          <TextInput
+          <AppTextInput
+            autoFocus
             accessibilityLabel={m(msg("Room title"))}
             placeholder={m(msg("Room title"))}
-            className="min-h-11 rounded border border-border-subtle px-3 text-foreground"
             value={title}
             editable={!busy && !createPending}
             maxLength={200}
-            onChangeText={setTitle}
+            returnKeyType="done"
+            onChangeText={(value) => controller.setTitle(value)}
           />
-          <Text>{m(msg("Members"))}</Text>
-          {profiles._tag === "Success" ? (
-            profiles.value
-              .filter((profile) => profile.archivedAt === null)
-              .map((profile) => (
-                <Pressable
+          {profiles._tag === "Failure" ? (
+            <ErrorBanner message={m(msg("Agents unavailable. Refresh to retry."))} />
+          ) : agents.length > 0 ? (
+            <ListSection title={m(msg("Members"))}>
+              {agents.map((profile) => (
+                <ListToggleRow
                   key={profile.id}
-                  className="min-h-11 justify-center px-3"
+                  label={profile.name}
+                  value={createMemberIds.includes(profile.id)}
                   disabled={busy || createPending || !permitted}
-                  onPress={() => controller.toggleCreateMember(profile.id)}
-                >
-                  <Text>
-                    {createMemberIds.includes(profile.id) ? "✓ " : "○ "}
-                    {profile.name}
-                  </Text>
-                </Pressable>
-              ))
-          ) : (
-            <Text>{m(msg("Agents unavailable. Refresh to retry."))}</Text>
-          )}
-          <Pressable
-            className="min-h-11 justify-center rounded border border-border-subtle px-3"
-            disabled={busy || !permitted || !title.trim()}
-            onPress={() =>
-              void controller.create().then(() => {
-                if (controller.getSnapshot().selected) setCreating(false);
-              })
-            }
-          >
-            <Text>{m(msg("Create room"))}</Text>
-          </Pressable>
-          <Pressable
-            className="min-h-11 justify-center px-3"
-            disabled={busy}
-            onPress={() => {
-              controller.cancelCreate();
-              setCreating(false);
-            }}
-          >
-            <Text>{m(msg("Cancel"))}</Text>
-          </Pressable>
-        </>
-      ) : null}
-      {!navigationOnly || error ? (
-        <>
-          <Pressable
-            className="min-h-11 justify-center rounded border border-border-subtle px-3"
-            onPress={refresh}
-          >
-            <Text>{m(msg("Refresh"))}</Text>
-          </Pressable>
-        </>
-      ) : null}
-      {error ? (
-        <Text accessibilityRole="alert" className={messageInset}>
-          {m(msg("Room request failed. Refresh and retry."))}
-        </Text>
-      ) : null}
-      {rooms._tag === "Success" ? (
-        <>
-          {rooms.value.rooms.length === 0 ? (
-            <Text className={messageInset}>{m(msg("No rooms yet."))}</Text>
+                  onValueChange={() => controller.toggleCreateMember(profile.id)}
+                />
+              ))}
+            </ListSection>
           ) : null}
-          {rooms.value.rooms.slice(0, navigationOnly ? 5 : undefined).map((room) => (
-            <Pressable
-              key={room.id}
-              className={
-                navigationOnly
-                  ? "min-h-11 justify-center rounded-lg px-6"
-                  : "min-h-11 justify-center rounded border border-border-subtle px-3"
-              }
-              onPress={() => {
-                setSelected(room.id);
-                setCreating(false);
-                onOpen?.(false);
-              }}
-            >
-              <Text>
-                {selected === room.id ? "› " : ""}# {room.title}
-                {room.archivedAt ? (
-                  <Text className="text-foreground-muted">{` · ${m(msg("Archived"))}`}</Text>
-                ) : null}
-              </Text>
-            </Pressable>
-          ))}
-          {navigationOnly && rooms.value.rooms.length > 5 ? (
-            <Pressable
-              className="min-h-11 justify-center px-6"
-              onPress={() => {
-                controller.open(null);
-                onOpen?.(false);
-              }}
-            >
-              <Text>{m(msg("View all rooms"))}</Text>
-            </Pressable>
+          {error ? (
+            <ErrorBanner message={m(msg("Room request failed. Refresh and retry."))} />
           ) : null}
-          {after ? (
-            <Pressable
-              className="min-h-11 justify-center rounded border border-border-subtle px-3"
-              onPress={() => setAfter(null)}
-            >
-              <Text>{m(msg("First page"))}</Text>
-            </Pressable>
-          ) : null}
-          {rooms.value.next ? (
-            <Pressable
-              className="min-h-11 justify-center rounded border border-border-subtle px-3"
-              onPress={() => setAfter(rooms.value.next)}
-            >
-              <Text>{m(msg("Next rooms"))}</Text>
-            </Pressable>
-          ) : null}
-        </>
-      ) : (
-        <Text className={messageInset}>
-          {rooms._tag === "Failure"
-            ? m(msg("Rooms unavailable. Refresh to retry."))
-            : m(msg("Loading rooms…"))}
-        </Text>
-      )}
-    </View>
+          <Button
+            tone="primary"
+            fullWidth
+            label={m(msg("Create room"))}
+            loading={busy}
+            disabled={!canCreate}
+            onPress={create}
+          />
+        </ScreenScrollView>
+      </ScreenContent>
+    </>
   );
-  return screen ? <screen.Page>{content}</screen.Page> : content;
 }

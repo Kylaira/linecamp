@@ -1,8 +1,17 @@
 import { CoordinatorSetupPanel } from "./CoordinatorSetupPanel";
 import { AgentAssignmentsPanel } from "./AgentAssignmentsPanel";
 import { ProfileChoice } from "./ProfileChoice";
-import { View, TextInput, Pressable } from "react-native";
+import { liveAgentPlace, liveAgentStatusLabel } from "@linecamp/client-runtime/live-agents";
+import { View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
+import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListRow } from "../../components/ui/ListRow";
+import { ListSection } from "../../components/ui/ListSection";
+import { Menu } from "../../components/ui/Menu";
+import { LabeledInput } from "./LabeledInput";
+import { useLiveAgent } from "./useRooms";
 import {
   reloadAgentProfile,
   loadAgentProfileModels,
@@ -40,67 +49,69 @@ export function AgentProfilesPanel({ environmentId }: { readonly environmentId: 
     serverEnvironment.agentProfilesCreate.permissionAtom(environmentId),
   );
   const refresh = () => registry.refresh(atom);
+  if (editing !== null)
+    return (
+      <ProfileEditor
+        key={editing === "new" ? "new" : JSON.stringify([editing.id, editing.revision])}
+        environmentId={environmentId}
+        profile={editing === "new" ? undefined : editing}
+        onClose={() => {
+          setEditing(null);
+          refresh();
+        }}
+      />
+    );
+  const listed = profiles._tag === "Success" ? profiles.value : [];
+  const row = (profile: AgentProfile) => (
+    <ProfileRow
+      key={profile.id}
+      environmentId={environmentId}
+      profile={profile}
+      onEdit={() => setEditing(profile)}
+      onChanged={refresh}
+    />
+  );
+  const archived = listed.filter((profile) => profile.archivedAt !== null);
   return (
-    <View className="gap-4">
-      <View className="gap-2">
-        <Pressable disabled={!permitted || editing !== null} onPress={() => setEditing("new")}>
-          <Text>{m(msg("New agent"))}</Text>
-        </Pressable>
-        <Pressable
-          className="min-h-11 justify-center rounded border border-border-subtle px-3"
-          onPress={refresh}
-        >
-          <Text>{m(msg("Refresh"))}</Text>
-        </Pressable>
-      </View>
-      {editing !== null ? (
-        <ProfileEditor
-          key={editing === "new" ? "new" : JSON.stringify([editing.id, editing.revision])}
-          environmentId={environmentId}
-          profile={editing === "new" ? undefined : editing}
-          onClose={() => {
-            setEditing(null);
-            refresh();
-          }}
+    <>
+      <ListSection
+        title={m(msg("Agents"))}
+        {...(profiles._tag === "Success" && listed.length === 0
+          ? { footer: m(msg("Create your first named agent.")) }
+          : {})}
+      >
+        {listed.filter((profile) => profile.archivedAt === null).map(row)}
+        {profiles._tag === "Failure" ? (
+          <ListActionRow
+            icon="arrow.clockwise"
+            label={m(msg("Refresh"))}
+            description={m(msg("Agents unavailable. Refresh to retry."))}
+            onPress={refresh}
+          />
+        ) : null}
+        <ListActionRow
+          icon="plus"
+          label={m(msg("New agent"))}
+          disabled={!permitted}
+          onPress={() => setEditing("new")}
         />
+      </ListSection>
+      {archived.length > 0 ? (
+        <ListSection title={m(msg("Archived"))}>{archived.map(row)}</ListSection>
       ) : null}
-      <CoordinatorSetupPanel environmentId={environmentId} />
       <AgentAssignmentsPanel environmentId={environmentId} />
-      {profiles._tag === "Success" ? (
-        profiles.value.length === 0 ? (
-          <Text>{m(msg("Create your first named agent."))}</Text>
-        ) : (
-          profiles.value.map((profile) => (
-            <ProfileRow
-              key={profile.id}
-              environmentId={environmentId}
-              profile={profile}
-              actionsDisabled={editing !== null}
-              onEdit={() => setEditing(profile)}
-              onChanged={refresh}
-            />
-          ))
-        )
-      ) : (
-        <Text>
-          {profiles._tag === "Failure"
-            ? m(msg("Agents unavailable. Refresh to retry."))
-            : m(msg("Loading agents…"))}
-        </Text>
-      )}
-    </View>
+      <CoordinatorSetupPanel environmentId={environmentId} />
+    </>
   );
 }
 function ProfileRow({
   environmentId,
   profile,
-  actionsDisabled,
   onEdit,
   onChanged,
 }: {
   readonly environmentId: EnvironmentId;
   readonly profile: AgentProfile;
-  readonly actionsDisabled: boolean;
   readonly onEdit: () => void;
   readonly onChanged: () => void;
 }) {
@@ -127,72 +138,78 @@ function ProfileRow({
   const [checking, setChecking] = useState(false);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const agent = useLiveAgent(environmentId, profile.live ? profile.id : undefined);
+  const place = agent
+    ? [liveAgentStatusLabel(agent.status, m), liveAgentPlace(agent)].filter(Boolean)
+    : [hostLabel ?? m(msg("Unavailable host")), modelLabel ?? profile.modelSelection.model];
+  const setArchived = async () => {
+    setPending(true);
+    const result = await archive({
+      environmentId,
+      input: {
+        id: profile.id,
+        expectedRevision: profile.revision,
+        archived: profile.archivedAt === null,
+      },
+    });
+    setFailed(result._tag !== "Success");
+    if (result._tag === "Success")
+      registry.refresh(
+        serverEnvironment.agentProfilesReadiness({ environmentId, input: { id: profile.id } }),
+      );
+    onChanged();
+    setPending(false);
+  };
+  const checkReadiness = () => {
+    registry.refresh(
+      serverEnvironment.agentProfilesReadiness({ environmentId, input: { id: profile.id } }),
+    );
+    setChecking(true);
+  };
   return (
-    <View className="gap-3 rounded-lg border border-border-subtle p-4">
-      <Text>{profile.name}</Text>
-      {profile.archivedAt !== null ? <Text>{m(msg("Archived"))}</Text> : null}
-      <Text>{profile.purpose}</Text>
-      <Text>
-        {hostLabel ?? m(msg("Unavailable host"))} · {modelLabel ?? profile.modelSelection.model}
-      </Text>
-      <Text>
-        {m(msg("Concurrency"))}: {profile.concurrency}
-      </Text>
-      <Text>
-        {m(
-          verifiedTaskRuntimeModes.find((mode) => mode.value === profile.runtimeModeCeiling)!.label,
-        )}
-      </Text>
-      <Pressable disabled={actionsDisabled || !permitted} onPress={onEdit}>
-        <Text>{m(msg("Edit"))}</Text>
-      </Pressable>
-      <Pressable
-        className="min-h-11 justify-center rounded border border-border-subtle px-3"
-        disabled={actionsDisabled || pending || !permitted}
-        onPress={async () => {
-          setPending(true);
-          const result = await archive({
-            environmentId,
-            input: {
-              id: profile.id,
-              expectedRevision: profile.revision,
-              archived: profile.archivedAt === null,
-            },
-          });
-          setFailed(result._tag !== "Success");
-          if (result._tag === "Success")
-            registry.refresh(
-              serverEnvironment.agentProfilesReadiness({
-                environmentId,
-                input: { id: profile.id },
-              }),
-            );
-          onChanged();
-          setPending(false);
+    <View>
+      <Menu
+        title={profile.name}
+        actions={[
+          {
+            id: "edit",
+            title: m(msg("Edit")),
+            image: "pencil",
+            attributes: { disabled: !permitted },
+          },
+          ...(profile.live
+            ? []
+            : [{ id: "check", title: m(msg("Check readiness")), image: "checkmark.circle" }]),
+          {
+            id: "archive",
+            title: profile.archivedAt === null ? m(msg("Archive")) : m(msg("Restore")),
+            image: "archivebox",
+            attributes: { disabled: !permitted, destructive: profile.archivedAt === null },
+          },
+        ]}
+        onPressAction={({ nativeEvent }) => {
+          if (nativeEvent.event === "edit") onEdit();
+          if (nativeEvent.event === "check") checkReadiness();
+          if (nativeEvent.event === "archive") void setArchived();
         }}
       >
-        <Text>{profile.archivedAt === null ? m(msg("Archive")) : m(msg("Restore"))}</Text>
-      </Pressable>
-      <Pressable
-        className="min-h-11 justify-center rounded border border-border-subtle px-3"
-        onPress={() => {
-          if (!checking)
-            registry.refresh(
-              serverEnvironment.agentProfilesReadiness({
-                environmentId,
-                input: { id: profile.id },
-              }),
-            );
-          setChecking(!checking);
-        }}
-      >
-        <Text>{m(msg("Check readiness"))}</Text>
-      </Pressable>
+        <ListRow
+          icon="person.crop.circle"
+          label={profile.name}
+          description={[profile.live ? "" : profile.purpose, place.join(" · ")]
+            .filter(Boolean)
+            .join("\n")}
+          disabled={pending}
+          onPress={() => {}}
+        />
+      </Menu>
       {checking ? (
         <ProfileReadiness key={profile.revision} environmentId={environmentId} profile={profile} />
       ) : null}
       {failed ? (
-        <Text>{m(msg("The agent changed or the request failed. Refresh before retrying."))}</Text>
+        <Text textRole="footnote" className="px-4 pb-3 text-danger-foreground">
+          {m(msg("The agent changed or the request failed. Refresh before retrying."))}
+        </Text>
       ) : null}
     </View>
   );
@@ -205,28 +222,23 @@ function ProfileReadiness({
   readonly profile: AgentProfile;
 }) {
   const m = useMessages();
-  const registry = useContext(RegistryContext);
   const atom = serverEnvironment.agentProfilesReadiness({
     environmentId,
     input: { id: profile.id },
   });
   const result = useAtomValue(atom);
   return (
-    <View className="gap-2">
-      <Text>
-        {result._tag === "Success" && result.value.profileRevision === profile.revision
-          ? m(agentReadinessMessages[result.value.reason])
-          : result._tag === "Failure" || result._tag === "Success"
-            ? m(msg("Readiness unavailable. Refresh to retry."))
-            : m(msg("Checking readiness…"))}
-      </Text>
-      <Pressable
-        className="min-h-11 justify-center rounded border border-border-subtle px-3"
-        onPress={() => registry.refresh(atom)}
-      >
-        <Text>{m(msg("Refresh"))}</Text>
-      </Pressable>
-    </View>
+    <Text
+      accessibilityLiveRegion="polite"
+      textRole="footnote"
+      className="px-4 pb-3 text-foreground-muted"
+    >
+      {result._tag === "Success" && result.value.profileRevision === profile.revision
+        ? m(agentReadinessMessages[result.value.reason])
+        : result._tag === "Failure" || result._tag === "Success"
+          ? m(msg("Readiness unavailable. Refresh to retry."))
+          : m(msg("Checking readiness…"))}
+    </Text>
   );
 }
 export function ProfileEditor({
@@ -305,233 +317,261 @@ export function ProfileEditor({
   const selected = models.find((model) => draft.model && model.key === agentModelKey(draft.model));
   const change = <K extends keyof AgentProfileDraft>(key: K, value: AgentProfileDraft[K]) =>
     setDraft({ ...draft, [key]: value });
+  const remoteHost = draft.environmentId !== environmentId;
   return (
-    <View className="gap-3 rounded-lg border border-border-subtle p-4">
-      <Text>{profile ? m(msg("Edit agent")) : m(msg("New agent"))}</Text>
-      <Text>{m(msg("Name"))}</Text>
-      <TextInput
+    <View className="gap-6">
+      <Text textRole="headline" className="px-2 font-lc-bold">
+        {profile ? m(msg("Edit agent")) : m(msg("New agent"))}
+      </Text>
+      <LabeledInput
+        label={m(msg("Name"))}
         value={draft.name}
         editable={!pending}
         onChangeText={(value) => change("name", value)}
-        className="rounded border border-border-subtle p-2 text-foreground"
       />
-      <Text>{m(msg("Purpose"))}</Text>
-      <TextInput
-        value={draft.purpose}
-        multiline
-        editable={!pending}
-        onChangeText={(value) => change("purpose", value)}
-        className="rounded border border-border-subtle p-2 text-foreground"
-      />
-      <ProfileChoice
-        label={m(msg("Host"))}
-        value={draft.environmentId}
-        disabled={pending}
-        items={[
-          { id: environmentId, title: config?.hostname ?? m(msg("This server")) },
-          ...(peers._tag === "Success"
-            ? peers.value.links.map((peer) => ({ id: peer.environmentId, title: peer.label }))
-            : []),
-        ]}
-        onSelect={(value) => {
-          const host =
-            value === environmentId
-              ? environmentId
-              : peers._tag === "Success"
-                ? peers.value.links.find((peer) => peer.environmentId === value)?.environmentId
-                : undefined;
-          if (host) {
-            request.current++;
-            setDraft({ ...draft, environmentId: host, model: null });
-          }
-        }}
-      />
-      {draft.environmentId !== environmentId ? (
-        <View>
-          <Text>{m(msg("Search models"))}</Text>
-          <TextInput
-            value={modelSearch}
-            maxLength={200}
+      {profile?.live ? null : (
+        <>
+          <LabeledInput
+            label={m(msg("Purpose"))}
+            value={draft.purpose}
+            multiline
             editable={!pending}
-            onChangeText={setModelSearch}
-            className="rounded border border-border-subtle p-2 text-foreground"
+            onChangeText={(value) => change("purpose", value)}
           />
-        </View>
-      ) : null}
-      {draft.environmentId !== environmentId ? (
-        <Pressable
-          className="min-h-11 justify-center rounded border border-border-subtle px-3"
-          disabled={pending}
-          onPress={async () => {
-            const nonce = ++request.current;
-            setPending(true);
-            const result = await loadAgentProfileModels(
-              registry,
-              serverEnvironment,
-              environmentId,
-              {
-                environmentId: draft.environmentId,
-                search: modelSearch,
-                runtimeModeCeiling: draft.runtimeModeCeiling,
-                selected: draft.model,
-              },
-            );
-            if (nonce !== request.current) return;
-            if (result._tag === "Success") {
-              setAutoModelsFailed(false);
-              setRemoteModels(result.value.choices);
-              setOmittedModels(result.value.omittedModels);
-              setRemoteTarget(JSON.stringify([draft.environmentId, draft.runtimeModeCeiling]));
-            } else
-              setError(
-                m(
-                  msg(
-                    "The remote model catalog is unavailable. Check the host connection and retry.",
-                  ),
-                ),
-              );
-            setPending(false);
-          }}
-        >
-          <Text>{m(msg("Load remote models"))}</Text>
-        </Pressable>
-      ) : null}
-      {omittedModels > 0 &&
-      remoteTarget === JSON.stringify([draft.environmentId, draft.runtimeModeCeiling]) ? (
-        <Text>{m(msg("More models are available. Search by model name."))}</Text>
-      ) : null}
-      <ProfileChoice
-        label={m(msg("Provider and model"))}
-        fallback={draft.model?.model}
-        value={draft.model ? agentModelKey(draft.model) : ""}
-        disabled={pending}
-        items={models.map((model) => ({ id: model.key, title: model.label }))}
-        onSelect={(key) =>
-          change("model", models.find((model) => model.key === key)?.selection ?? null)
-        }
-      />
-      {(selected?.options ?? []).map((option) => (
-        <ProfileChoice
-          key={option.id}
-          label={option.label}
-          value={
-            JSON.stringify(draft.model?.options?.find((value) => value.id === option.id)?.value) ??
-            "default"
+          <ListSection>
+            <ProfileChoice
+              label={m(msg("Host"))}
+              value={draft.environmentId}
+              disabled={pending}
+              items={[
+                { id: environmentId, title: config?.hostname ?? m(msg("This server")) },
+                ...(peers._tag === "Success"
+                  ? peers.value.links.map((peer) => ({ id: peer.environmentId, title: peer.label }))
+                  : []),
+              ]}
+              onSelect={(value) => {
+                const host =
+                  value === environmentId
+                    ? environmentId
+                    : peers._tag === "Success"
+                      ? peers.value.links.find((peer) => peer.environmentId === value)
+                          ?.environmentId
+                      : undefined;
+                if (host) {
+                  request.current++;
+                  setDraft({ ...draft, environmentId: host, model: null });
+                }
+              }}
+            />
+            <ProfileChoice
+              label={m(msg("Provider and model"))}
+              fallback={draft.model?.model}
+              value={draft.model ? agentModelKey(draft.model) : ""}
+              disabled={pending}
+              items={models.map((model) => ({ id: model.key, title: model.label }))}
+              onSelect={(key) =>
+                change("model", models.find((model) => model.key === key)?.selection ?? null)
+              }
+            />
+            {(selected?.options ?? []).map((option) => (
+              <ProfileChoice
+                key={option.id}
+                label={option.label}
+                value={
+                  JSON.stringify(
+                    draft.model?.options?.find((value) => value.id === option.id)?.value,
+                  ) ?? "default"
+                }
+                disabled={pending}
+                items={[
+                  { id: "default", title: m(msg("Default")) },
+                  ...option.values.map((value) => ({
+                    id: JSON.stringify(value.value),
+                    title: value.label,
+                  })),
+                ]}
+                onSelect={(key) => {
+                  if (draft.model)
+                    change(
+                      "model",
+                      selectAgentModelOption(
+                        draft.model,
+                        option.id,
+                        key === "default"
+                          ? undefined
+                          : option.values.find((value) => JSON.stringify(value.value) === key)
+                              ?.value,
+                      ),
+                    );
+                }}
+              />
+            ))}
+            <ProfileChoice
+              label={m(msg("Agent permissions"))}
+              value={draft.runtimeModeCeiling}
+              disabled={pending}
+              items={verifiedTaskRuntimeModes.map((mode) => ({
+                id: mode.value,
+                title: m(mode.label),
+              }))}
+              onSelect={(key) => {
+                const mode = verifiedTaskRuntimeModes.find((mode) => mode.value === key);
+                if (mode) change("runtimeModeCeiling", mode.value);
+              }}
+            />
+          </ListSection>
+          {remoteHost ? (
+            <View className="gap-3">
+              <LabeledInput
+                label={m(msg("Search models"))}
+                {...(omittedModels > 0 &&
+                remoteTarget === JSON.stringify([draft.environmentId, draft.runtimeModeCeiling])
+                  ? { hint: m(msg("More models are available. Search by model name.")) }
+                  : {})}
+                value={modelSearch}
+                maxLength={200}
+                editable={!pending}
+                onChangeText={setModelSearch}
+              />
+              <Button
+                size="compact"
+                label={m(msg("Load remote models"))}
+                disabled={pending}
+                onPress={async () => {
+                  const nonce = ++request.current;
+                  setPending(true);
+                  const result = await loadAgentProfileModels(
+                    registry,
+                    serverEnvironment,
+                    environmentId,
+                    {
+                      environmentId: draft.environmentId,
+                      search: modelSearch,
+                      runtimeModeCeiling: draft.runtimeModeCeiling,
+                      selected: draft.model,
+                    },
+                  );
+                  if (nonce !== request.current) return;
+                  if (result._tag === "Success") {
+                    setAutoModelsFailed(false);
+                    setRemoteModels(result.value.choices);
+                    setOmittedModels(result.value.omittedModels);
+                    setRemoteTarget(
+                      JSON.stringify([draft.environmentId, draft.runtimeModeCeiling]),
+                    );
+                  } else
+                    setError(
+                      m(
+                        msg(
+                          "The remote model catalog is unavailable. Check the host connection and retry.",
+                        ),
+                      ),
+                    );
+                  setPending(false);
+                }}
+              />
+            </View>
+          ) : null}
+          <LabeledInput
+            label={m(msg("Concurrent tasks (1–32)"))}
+            value={draft.concurrency}
+            editable={!pending}
+            keyboardType="number-pad"
+            onChangeText={(value) => change("concurrency", value)}
+          />
+        </>
+      )}
+      {error || (autoModelsFailed && remoteHost) ? (
+        <ErrorBanner
+          message={
+            error ??
+            m(msg("The remote model catalog is unavailable. Check the host connection and retry."))
           }
-          disabled={pending}
-          items={[
-            { id: "default", title: m(msg("Default")) },
-            ...option.values.map((value) => ({
-              id: JSON.stringify(value.value),
-              title: value.label,
-            })),
-          ]}
-          onSelect={(key) => {
-            if (draft.model)
-              change(
-                "model",
-                selectAgentModelOption(
-                  draft.model,
-                  option.id,
-                  key === "default"
-                    ? undefined
-                    : option.values.find((value) => JSON.stringify(value.value) === key)?.value,
-                ),
-              );
-          }}
         />
-      ))}
-      <ProfileChoice
-        label={m(msg("Agent permissions"))}
-        value={draft.runtimeModeCeiling}
-        disabled={pending}
-        items={verifiedTaskRuntimeModes.map((mode) => ({ id: mode.value, title: m(mode.label) }))}
-        onSelect={(key) => {
-          const mode = verifiedTaskRuntimeModes.find((mode) => mode.value === key);
-          if (mode) change("runtimeModeCeiling", mode.value);
-        }}
-      />
-      <Text>{m(msg("Concurrent tasks (1–32)"))}</Text>
-      <TextInput
-        value={draft.concurrency}
-        editable={!pending}
-        onChangeText={(value) => change("concurrency", value)}
-        className="rounded border border-border-subtle p-2 text-foreground"
-      />
-      {autoModelsFailed && draft.environmentId !== environmentId ? (
-        <Text>
-          {m(msg("The remote model catalog is unavailable. Check the host connection and retry."))}
-        </Text>
       ) : null}
-      {error ? <Text>{error}</Text> : null}
-      {profile ? (
-        <Pressable
-          disabled={pending}
+      <View className="gap-2">
+        <Button
+          tone="primary"
+          fullWidth
+          label={m(msg("Save"))}
+          loading={pending}
+          disabled={!permitted}
           onPress={async () => {
             setPending(true);
             setError(null);
-            request.current++;
-            const result = await reloadAgentProfile(registry, serverEnvironment, environmentId, id);
+            let input;
+            try {
+              input = parseAgentProfileDraft(id, draft);
+            } catch {
+              setError(m(msg("Check the name, model and concurrency limit.")));
+              setPending(false);
+              return;
+            }
+            const result = profile
+              ? await update({
+                  environmentId,
+                  input: {
+                    ...input,
+                    concurrency: Number(draft.concurrency),
+                    expectedRevision: profile.revision,
+                  },
+                })
+              : await create({ environmentId, input });
             if (result._tag === "Success") {
-              setEditor(
-                agentProfileEditorState(environmentId, result.value, editor.generation + 1),
+              registry.refresh(
+                serverEnvironment.agentProfilesReadiness({ environmentId, input: { id } }),
               );
-              setRemoteModels([]);
-              setRemoteTarget("");
-              setOmittedModels(0);
-              setModelSearch(
-                result.value.environmentId !== environmentId
-                  ? result.value.modelSelection.model
-                  : "",
-              );
+              if (onSaved) onSaved(result.value);
+              else onClose();
             } else
               setError(m(msg("The agent changed or the request failed. Refresh before retrying.")));
             setPending(false);
           }}
-        >
-          <Text>{m(msg("Reload latest and discard edits"))}</Text>
-        </Pressable>
-      ) : null}
-      <Pressable
-        className="min-h-11 justify-center rounded border border-border-subtle px-3"
-        disabled={pending || !permitted}
-        onPress={async () => {
-          setPending(true);
-          setError(null);
-          let input;
-          try {
-            input = parseAgentProfileDraft(id, draft);
-          } catch {
-            setError(m(msg("Check the name, model and concurrency limit.")));
-            setPending(false);
-            return;
-          }
-          const result = profile
-            ? await update({
+        />
+        {profile ? (
+          <Button
+            tone="text"
+            fullWidth
+            label={m(msg("Reload latest and discard edits"))}
+            disabled={pending}
+            onPress={async () => {
+              setPending(true);
+              setError(null);
+              request.current++;
+              const result = await reloadAgentProfile(
+                registry,
+                serverEnvironment,
                 environmentId,
-                input: {
-                  ...input,
-                  concurrency: Number(draft.concurrency),
-                  expectedRevision: profile.revision,
-                },
-              })
-            : await create({ environmentId, input });
-          if (result._tag === "Success") {
-            registry.refresh(
-              serverEnvironment.agentProfilesReadiness({ environmentId, input: { id } }),
-            );
-            if (onSaved) onSaved(result.value);
-            else onClose();
-          } else
-            setError(m(msg("The agent changed or the request failed. Refresh before retrying.")));
-          setPending(false);
-        }}
-      >
-        <Text>{m(msg("Save"))}</Text>
-      </Pressable>
-      <Pressable disabled={pending} onPress={onClose}>
-        <Text>{m(msg("Cancel"))}</Text>
-      </Pressable>
+                id,
+              );
+              if (result._tag === "Success") {
+                setEditor(
+                  agentProfileEditorState(environmentId, result.value, editor.generation + 1),
+                );
+                setRemoteModels([]);
+                setRemoteTarget("");
+                setOmittedModels(0);
+                setModelSearch(
+                  result.value.environmentId !== environmentId
+                    ? result.value.modelSelection.model
+                    : "",
+                );
+              } else
+                setError(
+                  m(msg("The agent changed or the request failed. Refresh before retrying.")),
+                );
+              setPending(false);
+            }}
+          />
+        ) : null}
+        <Button
+          tone="text"
+          fullWidth
+          label={m(msg("Cancel"))}
+          disabled={pending}
+          onPress={onClose}
+        />
+      </View>
     </View>
   );
 }

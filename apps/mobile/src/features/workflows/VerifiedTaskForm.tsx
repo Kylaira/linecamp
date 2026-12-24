@@ -1,5 +1,4 @@
 import { Atom, AsyncResult } from "effect/reactivity";
-import { Menu } from "../../components/ui/Menu";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   newVerifiedTaskDraft,
@@ -14,8 +13,16 @@ import { type AgentProfile, type EnvironmentId, type RuntimeMode } from "@lineca
 import { useState, useRef, useContext } from "react";
 import { serverEnvironment } from "../../state/server";
 import { msg, useMessages } from "gt-react-native";
-import { TextInput, View, Pressable } from "react-native";
+import { View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
+import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { ListSection } from "../../components/ui/ListSection";
+import { Notice } from "../../components/ui/Notice";
+import { LabeledInput } from "./LabeledInput";
+import { ProfileChoice } from "./ProfileChoice";
 import { useProjects } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { uuidv4 as randomUUID } from "../../lib/uuid";
@@ -25,11 +32,13 @@ const emptyProjects = Atom.make(AsyncResult.initial<never, never>(false));
 export function VerifiedTaskForm({
   environmentId,
   onCreated,
+  onClose,
   assignment,
 }: {
   readonly environmentId: EnvironmentId;
   readonly assignment?: { readonly profile: AgentProfile; readonly roomId?: string };
   readonly onCreated: () => void;
+  readonly onClose?: () => void;
 }) {
   const m = useMessages();
   const assignmentRegistry = useContext(RegistryContext);
@@ -142,159 +151,147 @@ export function VerifiedTaskForm({
       );
     setPending(false);
   };
+  const title = m(assignment ? msg("Assign task") : msg("Verified task"));
+  if (!open)
+    return (
+      <ListSection
+        {...(created
+          ? {
+              footer: m(msg("Task started. Follow its progress in the workflow history below.")),
+            }
+          : {})}
+      >
+        <ListActionRow
+          icon="plus"
+          label={title}
+          {...(config?.hostname ? { description: config.hostname } : {})}
+          onPress={() => setOpen(true)}
+        />
+      </ListSection>
+    );
   return (
-    <View className="gap-3 p-4">
-      <Pressable onPress={() => setOpen(!open)}>
-        <Text>{m(assignment ? msg("Assign task") : msg("Verified task"))}</Text>
-        <Text>{config?.hostname}</Text>
-      </Pressable>
-      {created ? (
-        <Text>{m(msg("Task started. Follow its progress in the workflow history below."))}</Text>
-      ) : null}
-      {open ? (
-        <View className="gap-3">
-          <Text>
+    <View className="gap-4">
+      <View className="gap-1 px-2">
+        <Text textRole="headline" className="font-lc-bold">
+          {title}
+        </Text>
+        <Text textRole="footnote" className="text-foreground-muted">
+          {m(
+            msg(
+              "Create coding artifacts, then run your verification command in the project folder. Failed checks can start a fresh repair attempt.",
+            ),
+          )}
+        </Text>
+        {remote ? (
+          <Text textRole="footnote" className="text-foreground-muted">
             {m(
               msg(
-                "Create coding artifacts, then run your verification command in the project folder. Failed checks can start a fresh repair attempt.",
+                "The project and verification command run on the agent’s remote machine. Its connection must allow verified tasks.",
               ),
             )}
           </Text>
-          {unavailable ? <Text>{m(unavailable)}</Text> : null}
-          {!permitted ? (
-            <Text>
-              {m(msg("Creating a task requires permission to run agents and terminal commands."))}
-            </Text>
-          ) : null}
-          {remote ? (
-            <Text>
-              {m(
-                msg(
-                  "The project and verification command run on the agent’s remote machine. Its connection must allow verified tasks.",
-                ),
-              )}
-            </Text>
-          ) : null}
-          {remoteProjects._tag === "Failure" ? (
-            <Text>
-              {m(msg("Remote projects unavailable. Check the connection and reopen this form."))}
-            </Text>
-          ) : null}
-          {remotePage?.nextCursor != null ? (
-            <Pressable
-              onPress={() => {
-                setProjectCursor(remotePage.nextCursor);
-                setProjectId("");
-              }}
-            >
-              <Text>{m(msg("Next projects"))}</Text>
-            </Pressable>
-          ) : null}
-          {projectCursor !== null ? (
-            <Pressable
-              onPress={() => {
-                setProjectCursor(null);
-                setProjectId("");
-              }}
-            >
-              <Text>{m(msg("First projects"))}</Text>
-            </Pressable>
-          ) : null}
-          <TaskChoice
-            label={m(msg("Project"))}
-            items={projects.map((project) => ({ id: project.id, title: project.title }))}
-            value={projectId}
-            onSelect={setProjectId}
-            disabled={pending}
-          />
-          {assignment ? (
-            <Text>
-              {assignment.profile.name} · {assignment.profile.modelSelection.model}
-            </Text>
-          ) : (
-            <>
-              <TaskChoice
-                label={m(msg("Provider and model"))}
-                items={models.map((model) => ({ id: model.key, title: model.label }))}
-                value={modelKey}
-                onSelect={setModelKey}
-                disabled={pending}
-              />
-              <TaskChoice
-                label={m(msg("Agent permissions"))}
-                items={verifiedTaskRuntimeModes.map((mode) => ({
-                  id: mode.value,
-                  title: m(mode.label),
-                }))}
-                value={runtimeMode}
-                onSelect={(id) => {
-                  const mode = verifiedTaskRuntimeModes.find((candidate) => candidate.value === id);
-                  if (mode) setRuntimeMode(mode.value);
-                }}
-                disabled={pending}
-              />
-            </>
+        ) : null}
+      </View>
+      {unavailable ? <Notice message={m(unavailable)} /> : null}
+      {!permitted ? (
+        <Notice
+          message={m(
+            msg("Creating a task requires permission to run agents and terminal commands."),
           )}
-          {verifiedTaskFields.map((field) => (
-            <View key={field.key}>
-              <Text>{m(field.label)}</Text>
-              <TextInput
-                value={draft[field.key]}
-                multiline
-                editable={!pending}
-                onChangeText={(value) => setDraft({ ...draft, [field.key]: value })}
-                className="rounded border border-border-subtle p-2 text-foreground"
-              />
-            </View>
-          ))}
-          {error ? <Text>{error}</Text> : null}
-          <Pressable
-            disabled={pending || unavailable !== null || !permitted}
-            onPress={() => void submit()}
-          >
-            <Text>{m(pending ? msg("Starting…") : msg("Start verified task"))}</Text>
-          </Pressable>
-        </View>
+        />
       ) : null}
-    </View>
-  );
-}
-
-function TaskChoice({
-  label,
-  items,
-  value,
-  onSelect,
-  disabled,
-}: {
-  readonly label: string;
-  readonly items: ReadonlyArray<{ readonly id: string; readonly title: string }>;
-  readonly value: string;
-  readonly onSelect: (value: string) => void;
-  readonly disabled: boolean;
-}) {
-  return (
-    <View className="gap-1">
-      <Text>{label}</Text>
-      <Menu
-        actions={items.map((item) => ({
-          ...item,
-          state: item.id === value ? "on" : "off",
-          attributes: { disabled },
-        }))}
-        onPressAction={({ nativeEvent }) => {
-          if (!disabled) onSelect(nativeEvent.event);
+      {remoteProjects._tag === "Failure" ? (
+        <ErrorBanner
+          message={m(
+            msg("Remote projects unavailable. Check the connection and reopen this form."),
+          )}
+        />
+      ) : null}
+      <ListSection>
+        <ProfileChoice
+          label={m(msg("Project"))}
+          items={projects.map((project) => ({ id: project.id, title: project.title }))}
+          value={projectId}
+          onSelect={setProjectId}
+          disabled={pending}
+        />
+        {remotePage?.nextCursor != null ? (
+          <ListActionRow
+            label={m(msg("Next projects"))}
+            onPress={() => {
+              setProjectCursor(remotePage.nextCursor);
+              setProjectId("");
+            }}
+          />
+        ) : null}
+        {projectCursor !== null ? (
+          <ListActionRow
+            label={m(msg("First projects"))}
+            onPress={() => {
+              setProjectCursor(null);
+              setProjectId("");
+            }}
+          />
+        ) : null}
+        {assignment ? (
+          <ListRowLayout
+            label={assignment.profile.name}
+            detail={assignment.profile.modelSelection.model}
+          />
+        ) : (
+          <>
+            <ProfileChoice
+              label={m(msg("Provider and model"))}
+              items={models.map((model) => ({ id: model.key, title: model.label }))}
+              value={modelKey}
+              onSelect={setModelKey}
+              disabled={pending}
+            />
+            <ProfileChoice
+              label={m(msg("Agent permissions"))}
+              items={verifiedTaskRuntimeModes.map((mode) => ({
+                id: mode.value,
+                title: m(mode.label),
+              }))}
+              value={runtimeMode}
+              onSelect={(id) => {
+                const mode = verifiedTaskRuntimeModes.find((candidate) => candidate.value === id);
+                if (mode) setRuntimeMode(mode.value);
+              }}
+              disabled={pending}
+            />
+          </>
+        )}
+      </ListSection>
+      {verifiedTaskFields.map((field) => (
+        <LabeledInput
+          key={field.key}
+          label={m(field.label)}
+          value={draft[field.key]}
+          multiline
+          editable={!pending}
+          onChangeText={(value) => setDraft({ ...draft, [field.key]: value })}
+        />
+      ))}
+      {error ? <ErrorBanner message={error} /> : null}
+      <Button
+        tone="primary"
+        fullWidth
+        label={m(pending ? msg("Starting…") : msg("Start verified task"))}
+        loading={pending}
+        disabled={unavailable !== null || !permitted}
+        onPress={() => void submit()}
+      />
+      <Button
+        tone="text"
+        fullWidth
+        label={m(msg("Cancel"))}
+        disabled={pending}
+        onPress={() => {
+          setOpen(false);
+          onClose?.();
         }}
-      >
-        <Pressable
-          disabled={disabled}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          className="min-h-11 justify-center rounded border border-border-subtle px-3"
-        >
-          <Text>{items.find((item) => item.id === value)?.title ?? label}</Text>
-        </Pressable>
-      </Menu>
+      />
     </View>
   );
 }

@@ -29,7 +29,11 @@ export function SettingsAgentsRouteScreen() {
         ) : (
           selectedTargets.map((target) => (
             <View key={target.environmentId} className="gap-3">
-              <Text className="text-lg font-semibold text-foreground">{target.label}</Text>
+              {selectedTargets.length > 1 ? (
+                <Text textRole="headline" className="px-2 font-lc-bold">
+                  {target.label}
+                </Text>
+              ) : null}
               <AgentsPanel environmentId={target.environmentId} />
             </View>
           ))

@@ -1,25 +1,35 @@
-import { useState, useRef, useSyncExternalStore, useContext } from "react";
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { RoomController } from "@linecamp/client-runtime/room-controller";
+import { useAtomValue } from "@effect/atom-react";
 import { connectAgentHost } from "@linecamp/client-runtime/state/agent-profile-editor";
 import type { EnvironmentId } from "@linecamp/contracts";
-import { msg, useMessages } from "gt-react-native";
-import { View, TextInput, Pressable } from "react-native";
-import { SecretTextInput } from "../../components/ui/SecretTextInput";
+import { RegistryContext } from "@effect/atom-react";
+import { msg, useGT, useMessages } from "gt-react-native";
+import { useContext, useRef, useState } from "react";
+import { View } from "react-native";
+
 import { AppText as Text } from "../../components/ui/AppText";
-import { serverEnvironment } from "../../state/server";
+import { Button } from "../../components/ui/Button";
+import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListRow } from "../../components/ui/ListRow";
+import { ListSection } from "../../components/ui/ListSection";
+import { SecretTextInput } from "../../components/ui/SecretTextInput";
 import { peerLinkEnvironment } from "../../state/peerLinks";
+import { serverEnvironment } from "../../state/server";
 import { ProfileEditor } from "./AgentProfilesPanel";
+import { ConnectRunningAgent } from "./ConnectRunningAgent";
+import { LabeledInput } from "./LabeledInput";
+import { useRooms } from "./useRooms";
+
 export function RoomAgentSetup({
-  controller,
   environmentId,
   roomId,
 }: {
-  readonly controller: RoomController;
   readonly environmentId: EnvironmentId;
   readonly roomId: string;
 }) {
+  const gt = useGT();
   const m = useMessages();
+  const { controller, view } = useRooms(environmentId);
   const {
     agentSetup,
     agentHost,
@@ -27,127 +37,112 @@ export function RoomAgentSetup({
     agentSetupGeneration,
     authorityGeneration,
     busy,
-    detail,
     profiles,
-  } = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
+  } = view;
   const canAdd = useAtomValue(serverEnvironment.roomsSetMember.permissionAtom(environmentId));
   const canCreate = useAtomValue(
     serverEnvironment.agentProfilesCreate.permissionAtom(environmentId),
   );
+  const canConnectRunning =
+    useAtomValue(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
+      .liveAgents === true;
   const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(environmentId));
-  if (detail._tag !== "Success" || detail.value.room.archivedAt !== null) return null;
-  if (agentSetup === "closed")
+  if (savedAgent)
     return (
-      <Pressable
-        className="min-h-11 justify-center rounded border border-border-subtle px-3"
-        disabled={!canAdd || busy}
-        onPress={() => controller.setupAgent("choose")}
-      >
-        <Text>{m(msg("Add agent"))}</Text>
-      </Pressable>
+      <View className="gap-4">
+        <Text className="text-foreground-muted">
+          {m(msg("Agent saved. Retry adding it to this room."))}
+        </Text>
+        <Button
+          tone="primary"
+          fullWidth
+          label={m(msg("Add to room"))}
+          loading={busy}
+          disabled={!canAdd}
+          onPress={() =>
+            void controller.addAgent(savedAgent, roomId, authorityGeneration, agentSetupGeneration)
+          }
+        />
+      </View>
     );
+  if (agentSetup === "create" && canCreate)
+    return (
+      <ProfileEditor
+        key={agentHost ?? environmentId}
+        environmentId={environmentId}
+        initialEnvironmentId={agentHost ?? environmentId}
+        onSaved={(profile) =>
+          void controller.addAgent(profile, roomId, authorityGeneration, agentSetupGeneration)
+        }
+        onClose={() => controller.setupAgent("choose")}
+      />
+    );
+  if (agentSetup === "live" && canCreate)
+    return <ConnectRunningAgent environmentId={environmentId} />;
+  if (agentSetup === "connect" && canCreate && canLink)
+    return (
+      <ConnectAgentHost
+        environmentId={environmentId}
+        onLinked={(host) =>
+          controller.connectedAgentHost(host, roomId, authorityGeneration, agentSetupGeneration)
+        }
+      />
+    );
+  const available = controller.availableAgents();
   return (
-    <View className="gap-3 rounded border border-border-subtle p-3">
-      <Text>{m(msg("Add agent"))}</Text>
-      {savedAgent ? (
-        <>
-          <Text>{m(msg("Agent saved. Retry adding it to this room."))}</Text>
-          <Pressable
-            className="min-h-11 justify-center rounded border border-border-subtle px-3"
-            disabled={busy || !canAdd}
-            onPress={() =>
-              void controller.addAgent(
-                savedAgent,
-                roomId,
-                authorityGeneration,
-                agentSetupGeneration,
-              )
-            }
-          >
-            <Text>{m(msg("Add to room"))}</Text>
-          </Pressable>
-        </>
-      ) : agentSetup === "create" && canCreate ? (
-        <ProfileEditor
-          key={agentHost ?? environmentId}
-          environmentId={environmentId}
-          initialEnvironmentId={agentHost ?? environmentId}
-          onSaved={(profile) =>
-            void controller.addAgent(profile, roomId, authorityGeneration, agentSetupGeneration)
-          }
-          onClose={() => controller.setupAgent("choose")}
-        />
-      ) : agentSetup === "connect" && canCreate && canLink ? (
-        <ConnectAgentHost
-          environmentId={environmentId}
-          onLinked={(host) =>
-            controller.connectedAgentHost(host, roomId, authorityGeneration, agentSetupGeneration)
-          }
-        />
-      ) : (
-        <>
-          <Text>{m(msg("Choose an existing agent, or create one for this room."))}</Text>
-          {profiles._tag !== "Success" ? (
-            <Text>{m(msg("Agents unavailable. Refresh to retry."))}</Text>
-          ) : controller.availableAgents().length === 0 ? (
-            <Text>{m(msg("No other agents available."))}</Text>
-          ) : (
-            controller.availableAgents().map((profile) => (
-              <Pressable
-                className="min-h-11 justify-center rounded border border-border-subtle px-3"
-                key={profile.id}
-                disabled={busy || !canAdd}
-                onPress={() =>
-                  void controller.addAgent(
-                    profile,
-                    roomId,
-                    authorityGeneration,
-                    agentSetupGeneration,
-                  )
-                }
-              >
-                <Text>{profile.name}</Text>
-              </Pressable>
-            ))
-          )}
-          {canCreate ? (
-            <Pressable
-              className="min-h-11 justify-center rounded border border-border-subtle px-3"
+    <>
+      {profiles._tag === "Failure" ? (
+        <ErrorBanner message={m(msg("Agents unavailable. Refresh to retry."))} />
+      ) : available.length > 0 ? (
+        <ListSection title={m(msg("Agents"))}>
+          {available.map((profile) => (
+            <ListActionRow
+              key={profile.id}
+              icon="person.crop.circle"
+              label={profile.name}
+              {...(profile.purpose ? { description: profile.purpose } : {})}
+              disabled={busy || !canAdd}
+              onPress={() =>
+                void controller.addAgent(profile, roomId, authorityGeneration, agentSetupGeneration)
+              }
+            />
+          ))}
+        </ListSection>
+      ) : null}
+      {canCreate ? (
+        <ListSection title={gt`New agent`}>
+          {canConnectRunning ? (
+            <ListRow
+              icon="link"
+              label={gt`Connect a running agent`}
               disabled={busy}
-              onPress={() => controller.setupAgent("create", environmentId)}
-            >
-              <Text>{m(msg("Create agent"))}</Text>
-            </Pressable>
-          ) : (
-            <Text>
-              {m(
-                msg(
-                  "An Owner can create agents and connect machines. You can add existing agents.",
-                ),
-              )}
-            </Text>
-          )}
-          {canCreate && canLink ? (
-            <Pressable
-              className="min-h-11 justify-center rounded border border-border-subtle px-3"
+              onPress={() => controller.setupAgent("live")}
+            />
+          ) : null}
+          <ListRow
+            icon="plus"
+            label={m(msg("Create agent"))}
+            disabled={busy}
+            onPress={() => controller.setupAgent("create", environmentId)}
+          />
+          {canLink ? (
+            <ListRow
+              icon="desktopcomputer"
+              label={m(msg("Connect machine"))}
               disabled={busy}
               onPress={() => controller.setupAgent("connect")}
-            >
-              <Text>{m(msg("Connect machine"))}</Text>
-            </Pressable>
+            />
           ) : null}
-        </>
+        </ListSection>
+      ) : (
+        <Text textRole="footnote" className="px-4 text-foreground-muted">
+          {m(msg("An Owner can create agents and connect machines. You can add existing agents."))}
+        </Text>
       )}
-      <Pressable
-        className="min-h-11 justify-center rounded border border-border-subtle px-3"
-        disabled={busy}
-        onPress={() => controller.setupAgent("closed")}
-      >
-        <Text>{m(msg("Close"))}</Text>
-      </Pressable>
-    </View>
+    </>
   );
 }
+
 function ConnectAgentHost({
   environmentId,
   onLinked,
@@ -163,21 +158,21 @@ function ConnectAgentHost({
   const [failed, setFailed] = useState(false);
   const inFlight = useRef(false);
   return (
-    <View className="gap-3 rounded border border-border-subtle p-3">
-      <Text>
+    <View className="gap-4">
+      <Text className="text-foreground-muted">
         {m(
           msg(
             "Enter the machine’s LineCamp address and a pairing code from that machine. The server saves the connection for your other devices.",
           ),
         )}
       </Text>
-      <TextInput
-        accessibilityLabel={m(msg("Machine address"))}
-        placeholder={m(msg("Machine address"))}
+      <LabeledInput
+        label={m(msg("Machine address"))}
         value={address}
         editable={!pending}
         autoCapitalize="none"
         autoCorrect={false}
+        keyboardType="url"
         onChangeText={(value) => {
           setAddress(value);
           setPairingCode("");
@@ -192,17 +187,21 @@ function ConnectAgentHost({
         onChangeText={setPairingCode}
       />
       {failed ? (
-        <Text>{m(msg("Could not connect. Check the address and use a fresh pairing code."))}</Text>
+        <ErrorBanner
+          message={m(msg("Could not connect. Check the address and use a fresh pairing code."))}
+        />
       ) : null}
-      <Pressable
-        className="min-h-11 justify-center rounded border border-border-subtle px-3"
-        disabled={pending || !address.trim() || !pairingCode.trim()}
+      <Button
+        tone="primary"
+        fullWidth
+        label={pending ? m(msg("Connecting…")) : m(msg("Connect machine"))}
+        loading={pending}
+        disabled={!address.trim() || !pairingCode.trim()}
         onPress={async () => {
           if (inFlight.current) return;
           inFlight.current = true;
           setPending(true);
           setFailed(false);
-
           const result = await connectAgentHost(
             registry,
             peerLinkEnvironment,
@@ -216,9 +215,7 @@ function ConnectAgentHost({
           if (result._tag === "Success") onLinked(result.value.environmentId);
           else setFailed(true);
         }}
-      >
-        <Text>{pending ? m(msg("Connecting…")) : m(msg("Connect machine"))}</Text>
-      </Pressable>
+      />
     </View>
   );
 }

@@ -1,7 +1,10 @@
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
+import { ListRow } from "../../components/ui/ListRow";
 import { Menu } from "../../components/ui/Menu";
-import { View, Pressable } from "react-native";
-import { AppText as Text } from "../../components/ui/AppText";
+
+/** A list row that opens a menu to pick one value. Goes inside a `ListSection`. */
 export function ProfileChoice({
+  icon,
   label,
   fallback,
   items,
@@ -9,6 +12,7 @@ export function ProfileChoice({
   onSelect,
   disabled,
 }: {
+  readonly icon?: AppSymbolName;
   readonly label: string;
   readonly fallback?: string;
   readonly items: ReadonlyArray<{ readonly id: string; readonly title: string }>;
@@ -17,27 +21,24 @@ export function ProfileChoice({
   readonly disabled: boolean;
 }) {
   return (
-    <View className="gap-1">
-      <Text>{label}</Text>
-      <Menu
-        actions={items.map((item) => ({
-          ...item,
-          state: item.id === value ? "on" : "off",
-          attributes: { disabled },
-        }))}
-        onPressAction={({ nativeEvent }) => {
-          if (!disabled) onSelect(nativeEvent.event);
-        }}
-      >
-        <Pressable
-          disabled={disabled}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          className="min-h-11 justify-center rounded border border-border-subtle px-3"
-        >
-          <Text>{items.find((item) => item.id === value)?.title ?? fallback ?? label}</Text>
-        </Pressable>
-      </Menu>
-    </View>
+    <Menu
+      title={label}
+      actions={items.map((item) => ({
+        ...item,
+        state: item.id === value ? "on" : "off",
+        attributes: { disabled },
+      }))}
+      onPressAction={({ nativeEvent }) => {
+        if (!disabled) onSelect(nativeEvent.event);
+      }}
+    >
+      <ListRow
+        icon={icon}
+        label={label}
+        detail={items.find((item) => item.id === value)?.title ?? fallback}
+        disabled={disabled}
+        onPress={() => {}}
+      />
+    </Menu>
   );
 }
