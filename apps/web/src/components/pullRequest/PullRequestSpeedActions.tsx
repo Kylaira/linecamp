@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { type EnvironmentPullRequestEntry } from "@linecamp/client-runtime/pull-request-list-merge";
 import { allowedPullRequestMergeMethods } from "@linecamp/client-runtime/pull-request-actions";
-import type { PullRequestAction, PullRequestSummary } from "@linecamp/contracts";
+import type { PullRequestAction, PullRequestSummary } from "@linecamp/contracts/pullRequest";
 import { msg, useGT, useMessages, select } from "gt-react";
 import { createContext, use, type ReactNode } from "react";
 import type { ChangeRequestTerminology } from "@linecamp/client-runtime/source-control-clients";

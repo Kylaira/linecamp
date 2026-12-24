@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, VERIFIED_TASK_WORKFLOW } from "@linecamp/contracts";
+import { OrchestratorMcpFailure } from "@linecamp/contracts/orchestratorMcp";
+import { VERIFIED_TASK_WORKFLOW } from "@linecamp/contracts/verifiedTasks";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 

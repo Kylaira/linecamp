@@ -1,10 +1,9 @@
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
-  EnvironmentId,
   OrchestrationV2ShellSnapshotJson,
   OrchestrationV2ThreadDetailSnapshot,
   OrchestrationV2ThreadProjectionJson,
-  ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

@@ -1,8 +1,8 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type {
   BrowserNavigationTarget,
-  EnvironmentId,
   PreviewUrlResolution,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/previewAutomation";
 import { isLoopbackHost, normalizePreviewUrl } from "@linecamp/shared/preview";
 import {
   isLocalLoopbackHost,

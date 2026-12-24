@@ -3,7 +3,7 @@ import {
   pullRequestStackMergeScope,
 } from "@linecamp/client-runtime/pull-request-stack";
 import type { ChangeRequestTerminology } from "@linecamp/client-runtime/source-control-clients";
-import type { PullRequestStack } from "@linecamp/contracts";
+import type { PullRequestStack } from "@linecamp/contracts/pullRequest";
 import { mSource, msg, select } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

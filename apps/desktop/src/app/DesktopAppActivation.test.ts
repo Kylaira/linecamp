@@ -4,12 +4,11 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import {
-  ProjectId,
-  ThreadId,
-  type DesktopAppActivationRequest,
-  type DesktopAppActivationResponse,
-} from "@linecamp/contracts";
+import { ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type {
+  DesktopAppActivationRequest,
+  DesktopAppActivationResponse,
+} from "@linecamp/contracts/desktopAppActivation";
 import { resolveDesktopAppControlAddress } from "@linecamp/shared/desktopAppControl";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { it } from "@effect/vitest";

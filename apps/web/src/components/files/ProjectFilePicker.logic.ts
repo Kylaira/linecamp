@@ -1,4 +1,4 @@
-import type { ProjectEntry } from "@linecamp/contracts";
+import type { ProjectEntry } from "@linecamp/contracts/project";
 import { normalizeSearchQuery, PATH_QUERY_PREFIX_PATTERN } from "@linecamp/shared/searchRanking";
 
 export const PROJECT_FILE_PICKER_RESULT_LIMIT = 200;

@@ -1,8 +1,5 @@
-import {
-  CustomModelSetting,
-  makeBinaryPathSetting,
-  makeProviderSettingsSchema,
-} from "@linecamp/contracts";
+import { CustomModelSetting } from "@linecamp/contracts/model";
+import { makeBinaryPathSetting, makeProviderSettingsSchema } from "@linecamp/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

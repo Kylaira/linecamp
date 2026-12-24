@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ProviderReplayTranscript } from "@linecamp/contracts";
+import type { ProviderReplayTranscript } from "@linecamp/contracts/orchestrationV2";
+import type { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 
 import { buildRuntimeInstructions } from "@linecamp/provider-core/server/runtimeInstructions";
 

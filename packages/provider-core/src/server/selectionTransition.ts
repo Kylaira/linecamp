@@ -1,4 +1,5 @@
-import type { ModelSelection, OrchestrationV2ProviderCapabilities } from "@linecamp/contracts";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { OrchestrationV2ProviderCapabilities } from "@linecamp/contracts/orchestrationV2";
 
 export interface ProviderSelectionTransitionInput {
   readonly current: ModelSelection;

@@ -1,7 +1,8 @@
 import { createReviewEnvironmentAtoms } from "@linecamp/client-runtime/state/review";
-import type { EnvironmentId, ReviewDiffPreviewSource } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ReviewDiffPreviewSource } from "@linecamp/contracts/review";
 import * as Effect from "effect/Effect";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 

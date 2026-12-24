@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { normalizePreviewUrl } from "@linecamp/shared/preview";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";

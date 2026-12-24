@@ -11,14 +11,11 @@ import {
   ComposerModelPicker,
   type RuntimeModeOption,
 } from "./ComposerFooterControls";
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type RuntimeMode,
-  type ServerProvider,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import type { EffortDisplay } from "@linecamp/contracts/settings";
 import { cn } from "~/lib/utils";
 import { resolveComposerTraitsInput } from "./composerProviderState";

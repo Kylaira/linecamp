@@ -1,4 +1,4 @@
-import type { DpopFailureReason } from "@linecamp/contracts";
+import type { DpopFailureReason } from "@linecamp/contracts/baseSchemas";
 import {
   LCCHAT_PLAN_TUNNEL_LIMITS,
   type RelayEnvironmentStatusResponse,

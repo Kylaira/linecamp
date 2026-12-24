@@ -1,4 +1,4 @@
-import { PastedTextAttachmentSource } from "@linecamp/contracts";
+import { PastedTextAttachmentSource } from "@linecamp/contracts/chatAttachment";
 import type { PickedAttachment } from "app-lcuikit";
 import * as Schema from "effect/Schema";
 

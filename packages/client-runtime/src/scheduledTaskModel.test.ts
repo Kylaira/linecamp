@@ -1,11 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderInstanceId,
-  type ServerConfig,
-} from "@linecamp/contracts";
+import { ProjectId } from "@linecamp/contracts/baseSchemas";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@linecamp/contracts/model";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerConfig } from "@linecamp/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@linecamp/contracts/settings";
 
 import { scheduledTaskDefaultModel } from "./scheduledTaskModel.ts";
 
@@ -95,5 +93,25 @@ describe("scheduledTaskDefaultModel", () => {
       instanceId: codex,
       model: "listed",
     });
+  });
+
+  it("skips a saved default the user hid, unless it is a custom model", () => {
+    const withSavedDefault = (isCustom: boolean) =>
+      ({
+        settings: {
+          ...DEFAULT_SERVER_SETTINGS,
+          defaultModelSelection: { instanceId: codex, model: "hidden" },
+          providerModelPreferences: { [codex]: { hiddenModels: ["hidden"], modelOrder: [] } },
+        },
+        providers: [
+          provider(claude, [{ slug: "other-provider", isDefault: true }]),
+          provider(codex, [
+            { slug: "hidden", isCustom },
+            { slug: "listed", isDefault: true },
+          ]),
+        ],
+      }) as unknown as ServerConfig;
+    expect(scheduledTaskDefaultModel(withSavedDefault(true), null)?.model).toBe("hidden");
+    expect(scheduledTaskDefaultModel(withSavedDefault(false), null)?.model).toBe("listed");
   });
 });

@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { appAtomRegistry } from "../../state/atom-registry";

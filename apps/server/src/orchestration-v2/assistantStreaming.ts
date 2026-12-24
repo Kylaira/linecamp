@@ -1,4 +1,4 @@
-import type { ResponseStreamingMode } from "@linecamp/contracts";
+import type { ResponseStreamingMode } from "@linecamp/contracts/settings";
 import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 
 // List fences can open at any indentation; closers may be at most three spaces deeper.

@@ -1,4 +1,4 @@
-import type { SpeechSynthesisWord } from "@linecamp/contracts";
+import type { SpeechSynthesisWord } from "@linecamp/contracts/readAloud";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

@@ -4,17 +4,15 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
-import {
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
-  type GuestMessageId,
-  type ScopedThreadRef,
-  type ThreadGuestShare,
-} from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { GuestMessageId } from "@linecamp/contracts/baseSchemas";
+import type { ChatAttachment } from "@linecamp/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { ThreadGuestShare } from "@linecamp/contracts/guestShare";
 import { msg, T, useGT, plural, part } from "gt-react";
 import { CheckIcon, CopyIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "~/hooks/useDeadline";

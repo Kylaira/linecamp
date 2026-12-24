@@ -1,4 +1,4 @@
-import type { ProviderOptionDescriptor } from "@linecamp/contracts";
+import type { ProviderOptionDescriptor } from "@linecamp/contracts/model";
 import { DEFAULT_VARIANT_CHOICE_ID } from "@linecamp/shared/model";
 import { ZapIcon } from "lucide-react";
 

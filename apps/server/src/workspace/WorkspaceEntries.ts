@@ -11,9 +11,8 @@ import * as Path from "effect/Path";
 import * as RcMap from "effect/RcMap";
 import * as Schema from "effect/Schema";
 
+import type { FilesystemBrowseInput, FilesystemBrowseResult } from "@linecamp/contracts/filesystem";
 import type {
-  FilesystemBrowseInput,
-  FilesystemBrowseResult,
   ProjectEntry,
   ProjectListEntriesInput,
   ProjectListEntriesResult,
@@ -23,7 +22,7 @@ import type {
   ProjectSearchContentsResult,
   ProjectSearchEntriesInput,
   ProjectSearchEntriesResult,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/project";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import {
   isExplicitRelativePath,

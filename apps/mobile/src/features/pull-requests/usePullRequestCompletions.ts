@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@linecamp/contracts";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import {
   debouncedPullRequestCompletionSearch,
   detectPullRequestComposerTrigger,

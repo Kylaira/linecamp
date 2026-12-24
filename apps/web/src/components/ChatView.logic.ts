@@ -1,17 +1,46 @@
+import { isProviderCheckPending } from "@linecamp/client-runtime/state/provider-instance-display";
 import { toServerClock } from "@linecamp/client-runtime/clock";
 import { deriveThreadTitleSeed } from "@linecamp/client-runtime/operations";
 import { replaceComposerContextReferences } from "@linecamp/shared/composerContextReferences";
 import { mSource, getMessages, msg, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
+import type { AssetCreateUrlInput, AssetCreateUrlResult } from "@linecamp/contracts/assets";
+import {
+  type RunAttemptId,
+  type CommandId,
+  type EnvironmentId,
+  type MessageId,
+  type ProviderThreadId,
+  type ThreadId,
+  type RunId,
+  ProjectId,
+} from "@linecamp/contracts/baseSchemas";
+import {
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  type ChatFileAttachment,
+} from "@linecamp/contracts/chatAttachment";
+import type {
+  OrchestrationMessageContext,
+  ThreadContextRecord,
+  EnvironmentContextRecord,
+  ResponseContextRecord,
+} from "@linecamp/contracts/composerContext";
+import type { ScopedProjectRef, ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { PreviewAnnotationPayload } from "@linecamp/contracts/ipc";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@linecamp/contracts/model";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 import {
   findProviderHandoffAtRewindBoundary,
   type OrchestrationV2ProviderTurn,
-  type RunAttemptId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
 import {
-  deriveLatestThreadRun,
-  deriveThreadRuntime,
-} from "@linecamp/client-runtime/state/thread-execution";
+  isProviderDriverKind,
+  ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
+import type { ThreadLinkedPullRequest } from "@linecamp/contracts/threadPullRequest";
+import type { WorktreeSetupSnapshot } from "@linecamp/contracts/worktreeSetup";
 import { findRevertCheckpoint } from "@linecamp/client-runtime/state/thread-checkpoints";
 import { turnChanges } from "@linecamp/client-runtime/state/thread-repositories";
 import { COMPACT_COMMAND_PATTERN } from "@linecamp/client-runtime/state/context-window";
@@ -28,35 +57,13 @@ import {
   sanitizeThreadErrorMessage,
   thrownErrorMessage,
 } from "@linecamp/client-runtime/errors";
-import type { EnvironmentThread, ThreadStructure } from "@linecamp/client-runtime/state/shell";
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type AssetCreateUrlInput,
-  type AssetCreateUrlResult,
-  type ChatFileAttachment,
-  type CommandId,
-  type EnvironmentId,
-  isProviderDriverKind,
-  ProjectId,
-  type MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type PreviewAnnotationPayload,
-  ProviderDriverKind,
-  type ProviderInstanceId,
-  type ProviderThreadId,
-  type ServerProvider,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-  type ThreadContextRecord,
-  type EnvironmentContextRecord,
-  type ResponseContextRecord,
-  type ThreadId,
-  type ThreadLinkedPullRequest,
-  type RunId,
-  type WorktreeSetupSnapshot,
-} from "@linecamp/contracts";
+import type {
+  EnvironmentThread,
+  ThreadOutline,
+  ThreadRunSummary,
+  ThreadStructure,
+  ThreadStructureRuntime,
+} from "@linecamp/client-runtime/state/shell";
 import { worktreeSetupAgentStarted } from "@linecamp/client-runtime/worktree-setup";
 import * as DateTime from "effect/DateTime";
 import { resolveAssetUrl } from "@linecamp/client-runtime/state/assets";
@@ -637,6 +644,9 @@ export function getAntigravitySendBlockReason(
   resolve: MessageResolver = mSource,
 ): string | null {
   if (provider?.driver !== "antigravity") return null;
+  if (isProviderCheckPending(provider)) {
+    return resolve(msg`Checking ${{ name: "Antigravity" }}.`);
+  }
   if (!provider.installed) {
     return resolve(msg("Install Antigravity in provider settings before sending."));
   }
@@ -1521,7 +1531,9 @@ export function snapshotComposerSend(contents: ComposerSendContents) {
     messageText,
     /** What a failed send puts back in the composer: the reply returns above it, not in the text. */
     draftText: contents.replyTo
-      ? removeInlineContextReference(messageText, contents.replyTo.contextId).prompt.trimStart()
+      ? trimMessageText(
+          removeInlineContextReference(messageText, contents.replyTo.contextId).prompt,
+        )
       : messageText,
   };
 }
@@ -1698,15 +1710,19 @@ export function deriveComposerSendTitle(
 export function presentThreadShellFromProjection(
   environmentId: EnvironmentId,
   threadId: ThreadId,
-  projection: ThreadStructure,
+  projection: ThreadOutline,
   live: {
     readonly updatedAt: ThreadProjection["updatedAt"];
     readonly lastVisitedAt: ThreadProjection["thread"]["lastVisitedAt"];
+    readonly latestRun: ThreadRunSummary | null;
+    readonly runtime: ThreadStructureRuntime | null;
+    readonly itemCount: number;
+    readonly visibleItemCount: number;
   },
 ) {
-  const { updatedAt, lastVisitedAt } = live;
-  const latestRun = deriveLatestThreadRun(projection);
-  const runtime = deriveThreadRuntime({ ...projection, updatedAt });
+  const { updatedAt, lastVisitedAt, latestRun } = live;
+  const runtime =
+    live.runtime === null ? null : { ...live.runtime, updatedAt: DateTime.formatIso(updatedAt) };
   const pendingRuntimeRequest =
     projection.runtimeRequests.findLast((request) => request.status === "pending") ?? null;
   // Direct links can hydrate detail before the thread enters the shell index.
@@ -1735,8 +1751,8 @@ export function presentThreadShellFromProjection(
         projection.providerThreads.find(
           (thread) => thread.id === projection.thread.activeProviderThreadId,
         )?.goal ?? null,
-      itemCount: projection.turnItems.length,
-      visibleItemCount: projection.visibleTurnItems.length,
+      itemCount: live.itemCount,
+      visibleItemCount: live.visibleItemCount,
       updatedAt,
     }),
     latestRun,
@@ -1762,7 +1778,7 @@ export function hasThreadStartCheckpoint(
 }
 
 /** A visible predecessor pins a rewind through its provider turn or the first destination handoff. */
-export function deriveAvailableRevertTurnCounts(projection: ThreadStructure | null) {
+export function deriveAvailableRevertTurnCounts(projection: ThreadOutline | null) {
   const available = new Map<RunId | null, number>();
   const providerThread = projection?.providerThreads.find(
     (candidate) => candidate.id === projection.thread.activeProviderThreadId,

@@ -1,12 +1,11 @@
+import type { ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { OrchestrationV2ThreadShell } from "@linecamp/contracts/orchestrationV2";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import type {
-  ModelSelection,
-  OrchestrationV2ThreadShell,
-  ProjectId,
-  RuntimeMode,
-  ThreadId,
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/threadPullRequest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -88,6 +87,7 @@ export function gitManagerTestLayer(
 ): Layer.Layer<GitManager.GitManager> {
   return Layer.succeed(GitManager.GitManager, {
     createWorktree: unused("GitManager.createWorktree"),
+    prepareWorktreeCheckout: unused("GitManager.prepareWorktreeCheckout"),
     updateWorktreeSubmodules: () => Effect.void,
     status: unused("GitManager.status"),
     localStatus: unused("GitManager.localStatus"),
@@ -159,6 +159,7 @@ export function pullRequestServiceTestLayer(
     submitReview: unused("PullRequestService.submitReview"),
     replyToThread: unused("PullRequestService.replyToThread"),
     setThreadResolution: unused("PullRequestService.setThreadResolution"),
+    respondToThread: unused("PullRequestService.respondToThread"),
     setReaction: unused("PullRequestService.setReaction"),
     reviewerCandidates: unused("PullRequestService.reviewerCandidates"),
     requestReviewers: unused("PullRequestService.requestReviewers"),

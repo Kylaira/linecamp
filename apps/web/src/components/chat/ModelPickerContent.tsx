@@ -1,13 +1,12 @@
 import { T, useGT, useLocale, useMessages, plural, part } from "gt-react";
 import { useLegendListRef } from "~/hooks/useLegendListRef";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  type ProviderInstanceId,
-  type EnvironmentId,
-  type ProviderDriverKind,
   type ResolvedKeybindingsConfig,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/keybindings";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@linecamp/contracts/model";
+import type { ProviderInstanceId, ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 import { resolveSelectableModel } from "@linecamp/shared/model";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -75,7 +74,7 @@ import {
   shouldShowInstanceBadge,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
-import { providerModelKey, sortProviderModelItems } from "../../modelOrdering";
+import { providerModelKey, sortProviderModelItems } from "@linecamp/client-runtime/model-ordering";
 import { hasRuntimeModelCatalog } from "../../providerModels";
 
 type ModelPickerItem = {
@@ -1016,6 +1015,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           inline
           items={allItemKeys}
           filteredItems={filteredItemKeys}
+          inputValue={searchQuery}
           filter={null}
           autoHighlight
           open

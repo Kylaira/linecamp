@@ -7,16 +7,18 @@ import {
   NonNegativeInt,
   PositiveInt,
   TrimmedNonEmptyString,
-  type PullRequestActor,
-  type PullRequestCheck,
-  type PullRequestChecksState,
-  type PullRequestComment,
-  type PullRequestReaction,
-  type PullRequestReactionContent,
-  type PullRequestReviewerCandidate,
-  type PullRequestReviewThread,
-  type PullRequestViewerPermissions,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import type {
+  PullRequestActor,
+  PullRequestCheck,
+  PullRequestChecksState,
+  PullRequestComment,
+  PullRequestReaction,
+  PullRequestReactionContent,
+  PullRequestReviewerCandidate,
+  PullRequestReviewThread,
+  PullRequestViewerPermissions,
+} from "@linecamp/contracts/pullRequest";
 import type {
   ProviderChangeRequest,
   ProviderChangeRequestActivity,

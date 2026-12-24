@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import { describe, expect, it } from "vite-plus/test";
 import type { ComposerThreadDraftState } from "../../composerDraftStore";

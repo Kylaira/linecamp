@@ -11,12 +11,14 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
+} from "@linecamp/contracts/auth";
+import {
   trimAsciiWhitespace,
-  type ContextMenuItem,
   type EnvironmentId,
-  type VcsRef,
   type ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import type { VcsRef } from "@linecamp/contracts/git";
+import type { ContextMenuItem } from "@linecamp/contracts/ipc";
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
 import { GitBranchIcon } from "lucide-react";
 import {

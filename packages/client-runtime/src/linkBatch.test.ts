@@ -1,4 +1,5 @@
-import { EnvironmentId, PeerLinkError } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { PeerLinkError } from "@linecamp/contracts/peerLink";
 import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { Nodes } from "mdast";

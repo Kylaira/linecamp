@@ -16,7 +16,8 @@ import {
   type WorkflowRunNode,
   withWorkflowRun,
 } from "@linecamp/client-runtime/workflows";
-import { EnvironmentId, type WorkflowQuestion } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { WorkflowQuestion } from "@linecamp/contracts/workflow";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { T, Var, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";

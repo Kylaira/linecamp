@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { LINECAMP_PROJECT_FILE_NAME, type LCProjectFile } from "@linecamp/contracts";
+import { LINECAMP_PROJECT_FILE_NAME, type LCProjectFile } from "@linecamp/contracts/lcProjectFile";
 import { LCProjectFileFromJson } from "@linecamp/shared/lcProjectFile";
 
 const decodeLCProjectFileJson = Schema.decodeEffect(LCProjectFileFromJson);

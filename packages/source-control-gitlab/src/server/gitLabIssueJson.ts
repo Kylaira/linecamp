@@ -19,8 +19,8 @@ import type {
   IssueLinkedPullRequest,
   IssueState,
   IssueTemplate,
-  PullRequestState,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/issue";
+import type { PullRequestState } from "@linecamp/contracts/pullRequest";
 import { decodeJsonResult } from "@linecamp/shared/schemaJson";
 import type { TrackerIssueSummary } from "@linecamp/source-control-core/server/IssueTracker";
 

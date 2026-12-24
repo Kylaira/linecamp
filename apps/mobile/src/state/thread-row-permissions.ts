@@ -2,12 +2,13 @@ import { offersLinkedEnvironments } from "@linecamp/client-runtime/link-request"
 import { sessionDeniesScope } from "@linecamp/client-runtime/state/session";
 import {
   AuthOrchestrationOperateScope,
-  type AuthSessionState,
-  type EnvironmentId,
-  type ServerConfig,
   sessionGrantsScope,
-} from "@linecamp/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+  type AuthSessionState,
+} from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ServerConfig } from "@linecamp/contracts/server";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { canShareWithGuest } from "@linecamp/client-runtime/state/guest-share";
 

@@ -1,11 +1,10 @@
-import {
-  type EnvironmentId,
-  type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ThreadDetailSnapshot,
-  type ServerConfig,
-  type ThreadId,
-  type VcsListRefsResult,
-} from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { VcsListRefsResult } from "@linecamp/contracts/git";
+import type {
+  OrchestrationV2ShellSnapshot,
+  OrchestrationV2ThreadDetailSnapshot,
+} from "@linecamp/contracts/orchestrationV2";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

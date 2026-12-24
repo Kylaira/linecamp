@@ -1,5 +1,6 @@
-import { type DeviceToolVersions, WS_METHODS } from "@linecamp/contracts";
-import { Atom } from "effect/reactivity";
+import type { DeviceToolVersions } from "@linecamp/contracts/device";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {

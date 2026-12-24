@@ -1,5 +1,8 @@
 import { Button } from "../../components/ui/Button";
-import { projectCloneDisplayName, type ProjectCloneSnapshot } from "@linecamp/contracts";
+import {
+  projectCloneDisplayName,
+  type ProjectCloneSnapshot,
+} from "@linecamp/contracts/projectClone";
 import { projectCloneProgressSummary } from "@linecamp/client-runtime/contract-labels";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { View } from "react-native";

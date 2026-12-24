@@ -1,13 +1,12 @@
 import { graphemePrefix } from "@linecamp/shared/graphemes";
 import * as Schema from "effect/Schema";
 
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ISSUE_LIST_MAX_EXCLUDED_PROJECTS,
   IssueInvolvement,
   IssueListState,
-  ProjectId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/issue";
 
 /**
  * What the issues page remembers between visits; the selection in the URL is not part of it.

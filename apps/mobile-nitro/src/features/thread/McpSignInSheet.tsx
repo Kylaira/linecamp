@@ -7,19 +7,20 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type OrchestrationV2TurnItem,
-  type ProviderThreadId,
-  type ServerSettings,
-  type ThreadId,
-} from "@linecamp/contracts";
+import { AuthSettingsWriteScope } from "@linecamp/contracts/auth";
+import type {
+  EnvironmentId,
+  ProjectId,
+  ProviderThreadId,
+  ThreadId,
+} from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@linecamp/contracts/orchestrationV2";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import { isAgentMcpServerOff, isLCMcpServer } from "@linecamp/shared/agentTools";
 import { LCUIKit } from "app-lcuikit";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-i18n";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useRef, useState } from "react";
 import { renderRoot, Text, ViewController } from "nitro-ui-renderer";
 
@@ -40,8 +41,8 @@ type McpSignInTarget =
       readonly providerThreadId: ProviderThreadId;
       readonly server: string;
     }
-  /** One of the environment's own servers, signed in from Settings → Tools; LineCamp keeps it. */
-  | { readonly gateway: true; readonly server: string };
+  /** A server of the environment's or a project's, signed in from Settings → Tools; LineCamp keeps it. */
+  | { readonly gateway: true; readonly server: string; readonly projectId?: ProjectId };
 
 const NOT_SIGNED_IN = Atom.make(false);
 const NO_SETTINGS = Atom.make<ServerSettings | null>(null);
@@ -115,6 +116,8 @@ export function openMcpSignInSheet(target: SheetTarget) {
   );
 }
 
+export const isMcpSignInSheetOpen = () => appAtomRegistry.get(sheetTargetAtom) !== null;
+
 const isOpen = (session: number) => appAtomRegistry.get(sheetTargetAtom)?.session === session;
 
 function SheetContent() {
@@ -149,6 +152,10 @@ function McpSignIn(props: {
   // Codex config overrides split keys on every dot, so a dotted name cannot be turned off there.
   const target = props.target;
   const gateway = "gateway" in target;
+  const gatewayInput = {
+    server: target.server,
+    ...(gateway && target.projectId !== undefined ? { projectId: target.projectId } : {}),
+  };
   const ownServer =
     !gateway &&
     settings != null &&
@@ -187,7 +194,7 @@ function McpSignIn(props: {
         ? await runAtomCommand(
             appAtomRegistry,
             serverEnvironment.mcpGatewaySignInStart,
-            { environmentId: props.environmentId, input: { server: target.server } },
+            { environmentId: props.environmentId, input: gatewayInput },
             quiet,
           )
         : await runAtomCommand(
@@ -225,7 +232,7 @@ function McpSignIn(props: {
           serverEnvironment.mcpGatewaySignInComplete,
           {
             environmentId: props.environmentId,
-            input: { server: target.server, callbackUrl: pasted },
+            input: { ...gatewayInput, callbackUrl: pasted },
           },
           quiet,
         )

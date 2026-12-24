@@ -1,4 +1,5 @@
-import { ProviderInstanceId, type ServerProvider } from "@linecamp/contracts";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { resolveUnstartedThreadModelSelection } from "./unstartedThreadModel.ts";

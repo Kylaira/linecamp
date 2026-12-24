@@ -1,4 +1,5 @@
-import type { ComposerContextRecord, EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@linecamp/contracts/composerContext";
 import { imageMimeType } from "@linecamp/shared/image";
 import type { FilePreviewItem } from "../components/ui/FilePreviewModal.types";
 import { composerImageGallery } from "./composerImageGallery";

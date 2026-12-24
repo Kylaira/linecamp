@@ -1,4 +1,4 @@
-import type { ComposerContextId, ComposerContextKind } from "@linecamp/contracts";
+import type { ComposerContextId, ComposerContextKind } from "@linecamp/contracts/composerContext";
 import {
   collectComposerContextReferences,
   formatComposerContextReference,

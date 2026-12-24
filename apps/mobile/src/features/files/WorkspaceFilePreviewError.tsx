@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
 

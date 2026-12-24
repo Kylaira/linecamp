@@ -1,5 +1,6 @@
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
-import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestDetailView, PullRequestRef } from "@linecamp/contracts/pullRequest";
 import { MessageSquareIcon, Trash2Icon, XIcon } from "lucide-react";
 import { T, useGT, plural, part, select } from "gt-react";
 import { useRef, useState } from "react";

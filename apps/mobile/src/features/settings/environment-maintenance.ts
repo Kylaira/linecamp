@@ -2,9 +2,9 @@ import {
   AuthEnvironmentMaintainScope,
   sessionGrantsScope,
   type AuthSessionState,
-  type ExecutionEnvironmentCapabilities,
-  type ServerProvider,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/auth";
+import type { ExecutionEnvironmentCapabilities } from "@linecamp/contracts/environment";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import {
   CLI_RELEASES_PAGE_URL,
   cliReleaseChannelOf,

@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ScopedThreadRef } from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { classifyMarkdownImageSource } from "@linecamp/client-runtime/markdown-images";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import type { Nodes } from "hast";

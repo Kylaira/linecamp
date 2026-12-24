@@ -1,9 +1,5 @@
-import type {
-  CodexMcpToolApproval,
-  EnvironmentId,
-  ProjectId,
-  ServerSettings,
-} from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { CodexMcpToolApproval, ServerSettings } from "@linecamp/contracts/settings";
 import { msg } from "gt-i18n";
 import type { ProjectGroup } from "./projectGrouping.ts";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";

@@ -1,5 +1,5 @@
 import { PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES } from "@linecamp/client-runtime/text-paste";
-import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@linecamp/contracts";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@linecamp/contracts/chatAttachment";
 import { collectComposerInlineTokens } from "@linecamp/shared/composerInlineTokens";
 import { markdownMathRanges } from "@linecamp/shared/markdownMath";
 import { fileDisplayName } from "@linecamp/shared/path";

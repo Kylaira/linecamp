@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { type EnvironmentConnectionPhase } from "@linecamp/client-runtime/connection";
 
 export interface SavedRemoteConnection {

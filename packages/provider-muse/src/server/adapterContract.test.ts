@@ -1,4 +1,4 @@
-import { ProviderInstanceId } from "@linecamp/contracts";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as AdapterContract from "@linecamp/provider-testing/adapterContract";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

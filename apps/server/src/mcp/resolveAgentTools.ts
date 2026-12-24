@@ -2,18 +2,19 @@ import {
   type AgentToolsList,
   type AgentToolsMcpServer,
   type AgentToolsSkill,
-  mcpServerTransportSummary,
-  type ProjectId,
-  type ProviderInstanceId,
   type ResolvedMcpServer,
-  type ServerProvider,
-  type ServerSettings,
   type ThreadToolOverrides,
-} from "@linecamp/contracts";
+  mcpServerTransportSummary,
+} from "@linecamp/contracts/agentTools";
+import type { ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import {
   applyThreadToolOverrides,
   isSkillDisabled,
   isLCMcpServer,
+  mcpServerStartsEagerly,
 } from "@linecamp/shared/agentTools";
 import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
 
@@ -35,7 +36,13 @@ export function resolveAgentTools(
   );
   const servers: ResolvedMcpServer[] = Object.entries(effective.mcpServers)
     .filter(([, server]) => server.enabled)
-    .map(([name, server]) => ({ name, transport: server.transport }))
+    .map(([name, { transport }]) => ({
+      name,
+      transport,
+      ...(transport.type === "stdio" && mcpServerStartsEagerly(settings, projectId, name)
+        ? { eager: true }
+        : {}),
+    }))
     .toSorted((left, right) => left.name.localeCompare(right.name));
   // A server LineCamp itself gives the agent has its own switch; the list only reaches the agent's own.
   const agentServersOff = settings.disabledAgentMcpServers.filter(

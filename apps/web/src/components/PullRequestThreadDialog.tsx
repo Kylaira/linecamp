@@ -1,8 +1,5 @@
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ThreadId,
-} from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

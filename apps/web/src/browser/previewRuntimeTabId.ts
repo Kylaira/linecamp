@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 
 /** Desktop ids must distinguish environments and server restarts; server tab ids are process-local. */
 export function previewRuntimeTabId(

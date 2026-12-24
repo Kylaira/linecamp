@@ -1,10 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@linecamp/client-runtime/environment";
-import {
-  type EnvironmentId,
-  type PreviewEvent,
-  type PreviewSessionSnapshot,
-  ThreadId,
-} from "@linecamp/contracts";
+import { type EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { PreviewEvent, PreviewSessionSnapshot } from "@linecamp/contracts/preview";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import {

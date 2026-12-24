@@ -3,11 +3,8 @@ import {
   createPeerPairingCodeCommand,
 } from "@linecamp/client-runtime/state/peerPairingCode";
 import { runAtomCommand, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import type {
-  AuthMcpClientAccess,
-  AuthPairingCredentialResult,
-  EnvironmentId,
-} from "@linecamp/contracts";
+import type { AuthMcpClientAccess, AuthPairingCredentialResult } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import * as Result from "effect/Result";
 
 import { connectionAtomRuntime } from "../connection/runtime";

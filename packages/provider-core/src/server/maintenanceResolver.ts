@@ -8,11 +8,8 @@ import type {
   ProviderMaintenanceCapabilities,
   ProviderMaintenanceCommandAction,
 } from "@linecamp/provider-core/server/maintenance";
-import {
-  ProviderDriverKind,
-  type ServerProvider,
-  type ServerProviderVersionAdvisory,
-} from "@linecamp/contracts";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider, ServerProviderVersionAdvisory } from "@linecamp/contracts/server";
 import { stripAppImageRuntimeEnv } from "@linecamp/shared/appImageRuntimeEnv";
 import { compareSemverVersions, satisfiesSemverRange } from "@linecamp/shared/semver";
 import * as HostProcess from "@linecamp/shared/HostProcess";

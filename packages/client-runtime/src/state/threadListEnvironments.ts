@@ -1,11 +1,11 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@linecamp/contracts/environment";
 import {
   resolveEnvironmentMachineKind,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
   type ServerConfig,
   type ServerProvider,
-} from "@linecamp/contracts";
-import { Atom } from "effect/reactivity";
+} from "@linecamp/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
 
 export type ThreadListProvider = Pick<
   ServerProvider,

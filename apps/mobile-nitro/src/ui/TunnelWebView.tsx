@@ -3,7 +3,7 @@ import {
   type TunnelLoadError,
   type TunnelNavigation,
 } from "app-lcuikit";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { type Ref, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { registerView, type SharedViewProps, viewPropsSetters } from "nitro-ui-renderer";
 

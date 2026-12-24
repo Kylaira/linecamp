@@ -4,8 +4,9 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import { IssueTrackerKind } from "@linecamp/contracts";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import { IssueTrackerKind } from "@linecamp/contracts/issue";
 import type { StandaloneIssueTrackerApi } from "@linecamp/source-control-core/server/IssueTracker";
 import * as IssueTrackerHost from "@linecamp/source-control-core/server/IssueTrackerHost";
 

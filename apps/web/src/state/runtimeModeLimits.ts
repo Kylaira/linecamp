@@ -1,8 +1,6 @@
-import type {
-  EnvironmentId,
-  ProviderInstanceId,
-  ProviderRuntimeModeLimit,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ProviderRuntimeModeLimit } from "@linecamp/contracts/server";
 import { createContext } from "react";
 
 import { useEnvironmentQuery } from "./query";

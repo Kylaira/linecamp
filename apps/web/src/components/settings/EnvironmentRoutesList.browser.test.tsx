@@ -5,7 +5,7 @@ import {
   type ConnectionRoute,
   mergeLearnedRoutes,
 } from "@linecamp/client-runtime/connection";
-import { EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";
 

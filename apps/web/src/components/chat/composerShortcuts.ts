@@ -1,4 +1,4 @@
-import type { KeybindingCommand } from "@linecamp/contracts";
+import type { KeybindingCommand } from "@linecamp/contracts/keybindings";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import type { BranchToolbarHandle } from "../BranchToolbar";
 import { closeOpenPopups } from "../ui/open-popups";

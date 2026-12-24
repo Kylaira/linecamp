@@ -2,9 +2,9 @@ import {
   type AuthMcpApprovalDecision,
   type AuthMcpApprovalDetails,
   type AuthMcpClientAccess,
-  isRuntimeModeAbove,
   parseMcpApprovalCode,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/auth";
+import { isRuntimeModeAbove } from "@linecamp/contracts/providerPolicy";
 import { isLoopbackHost } from "@linecamp/shared/preview";
 
 /**

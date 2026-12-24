@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { VcsProcessExitError } from "@linecamp/contracts";
+import { VcsProcessExitError } from "@linecamp/contracts/vcs";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import type * as SourceControlHost from "@linecamp/source-control-core/server/SourceControlHost";
 import * as TestSourceControlHost from "@linecamp/source-control-testing/TestSourceControlHost";

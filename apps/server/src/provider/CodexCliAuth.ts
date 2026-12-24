@@ -1,8 +1,5 @@
-import {
-  ProviderSetupError,
-  type ProviderAuthMethod,
-  type ProviderInstanceId,
-} from "@linecamp/contracts";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import { ProviderSetupError, type ProviderAuthMethod } from "@linecamp/contracts/providerSetup";
 import * as ProviderAuthFlow from "@linecamp/provider-core/server/providerAuthFlow";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

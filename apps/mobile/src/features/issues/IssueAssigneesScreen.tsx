@@ -10,7 +10,7 @@ import {
   noIssuePicks,
 } from "@linecamp/client-runtime/issue-selection";
 import { isSelected, toggleSelection } from "@linecamp/client-runtime/pull-request-selection";
-import type { IssueAssigneeCandidate } from "@linecamp/contracts";
+import type { IssueAssigneeCandidate } from "@linecamp/contracts/issue";
 import { useMessages, msg, useGT } from "gt-react-native";
 import { useEffectEvent, useEffect, useState } from "react";
 

@@ -1,10 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { FileDiffMetadata } from "@pierre/diffs";
-import type {
-  EnvironmentId,
-  ReviewDiffPreviewInput,
-  ReviewDiffPreviewSource,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ReviewDiffPreviewInput, ReviewDiffPreviewSource } from "@linecamp/contracts/review";
 import { reviewFileGroupSize, reviewFilePatchQueries } from "@linecamp/client-runtime/state/review";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";

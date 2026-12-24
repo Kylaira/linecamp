@@ -1,16 +1,10 @@
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  EventId,
-  MessageId,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  VcsUnsupportedOperationError,
-  type ProjectTrackedFolder,
-} from "@linecamp/contracts";
+import { EventId, MessageId, ProjectId, RunId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ProjectTrackedFolder } from "@linecamp/contracts/project";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import { VcsUnsupportedOperationError } from "@linecamp/contracts/vcs";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

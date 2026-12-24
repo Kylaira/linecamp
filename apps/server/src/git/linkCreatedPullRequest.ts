@@ -1,9 +1,6 @@
-import {
-  type CommandId,
-  type GitRunStackedActionResult,
-  type RepositoryIdentity,
-  type ThreadId,
-} from "@linecamp/contracts";
+import type { CommandId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@linecamp/contracts/environment";
+import type { GitRunStackedActionResult } from "@linecamp/contracts/git";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

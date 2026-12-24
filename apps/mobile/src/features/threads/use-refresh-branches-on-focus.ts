@@ -1,7 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import { useFocusEffect } from "@react-navigation/native";
 import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { useCallback, useContext } from "react";
 
 import { vcsEnvironment } from "../../state/vcs";

@@ -36,14 +36,12 @@ import {
   isSecretRequestActivityGroup,
   type ThreadFeedEntry,
 } from "@linecamp/client-runtime/work-log/thread-feed";
-import {
-  type AgentFeedbackPreview,
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  type SecretProviderId,
-  type ServerSettings,
-} from "@linecamp/contracts";
+import type { AgentFeedbackPreview } from "@linecamp/contracts/agentFeedback";
+import { AuthProvidersManageScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@linecamp/contracts/orchestrationV2";
+import type { SecretProviderId } from "@linecamp/contracts/secretReference";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import { msg } from "gt-i18n";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
@@ -56,9 +54,9 @@ import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
+import { Switch } from "../../ui/Switch.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { alert, confirmAlert, promptSecrets } from "../../ui/uikit.ts";
-import { Switch } from "../settings/controls.tsx";
 import { HandoffRequestCard } from "./HandoffRequestCard.tsx";
 import { LinkRequestCard } from "./LinkRequestCard.tsx";
 import {
@@ -95,7 +93,15 @@ export function AgentRequestCard(props: {
     ) : projectedItem.item.type === "link_request" ? (
       <LinkRequestCard environmentId={props.environmentId} projectedItem={projectedItem} />
     ) : null;
-  return <View layout={{ paddingLeft: 16, paddingRight: 16, paddingBottom: 12 }}>{content}</View>;
+  return (
+    // The timeline reuses its rows, and what one card was set to must not carry over to the next.
+    <View
+      key={projectedItem.item.id}
+      layout={{ paddingLeft: 16, paddingRight: 16, paddingBottom: 12 }}
+    >
+      {content}
+    </View>
+  );
 }
 
 /** A selectable chip, like apps/mobile's small Chip. */
@@ -513,6 +519,7 @@ function PendingFeedbackRequest(props: {
           <Switch
             value={includeConversation}
             disabled={disabled}
+            accessibilityTitle={m(msg("Include the conversation"))}
             onChange={setIncludeConversation}
           />
         </View>

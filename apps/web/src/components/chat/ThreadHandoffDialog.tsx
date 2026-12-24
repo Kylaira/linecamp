@@ -4,7 +4,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";

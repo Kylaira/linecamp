@@ -2,7 +2,7 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 
-import { ProviderInstanceId } from "@linecamp/contracts";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 

@@ -1,13 +1,10 @@
-import {
-  LINECAMP_PROJECT_FILE_NAME,
-  type EnvironmentId,
-  type ProjectReadFileResult,
-  type LCProjectFile,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@linecamp/contracts/project";
+import { LINECAMP_PROJECT_FILE_NAME, type LCProjectFile } from "@linecamp/contracts/lcProjectFile";
 import { parseLCProjectFile } from "@linecamp/shared/lcProjectFile";
 import { executeAtomQuery } from "@linecamp/client-runtime/state/runtime";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import {
   getProjectFileQueryAtom,

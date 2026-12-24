@@ -1,6 +1,6 @@
 import { Persistence } from "@linecamp/client-runtime/platform";
 import { EnvironmentQueryStore } from "@linecamp/client-runtime/state/query-persistence";
-import { EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

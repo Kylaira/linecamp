@@ -8,33 +8,31 @@ import {
   makeQueuedRunsAtom,
   queuedRunEditBlockedReason,
 } from "@linecamp/client-runtime/queued-run-edit";
-import { derivePendingThreadRequests } from "@linecamp/client-runtime/state/thread-requests";
 import type { ComposerDispatchMode } from "@linecamp/client-runtime/state/composer-dispatch";
 import type { ThreadStructure } from "@linecamp/client-runtime/state/shell";
 import { deriveThreadQueueWorkflowState } from "@linecamp/client-runtime/state/thread-workflows";
+import type { EnvironmentId, MessageId, RunId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type ChatAttachment,
-  type ComposerContextRecord,
-  type EnvironmentContextRecord,
-  type ResponseContextRecord,
-  type EnvironmentId,
-  type MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type PreviewAnnotationPayload,
-  type RunId,
-  type ScopedThreadRef,
-  type ThreadContextRecord,
-  type ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/chatAttachment";
+import type {
+  ComposerContextRecord,
+  EnvironmentContextRecord,
+  ResponseContextRecord,
+  OrchestrationMessageContext,
+  ThreadContextRecord,
+} from "@linecamp/contracts/composerContext";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { PreviewAnnotationPayload } from "@linecamp/contracts/ipc";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 import { scopedThreadKey } from "@linecamp/client-runtime/environment";
 import {
   restoreAttachmentOnlyBootstrapPrompt,
   stripAttachmentOnlyBootstrapPrompt,
 } from "@linecamp/shared/composerContextReferences";
 import { restoreTrailingTokenSpace } from "@linecamp/shared/composerInlineTokens";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, type RefObject } from "react";
 import { useAssetUrls } from "../../assets/assetUrls";
 import {
@@ -235,7 +233,8 @@ export function useQueuedRunEdit(input: {
   readonly currentRouteThreadKeyRef: { readonly current: string | null };
   readonly threadDraftTarget: ComposerThreadTarget;
   readonly activeThreadId: ThreadId | null;
-  readonly serverProjection: ThreadStructure | null;
+  readonly serverProjection: Pick<ThreadStructure, "thread" | "runs" | "messages"> | null;
+  readonly openQuestionCount: number;
   readonly promptRef: { current: string };
   readonly composerRef: RefObject<ChatComposerHandle | null>;
 }) {
@@ -247,6 +246,7 @@ export function useQueuedRunEdit(input: {
     threadDraftTarget,
     activeThreadId,
     serverProjection,
+    openQuestionCount,
     promptRef,
     composerRef,
   } = input;
@@ -479,9 +479,7 @@ export function useQueuedRunEdit(input: {
   const resumeBlocked =
     savedEditRun !== undefined &&
     serverProjection !== null &&
-    queuedRunEditBlockedReason({
-      openQuestionCount: derivePendingThreadRequests(serverProjection).userInputs.length,
-    }) !== null;
+    queuedRunEditBlockedReason({ openQuestionCount }) !== null;
   // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- the saved draft and its message load from outside React
   useEffect(() => {
     if (savedEditRun === undefined || savedEditMessage === undefined) return;
@@ -701,7 +699,6 @@ export function useQueuedRunEdit(input: {
     if (currentRouteThreadKeyRef.current === editKey) {
       promptRef.current = "";
       composerRef.current?.resetCursorState();
-      focusComposerSoon();
     }
     // A plain submit means "Update queued message"; only the opposite-action shortcut or
     // modifier-click asks to steer, as it does for a new follow-up.

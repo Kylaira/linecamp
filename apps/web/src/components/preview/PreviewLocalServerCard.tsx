@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { msg, useMessages } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";

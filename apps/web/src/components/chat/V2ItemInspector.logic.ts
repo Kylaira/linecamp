@@ -1,4 +1,7 @@
-import type { OrchestrationV2FileChangeDetail, OrchestrationV2TurnItem } from "@linecamp/contracts";
+import type {
+  OrchestrationV2FileChangeDetail,
+  OrchestrationV2TurnItem,
+} from "@linecamp/contracts/orchestrationV2";
 import { turnItemHasDetail } from "@linecamp/client-runtime/work-log/item-detail";
 import { isHostPath, resolveWorkspaceFilePath } from "@linecamp/shared/path";
 import { collectToolFilePaths } from "@linecamp/shared/toolActivity";

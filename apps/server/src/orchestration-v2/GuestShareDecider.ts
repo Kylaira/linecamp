@@ -1,15 +1,19 @@
+import type { GuestMessageId } from "@linecamp/contracts/baseSchemas";
+import type {
+  GuestMessageAttribution,
+  OrchestrationMessageContext,
+} from "@linecamp/contracts/composerContext";
 import {
   GUEST_PENDING_ATTACHMENT_BYTES_LIMIT,
   GUEST_PENDING_MESSAGE_LIMIT,
   GUEST_RESOLVED_MESSAGE_LIMIT,
-  type GuestMessageAttribution,
-  type GuestMessageId,
-  type OrchestrationMessageContext,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ServerCommand,
   type ThreadGuestMessage,
   type ThreadGuestShare,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/guestShare";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ServerCommand,
+} from "@linecamp/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
 

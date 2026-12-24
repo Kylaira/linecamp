@@ -1,12 +1,8 @@
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import { expect, it } from "@effect/vitest";
-import {
-  EventId,
-  ProjectId,
-  ProviderInstanceId,
-  ScheduledTaskUpsertInput,
-  ThreadId,
-} from "@linecamp/contracts";
+import { EventId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import { ScheduledTaskUpsertInput } from "@linecamp/contracts/scheduledTask";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

@@ -1,4 +1,4 @@
-import type { ProviderInstanceId } from "@linecamp/contracts";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as ProviderHost from "@linecamp/provider-core/server/ProviderHost";
 import type { ProviderUsageScan } from "@linecamp/provider-core/server/usage";
 import { writeFileStringAtomically } from "@linecamp/shared/atomicWrite";

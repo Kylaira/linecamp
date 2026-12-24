@@ -1,9 +1,7 @@
-import {
-  ProjectId,
-  type PullRequestRef,
-  type RepositoryIdentity,
-  type ThreadPullRequestKey,
-} from "@linecamp/contracts";
+import { ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@linecamp/contracts/environment";
+import type { PullRequestRef } from "@linecamp/contracts/pullRequest";
+import type { ThreadPullRequestKey } from "@linecamp/contracts/threadPullRequest";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { normalizeThreadPullRequestKey } from "../sourceControl/threadPullRequests.ts";
 

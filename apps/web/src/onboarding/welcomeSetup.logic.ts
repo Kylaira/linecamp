@@ -1,15 +1,17 @@
-import {
-  isProviderAvailable,
-  type ProviderAuthInteraction,
-  type ProviderAuthState,
-  type ProviderInstallState,
-  type ProviderInstanceConfig,
-  type ServerProvider,
-  type ServerSettings,
-} from "@linecamp/contracts";
+import type { ProviderInstanceConfig } from "@linecamp/contracts/providerInstance";
+import type {
+  ProviderAuthInteraction,
+  ProviderAuthState,
+  ProviderInstallState,
+} from "@linecamp/contracts/providerSetup";
+import { isProviderAvailable, type ServerProvider } from "@linecamp/contracts/server";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 
-import { readCodexSetupMode } from "../components/settings/CodexSetupSection.logic";
-import { isBrokenVersion, turnedOnInstance, welcomeAgentState } from "./welcomePage.logic";
+import {
+  readCodexSetupMode,
+  withProviderEnabled,
+} from "@linecamp/client-runtime/provider-instance-settings";
+import { isBrokenVersion, welcomeAgentState } from "./welcomePage.logic";
 
 type ComputerSettings = Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">;
 
@@ -85,7 +87,7 @@ export function setUpInstance(
   instance: ProviderInstanceConfig,
   setupModeLocked: boolean,
 ): ProviderInstanceConfig {
-  const on = turnedOnInstance(instance);
+  const on = withProviderEnabled(instance, true);
   if (setupModeLocked || readCodexSetupMode(on.config) !== "managed") return on;
   const config = typeof on.config === "object" && on.config !== null ? on.config : {};
   return { ...on, config: { ...config, setupMode: "existing" } };

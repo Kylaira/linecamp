@@ -1,4 +1,5 @@
-import type { ScopedThreadRef, SourceControlProviderKind } from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import { T, useMessages, Var } from "gt-react";
 import { ExternalLinkIcon, TriangleAlertIcon } from "lucide-react";
 

@@ -3,18 +3,17 @@ import type {
   EnvironmentServerConfig,
 } from "@linecamp/client-runtime/connection";
 import { supportsSharedSettingsSync } from "@linecamp/client-runtime/state/shared-settings";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import { isManagedSettingPath } from "@linecamp/contracts/managedPolicy";
 import {
-  isManagedSettingPath,
   isNullableProjectSettingsOverride,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
-  type EnvironmentId,
-  type ProjectId,
   type ProjectScopedServerSettingKey,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settings";
 import {
   clearProjectSettingsOverrides,
   resolveProjectSettings,

@@ -1,8 +1,8 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { chooseLoadBalancedEnvironment } from "@linecamp/client-runtime/load-balancing";
 import { executeAtomQuery } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId } from "@linecamp/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { useContext } from "react";
 
 import { serverEnvironment } from "../state/server";

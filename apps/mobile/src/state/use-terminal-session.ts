@@ -6,13 +6,9 @@ import {
   type KnownTerminalSession,
   type TerminalSessionState,
 } from "@linecamp/client-runtime/state/terminal";
-import {
-  AuthTerminalReadScope,
-  AuthTerminalOperateScope,
-  ThreadId,
-  type EnvironmentId,
-  type TerminalAttachInput,
-} from "@linecamp/contracts";
+import { AuthTerminalReadScope, AuthTerminalOperateScope } from "@linecamp/contracts/auth";
+import { ThreadId, type EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { TerminalAttachInput } from "@linecamp/contracts/terminal";
 import { useMemo } from "react";
 
 import { useEnvironmentQuery } from "./query";

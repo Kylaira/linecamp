@@ -1,9 +1,6 @@
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type ChatFileAttachment,
-  type EnvironmentId,
-} from "@linecamp/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@linecamp/contracts/assets";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ChatFileAttachment } from "@linecamp/contracts/chatAttachment";
 import { videoMimeType } from "@linecamp/shared/video";
 
 import type { DraftComposerFileAttachment } from "./composerImages";

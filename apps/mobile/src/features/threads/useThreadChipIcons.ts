@@ -4,11 +4,14 @@ import {
   buildHomeProjectScopes,
   homeProjectIconFallbacksByKey,
 } from "@linecamp/client-runtime/state/home-project-scopes";
-import type { ComposerContextRecord, EnvironmentId, ScopedThreadRef } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@linecamp/contracts/composerContext";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import type { FaviconColorScheme } from "@linecamp/shared/projectFaviconColorScheme";
 import { parseThreadLinkHref } from "@linecamp/shared/threadLinks";
 import * as Equal from "effect/Equal";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { threadChipTargets, type ThreadChipTarget } from "../../lib/enrichedLinkPresentation";

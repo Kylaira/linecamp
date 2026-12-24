@@ -1,8 +1,5 @@
-import type {
-  EnvironmentId,
-  ServerSettingsPatch,
-  UsageModelPriceOverride,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ServerSettingsPatch, UsageModelPriceOverride } from "@linecamp/contracts/settings";
 import { getMessages, msg } from "gt-react";
 
 export interface UsagePriceTarget {

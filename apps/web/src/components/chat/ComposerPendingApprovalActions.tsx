@@ -1,10 +1,9 @@
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProviderApprovalDecision,
-  type ProviderApprovalOption,
-  type RuntimeRequestId,
-} from "@linecamp/contracts";
+import { AuthSettingsWriteScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId, RuntimeRequestId } from "@linecamp/contracts/baseSchemas";
+import type {
+  ProviderApprovalDecision,
+  ProviderApprovalOption,
+} from "@linecamp/contracts/providerPolicy";
 import { PROJECT_APPROVAL_LABEL } from "@linecamp/client-runtime/state/thread-requests";
 import { msg, useGT, useMessages } from "gt-react";
 import { memo } from "react";

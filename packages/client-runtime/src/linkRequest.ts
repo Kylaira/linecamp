@@ -1,15 +1,14 @@
 import { errorDisplayMessage } from "./errors/translatable.ts";
-import {
-  type AuthMcpClientAccess,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type OrchestrationV2TurnItem,
-  type PeerLinkRequestAnswerInput,
-  type PeerLinkName,
-  type PeerLinkSummary,
-  resolveEnvironmentMachineKind,
-  type ServerConfig,
-} from "@linecamp/contracts";
+import type { AuthMcpClientAccess } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@linecamp/contracts/environment";
+import type { OrchestrationV2TurnItem } from "@linecamp/contracts/orchestrationV2";
+import type {
+  PeerLinkRequestAnswerInput,
+  PeerLinkName,
+  PeerLinkSummary,
+} from "@linecamp/contracts/peerLink";
+import { resolveEnvironmentMachineKind, type ServerConfig } from "@linecamp/contracts/server";
 import { isLocalLoopbackHost } from "@linecamp/shared/hostClassification";
 import * as Option from "effect/Option";
 
@@ -375,7 +374,9 @@ const automaticPairing = (input: LinkPairingInput): LinkPairing => {
         ? "approval"
         : connection.phase === "connecting"
           ? "connecting"
-          : connection.phase === "error" || connection.phase === "unsupported"
+          : connection.phase === "error" ||
+              connection.phase === "unsupported" ||
+              connection.signInMissing
             ? "failed"
             : "offline",
     };

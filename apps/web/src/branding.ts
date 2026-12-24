@@ -1,4 +1,4 @@
-import type { DesktopAppBranding } from "@linecamp/contracts";
+import type { DesktopAppBranding } from "@linecamp/contracts/ipc";
 import {
   formatAppDisplayName,
   resolveHostedAppChannelLabel,

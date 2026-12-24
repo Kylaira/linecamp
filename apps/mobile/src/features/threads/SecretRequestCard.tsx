@@ -18,13 +18,11 @@ import {
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
 import { hasFeatureFlag } from "@linecamp/client-runtime/state/server";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  type SecretProviderId,
-  type ServerSettings,
-} from "@linecamp/contracts";
+import { AuthProvidersManageScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@linecamp/contracts/orchestrationV2";
+import type { SecretProviderId } from "@linecamp/contracts/secretReference";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -139,7 +137,7 @@ function PendingSecretRequestForm(props: {
   const fill = useEffectEvent((value: string) => {
     if (inFlight.current || source !== null) return false;
     const input = inputs.find(
-      (candidate) => candidate.secret && !secretRequestValue(values, candidate.key),
+      (candidate) => candidate.secret && !secretRequestValue(values, candidate.key).trim(),
     );
     if (!input) return false;
     setError(null);

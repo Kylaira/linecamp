@@ -1,9 +1,7 @@
 import type { InlineSkill } from "@linecamp/shared/inlineSkills";
-import type {
-  OrchestrationV2SearchThreadResult,
-  ProviderInstanceId,
-  ScopedThreadRef,
-} from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { OrchestrationV2SearchThreadResult } from "@linecamp/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { scopedThreadKey } from "@linecamp/client-runtime/environment";
 import { noneSelectedLabel } from "@linecamp/client-runtime/work-log/user-input";
 import { useMessages } from "gt-react";

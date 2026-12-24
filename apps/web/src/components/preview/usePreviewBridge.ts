@@ -1,11 +1,11 @@
-import type {
-  DesktopPreviewTabState,
-  PreviewReportStatusInput,
-  PreviewSessionSnapshot,
-  ScopedThreadRef,
-  ThreadId,
-} from "@linecamp/contracts";
-import { truncatePreviewTitle } from "@linecamp/contracts";
+import type { ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { DesktopPreviewTabState } from "@linecamp/contracts/ipc";
+import {
+  type PreviewReportStatusInput,
+  type PreviewSessionSnapshot,
+  truncatePreviewTitle,
+} from "@linecamp/contracts/preview";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { recordFaviconForThread } from "~/browserFaviconStore";

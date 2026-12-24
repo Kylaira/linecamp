@@ -1,4 +1,5 @@
-import { EnvironmentId, type ServerConfig } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import { clampFileAttachmentUploadBytes } from "@linecamp/client-runtime/state/attachments";
 import type { AttachmentUploadStatus } from "@linecamp/client-runtime/state/attachment-uploads";
 import { mSource, msg } from "gt-react-native";

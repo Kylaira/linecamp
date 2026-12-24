@@ -1,16 +1,15 @@
 import { useGT } from "gt-react";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { EditorId } from "@linecamp/contracts/editor";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { PreviewAnnotationPayload } from "@linecamp/contracts/ipc";
+import type { IssueTrackerKind } from "@linecamp/contracts/issue";
+import type { ResolvedKeybindingsConfig } from "@linecamp/contracts/keybindings";
+import type { ProjectScript } from "@linecamp/contracts/project";
 import type {
-  EditorId,
-  EnvironmentId,
-  IssueTrackerKind,
-  PreviewAnnotationPayload,
-  ProjectId,
-  ProjectScript,
-  ResolvedKeybindingsConfig,
-  ScopedThreadRef,
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/threadPullRequest";
 import { scopedThreadKey } from "@linecamp/client-runtime/environment";
 import { lazy, Suspense, useState } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";

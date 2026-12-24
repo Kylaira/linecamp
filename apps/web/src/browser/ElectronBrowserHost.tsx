@@ -1,11 +1,8 @@
 import { parseScopedThreadKey } from "@linecamp/client-runtime/environment";
-import {
-  AuthPreviewOperateScope,
-  type DesktopPreviewBridge,
-  type DesktopPreviewOpenLinkEvent,
-  type EnvironmentId,
-  FILL_PREVIEW_VIEWPORT,
-} from "@linecamp/contracts";
+import { AuthPreviewOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { DesktopPreviewBridge, DesktopPreviewOpenLinkEvent } from "@linecamp/contracts/ipc";
+import { FILL_PREVIEW_VIEWPORT } from "@linecamp/contracts/preview";
 import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
 import { type ComponentProps, useState } from "react";

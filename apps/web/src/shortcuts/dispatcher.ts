@@ -1,4 +1,4 @@
-import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@linecamp/contracts";
+import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@linecamp/contracts/keybindings";
 
 import { resolveShortcutCommand, type ShortcutMatchContext } from "../keybindings";
 import { isEditableFocused } from "../lib/editableFocus";

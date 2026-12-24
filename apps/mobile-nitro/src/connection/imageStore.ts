@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { imageMimeTypeFromBytes } from "@linecamp/shared/image";
 
 const MAX_FOLDER_BYTES = 64 * 1024 * 1024;

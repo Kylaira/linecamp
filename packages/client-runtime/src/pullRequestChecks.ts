@@ -1,4 +1,8 @@
-import type { PullRequestCheck, PullRequestChecks, PullRequestDetail } from "@linecamp/contracts";
+import type {
+  PullRequestCheck,
+  PullRequestChecks,
+  PullRequestDetail,
+} from "@linecamp/contracts/pullRequest";
 
 export function resolvePullRequestDetailChecks(
   detail: PullRequestDetail | null,

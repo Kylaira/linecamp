@@ -2,7 +2,7 @@ import {
   managedNightlyDeniedMessage,
   managedUpdatesMessage,
   type ManagedPolicyDocument,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/managedPolicy";
 import type { CliReleaseChannel } from "@linecamp/shared/cliRelease";
 
 /**

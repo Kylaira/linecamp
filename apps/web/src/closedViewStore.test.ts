@@ -1,10 +1,7 @@
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
-import {
-  type EnvironmentId,
-  INCOGNITO_BROWSER_PROFILE_ID,
-  type PreviewSessionSnapshot,
-  ThreadId,
-} from "@linecamp/contracts";
+import { type EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { INCOGNITO_BROWSER_PROFILE_ID } from "@linecamp/contracts/browserProfile";
+import type { PreviewSessionSnapshot } from "@linecamp/contracts/preview";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { type ClosedViewEntry, useClosedViewStore } from "./closedViewStore";

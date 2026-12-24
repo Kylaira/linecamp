@@ -3,7 +3,7 @@ import type {
   ProviderUsageLimitsUpdate,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/providerUsageLimits";
 import { claudeScopedWindowId } from "@linecamp/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -1,5 +1,7 @@
 import { scopedThreadKey, scopeThreadRef } from "@linecamp/client-runtime/environment";
-import type { DevicePlatform, ScopedThreadRef, ThreadId } from "@linecamp/contracts";
+import type { ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { DevicePlatform } from "@linecamp/contracts/device";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { create } from "zustand";
 
 export interface PreviewMiniPlayerPosition {

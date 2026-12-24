@@ -1,12 +1,12 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
   USAGE_CONTRACT_VERSION,
   USAGE_MERGE_COMPATIBLE_SINCE,
-  type EnvironmentId,
+  UsageSummary,
   type UsageBucket,
   type UsageDay,
   type UsageProviderKind,
-  UsageSummary,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/usage";
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 

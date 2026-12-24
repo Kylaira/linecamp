@@ -1,4 +1,4 @@
-import { TextGenerationError } from "@linecamp/contracts";
+import { TextGenerationError } from "@linecamp/contracts/git";
 import { FxSettings } from "../settings.ts";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import type * as SecureRandom from "effect/crypto/SecureRandom";

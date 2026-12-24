@@ -1,10 +1,7 @@
 import { withHttpsScheme } from "@linecamp/client-runtime/pull-request-references";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type EnvironmentId,
-} from "@linecamp/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@linecamp/contracts/assets";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 
 import type { AssetUrlState } from "../../state/assets.ts";
 

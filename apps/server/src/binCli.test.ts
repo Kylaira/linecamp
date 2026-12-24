@@ -5,7 +5,7 @@ import * as NetService from "@linecamp/shared/Net";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import type { Command } from "effect/cli";
+import type * as Command from "effect/cli/Command";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as TestConsole from "effect/testing/TestConsole";

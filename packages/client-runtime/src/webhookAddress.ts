@@ -1,4 +1,4 @@
-import type { ScheduledTaskWebhookEndpoint } from "@linecamp/contracts";
+import type { ScheduledTaskWebhookEndpoint } from "@linecamp/contracts/scheduledTask";
 import { isLocalLoopbackHost } from "@linecamp/shared/hostClassification";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";

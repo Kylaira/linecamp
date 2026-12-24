@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { SecretProviderId, type EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { SecretProviderId } from "@linecamp/contracts/secretReference";
 
 import {
   newSimlockDeviceHost,

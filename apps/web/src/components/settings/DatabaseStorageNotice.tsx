@@ -5,11 +5,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
-import {
-  databaseReclaimMinutes,
-  type DatabaseStorageStatus,
-  type EnvironmentId,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { databaseReclaimMinutes, type DatabaseStorageStatus } from "@linecamp/contracts/settings";
 import { useMessages, msg, T, useGT, Var } from "gt-react";
 import { useState } from "react";
 

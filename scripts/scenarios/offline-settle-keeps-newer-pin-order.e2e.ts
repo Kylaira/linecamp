@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { CommandId, ThreadId } from "@linecamp/contracts";
+import { CommandId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 

@@ -1,5 +1,6 @@
 import { formatDiffCount } from "@linecamp/client-runtime/diff-count";
-import type { EnvironmentId, PullRequestRef } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestRef } from "@linecamp/contracts/pullRequest";
 import { T } from "gt-react";
 import { useState } from "react";
 

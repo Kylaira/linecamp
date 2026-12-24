@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestRef,
   PullRequestStack,
   PullRequestMergeMethod,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
 import { ClockIcon, RefreshCwIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { useMessages, msg, T, useGT, Var, plural, part, select } from "gt-react";

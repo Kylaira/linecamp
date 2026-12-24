@@ -1,18 +1,14 @@
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import type { AtomCommandResult } from "@linecamp/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type ServerProvider,
-} from "@linecamp/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@linecamp/contracts/settings";
 import { createModelSelection } from "@linecamp/shared/model";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

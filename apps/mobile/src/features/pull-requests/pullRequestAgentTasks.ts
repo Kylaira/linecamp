@@ -1,7 +1,10 @@
 import type { PullRequestAgentTask } from "@linecamp/client-runtime/pull-request-agent-tasks";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import type { MenuAction } from "@react-native-menu/menu";
-import type { PullRequestDetail, PullRequestLinkedThreadsResult } from "@linecamp/contracts";
+import type {
+  PullRequestDetail,
+  PullRequestLinkedThreadsResult,
+} from "@linecamp/contracts/pullRequest";
 import { mSource, msg, select } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

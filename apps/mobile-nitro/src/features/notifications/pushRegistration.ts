@@ -1,14 +1,14 @@
 import { ManagedRelay } from "@linecamp/client-runtime/relay";
 import { createRuntimeCommand, runAtomCommand } from "@linecamp/client-runtime/state/runtime";
 import { resolveThreadAlertKinds } from "@linecamp/client-runtime/state/thread-alert-kinds";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type {
   RelayAgentActivitySnapshotResponse,
   RelayDeviceRegistrationRequest,
   RelayLiveActivityRegistrationRequest,
 } from "@linecamp/contracts/relay";
 import * as Effect from "effect/Effect";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 

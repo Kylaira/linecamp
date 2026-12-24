@@ -15,19 +15,19 @@ import type {
   EnvironmentPresentation as BaseEnvironmentPresentation,
   PreparedConnection,
 } from "@linecamp/client-runtime/connection";
-import { AuthOrchestrationOperateScope, CLOUD_SPEECH_LABELS } from "@linecamp/contracts";
-import type {
-  EnvironmentId,
-  EnvironmentSpeechModel,
-  EnvironmentSpeechStatus,
-  ProjectId,
-  SpeechBenchmarkTier,
-} from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import {
+  CLOUD_SPEECH_LABELS,
+  type EnvironmentSpeechModel,
+  type EnvironmentSpeechStatus,
+  type SpeechBenchmarkTier,
+} from "@linecamp/contracts/speech";
 import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
 import { chooseSetupSpeechModel, encodeSpeechWav } from "@linecamp/shared/speech";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { translatableMessage } from "@linecamp/client-runtime/errors";
 import { useMessages, msg, useGT } from "gt-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";

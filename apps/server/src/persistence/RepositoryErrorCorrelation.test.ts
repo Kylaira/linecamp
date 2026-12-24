@@ -1,4 +1,5 @@
-import { ThreadId, type AuthEnvironmentScope } from "@linecamp/contracts";
+import type { AuthEnvironmentScope } from "@linecamp/contracts/auth";
+import { ThreadId } from "@linecamp/contracts/baseSchemas";
 import { assert, describe, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

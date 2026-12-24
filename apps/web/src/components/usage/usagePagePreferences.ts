@@ -1,4 +1,4 @@
-import { UsageProviderKind } from "@linecamp/contracts";
+import { UsageProviderKind } from "@linecamp/contracts/usage";
 import * as Schema from "effect/Schema";
 
 import { getLocalStorageItem, setLocalStorageItem } from "../../hooks/useLocalStorage";

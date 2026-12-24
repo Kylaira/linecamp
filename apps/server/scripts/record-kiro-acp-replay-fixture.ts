@@ -6,7 +6,7 @@
  */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { ProviderReplayEntry } from "@linecamp/contracts";
+import type { ProviderReplayEntry } from "@linecamp/contracts/orchestrationV2";
 import { KiroSettings } from "@linecamp/provider-kiro/settings";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { resolveSelfInvocation } from "@linecamp/shared/nodeRuntime";

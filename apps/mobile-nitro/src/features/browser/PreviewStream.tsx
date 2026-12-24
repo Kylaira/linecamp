@@ -6,7 +6,8 @@ import {
   type PreviewStreamFileChooser,
   type PreviewStreamInput,
 } from "@linecamp/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId, PreviewStreamHostSetup } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PreviewStreamHostSetup } from "@linecamp/contracts/preview";
 import { msg } from "gt-i18n";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { Text, View } from "nitro-ui-renderer";

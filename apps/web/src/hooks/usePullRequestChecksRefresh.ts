@@ -1,5 +1,5 @@
 import { pullRequestChecksRefreshIntervalMs } from "@linecamp/client-runtime/pull-request-checks";
-import type { PullRequestCheck } from "@linecamp/contracts";
+import type { PullRequestCheck } from "@linecamp/contracts/pullRequest";
 
 import { useLiveRefresh } from "./useLiveRefresh";
 

@@ -1,10 +1,10 @@
+import type { ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@linecamp/contracts/orchestrationV2";
 import {
   isRuntimeModeAbove,
-  type OrchestrationV2DomainEvent,
   type ProviderInteractionMode,
   type RuntimeMode,
-  type ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import type * as Ref from "effect/Ref";
 

@@ -1,4 +1,4 @@
-import type { PullRequestAction } from "@linecamp/contracts";
+import type { PullRequestAction } from "@linecamp/contracts/pullRequest";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

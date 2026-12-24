@@ -1,8 +1,8 @@
-import { AuthSettingsWriteScope } from "@linecamp/contracts";
+import { AuthSettingsWriteScope } from "@linecamp/contracts/auth";
+import type { SshDeviceHostConfig } from "@linecamp/contracts/device";
 import { readEnvironmentScope } from "../../state/session";
 import { useRef, useState } from "react";
 import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import type { SshDeviceHostConfig } from "@linecamp/contracts";
 import { deviceEnvironment } from "../../state/device";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {

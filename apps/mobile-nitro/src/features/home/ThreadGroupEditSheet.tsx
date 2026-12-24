@@ -5,7 +5,7 @@ import {
   groupIconNames,
   groupIconSvg,
 } from "@linecamp/client-runtime/thread-group-editor";
-import { ProjectIconColor, type ProjectIconOverride } from "@linecamp/contracts";
+import { ProjectIconColor, type ProjectIconOverride } from "@linecamp/contracts/project";
 import { PROJECT_ICON_COLORS } from "@linecamp/shared/mobileTheme";
 import { msg } from "gt-i18n";
 import { useNavigation, useRoute } from "nitro-ui-navigation";

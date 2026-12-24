@@ -3,7 +3,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId, ResolvedKeybindingsConfig } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@linecamp/contracts/keybindings";
 import { useMessages, msg } from "gt-react";
 import type { KeyboardEvent } from "react";
 

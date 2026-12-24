@@ -1,5 +1,6 @@
 import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId, PullRequestDetail, PullRequestRef } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestDetail, PullRequestRef } from "@linecamp/contracts/pullRequest";
 import { useMessages, msg, T, useGT, select } from "gt-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";

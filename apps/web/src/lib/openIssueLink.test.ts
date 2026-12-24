@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, SourceControlProviderKind, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({ openIssue: vi.fn() }));

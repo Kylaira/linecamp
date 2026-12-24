@@ -9,10 +9,9 @@ import {
   NonNegativeInt,
   TrimmedNonEmptyString,
   trimAsciiWhitespace,
-  type SourceControlRepositoryVisibility,
-  type VcsError,
-  type VcsProcessExitFailureKind,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import type { SourceControlRepositoryVisibility } from "@linecamp/contracts/sourceControl";
+import type { VcsError, VcsProcessExitFailureKind } from "@linecamp/contracts/vcs";
 
 import * as SourceControlHost from "@linecamp/source-control-core/server/SourceControlHost";
 import * as HostProcess from "@linecamp/shared/HostProcess";

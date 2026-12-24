@@ -11,13 +11,9 @@ import {
   staleLinkChoices,
   linkRequestFailureMessage,
 } from "@linecamp/client-runtime/link-request";
-import {
-  AuthAccessWriteScope,
-  type AuthMcpClientAccess,
-  type EnvironmentId,
-  type PeerLinkSummary,
-  type PeerLink,
-} from "@linecamp/contracts";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PeerLink, PeerLinkSummary } from "@linecamp/contracts/peerLink";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,

@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 
 import { closingTerminalIds, holdTerminalIdWhileClosing } from "./closingTerminals";

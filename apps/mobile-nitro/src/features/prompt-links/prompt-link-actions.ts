@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { buildNewThreadLink, type LinkedPrompt } from "@linecamp/shared/promptLinks";
 import { msg } from "gt-i18n";
 

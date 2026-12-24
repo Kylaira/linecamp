@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import type { AtomCommandResult } from "@linecamp/client-runtime/state/runtime";
 import {

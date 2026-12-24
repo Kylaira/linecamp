@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomMount, useAtomSubscribe, useAtomValue } from "@effect/atom-react";
 import { resolveFilesystemReadAccess } from "@linecamp/client-runtime/state/filesystem";
 import {
   assetUrlStateFromResult,
@@ -9,15 +9,20 @@ import {
   makeRevisionedAssetUrlFamily,
   makeFreshAssetUrlFamily,
   type AuthorizedAssetUrl,
+  type OpenAssetUrl,
+  retainLoadedAssetUrl,
   retainShownAssetUrl,
   type ShownAssetUrl,
 } from "@linecamp/client-runtime/state/assets";
 import { executeAtomQuery, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
 import { useMessages } from "gt-react-native";
 import { useId, useState } from "react";
-import type { AssetResource, EnvironmentId } from "@linecamp/contracts";
-import { Atom, AsyncResult } from "effect/reactivity";
+import type { AssetResource } from "@linecamp/contracts/assets";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
+import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { projectFaviconDatabaseCache } from "../lib/projectFaviconDatabaseCache";
 import { type AssetUrlState, deriveAssetUrlState } from "./asset-url-state";
@@ -53,8 +58,8 @@ export function useAssetUrlState(
 }
 
 /**
- * {@link useAssetUrlState} for an image shown in place: once resolved, the URL stays through a
- * dropped connection, so the loaded image stays on screen until the host refuses it.
+ * {@link useAssetUrlState} for an image or file shown in place: once resolved, the URL stays
+ * through a dropped connection, so what is loaded stays on screen until the host refuses it.
  */
 export function useImageAssetUrlState(
   environmentId: EnvironmentId | null,
@@ -188,6 +193,32 @@ export type { AuthorizedAssetUrl } from "@linecamp/client-runtime/state/assets";
 
 const freshAssetUrlFamily = makeFreshAssetUrlFamily(assetEnvironment.createUrl);
 const noFreshAssetUrl = Atom.make(AsyncResult.initial<AuthorizedAssetUrl, unknown>());
+
+const noSessionGeneration = Atom.make(0);
+
+/** The URL of an open file (see `retainLoadedAssetUrl`), and whether the file has loaded. */
+export function useUnloadedAssetUrl(url: string | null) {
+  const [open, setOpen] = useState<OpenAssetUrl>({ url, isLoaded: false });
+  const next = retainLoadedAssetUrl(open, url);
+  if (next !== open) setOpen(next);
+  return {
+    url: next.url,
+    /** Call with false when the file fails after all. */
+    setLoaded: (isLoaded: boolean) =>
+      setOpen((current) => (current.isLoaded === isLoaded ? current : { ...current, isLoaded })),
+  };
+}
+
+/** Runs `onSession` each time the environment has connected again. */
+export function useNewSession(environmentId: EnvironmentId | null, onSession: () => void) {
+  const sessionGeneration =
+    environmentId === null
+      ? noSessionGeneration
+      : environmentCatalog.sessionGenerationAtom(environmentId);
+  // A listener alone does not compute the atom, so nothing would follow the connection.
+  useAtomMount(sessionGeneration);
+  useAtomSubscribe(sessionGeneration, onSession);
+}
 
 /** A new reader or retry mints a URL; the shared query owns its access lifetime. */
 export function useFreshAssetUrl(

@@ -1,7 +1,9 @@
 import { resolveProviderProbeTimeoutMs } from "@linecamp/provider-core/server/snapshotProbe";
 import * as NodeURL from "node:url";
 
-import type { ChatAttachment, ModelSelection, ProviderApprovalDecision } from "@linecamp/contracts";
+import type { ChatAttachment } from "@linecamp/contracts/chatAttachment";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ProviderApprovalDecision } from "@linecamp/contracts/providerPolicy";
 import type {
   Agent,
   Command,

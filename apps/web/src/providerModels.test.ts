@@ -1,8 +1,6 @@
-import {
-  ProviderDriverKind,
-  type ModelCapabilities,
-  type ServerProviderModel,
-} from "@linecamp/contracts";
+import type { ModelCapabilities } from "@linecamp/contracts/model";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ServerProviderModel } from "@linecamp/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { getProviderModelCapabilities } from "./providerModels";

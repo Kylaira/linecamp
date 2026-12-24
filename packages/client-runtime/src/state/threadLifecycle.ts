@@ -1,7 +1,9 @@
-import type { EnvironmentId, OrchestrationV2ShellSnapshot, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2ShellSnapshot } from "@linecamp/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import type {
   PendingThreadTriage,

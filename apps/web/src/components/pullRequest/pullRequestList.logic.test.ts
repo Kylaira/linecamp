@@ -1,4 +1,6 @@
-import { SourceControlProviderKind } from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestAction, PullRequestListEntry } from "@linecamp/contracts/pullRequest";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import {
   comparePullRequestsByRecency,
   mergePullRequestLists,
@@ -6,12 +8,7 @@ import {
 } from "@linecamp/client-runtime/pull-request-list-merge";
 import { toSortableTimestamp } from "@linecamp/client-runtime/state/thread-sort";
 import { pullRequestMergeReadinessTier } from "@linecamp/client-runtime/thread-pull-requests";
-import type {
-  EnvironmentId,
-  ProjectId,
-  PullRequestAction,
-  PullRequestListEntry,
-} from "@linecamp/contracts";
+import { matchesPullRequestQuery } from "@linecamp/shared/pullRequestComposerTrigger";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -20,7 +17,6 @@ import {
   filterPullRequestsByInvolvement,
   findProjectForRepository,
   matchesPullRequestFilters,
-  matchesPullRequestQuery,
   samePullRequestListCursors,
   pullRequestEntryKey,
   groupPullRequestsByInvolvement,

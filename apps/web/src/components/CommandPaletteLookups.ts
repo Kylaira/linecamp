@@ -1,11 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  type ClientSettings,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  resolveEnvironmentMachineKind,
-} from "@linecamp/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@linecamp/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@linecamp/contracts/server";
+import type { ClientSettings } from "@linecamp/contracts/settings";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react";
 
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";

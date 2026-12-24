@@ -15,7 +15,7 @@ import {
   type EditorId,
   type FileManagerRevealKind,
   type LaunchEditorInput,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/editor";
 import { stripAppImageRuntimeEnv } from "@linecamp/shared/appImageRuntimeEnv";
 import { resolveEditorCommand } from "@linecamp/shared/editor";
 import * as HostProcess from "@linecamp/shared/HostProcess";
@@ -49,7 +49,7 @@ export {
   ExternalLauncherUnknownEditorError,
   ExternalLauncherUnsupportedEditorError,
   ExternalLauncherUnsupportedTargetError,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/editor";
 export type { LaunchEditorInput };
 interface EditorLaunch {
   readonly editor: EditorId;

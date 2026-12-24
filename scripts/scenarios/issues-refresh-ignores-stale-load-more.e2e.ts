@@ -1,10 +1,6 @@
 /// <reference lib="dom" />
-import type {
-  IssueListInput,
-  IssueListResult,
-  IssueTrackerKind,
-  ProjectId,
-} from "@linecamp/contracts";
+import type { ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { IssueListInput, IssueListResult, IssueTrackerKind } from "@linecamp/contracts/issue";
 import { expect } from "e2e";
 
 import { test, WEB } from "./lc.ts";

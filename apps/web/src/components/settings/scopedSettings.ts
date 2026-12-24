@@ -1,20 +1,18 @@
 import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import {
   ClientSettingsSchema,
-  type ClientSettingsPatch,
-  type EnvironmentId,
   globalIdleCompaction,
   idleCompactionPatch,
   isNullableProjectSettingsOverride,
-  readsIdleCompactionModes,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
-  type ProjectId,
+  ServerSettings,
+  type ClientSettingsPatch,
   type ProjectScopedServerSettingKey,
   type ProjectSettingsOverrides,
-  ServerSettings,
-  type LCProjectFile,
   type ServerSettingsPatch,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settings";
+import type { LCProjectFile } from "@linecamp/contracts/lcProjectFile";
 import type { EnvironmentConnectionPhase } from "@linecamp/client-runtime/connection";
 import { isSettingsConfigPending } from "@linecamp/client-runtime/state/shared-settings";
 import { resolveServerBackgroundActivitySettings } from "@linecamp/shared/backgroundActivitySettings";
@@ -27,7 +25,7 @@ import {
 import { applyServerSettingsPatch } from "@linecamp/shared/serverSettings";
 import * as Equal from "effect/Equal";
 import * as Cause from "effect/Cause";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { type M, mSource, getMessages, msg } from "gt-react";
 
 import { resolveVersionMismatch } from "../../versionSkew";
@@ -217,6 +215,22 @@ export function scopedSettingsTargetMember(
   );
 }
 
+/** `scope` with only the environments or checkouts in `targets`. */
+export const narrowSettingsScope = (
+  scope: ResolvedSettingsScope,
+  targets: readonly ScopedSettingsTarget[],
+): ResolvedSettingsScope => ({
+  ...scope,
+  environmentIds: scope.environmentIds.filter((id) =>
+    targets.some((target) => target.environmentId === id),
+  ),
+  members: scope.members.filter((member) =>
+    targets.some(
+      (target) => target.environmentId === member.environmentId && target.projectId === member.id,
+    ),
+  ),
+});
+
 export function scopedSettingsAreMixed(
   targets: readonly Pick<ScopedSettingsTarget, "settings">[],
   keys: readonly (keyof ServerSettings)[],
@@ -228,19 +242,6 @@ export function scopedSettingsAreMixed(
       keys.some((key) => !Equal.equals(first.settings[key], candidate.settings[key])),
     )
   );
-}
-
-/**
- * Servers store the idle compaction mode differently by version, so selected
- * environments are compared by the mode each resolves to, and "Never" is offered
- * only when every one of them can store it.
- */
-export function scopedIdleCompaction(targets: readonly Pick<ScopedSettingsTarget, "settings">[]) {
-  const modes = targets.map((candidate) => globalIdleCompaction(candidate.settings));
-  return {
-    mixed: modes.some((mode) => mode !== modes[0]),
-    neverAvailable: targets.every((candidate) => readsIdleCompactionModes(candidate.settings)),
-  };
 }
 
 export type ScopedSettingSource = ProjectSettingSource | "mixed";

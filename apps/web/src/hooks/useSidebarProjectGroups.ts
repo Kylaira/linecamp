@@ -8,9 +8,10 @@ import {
   getThreadSortTimestamp,
   toSortableTimestamp,
 } from "@linecamp/client-runtime/state/thread-sort";
-import type { EnvironmentId, ProjectId, ScopedProjectRef } from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@linecamp/contracts/environment";
 import type { SidebarProjectSortOrder } from "@linecamp/contracts/settings";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMessages } from "gt-react";
 
 import { orderItemsByPreferredIds } from "../components/Sidebar.logic";

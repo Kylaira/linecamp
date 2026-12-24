@@ -1,14 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
 import { visibleLinkedThreads } from "@linecamp/client-runtime/state/threads";
-import { AuthOrchestrationOperateScope, threadIssueKeysEqual } from "@linecamp/contracts";
-import type {
-  EnvironmentId,
-  IssueDetail,
-  IssueRef,
-  ScopedThreadRef,
-  ThreadId,
-} from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import { threadIssueKeysEqual, type IssueDetail, type IssueRef } from "@linecamp/contracts/issue";
 import { Link2Icon, Link2OffIcon, MessageSquareIcon } from "lucide-react";
 import { useMessages, msg, T, useGT, plural, part } from "gt-react";
 import { useRef, useState } from "react";

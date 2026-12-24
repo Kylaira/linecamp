@@ -1,4 +1,5 @@
-import type { EnvironmentId, SshDeviceHostConfig } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { SshDeviceHostConfig } from "@linecamp/contracts/device";
 import { msg } from "gt-react";
 
 import { translatableError } from "@linecamp/client-runtime/errors";

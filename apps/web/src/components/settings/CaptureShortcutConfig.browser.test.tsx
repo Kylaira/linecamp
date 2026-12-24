@@ -1,8 +1,5 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  type DesktopCaptureConfigPreview,
-  type DesktopSnapShotState,
-} from "@linecamp/contracts";
+import type { DesktopCaptureConfigPreview, DesktopSnapShotState } from "@linecamp/contracts/ipc";
+import { DEFAULT_CLIENT_SETTINGS } from "@linecamp/contracts/settings";
 import { userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 

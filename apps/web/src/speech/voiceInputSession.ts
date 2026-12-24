@@ -10,18 +10,18 @@ import {
   type VoiceInputState,
 } from "@linecamp/client-runtime/voice-input";
 import type { PreparedConnection } from "@linecamp/client-runtime/connection";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { EnvironmentInternalError } from "@linecamp/contracts/environmentHttp";
+import { type ClientSettings, DEFAULT_CLIENT_SETTINGS } from "@linecamp/contracts/settings";
 import type {
   CloudSpeechModelId,
   CloudSpeechProvider,
-  ClientSettings,
-  EnvironmentId,
   EnvironmentSpeechStatus,
   SpeechCustomWords,
   SpeechPostProcessingOptions,
   SpeechStreamText,
   SpeechTranscriptionOptions,
-} from "@linecamp/contracts";
-import { DEFAULT_CLIENT_SETTINGS, EnvironmentInternalError } from "@linecamp/contracts";
+} from "@linecamp/contracts/speech";
 import { resolveSpeechVocabulary } from "@linecamp/shared/speech";
 import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";

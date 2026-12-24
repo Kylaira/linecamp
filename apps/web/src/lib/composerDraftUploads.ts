@@ -1,4 +1,4 @@
-import type { ScopedProjectRef, ScopedThreadRef } from "@linecamp/contracts";
+import type { ScopedProjectRef, ScopedThreadRef } from "@linecamp/contracts/environment";
 import { scopedThreadKey } from "@linecamp/client-runtime/environment";
 
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";

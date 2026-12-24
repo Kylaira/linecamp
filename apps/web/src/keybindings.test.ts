@@ -5,12 +5,12 @@ import {
   mergeWithDefaultKeybindings,
 } from "@linecamp/shared/keybindings";
 
-import {
-  type KeybindingCommand,
-  type KeybindingShortcut,
-  type KeybindingWhenNode,
-  type ResolvedKeybindingsConfig,
-} from "@linecamp/contracts";
+import type {
+  KeybindingCommand,
+  KeybindingShortcut,
+  KeybindingWhenNode,
+  ResolvedKeybindingsConfig,
+} from "@linecamp/contracts/keybindings";
 import {
   findStepFromShortcut,
   formatShortcutLabel,

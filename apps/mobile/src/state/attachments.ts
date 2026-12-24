@@ -3,8 +3,8 @@ import type { AtomCommand } from "@linecamp/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
   EnvironmentAuthorizationError,
-  type EnvironmentId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import { msg } from "gt-react-native";
 import { withI18nMessage } from "@linecamp/client-runtime/errors";

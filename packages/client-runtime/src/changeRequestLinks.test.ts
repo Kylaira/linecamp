@@ -1,9 +1,6 @@
-import {
-  EnvironmentId,
-  ProjectId,
-  type RepositoryIdentity,
-  SourceControlProviderKind,
-} from "@linecamp/contracts";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@linecamp/contracts/environment";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

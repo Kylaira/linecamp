@@ -1,9 +1,9 @@
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 import {
   isCompactionCommandMessage,
-  type ModelSelection,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
 import { modelSelectionsEqual } from "@linecamp/shared/model";
 import { runRanAfter } from "@linecamp/shared/orchestrationV2ThreadError";
 

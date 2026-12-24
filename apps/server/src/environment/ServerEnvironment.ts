@@ -1,9 +1,9 @@
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@linecamp/contracts/chatAttachment";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type ExecutionEnvironmentDescriptor,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/environment";
 import { findVoiceDecoder } from "@linecamp/shared/m4a";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { MAX_SOCKET_ACK_WINDOW } from "@linecamp/shared/socketFrameParts";
@@ -265,6 +265,7 @@ export const make = Effect.gen(function* () {
       otlpEndpointCheck: true,
       textGeneratorUpdates: true,
       agentMcpServerUpdates: true,
+      projectMcpServerEdits: true,
       secretSourceCheck: true,
       projectWorktreeCleanup: true,
       settledWorktreeCleanup: true,
@@ -342,6 +343,8 @@ export const make = Effect.gen(function* () {
       shellThreadFamilies: true,
       shellOlderSettled: true,
       htmlPreviewTheme: true,
+      cloudMintKeyManifests: true,
+      telemetryTiers: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
     },
   };

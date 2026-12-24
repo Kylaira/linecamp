@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, type PullRequestReviewThread } from "@linecamp/contracts";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestReviewThread } from "@linecamp/contracts/pullRequest";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

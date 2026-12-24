@@ -1,11 +1,9 @@
 import { useEffect } from "react";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
-  EnvironmentId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  RuntimeRequestId,
-  ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/chatAttachment";
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import { makeThreadRequestsResolvedAnnouncer } from "@linecamp/client-runtime/state/thread-requests";
 import { PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES } from "@linecamp/client-runtime/text-paste";

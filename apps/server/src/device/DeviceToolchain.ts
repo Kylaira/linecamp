@@ -1,4 +1,4 @@
-import type { DeviceToolVersions } from "@linecamp/contracts";
+import type { DeviceToolVersions } from "@linecamp/contracts/device";
 // npm exposes entry files before extraction completes; their presence does not prove a usable tree.
 import * as Duration from "effect/Duration";
 import { directoryCandidateNames } from "@linecamp/shared/directoryEntries";

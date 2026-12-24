@@ -4,20 +4,21 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   MessageId,
   NodeId,
-  OrchestrationV2DomainEventJson,
   PlanId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   RunId,
   ThreadId,
   TurnItemId,
+} from "@linecamp/contracts/baseSchemas";
+import {
+  OrchestrationV2DomainEventJson,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2PlanArtifact,
   type OrchestrationV2TurnItem,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

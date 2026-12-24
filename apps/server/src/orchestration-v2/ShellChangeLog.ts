@@ -1,4 +1,5 @@
-import type { ApplicationStoredEvent, ThreadId } from "@linecamp/contracts";
+import type { ApplicationStoredEvent } from "@linecamp/contracts/applicationEvent";
+import type { ThreadId } from "@linecamp/contracts/baseSchemas";
 
 import {
   isSubagentTranscriptEvent,

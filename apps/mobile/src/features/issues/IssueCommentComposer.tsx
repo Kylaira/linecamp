@@ -5,7 +5,8 @@ import {
   finishIssueCommentPost,
   issueCommentDraftAtom,
 } from "@linecamp/client-runtime/state/issues";
-import type { EnvironmentId, IssueCommentAudience } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { IssueCommentAudience } from "@linecamp/contracts/issue";
 import { useMessages, useGT } from "gt-react-native";
 import { useContext, useRef, useState } from "react";
 import { Platform, View } from "react-native";

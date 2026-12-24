@@ -1,9 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolveProviderMentionSkillsForCwd } from "@linecamp/client-runtime/providerSkills";
-import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMemo } from "react";
 
 import { serverEnvironment } from "../../state/server.ts";

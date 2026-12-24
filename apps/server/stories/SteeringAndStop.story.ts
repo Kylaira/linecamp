@@ -1,10 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  RuntimeRequestId,
-  ScheduledTaskId,
-} from "@linecamp/contracts";
+import { EnvironmentId, RuntimeRequestId, ScheduledTaskId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 import * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";

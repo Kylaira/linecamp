@@ -1,11 +1,7 @@
-import {
-  type ProviderAuthState,
-  ProviderDriverKind,
-  type ProviderInstallState,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@linecamp/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ProviderAuthState, ProviderInstallState } from "@linecamp/contracts/providerSetup";
+import type { ServerProvider } from "@linecamp/contracts/server";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -7,23 +7,18 @@ import { T, useGT, useLocale, useMessages, plural, part } from "gt-react-native"
 import * as Dialog from "../../components/ui/Dialog";
 import { createV5StackNavigator as createNativeStackNavigator } from "../../native/createV5StackNavigator";
 import { useSheetStackOptions } from "../layout/nested-stacks";
-import { DEFAULT_SERVER_SETTINGS, ProviderInstanceId } from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@linecamp/contracts/model";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@linecamp/contracts/settings";
 import {
   modelFavoriteChanges,
   modelPreferencesMigrationPatch,
   resolveModelFavoriteSlug,
   resolveModelPreferences,
 } from "@linecamp/shared/serverSettings";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  ProviderOptionDescriptor,
-  ProviderOptionSelection,
-  RuntimeMode,
-  ServerSettings,
-  ThreadId,
-} from "@linecamp/contracts";
 import type { LegendListRenderItemProps } from "@legendapp/list/react-native";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
@@ -34,7 +29,7 @@ import {
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { type NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   createContext,
   use,

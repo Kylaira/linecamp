@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@linecamp/contracts";
+import type { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 import { T } from "gt-react";
 
 /** What turning on usage access lets LineCamp read for this agent. Keep in step with its usage reader. */

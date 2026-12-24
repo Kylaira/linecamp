@@ -1,10 +1,7 @@
-import {
-  AuthTerminalOperateScope,
-  type EnvironmentId,
-  type ResolvedKeybindingsConfig,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@linecamp/contracts";
+import { AuthTerminalOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@linecamp/contracts/keybindings";
 import { scopeProjectRef } from "@linecamp/client-runtime/environment";
 import { projectScriptCwd, projectScriptRuntimeEnv } from "@linecamp/shared/projectScripts";
 import { resolveTerminalSessionLabel } from "@linecamp/shared/terminalLabelsCopy";

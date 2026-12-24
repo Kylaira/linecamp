@@ -1,15 +1,15 @@
-import { isWebhookDedupeTemplate, scheduledTaskThreadMode } from "@linecamp/contracts";
-import type {
-  ModelSelection,
-  ProjectId,
-  RuntimeMode,
-  ScheduledTask,
-  ScheduledTaskThreadMode,
-  ScheduledTaskSendMode,
-  ScheduledTaskUpsertSchedule,
-  ScheduledTaskWebhookSignature,
-  ThreadId,
-} from "@linecamp/contracts";
+import type { ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
+import {
+  isWebhookDedupeTemplate,
+  scheduledTaskThreadMode,
+  type ScheduledTask,
+  type ScheduledTaskThreadMode,
+  type ScheduledTaskSendMode,
+  type ScheduledTaskUpsertSchedule,
+  type ScheduledTaskWebhookSignature,
+} from "@linecamp/contracts/scheduledTask";
 
 import {
   parseMaxDeliveryAge,

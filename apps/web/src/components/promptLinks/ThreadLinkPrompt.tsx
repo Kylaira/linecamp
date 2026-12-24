@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { withoutPromptLinkParams } from "@linecamp/shared/promptLinks";
 import { parseThreadLinkPrompt } from "@linecamp/shared/promptLinksCopy";
 import { useLocation, useNavigate } from "@tanstack/react-router";

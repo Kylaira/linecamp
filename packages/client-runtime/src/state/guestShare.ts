@@ -1,4 +1,5 @@
-import { managedCapabilityDenial, type ServerConfig } from "@linecamp/contracts";
+import { managedCapabilityDenial } from "@linecamp/contracts/managedPolicy";
+import type { ServerConfig } from "@linecamp/contracts/server";
 
 /**
  * Whether an environment offers "Share with guest": the user may create links there, and its

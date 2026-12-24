@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
-import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { messageMatcher } from "@linecamp/shared/paletteSearch";
 import { countThreadSearchOccurrences } from "@linecamp/shared/threadSearch";
 import { describe, expect, it, vi } from "vite-plus/test";

@@ -1,4 +1,4 @@
-import type { DesktopDiscoveredSshHost } from "@linecamp/contracts";
+import type { DesktopDiscoveredSshHost } from "@linecamp/contracts/ipc";
 import { resolveEntryType } from "@linecamp/shared/directoryEntries";
 
 import * as Config from "effect/Config";

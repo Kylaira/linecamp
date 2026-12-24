@@ -1,4 +1,4 @@
-import type { UsageTokenTotals } from "@linecamp/contracts";
+import type { UsageTokenTotals } from "@linecamp/contracts/usage";
 
 import {
   tokenCount,

@@ -58,15 +58,16 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
+} from "@linecamp/contracts/auth";
+import {
   CommandId,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
   ProjectId,
-  type ScopedThreadRef,
+  type EnvironmentId,
   type TurnItemId,
-  resolveEnvironmentMachineKind,
-  SourceControlProviderKind,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@linecamp/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@linecamp/contracts/server";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import {
   StackActions,
   useNavigation,
@@ -82,7 +83,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Order from "effect/Order";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { cn } from "../../lib/cn";
 import { useProjects, useServerConfigs, waitForProject } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";

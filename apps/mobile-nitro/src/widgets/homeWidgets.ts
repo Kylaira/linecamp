@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  HomeWidgetElement,
-  HomeWidgetId,
-  ThreadId,
-  type HomeWidget,
-} from "@linecamp/contracts";
+import { EnvironmentId, HomeWidgetId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { HomeWidgetElement, type HomeWidget } from "@linecamp/contracts/homeWidget";
 import * as Schema from "effect/Schema";
 
 import { msg } from "gt-i18n";

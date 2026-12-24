@@ -1,21 +1,24 @@
+import { EasDeviceHostConfig, SimlockDeviceHostConfig } from "@linecamp/contracts/device";
 import {
-  CLOUD_SPEECH_LABELS,
-  CloudSpeechProvider,
-  EasDeviceHostConfig,
-  isSecretReference,
-  secretReferencesInSettings,
   type ServerSettings,
-  SimlockDeviceHostConfig,
   TextGeneratorConfig,
   UsageLimitSourceConfig,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settings";
+import {
+  isSecretReference,
+  secretReferencesInSettings,
+} from "@linecamp/contracts/settingsSecretValue";
+import { CLOUD_SPEECH_LABELS, CloudSpeechProvider } from "@linecamp/contracts/speech";
 import { getProviderClient } from "@linecamp/client-runtime/provider-clients";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
 
-import { deriveProviderSettingsFields, type SettingsFormDefinition } from "./ProviderSettingsForm";
+import {
+  deriveProviderSettingsFields,
+  type SettingsFormDefinition,
+} from "@linecamp/client-runtime/provider-settings-form";
 
 type SecretUseSettings = Pick<
   ServerSettings,

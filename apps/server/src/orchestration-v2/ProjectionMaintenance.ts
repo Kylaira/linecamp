@@ -1,4 +1,4 @@
-import type { ThreadId } from "@linecamp/contracts";
+import type { ThreadId } from "@linecamp/contracts/baseSchemas";
 import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

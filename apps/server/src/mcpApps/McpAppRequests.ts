@@ -1,3 +1,4 @@
+import type { ThreadId, TurnItemId } from "@linecamp/contracts/baseSchemas";
 import {
   McpAppRequestError,
   type McpAppCallToolInput,
@@ -7,10 +8,8 @@ import {
   type McpAppToolInfo,
   type McpAppToolInfoInput,
   type McpAppUpdateModelContextInput,
-  type OrchestrationV2AppThread,
-  type ThreadId,
-  type TurnItemId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/mcpApps";
+import type { OrchestrationV2AppThread } from "@linecamp/contracts/orchestrationV2";
 import { mcpAppToolCallableByApp, type McpAppReference } from "@linecamp/shared/mcpApp";
 import { mcpAppFromToolItem } from "@linecamp/shared/toolOutput";
 import * as Context from "effect/Context";

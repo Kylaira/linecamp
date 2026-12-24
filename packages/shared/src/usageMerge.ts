@@ -1,13 +1,13 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
   USAGE_MERGE_COMPATIBLE_SINCE,
-  type EnvironmentId,
   type UsageBucket,
   type UsageProviderKind,
   type UsageSource,
   type UsageSourceFingerprint,
   type UsageSummary,
   type UsageTokenTotals,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/usage";
 
 export interface EnvironmentUsage {
   readonly environmentId: EnvironmentId;

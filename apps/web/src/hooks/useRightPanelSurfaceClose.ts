@@ -2,8 +2,8 @@ import {
   AuthOrchestrationOperateScope,
   AuthPreviewOperateScope,
   AuthTerminalOperateScope,
-  type ScopedThreadRef,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/auth";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import { getTerminalLabel } from "@linecamp/shared/terminalLabelsCopy";
 import { agentControlledBrowserCloseConfirmation } from "../components/ChatView.logic";

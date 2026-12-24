@@ -45,8 +45,15 @@ const RUST = /^native\/(resource-monitor|kde-snap-shot|hyprland-snap-shot)\//;
 
 // These tests read other packages without declaring dependencies.
 const TEST_ONLY_DEPS = {
-  // Evals import the server's source to test its real model-facing text.
-  "@linecamp/evals": ["linecamp"],
+  // Evals import the server's source to test its real model-facing text, and each client's search
+  // order to test where results land.
+  "@linecamp/evals": [
+    "linecamp",
+    "@linecamp/client-runtime",
+    "@linecamp/mobile",
+    "@linecamp/mobile-nitro",
+    "@linecamp/web",
+  ],
   "@linecamp/provider-pi": ["@linecamp/client-runtime"],
   "@linecamp/scripts": [
     "@linecamp/desktop",
@@ -78,6 +85,22 @@ const DESKTOP_LAUNCH = [
 ];
 
 const OWN_TEST_JOB = new Set(["linecamp", "@linecamp/web", "@linecamp/monorepo"]);
+// Packages whose `test` task lives in vite.config.ts (for Vite+ caching) rather than package.json scripts.
+const VITE_TASK_TEST_PACKAGES = new Set([
+  "@linecamp/client-runtime",
+  "@linecamp/contracts",
+  "@linecamp/desktop",
+  "@linecamp/evals",
+  "@linecamp/mobile",
+  "@linecamp/oxlint-plugin-linecamp",
+  "@linecamp/provider-core",
+  "@linecamp/provider-cursor",
+  "@linecamp/provider-opencode",
+  "@linecamp/shared",
+  "@linecamp/source-control-github",
+  "@linecamp/source-control-gitlab",
+  "linecamp-relay",
+]);
 
 function readWorkspace() {
   const patterns = [];
@@ -107,7 +130,7 @@ function readWorkspace() {
     packages.push({
       name: manifest.name,
       dir,
-      hasTest: Boolean(manifest.scripts?.test),
+      hasTest: Boolean(manifest.scripts?.test) || VITE_TASK_TEST_PACKAGES.has(manifest.name),
       deps: Object.keys(deps).filter(
         (dep) =>
           String(deps[dep]).startsWith("workspace:") &&

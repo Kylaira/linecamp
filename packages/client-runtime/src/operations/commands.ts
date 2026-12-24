@@ -1,39 +1,44 @@
 import { msg } from "gt-i18n";
 import { translatableMessage } from "../errors/translatable.ts";
 import { remapComposerContextAttachments } from "@linecamp/shared/composerContextReferences";
+import type { ThreadToolOverrides } from "@linecamp/contracts/agentTools";
 import {
-  type ThreadLinkedPullRequest,
   CommandId,
   CheckpointId,
   CheckpointScopeId,
+  MessageId,
+  type NodeId,
+  type PlanId,
+  type ProjectId,
+  type RunId,
+  type RuntimeRequestId,
+  type ThreadId,
+  type GuestMessageId,
+} from "@linecamp/contracts/baseSchemas";
+import type { ChatAttachment, UploadChatAttachment } from "@linecamp/contracts/chatAttachment";
+import type { ThreadEnvMode } from "@linecamp/contracts/environment";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2CheckpointUnavailableError,
-  WS_METHODS,
-  type ChatAttachment,
-  MessageId,
-  type ModelSelection,
-  type NodeId,
   type OrchestrationV2Command,
   type OrchestrationV2CreationSource,
   type OrchestrationV2GetThreadProjectionInput,
-  type PlanId,
-  type ProjectId,
-  type ProjectIconOverride,
-  type ProjectScript,
-  type ProjectTrackedFolder,
-  type ProviderApprovalDecision,
-  type ProviderInteractionMode,
-  type ProviderUserInputAnswers,
-  type RunId,
-  type RuntimeMode,
-  type RuntimeRequestId,
   type ThreadGroup,
-  type ThreadId,
-  type ThreadToolOverrides,
-  type ThreadEnvMode,
-  type UploadChatAttachment,
-  type GuestMessageId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
+import type {
+  ProjectIconOverride,
+  ProjectScript,
+  ProjectTrackedFolder,
+} from "@linecamp/contracts/project";
+import type {
+  ProviderApprovalDecision,
+  ProviderInteractionMode,
+  ProviderUserInputAnswers,
+  RuntimeMode,
+} from "@linecamp/contracts/providerPolicy";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
+import type { ThreadLinkedPullRequest } from "@linecamp/contracts/threadPullRequest";
 import { derivePendingBackgroundWork } from "@linecamp/shared/orchestrationV2PendingBackgroundWork";
 import { visibleThreadPullRequests } from "@linecamp/shared/threadPullRequests";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -98,17 +103,6 @@ export interface DeleteProjectInput extends CommandMetadata {
   readonly snapshotSequence?: number;
 }
 
-export interface CreateThreadInput extends CommandMetadata {
-  readonly threadId: ThreadId;
-  readonly projectId: ProjectId;
-  readonly title: string;
-  readonly modelSelection: ModelSelection;
-  readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
-  readonly branch: string | null;
-  readonly worktreePath: string | null;
-}
-
 export interface ThreadCommandInput extends CommandMetadata {
   readonly threadId: ThreadId;
 }
@@ -157,7 +151,9 @@ export interface VisitThreadInput extends ThreadCommandInput {
 export type MarkThreadUnreadInput = ThreadCommandInput;
 
 export interface UpdateThreadMetadataInput extends ThreadCommandInput {
-  readonly limitRecovery?: import("@linecamp/contracts").OrchestrationV2LimitRecoveryUpdate | null;
+  readonly limitRecovery?:
+    | import("@linecamp/contracts/orchestrationV2").OrchestrationV2LimitRecoveryUpdate
+    | null;
   readonly title?: string;
   readonly modelSelection?: ModelSelection;
   readonly branch?: string | null;
@@ -226,8 +222,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
     readonly role: "user";
     readonly text: string;
     readonly attachments: ReadonlyArray<ChatAttachment | UploadChatAttachment>;
-    readonly context?: import("@linecamp/contracts").OrchestrationMessageContext;
-    readonly idleCompaction?: import("@linecamp/contracts").OrchestrationV2IdleCompaction;
+    readonly context?: import("@linecamp/contracts/composerContext").OrchestrationMessageContext;
+    readonly idleCompaction?: import("@linecamp/contracts/orchestrationV2").OrchestrationV2IdleCompaction;
   };
   readonly modelSelection?: ModelSelection;
   readonly titleSeed?: string;
@@ -265,7 +261,7 @@ export interface RespondToThreadUserInputInput extends ThreadCommandInput {
   readonly requestId: RuntimeRequestId;
   readonly answers: ProviderUserInputAnswers;
   readonly modelSelection?: ModelSelection;
-  readonly attachmentsByQuestionId?: import("@linecamp/contracts").UserInputAttachments;
+  readonly attachmentsByQuestionId?: import("@linecamp/contracts/providerPolicy").UserInputAttachments;
 }
 
 export interface DismissThreadUserInputInput extends ThreadCommandInput {
@@ -333,7 +329,7 @@ export interface EditQueuedRunInput extends ThreadCommandInput {
   readonly edit?: {
     readonly messageId: MessageId;
     readonly attachments: ReadonlyArray<ChatAttachment | UploadChatAttachment>;
-    readonly context?: import("@linecamp/contracts").OrchestrationMessageContext;
+    readonly context?: import("@linecamp/contracts/composerContext").OrchestrationMessageContext;
   };
 }
 
@@ -604,25 +600,6 @@ export const deleteProject = Effect.fn("EnvironmentCommands.deleteProject")(func
       ? {}
       : { expectedThreadIds: input.expectedThreadIds }),
     ...(input.snapshotSequence === undefined ? {} : { snapshotSequence: input.snapshotSequence }),
-  });
-});
-
-export const createThread = Effect.fn("EnvironmentCommands.createThread")(function* (
-  input: CreateThreadInput,
-) {
-  return yield* dispatch({
-    type: "thread.create",
-    commandId: yield* allocateCommandId(input),
-    createdBy: "user",
-    creationSource: input.creationSource ?? "web",
-    threadId: input.threadId,
-    projectId: input.projectId,
-    title: input.title,
-    modelSelection: input.modelSelection,
-    runtimeMode: input.runtimeMode,
-    interactionMode: input.interactionMode,
-    branch: input.branch,
-    worktreePath: input.worktreePath,
   });
 });
 

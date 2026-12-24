@@ -1,6 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
-import { EnvironmentId, IssueListInput, ProjectId } from "@linecamp/contracts";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import { IssueListInput } from "@linecamp/contracts/issue";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 

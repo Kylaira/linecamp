@@ -3,24 +3,25 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CheckpointId,
   MessageId,
-  type ModelSelection,
   NodeId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2ProviderTurn,
-  type OrchestrationV2RuntimeRequest,
-  type OrchestrationV2Subagent,
-  type OrchestrationV2TurnItem,
   ProjectId,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderTurnId,
   RunAttemptId,
   RunId,
-  type RuntimeMode,
-  type ProviderInteractionMode,
   ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurn,
+  OrchestrationV2RuntimeRequest,
+  OrchestrationV2Subagent,
+  OrchestrationV2TurnItem,
+} from "@linecamp/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { RuntimeMode, ProviderInteractionMode } from "@linecamp/contracts/providerPolicy";
 import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
 import * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
@@ -211,6 +212,7 @@ export interface StartTurnOptions {
   readonly runtimePolicy?: Partial<ProviderAdapter.ProviderAdapterRuntimePolicy>;
   readonly appContext?: ProviderAdapter.ProviderAdapterTurnInput["appContext"];
   readonly inlineContextLength?: number;
+  readonly onPromptOffer?: ProviderAdapter.ProviderAdapterTurnInput["onPromptOffer"];
   readonly nativeThreadHasTurns?: boolean;
   readonly restartContinuationOfRunId?: RunId;
   readonly carriedSteerMessageIds?: ReadonlyArray<MessageId>;
@@ -763,6 +765,9 @@ export const open = Effect.fn("AdapterHarness.open")(function* (
           ...(turnOptions.inlineContextLength === undefined
             ? {}
             : { inlineContextLength: turnOptions.inlineContextLength }),
+          ...(turnOptions.onPromptOffer === undefined
+            ? {}
+            : { onPromptOffer: turnOptions.onPromptOffer }),
           ...(turnOptions.nativeThreadHasTurns === undefined
             ? {}
             : { nativeThreadHasTurns: turnOptions.nativeThreadHasTurns }),

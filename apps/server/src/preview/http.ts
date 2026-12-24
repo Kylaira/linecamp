@@ -1,4 +1,5 @@
-import { AuthPreviewOperateScope, EnvironmentHttpApi } from "@linecamp/contracts";
+import { AuthPreviewOperateScope } from "@linecamp/contracts/auth";
+import { EnvironmentHttpApi } from "@linecamp/contracts/environmentHttp";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 

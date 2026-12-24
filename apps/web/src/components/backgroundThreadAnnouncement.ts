@@ -1,4 +1,5 @@
-import type { OrchestrationV2RunStatus, RunId } from "@linecamp/contracts";
+import type { RunId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2RunStatus } from "@linecamp/contracts/orchestrationV2";
 import {
   backgroundWorkHoldsCompletion,
   monitorHoldsWakeCompletion,

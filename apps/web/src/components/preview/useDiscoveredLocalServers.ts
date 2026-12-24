@@ -1,7 +1,7 @@
-import type { DiscoveredLocalServer } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { DiscoveredLocalServer } from "@linecamp/contracts/preview";
 import { isLoopbackHost } from "@linecamp/shared/preview";
 
-import type { EnvironmentId } from "@linecamp/contracts";
 import { resolveDiscoveredServerUrl } from "~/browser/browserTargetResolver";
 import { useDiscoveredPortsState } from "~/portDiscoveryState";
 

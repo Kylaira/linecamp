@@ -3,7 +3,7 @@ import {
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
   ComposerContextId,
   type ComposerContextRecord,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/composerContext";
 import { formatComposerContextReference } from "@linecamp/shared/composerContextReferences";
 import { msg } from "gt-i18n";
 import { useState } from "react";

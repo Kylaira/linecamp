@@ -6,12 +6,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import {
   projectCloneDisplayName,
-  type EnvironmentId,
   type ProjectCloneSnapshot,
-  type ProjectId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/projectClone";
 import { projectCloneProgressSummary } from "@linecamp/client-runtime/contract-labels";
 import { useEffect, useRef } from "react";
 import { getMessages, useLocale, useMessages, msg } from "gt-react";

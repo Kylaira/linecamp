@@ -3,7 +3,7 @@ import type { LocalThreadMessage } from "@linecamp/client-runtime/work-log/threa
 import { threadKey } from "@linecamp/client-runtime/state/entities";
 import { asLaunchingThread } from "@linecamp/client-runtime/state/thread-inbox";
 import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "@linecamp/client-runtime/state/thread-outbox";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { mSource } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";

@@ -1,4 +1,6 @@
-import { EnvironmentId, ProviderInstanceId, RunId, type VcsRef } from "@linecamp/contracts";
+import { EnvironmentId, RunId } from "@linecamp/contracts/baseSchemas";
+import type { VcsRef } from "@linecamp/contracts/git";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import { dedupeRemoteBranchesWithLocalMatches } from "@linecamp/shared/git";
 import {

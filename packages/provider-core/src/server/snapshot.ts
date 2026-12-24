@@ -1,8 +1,6 @@
-import type {
-  ProviderUsageLimitsUpdate,
-  ServerProvider,
-  ServerSettingsError,
-} from "@linecamp/contracts";
+import type { ProviderUsageLimitsUpdate } from "@linecamp/contracts/providerUsageLimits";
+import type { ServerProvider } from "@linecamp/contracts/server";
+import type { ServerSettingsError } from "@linecamp/contracts/settings";
 import type * as Effect from "effect/Effect";
 import type * as Stream from "effect/Stream";
 import type { ProviderMaintenanceCapabilities } from "./maintenance.ts";

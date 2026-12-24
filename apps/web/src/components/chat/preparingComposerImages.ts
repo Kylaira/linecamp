@@ -1,5 +1,5 @@
 import { scopedThreadKey } from "@linecamp/client-runtime/environment";
-import type { ScopedThreadRef } from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import * as Equal from "effect/Equal";
 import { useEffect, useRef } from "react";
 import { create } from "zustand";

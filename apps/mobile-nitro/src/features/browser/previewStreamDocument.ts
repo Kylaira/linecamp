@@ -1,5 +1,5 @@
 import type { DeviceHubAccess } from "@linecamp/client-runtime/device/hub-access";
-import type { PreviewStreamHostSetup } from "@linecamp/contracts";
+import type { PreviewStreamHostSetup } from "@linecamp/contracts/preview";
 import type {
   PreviewStreamControl,
   PreviewStreamDownload,

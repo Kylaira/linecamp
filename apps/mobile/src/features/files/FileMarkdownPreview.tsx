@@ -1,5 +1,5 @@
 import { settlePromise } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { resolveMobileMarkdownMediaSource } from "../../lib/markdownMediaSource";
 import { getBrowseDirectoryPath } from "@linecamp/client-runtime/state/projects";
 import { maskMarkdownFrontmatter } from "@linecamp/shared/markdownFrontmatter";

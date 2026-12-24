@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { VcsDriverKind, type VcsDriverKind as VcsDriverKindType } from "@linecamp/contracts";
+import { VcsDriverKind, type VcsDriverKind as VcsDriverKindType } from "@linecamp/contracts/vcs";
 import { fromLenientJson } from "@linecamp/shared/schemaJson";
 
 const ProjectVcsConfig = Schema.Struct({

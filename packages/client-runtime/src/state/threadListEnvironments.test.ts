@@ -1,6 +1,8 @@
-import { EnvironmentId, type ServerConfig } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import type { SnoozePresetSetting } from "@linecamp/contracts/settings";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createThreadListEnvironmentsAtom } from "./threadListEnvironments.ts";

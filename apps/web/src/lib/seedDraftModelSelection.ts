@@ -1,4 +1,4 @@
-import type { ScopedProjectRef } from "@linecamp/contracts";
+import type { ScopedProjectRef } from "@linecamp/contracts/environment";
 import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@linecamp/shared/usageLimits";
 

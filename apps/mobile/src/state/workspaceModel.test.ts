@@ -3,7 +3,7 @@ import {
   BearerConnectionProfile,
   BearerConnectionTarget,
 } from "@linecamp/client-runtime/connection";
-import { EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 

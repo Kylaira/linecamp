@@ -1,9 +1,7 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  SourceControlProviderKind,
-  type ClientSettings,
-} from "@linecamp/contracts";
-import { EnvironmentId, ProjectId, type PullRequestDetailView } from "@linecamp/contracts";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestDetailView } from "@linecamp/contracts/pullRequest";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@linecamp/contracts/settings";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

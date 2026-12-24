@@ -1,4 +1,7 @@
-import { ASSISTANT_CITATION_MAX_COMMENT_LENGTH, type AssistantCitation } from "@linecamp/contracts";
+import {
+  ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
+  type AssistantCitation,
+} from "@linecamp/contracts/assistantCitations";
 import {
   collectAssistantCitations,
   formatAssistantCitationHref,

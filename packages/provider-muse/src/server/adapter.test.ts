@@ -3,17 +3,17 @@ import { MspError } from "@muse-code/sdk";
 import {
   EnvironmentId,
   MessageId,
-  MUSE_DEFAULT_MODEL,
   NodeId,
-  type OrchestrationV2ProviderThread,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
   RunAttemptId,
   RunId,
   ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import { MUSE_DEFAULT_MODEL } from "@linecamp/contracts/model";
+import type { OrchestrationV2ProviderThread } from "@linecamp/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
 import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 import type * as ProviderContinuationRequests from "@linecamp/provider-core/server/ProviderContinuationRequests";
@@ -353,7 +353,7 @@ describe("MuseAdapter", () => {
       assert.strictEqual(terminal.failure?.resetAt, "2026-10-08T13:19:17.000Z");
       assert.deepStrictEqual(
         reports.map((report) => [report.authLabel, report.windows[0]?.usedPercent]),
-        [["tier-1", 100]],
+        [[undefined, 100]],
       );
       assert.isTrue(
         harness

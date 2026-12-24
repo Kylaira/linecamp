@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, ProjectId, SourceControlProviderKind, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import { planProjectRemoval } from "@linecamp/client-runtime/state/projects";
 
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";

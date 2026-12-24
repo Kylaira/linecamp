@@ -1,4 +1,4 @@
-import { ProviderInstanceId } from "@linecamp/contracts";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { makeAcpContractDriver } from "@linecamp/provider-acp/testing";
 import * as AdapterContract from "@linecamp/provider-testing/adapterContract";
 import { resolveSelfInvocation } from "@linecamp/shared/nodeRuntime";

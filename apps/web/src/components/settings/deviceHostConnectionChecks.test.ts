@@ -1,6 +1,7 @@
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, type DeviceHostSummary } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { DeviceHostSummary } from "@linecamp/contracts/device";
 import {
   checkDeviceHostConnections,
   parseDeviceHostDraft,

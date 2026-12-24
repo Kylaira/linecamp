@@ -5,12 +5,8 @@ import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ThreadId,
-} from "@linecamp/contracts";
+import { EnvironmentId, ProviderSessionId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";

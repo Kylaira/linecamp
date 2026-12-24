@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { mediaMimeType } from "@linecamp/shared/mediaPreview";
 import {
   getProjectFaviconCacheKey,

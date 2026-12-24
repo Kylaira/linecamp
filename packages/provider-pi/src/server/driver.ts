@@ -1,5 +1,6 @@
 // User-wide ~/.pi/agent state makes continuation identity use default instance grouping.
-import { ProviderDriverKind, type ServerProvider } from "@linecamp/contracts";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import { PiSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -34,6 +35,8 @@ import {
 } from "@linecamp/provider-core/server/driver";
 import type { ServerProviderDraft } from "@linecamp/provider-core/server/snapshotProbe";
 import { mergeProviderInstanceEnvironment } from "@linecamp/provider-core/server/instanceEnvironment";
+import { expandHomePath } from "@linecamp/provider-core/server/pathExpansion";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 import {
   makeCachedProviderMaintenanceResolution,
   resolveProviderMaintenanceCapabilitiesEffect,
@@ -109,7 +112,11 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
     });
-    const effectiveConfig = { ...config, enabled } satisfies PiSettings;
+    const effectiveConfig = {
+      ...config,
+      enabled,
+      binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
+    } satisfies PiSettings;
     const resolveMaintenance = yield* makeCachedProviderMaintenanceResolution(
       resolveProviderMaintenanceCapabilitiesEffect(PiMaintenanceResolver, {
         binaryPath: effectiveConfig.binaryPath,
@@ -135,7 +142,7 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
           accentColor,
           environment,
           enabled,
-          config,
+          config: effectiveConfig,
         }),
     });
     const textGeneration = yield* makeLazyProviderTextGeneration({

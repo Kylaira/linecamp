@@ -1,5 +1,5 @@
 import { formatProviderSkillDisplayName } from "@linecamp/shared/inlineSkills";
-import type { ServerProviderSkill } from "@linecamp/contracts";
+import type { ServerProviderSkill } from "@linecamp/contracts/server";
 import {
   dedupeProviderSkillsByName,
   isProviderSkillUserInvocable,

@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { toKindScopedComposerContextId } from "@linecamp/shared/composerContextReferences";
 import { expect, it, vi } from "vite-plus/test";
 

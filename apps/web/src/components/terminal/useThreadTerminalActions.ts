@@ -1,8 +1,5 @@
-import {
-  AuthTerminalOperateScope,
-  AuthTerminalReadScope,
-  type ScopedThreadRef,
-} from "@linecamp/contracts";
+import { AuthTerminalOperateScope, AuthTerminalReadScope } from "@linecamp/contracts/auth";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { scopeProjectRef } from "@linecamp/client-runtime/environment";
 import { isAtomCommandInterrupted } from "@linecamp/client-runtime/state/runtime";
 import { projectScriptCwd, projectScriptRuntimeEnv } from "@linecamp/shared/projectScripts";

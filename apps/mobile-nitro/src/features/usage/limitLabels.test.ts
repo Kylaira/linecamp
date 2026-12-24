@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@linecamp/contracts";
+import type { ServerProviderUsageWindow } from "@linecamp/contracts/providerUsageLimits";
 import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 

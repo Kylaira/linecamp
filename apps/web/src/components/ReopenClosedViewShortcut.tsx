@@ -5,14 +5,12 @@ import {
   scopedThreadKey,
   scopeThreadRef,
 } from "@linecamp/client-runtime/environment";
-import {
-  EnvironmentId,
-  type OrchestrationV2ThreadFamily,
-  type ScopedThreadRef,
-} from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { OrchestrationV2ThreadFamily } from "@linecamp/contracts/orchestrationV2";
 import { linkOptions, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useMessages, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef } from "react";
 

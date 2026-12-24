@@ -1,4 +1,4 @@
-import type { ServerSelfUpdateOutcome } from "@linecamp/contracts";
+import type { ServerSelfUpdateOutcome } from "@linecamp/contracts/server";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Cause from "effect/Cause";

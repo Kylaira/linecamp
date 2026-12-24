@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId, ScheduledTaskId } from "@linecamp/contracts";
+import { ScheduledTaskId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 

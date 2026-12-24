@@ -1,4 +1,5 @@
-import { EnvironmentId, GuestShareId, ThreadId, type ThreadGuestShare } from "@linecamp/contracts";
+import { EnvironmentId, GuestShareId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ThreadGuestShare } from "@linecamp/contracts/guestShare";
 import * as DateTime from "effect/DateTime";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";

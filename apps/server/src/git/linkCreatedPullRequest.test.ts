@@ -1,14 +1,10 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  CommandId,
-  ProjectId,
-  ProviderInstanceId,
-  SourceControlProviderKind,
-  ThreadId,
-  type GitRunStackedActionResult,
-  type RepositoryIdentity,
-} from "@linecamp/contracts";
+import { CommandId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@linecamp/contracts/environment";
+import type { GitRunStackedActionResult } from "@linecamp/contracts/git";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

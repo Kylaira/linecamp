@@ -1,4 +1,4 @@
-import type { BranchNamingMode } from "@linecamp/contracts";
+import type { BranchNamingMode } from "@linecamp/contracts/settings";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";

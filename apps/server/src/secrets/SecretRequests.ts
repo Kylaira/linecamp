@@ -5,13 +5,15 @@
 import {
   CommandId,
   SecretRef,
-  SecretRequestError,
-  type OrchestrationV2TurnItem,
   type ProjectId,
-  type SecretReference,
-  type SecretRequestAnswerInput,
   type ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@linecamp/contracts/orchestrationV2";
+import type { SecretReference } from "@linecamp/contracts/secretReference";
+import {
+  SecretRequestError,
+  type SecretRequestAnswerInput,
+} from "@linecamp/contracts/secretRequest";
 import * as SecretResolver from "@linecamp/secret-provider-core/server/SecretResolver";
 
 import * as Clock from "effect/Clock";

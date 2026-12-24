@@ -1,10 +1,9 @@
 import { assert, it } from "@effect/vitest";
+import { EventId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   ComposerContextId,
-  EventId,
   type OrchestrationMessageContext,
-  ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/composerContext";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -1,5 +1,5 @@
 import type { ThreadFeedEntry } from "@linecamp/client-runtime/work-log/thread-feed";
-import type { RunId } from "@linecamp/contracts";
+import type { RunId } from "@linecamp/contracts/baseSchemas";
 
 export interface RunFoldExpansionState {
   readonly expandedRuns: ReadonlySet<RunId>;

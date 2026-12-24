@@ -1,8 +1,8 @@
+import type { RepositoryIdentity } from "@linecamp/contracts/environment";
 import type {
-  RepositoryIdentity,
   SourceControlProviderAuth,
   SourceControlProviderKind,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/sourceControl";
 import {
   type HostCredentialSettings,
   hostAccountsFor,

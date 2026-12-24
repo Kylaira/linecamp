@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ServerProvider } from "@linecamp/contracts";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import { compareSemverVersions } from "@linecamp/shared/semver";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

@@ -1,10 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  EnvironmentId,
-  type PullRequestListInput,
-  type PullRequestListResult,
-} from "@linecamp/contracts";
-import { AtomRegistry } from "effect/reactivity";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestListInput, PullRequestListResult } from "@linecamp/contracts/pullRequest";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { act, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";

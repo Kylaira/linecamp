@@ -1,4 +1,4 @@
-import { EnvironmentId, RunId, ThreadId, TurnItemId } from "@linecamp/contracts";
+import { EnvironmentId, RunId, ThreadId, TurnItemId } from "@linecamp/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { scopedThreadKey } from "@linecamp/client-runtime/environment";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";

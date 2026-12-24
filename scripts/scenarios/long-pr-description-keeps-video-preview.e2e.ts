@@ -1,12 +1,13 @@
 /// <reference lib="dom" />
-import {
-  type PullRequestDetail,
-  ProjectSnapshot,
-  SourceControlProviderKind,
-} from "@linecamp/contracts";
+import { ProjectSnapshot } from "@linecamp/contracts/project";
+import type { PullRequestDetail } from "@linecamp/contracts/pullRequest";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { LINECAMP_HOME } from "../e2e.config.ts";
 import { environmentId, makeState, runPromise, test, WEB } from "./lc.ts";

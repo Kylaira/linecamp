@@ -1,7 +1,7 @@
 import { LCWebSocket } from "app-lcplatform";
 import * as Layer from "effect/Layer";
 import * as Socket from "effect/socket/Socket";
-import { ORCHESTRATION_V2_WS_METHODS } from "@linecamp/contracts";
+import { ORCHESTRATION_V2_WS_METHODS } from "@linecamp/contracts/orchestrationV2";
 import { WebSocket as NitroWebSocket } from "nitro-networking";
 import { markStartupPhase, startupTraceIsActive } from "./startupTrace.ts";
 

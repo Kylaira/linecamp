@@ -1,8 +1,5 @@
-import {
-  ProviderSetupError,
-  type ProviderAuthState,
-  type ProviderInstanceId,
-} from "@linecamp/contracts";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import { ProviderSetupError, type ProviderAuthState } from "@linecamp/contracts/providerSetup";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";

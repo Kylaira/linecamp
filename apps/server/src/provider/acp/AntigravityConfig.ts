@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProviderCapabilities } from "@linecamp/contracts";
+import type { OrchestrationV2ProviderCapabilities } from "@linecamp/contracts/orchestrationV2";
 import { AcpProviderCapabilities } from "@linecamp/provider-acp/server/capabilities";
 import type { AcpSessionModeState } from "@linecamp/provider-acp/server/sessionConfig";
 import type * as EffectAcpSchema from "effect-acp/compat";

@@ -1,12 +1,8 @@
 import type { ProcessExit } from "@muse-code/sdk";
-import {
-  type ModelSelection,
-  type OrchestrationV2ProviderThread,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ThreadId,
-} from "@linecamp/contracts";
+import { ProviderSessionId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { OrchestrationV2ProviderThread } from "@linecamp/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 import * as AdapterHarness from "@linecamp/provider-testing/adapterHarness";
 import * as HostProcess from "@linecamp/shared/HostProcess";

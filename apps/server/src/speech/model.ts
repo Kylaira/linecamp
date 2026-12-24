@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechModel } from "@linecamp/contracts";
+import type { EnvironmentSpeechModel } from "@linecamp/contracts/speech";
 import catalog from "./catalog.json" with { type: "json" };
 
 export type SpeechModel = {

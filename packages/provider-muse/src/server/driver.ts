@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ServerProvider } from "@linecamp/contracts";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import { MuseSettings } from "../settings.ts";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Effect from "effect/Effect";

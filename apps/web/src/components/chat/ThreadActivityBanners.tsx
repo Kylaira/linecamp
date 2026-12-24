@@ -1,11 +1,10 @@
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2ProviderGoal,
   OrchestrationV2ProviderSession,
-  ProviderDriverKind,
-  ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
+import type { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 import type { EnvironmentThreadShell, ThreadStructure } from "@linecamp/client-runtime/state/shell";
 import {
   sideThreadOpenIntentOf,

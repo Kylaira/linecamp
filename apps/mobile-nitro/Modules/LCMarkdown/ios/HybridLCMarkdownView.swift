@@ -73,6 +73,9 @@ final class HybridLCMarkdownView: HybridLCMarkdownViewSpec {
     }
   }
 
+  var mathJson: String = ""
+  var mathScrollKey: String = ""
+
   var literalMath: Bool = false {
     didSet {
       guard literalMath != oldValue else { return }
@@ -143,7 +146,7 @@ final class HybridLCMarkdownView: HybridLCMarkdownViewSpec {
     }
   }
 
-  func prewarm(markdown: String, styleJson: String, linksJson: String, width: Double) throws {
+  func prewarm(markdown: String, styleJson: String, linksJson: String, width: Double, mathJson: String) throws {
     LCNitroMarkdownView.prewarm(
       markdown: markdown,
       styleJSON: styleJson,

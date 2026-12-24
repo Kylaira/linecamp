@@ -4,7 +4,7 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 
-import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@linecamp/contracts";
+import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@linecamp/contracts/desktopBootstrap";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Context from "effect/Context";
@@ -315,6 +315,10 @@ export class ServerOwnershipLease extends Context.Reference<
     }
   | undefined
 >("linecamp/ServerOwnershipLease", { defaultValue: () => undefined }) {}
+export class ServerOwnership extends Context.Service<
+  ServerOwnership,
+  Effect.Success<ReturnType<typeof acquireServerOwnership>>
+>()("linecamp/serverOwnership") {}
 
 /** Hold an exclusive lock on the state directory until the scope closes. */
 export const acquireServerOwnership = Effect.fn("acquireServerOwnership")(function* (

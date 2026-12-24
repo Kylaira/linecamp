@@ -4,7 +4,7 @@ import {
   inferProjectTitleFromPath,
 } from "@linecamp/client-runtime/state/projects";
 import { useAtomValue } from "@effect/atom-react";
-import type { DesktopAppActivationRequest } from "@linecamp/contracts";
+import type { DesktopAppActivationRequest } from "@linecamp/contracts/desktopAppActivation";
 import { useMessages, msg } from "gt-react";
 
 import { handleDesktopAppActivationRequest } from "../desktopAppActivation";

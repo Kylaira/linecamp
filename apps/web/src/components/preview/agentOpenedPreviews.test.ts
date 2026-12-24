@@ -1,12 +1,10 @@
 import { scopedThreadKey, scopeThreadRef } from "@linecamp/client-runtime/environment";
-import {
-  type DeviceServiceState,
-  type EnvironmentId,
-  type PreviewSessionSnapshot,
-  type ServerConfig,
-  ThreadId,
-} from "@linecamp/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { type EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { DeviceServiceState } from "@linecamp/contracts/device";
+import type { PreviewSessionSnapshot } from "@linecamp/contracts/preview";
+import type { ServerConfig } from "@linecamp/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { browserMiniPlayerSource, usePreviewMiniPlayerStore } from "../../previewMiniPlayerStore";

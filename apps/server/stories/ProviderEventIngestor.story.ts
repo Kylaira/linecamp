@@ -1,10 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  ProviderInstanceId,
-  RuntimeRequestId,
-  MessageId,
-  type OrchestrationV2ThreadProjection,
-} from "@linecamp/contracts";
+import { RuntimeRequestId, MessageId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@linecamp/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";

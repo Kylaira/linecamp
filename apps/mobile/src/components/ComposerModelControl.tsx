@@ -1,4 +1,5 @@
-import type { ModelSelection, ProviderDriverKind } from "@linecamp/contracts";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 import { useGT, useMessages } from "gt-react-native";
 import {
   buildTraitsTriggerDisplay,

@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@linecamp/contracts";
+import type { UsageProviderKind } from "@linecamp/contracts/usage";
 import type { TranscriptUsageFormat } from "@linecamp/provider-core/server/usage";
 import { piUsageFormat } from "@linecamp/provider-pi/server/usage";
 import { grokUsageFormat } from "./grokTranscriptUsage.ts";

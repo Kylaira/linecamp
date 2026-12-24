@@ -1,4 +1,4 @@
-import type { RuntimeMode } from "@linecamp/contracts";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { useGT } from "gt-react";
 import { memo, useRef } from "react";
 import { EllipsisIcon } from "lucide-react";

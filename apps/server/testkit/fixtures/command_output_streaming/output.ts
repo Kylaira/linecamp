@@ -1,5 +1,5 @@
 import { assert } from "@effect/vitest";
-import type { ProviderReplayTranscript } from "@linecamp/contracts";
+import type { ProviderReplayTranscript } from "@linecamp/contracts/orchestrationV2";
 import { normalizeTerminalOutput, terminalOutputPlainText } from "@linecamp/shared/terminalOutput";
 
 import type { OrchestratorV2ScenarioResult } from "../../OrchestratorScenario.ts";

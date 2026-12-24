@@ -1,5 +1,6 @@
 import { scopedThreadKey } from "@linecamp/client-runtime/environment";
-import type { AssistantCitation, ScopedThreadRef } from "@linecamp/contracts";
+import type { AssistantCitation } from "@linecamp/contracts/assistantCitations";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { isMacPlatform } from "@linecamp/shared/keybindings";
 import { create } from "zustand";
 

@@ -1,4 +1,5 @@
-import type { OrchestrationV2ProviderCapabilities, RuntimeMode } from "@linecamp/contracts";
+import type { OrchestrationV2ProviderCapabilities } from "@linecamp/contracts/orchestrationV2";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { AcpProviderCapabilities } from "@linecamp/provider-acp/server/capabilities";
 
 /**

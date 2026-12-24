@@ -1,11 +1,11 @@
 import { mSource, useMessages, T, msg, useGT } from "gt-react";
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 import type { MessageResolver } from "~/i18n/messages";
-import {
-  type OrchestrationV2LimitRecovery,
-  type OrchestrationV2LimitRecoveryUpdate,
-  type RunId,
-} from "@linecamp/contracts";
+import type { RunId } from "@linecamp/contracts/baseSchemas";
+import type {
+  OrchestrationV2LimitRecovery,
+  OrchestrationV2LimitRecoveryUpdate,
+} from "@linecamp/contracts/orchestrationV2";
 import { type TimestampFormat } from "@linecamp/contracts/settings";
 import { deadlineStore } from "@linecamp/client-runtime/clock";
 import { limitRecoveryOwnsSnooze } from "@linecamp/client-runtime/state/thread-execution";

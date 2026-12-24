@@ -45,9 +45,9 @@ import {
 import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   type AssistantCitation,
-  type ComposerContextClipboardFragment,
-  type ServerProviderSkill,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/assistantCitations";
+import type { ComposerContextClipboardFragment } from "@linecamp/contracts/composerContextClipboard";
+import type { ServerProviderSkill } from "@linecamp/contracts/server";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,

@@ -1,4 +1,5 @@
-import { SecretProviderId, SecretProviderKind } from "@linecamp/contracts";
+import { SecretProviderId } from "@linecamp/contracts/secretReference";
+import { SecretProviderKind } from "@linecamp/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

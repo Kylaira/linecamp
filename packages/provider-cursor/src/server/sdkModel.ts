@@ -3,7 +3,8 @@ import type {
   ModelParameterValue,
   SDKModel,
 } from "@cursor/sdk";
-import type { ModelSelection, ServerProviderModel } from "@linecamp/contracts";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ServerProviderModel } from "@linecamp/contracts/server";
 import { getProviderOptionCurrentValue } from "@linecamp/shared/model";
 
 const CURSOR_SDK_PARAMETER_TO_PROVIDER_OPTION: Readonly<Record<string, string>> = {

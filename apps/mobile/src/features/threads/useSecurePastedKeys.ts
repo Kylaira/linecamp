@@ -4,7 +4,7 @@ import {
   pastedSecretsInEdit,
   uniquePastedSecretName,
 } from "@linecamp/client-runtime/secret-request";
-import type { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { useRef } from "react";
 

@@ -2,11 +2,9 @@ import {
   managedRuntimeModeDenial,
   providerRuntimeModeLimitMessage,
 } from "@linecamp/client-runtime/contract-labels";
-import type {
-  ManagedPolicySummary,
-  ProviderRuntimeModeLimit,
-  RuntimeMode,
-} from "@linecamp/contracts";
+import type { ManagedPolicySummary } from "@linecamp/contracts/managedPolicy";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimit } from "@linecamp/contracts/server";
 import { mSource, msg, type Msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import {

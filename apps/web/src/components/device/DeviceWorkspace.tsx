@@ -1,7 +1,8 @@
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 
 import * as Schema from "effect/Schema";
-import type { DeviceHostSummary, DeviceSummary, EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { DeviceHostSummary, DeviceSummary } from "@linecamp/contracts/device";
 import { useMessages, useGT } from "gt-react";
 import { useRef, useState } from "react";
 import {

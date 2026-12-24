@@ -9,7 +9,7 @@ import type {
   PullRequestReaction,
   PullRequestReactionContent,
   PullRequestReviewThread,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 import type { ProviderChangeRequest } from "@linecamp/source-control-core/server/PullRequestProvider";
 import { dedupeChecks } from "@linecamp/source-control-core/server/pullRequestChecks";
 import { forgejoHeadBranch, isForgejoWipTitle } from "./forgejoPullRequests.ts";

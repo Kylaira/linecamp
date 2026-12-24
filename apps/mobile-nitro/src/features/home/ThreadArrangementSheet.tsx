@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
 import {

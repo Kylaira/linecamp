@@ -1,4 +1,5 @@
-import type { AssetResource, ThreadId } from "@linecamp/contracts";
+import type { AssetResource } from "@linecamp/contracts/assets";
+import type { ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   audioMimeTypeFromExtension,
   mediaMimeType,

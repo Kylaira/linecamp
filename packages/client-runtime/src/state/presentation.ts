@@ -1,13 +1,14 @@
 import type { MarkedText } from "../errors/translatable.ts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@linecamp/contracts/environment";
 import {
   resolveEnvironmentMachineKind,
-  type EnvironmentMachineKind,
-  type EnvironmentId,
   type ServerConfig,
   type ServerProvider,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/server";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
 import { AVAILABLE_CONNECTION_STATE, type SupervisorConnectionState } from "../connection/model.ts";
@@ -83,7 +84,8 @@ function sameConnection(
     left.coordinatorAccess === right.coordinatorAccess &&
     left.phase === right.phase &&
     left.error === right.error &&
-    left.traceId === right.traceId
+    left.traceId === right.traceId &&
+    left.signInMissing === right.signInMissing
   );
 }
 

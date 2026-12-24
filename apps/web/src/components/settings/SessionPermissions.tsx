@@ -1,4 +1,5 @@
-import { type EnvironmentId, sessionGrantsScope } from "@linecamp/contracts";
+import { sessionGrantsScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
   AUTH_SCOPE_OPTIONS,
   sessionPermissionsUnavailableMessage,

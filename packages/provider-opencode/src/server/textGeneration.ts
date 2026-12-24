@@ -2,12 +2,10 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
-import {
-  NonNegativeInt,
-  ProviderDriverKind,
-  settingsSecretLiteral,
-  TextGenerationError,
-} from "@linecamp/contracts";
+import { NonNegativeInt } from "@linecamp/contracts/baseSchemas";
+import { TextGenerationError } from "@linecamp/contracts/git";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import { settingsSecretLiteral } from "@linecamp/contracts/settingsSecretValue";
 import { brokenVersionDetail } from "@linecamp/provider-core/server/compatibility";
 import type { OpenCodeSettings } from "../settings.ts";
 import { getModelSelectionStringOptionValue } from "@linecamp/shared/model";

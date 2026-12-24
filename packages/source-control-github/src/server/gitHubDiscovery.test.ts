@@ -1,4 +1,5 @@
-import { ServerSettings, SourceControlProviderKind } from "@linecamp/contracts";
+import { ServerSettings } from "@linecamp/contracts/settings";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

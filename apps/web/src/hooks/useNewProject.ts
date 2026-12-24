@@ -8,7 +8,8 @@ import {
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
-import type { EnvironmentId, ScopedProjectRef } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@linecamp/contracts/environment";
 import { type M, msg, useMessages } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";

@@ -1,5 +1,5 @@
 import { scopeThreadRef, scopedThreadKey } from "@linecamp/client-runtime/environment";
-import { ThreadId } from "@linecamp/contracts";
+import { ThreadId } from "@linecamp/contracts/baseSchemas";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "./terminalUiStateStore";

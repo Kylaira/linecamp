@@ -1,11 +1,11 @@
 import {
   EnvironmentId,
   ProjectId,
-  ProviderInstanceId,
   ScheduledTaskId,
   ThreadId,
-  type ScheduledTask,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ScheduledTask } from "@linecamp/contracts/scheduledTask";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type {

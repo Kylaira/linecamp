@@ -1,14 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@linecamp/client-runtime/state/entities";
-import { pipe } from "effect/Function";
-import { Atom } from "effect/reactivity";
-import type {
-  AssistantCitation,
-  OrchestrationV2ThreadShell,
-  ScopedThreadRef,
-  ThreadId,
-} from "@linecamp/contracts";
+import * as Function from "effect/Function";
+import * as Atom from "effect/reactivity/Atom";
+import type { AssistantCitation } from "@linecamp/contracts/assistantCitations";
+import type { ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { OrchestrationV2ThreadShell } from "@linecamp/contracts/orchestrationV2";
 import {
   useRouter,
   type AnyRouter,
@@ -54,7 +52,7 @@ export function assistantCitationFromLocation(href: string) {
   const hash = href.slice(hashIndex + 1);
   if (!hash.startsWith(CITATION_HASH_PREFIX) || hash.length > MAX_CITATION_HASH_LENGTH) return null;
   try {
-    return pipe(
+    return Function.pipe(
       hash.slice(CITATION_HASH_PREFIX.length),
       Base64Url.decodeString,
       Result.getOrThrow,

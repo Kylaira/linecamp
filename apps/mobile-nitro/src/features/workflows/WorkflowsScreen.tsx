@@ -14,9 +14,10 @@ import {
   type WorkflowListTab,
   type WorkflowRunNode,
 } from "@linecamp/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunsSnapshot } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { WorkflowRunsSnapshot } from "@linecamp/contracts/workflow";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, type Msg } from "gt-i18n";
 import { useState } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";

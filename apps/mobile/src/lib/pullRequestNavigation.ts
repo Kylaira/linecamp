@@ -2,7 +2,8 @@ import { parsePullRequestAnchor } from "@linecamp/shared/pullRequestAnchor";
 import { resolveChangeRequestLinkTarget } from "@linecamp/client-runtime/change-request-links";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
-import { EnvironmentId, ProjectId, type IssueRef } from "@linecamp/contracts";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { IssueRef } from "@linecamp/contracts/issue";
 
 /** The PullRequest route for a change request link from a project, or null for the browser. */
 export function nativePullRequestDestination(

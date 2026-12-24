@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProjectId, PullRequestContextMetadata } from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestContextMetadata } from "@linecamp/contracts/composerContext";
 import { useGT } from "gt-react";
 import { CircleDashedIcon, FilmIcon, ImageIcon, PaperclipIcon, RefreshCwIcon } from "lucide-react";
 import { type ComponentProps, type CSSProperties, type MouseEvent, type ReactNode } from "react";

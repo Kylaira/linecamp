@@ -1,4 +1,6 @@
-import type { ContextMenuItem, KeybindingCommand, ThreadGroup } from "@linecamp/contracts";
+import type { ContextMenuItem } from "@linecamp/contracts/ipc";
+import type { KeybindingCommand } from "@linecamp/contracts/keybindings";
+import type { ThreadGroup } from "@linecamp/contracts/orchestrationV2";
 import type { SnoozePreset } from "@linecamp/client-runtime/state/thread-settled";
 import { mSource, msg } from "gt-react";
 

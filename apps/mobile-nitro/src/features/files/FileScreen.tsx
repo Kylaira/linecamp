@@ -1,10 +1,8 @@
 import { projectEntryPath } from "@linecamp/client-runtime/project-entry-path";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  ProjectReadFileError,
-  type AssetResource,
-  type ScopedThreadRef,
-} from "@linecamp/contracts";
+import type { AssetResource } from "@linecamp/contracts/assets";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import { ProjectReadFileError } from "@linecamp/contracts/project";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@linecamp/shared/delimitedPreview";
 import { filePreviewKind, isWorkspaceImagePreviewPath } from "@linecamp/shared/filePreview";
 import {
@@ -21,7 +19,8 @@ import {
 } from "@linecamp/shared/reviewCommentFormat";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, part, plural } from "gt-i18n";
 import { useEffect, useMemo, useState } from "react";
 import { Platform } from "nitro-ui-core";
@@ -601,6 +600,7 @@ function TextFile(props: FileProps & { readonly kind: TextView; readonly line?: 
             </Text>
             <Pressable
               onPress={clearSelection}
+              accessibilityTitle={m(msg("Clear line selection"))}
               layout={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
             >
               <Icon name="xmark" size={14} color={theme.secondary} />

@@ -1,5 +1,5 @@
 import { msg } from "gt-react";
-import type { UsageModelPriceOverride } from "@linecamp/contracts";
+import type { UsageModelPriceOverride } from "@linecamp/contracts/settings";
 
 export const USAGE_PRICE_FIELDS = [
   {

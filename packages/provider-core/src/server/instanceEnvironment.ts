@@ -1,4 +1,4 @@
-import type { ProviderInstanceEnvironment } from "@linecamp/contracts";
+import type { ProviderInstanceEnvironment } from "@linecamp/contracts/providerInstance";
 import { stripAppImageRuntimeEnv } from "@linecamp/shared/appImageRuntimeEnv";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { vendorCliInstallDirectories } from "@linecamp/shared/vendorCliInstall";

@@ -1,4 +1,4 @@
-import { ORCHESTRATION_V2_WS_METHODS } from "@linecamp/contracts";
+import { ORCHESTRATION_V2_WS_METHODS } from "@linecamp/contracts/orchestrationV2";
 import { createOrchestrationEnvironmentAtoms } from "@linecamp/client-runtime/state/orchestration";
 import { createEnvironmentRpcCommand } from "@linecamp/client-runtime/state/runtime";
 

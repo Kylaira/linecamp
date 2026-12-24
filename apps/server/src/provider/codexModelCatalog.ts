@@ -1,11 +1,11 @@
-import type { ServerProviderUpdateRequiredModel } from "@linecamp/contracts";
+import { TrimmedNonEmptyString } from "@linecamp/contracts/baseSchemas";
+import type { ServerProviderUpdateRequiredModel } from "@linecamp/contracts/server";
 import * as ModelCatalog from "@linecamp/provider-core/server/ModelCatalog";
 import type { ServerProviderDraft } from "@linecamp/provider-core/server/snapshotProbe";
 import { codexModelFamily } from "@linecamp/shared/model";
 import { compareSemverVersions, parseSemver } from "@linecamp/shared/semver";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { TrimmedNonEmptyString } from "@linecamp/contracts";
 
 const CODEX_MATCHING: ModelCatalog.CatalogMatching = { family: codexModelFamily };
 

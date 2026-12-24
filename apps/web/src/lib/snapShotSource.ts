@@ -1,4 +1,4 @@
-import type { SnapShotAccessibilityNode, SnapShotSource } from "@linecamp/contracts";
+import type { SnapShotAccessibilityNode, SnapShotSource } from "@linecamp/contracts/chatAttachment";
 
 export function resizeSnapShotSource(
   source: SnapShotSource,

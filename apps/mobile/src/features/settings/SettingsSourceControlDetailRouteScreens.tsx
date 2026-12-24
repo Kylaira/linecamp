@@ -9,11 +9,9 @@ import {
   sourceControlClients,
   sourceControlProviderSummary,
 } from "@linecamp/client-runtime/source-control-clients";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type SourceControlProviderKind,
-} from "@linecamp/contracts";
+import { AuthSettingsWriteScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import * as Option from "effect/Option";
 import { T, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";

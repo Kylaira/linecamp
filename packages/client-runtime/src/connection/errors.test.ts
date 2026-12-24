@@ -1,4 +1,4 @@
-import { EnvironmentAuthInvalidError } from "@linecamp/contracts";
+import { EnvironmentAuthInvalidError } from "@linecamp/contracts/environmentHttp";
 import { RelayEnvironmentConnectNotAuthorizedError } from "@linecamp/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 

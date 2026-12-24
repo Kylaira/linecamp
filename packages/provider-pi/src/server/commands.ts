@@ -1,4 +1,4 @@
-import { type ServerProviderSkill, type ServerProviderSlashCommand } from "@linecamp/contracts";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@linecamp/contracts/server";
 import * as Predicate from "effect/Predicate";
 
 // Pi RPC get_commands omits TUI builtins. Advertise /compact so LineCamp can map it to RPC compact.

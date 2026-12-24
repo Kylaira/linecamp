@@ -2,9 +2,9 @@ import "../../composer-markdown-math";
 import { resolveUserMessagePresentation } from "@linecamp/client-runtime/user-message";
 import {
   EnvironmentContextRecord,
-  type OrchestrationMessageContext,
   ThreadContextRecord,
-} from "@linecamp/contracts";
+  type OrchestrationMessageContext,
+} from "@linecamp/contracts/composerContext";
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   collectComposerContextReferences,
@@ -16,7 +16,7 @@ import {
 } from "@linecamp/shared/composerContextLegacy";
 import { restoreTrailingTokenSpace } from "@linecamp/shared/composerInlineTokens";
 import { trimMessageText } from "@linecamp/shared/model";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { collectComposerPromptInlineTokens } from "@linecamp/client-runtime/composer-editor/mentions";
 import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "../../proposedPlan";
 

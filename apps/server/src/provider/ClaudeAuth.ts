@@ -1,8 +1,5 @@
-import {
-  type ProviderAuthMethod,
-  type ProviderInstanceId,
-  ProviderSetupError,
-} from "@linecamp/contracts";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import { type ProviderAuthMethod, ProviderSetupError } from "@linecamp/contracts/providerSetup";
 import type { ProviderAuthController } from "@linecamp/provider-core/server/auth";
 import { collectUint8StreamText } from "@linecamp/provider-core/server/collectStreamText";
 import * as ProviderAuthFlow from "@linecamp/provider-core/server/providerAuthFlow";

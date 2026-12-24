@@ -1,4 +1,9 @@
-import { SourceControlProviderKind } from "@linecamp/contracts";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
+import {
+  VcsProcessExitError,
+  VcsProcessSpawnError,
+  VcsProcessTimeoutError,
+} from "@linecamp/contracts/vcs";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -12,11 +17,6 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-import {
-  VcsProcessExitError,
-  VcsProcessSpawnError,
-  VcsProcessTimeoutError,
-} from "@linecamp/contracts";
 import { firstNonEmptyLine } from "@linecamp/source-control-core/server/discovery";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { SpawnExecutableResolution } from "@linecamp/shared/shell";

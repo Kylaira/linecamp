@@ -2,7 +2,7 @@ import type {
   PullRequestCheck,
   PullRequestCheckStatus,
   PullRequestChecksState,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 

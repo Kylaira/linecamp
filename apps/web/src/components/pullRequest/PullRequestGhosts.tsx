@@ -1,8 +1,5 @@
-import type {
-  PullRequestListEntry,
-  PullRequestSummary,
-  ScopedThreadRef,
-} from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { PullRequestListEntry, PullRequestSummary } from "@linecamp/contracts/pullRequest";
 import { textDirection } from "~/textDirection";
 import {
   ArrowLeftIcon,

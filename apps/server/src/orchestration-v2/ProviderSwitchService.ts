@@ -1,9 +1,6 @@
-import {
-  ModelSelection,
-  OrchestrationV2ThreadProjection,
-  ProviderSessionId,
-  ThreadId,
-} from "@linecamp/contracts";
+import { ProviderSessionId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ModelSelection } from "@linecamp/contracts/modelSelection";
+import { OrchestrationV2ThreadProjection } from "@linecamp/contracts/orchestrationV2";
 import { modelSelectionsEqual } from "@linecamp/shared/model";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

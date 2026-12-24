@@ -2,18 +2,18 @@ import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentNotRegisteredError } from "@linecamp/client-runtime/connection";
 import { isTransportConnectionErrorMessage } from "@linecamp/client-runtime/errors";
 import { EnvironmentRpcUnavailableError } from "@linecamp/client-runtime/rpc";
+import { EnvironmentAuthorizationError } from "@linecamp/contracts/auth";
 import {
   CommandId,
-  EnvironmentAuthorizationError,
   EnvironmentId,
   MessageId,
-  OrchestrationDispatchCommandError,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import { OrchestrationDispatchCommandError } from "@linecamp/contracts/orchestrationDispatch";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { mSource } from "gt-react-native";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Socket from "effect/socket/Socket";
 import { onTestFinished, vi } from "vite-plus/test";

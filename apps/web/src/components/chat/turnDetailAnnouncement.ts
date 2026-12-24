@@ -1,5 +1,6 @@
 import { graphemePrefixByCodePoints } from "@linecamp/shared/graphemes";
-import type { RunId, ScreenReaderAnnouncements } from "@linecamp/contracts";
+import type { RunId } from "@linecamp/contracts/baseSchemas";
+import type { ScreenReaderAnnouncements } from "@linecamp/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import { workEntryFileAction } from "@linecamp/client-runtime/work-log/presentation";
 import { searchToolLabelParts } from "@linecamp/shared/toolActivity";

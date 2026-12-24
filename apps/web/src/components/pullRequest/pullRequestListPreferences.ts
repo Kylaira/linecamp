@@ -1,13 +1,12 @@
 import { graphemePrefix } from "@linecamp/shared/graphemes";
 import * as Schema from "effect/Schema";
 
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  ProjectId,
   PullRequestInvolvement,
   PullRequestListFilters,
   PullRequestListState,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 
 export const PullRequestListSort = Schema.Literals([
   "ready",

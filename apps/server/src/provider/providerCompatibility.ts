@@ -1,12 +1,11 @@
+import { TrimmedNonEmptyString } from "@linecamp/contracts/baseSchemas";
+import type { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import { ProviderSetupError } from "@linecamp/contracts/providerSetup";
 import {
-  ProviderSetupError,
-  TrimmedNonEmptyString,
   ServerProviderCompatibilityStatus,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderCompatibilityAdvisory,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/server";
 import { brokenVersionDetail } from "@linecamp/provider-core/server/compatibility";
 import { satisfiesSemverRange } from "@linecamp/shared/semver";
 import * as Schema from "effect/Schema";

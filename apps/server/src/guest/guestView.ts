@@ -1,9 +1,6 @@
-import type {
-  GuestShareView,
-  GuestThreadModel,
-  OrchestrationV2AppThread,
-  ServerProvider,
-} from "@linecamp/contracts";
+import type { GuestShareView, GuestThreadModel } from "@linecamp/contracts/guestStream";
+import type { OrchestrationV2AppThread } from "@linecamp/contracts/orchestrationV2";
+import type { ServerProvider } from "@linecamp/contracts/server";
 
 /** The thread's model as the owner's composer labels it, from the configured providers. */
 export function guestThreadModel(

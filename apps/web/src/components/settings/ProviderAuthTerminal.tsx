@@ -1,4 +1,4 @@
-import type { ProviderAuthResponse } from "@linecamp/contracts";
+import type { ProviderAuthResponse } from "@linecamp/contracts/providerSetup";
 import { useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 import { GhosttyTerminalSurface } from "@linecamp/terminal-ghostty/surface";

@@ -1,4 +1,4 @@
-import { FAVICON_CAPTURED_AT_MAX, FAVICON_DATA_URL_MAX_LENGTH } from "@linecamp/contracts";
+import { FAVICON_CAPTURED_AT_MAX, FAVICON_DATA_URL_MAX_LENGTH } from "@linecamp/contracts/ipc";
 import { isWildcardHost } from "@linecamp/shared/hostClassification";
 
 import { isLocalLoopbackHost, normalizeHostname } from "./browser/browserTargetResolver";

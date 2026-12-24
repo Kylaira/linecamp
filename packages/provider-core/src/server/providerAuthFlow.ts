@@ -1,11 +1,11 @@
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import {
   ProviderSetupError,
   type ProviderAuthInteraction,
   type ProviderAuthMethod,
   type ProviderAuthResponse,
   type ProviderAuthState,
-  type ProviderInstanceId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/providerSetup";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

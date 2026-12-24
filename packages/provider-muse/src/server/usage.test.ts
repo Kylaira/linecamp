@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ProviderInstanceId } from "@linecamp/contracts";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { totalTokens } from "@linecamp/provider-core/server/usage";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { SpawnExecutableResolution } from "@linecamp/shared/shell";

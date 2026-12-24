@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { MessageId } from "@linecamp/contracts";
+import { MessageId } from "@linecamp/contracts/baseSchemas";
 import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@linecamp/shared/composerContextReferences";
 
 import { repeatsAttachmentPrompt } from "./promptSuggestion.ts";

@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
-import { EnvironmentId, ProviderDriverKind, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 import { expect, it } from "vite-plus/test";
 
 import { composerTargetKey, useComposerDraftStore } from "../../composerDraftStore";

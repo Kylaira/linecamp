@@ -1,5 +1,5 @@
 import { wholeUploadPercent } from "@linecamp/client-runtime/upload-progress";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { mSource, msg, type Msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";

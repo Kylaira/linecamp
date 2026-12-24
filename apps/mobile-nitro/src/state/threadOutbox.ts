@@ -9,25 +9,24 @@ import {
   shouldRetryThreadOutboxDelivery,
   threadOutboxRetryDelayMs,
 } from "@linecamp/client-runtime/state/thread-outbox";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
   CommandId,
   EnvironmentId,
   MessageId,
-  ModelSelection,
-  OrchestrationMessageContext,
   ProjectId,
-  ProviderInteractionMode,
-  RuntimeMode,
   ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import type { ChatAttachment } from "@linecamp/contracts/chatAttachment";
+import { OrchestrationMessageContext } from "@linecamp/contracts/composerContext";
+import { ModelSelection } from "@linecamp/contracts/modelSelection";
+import { ProviderInteractionMode, RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@linecamp/shared/composerContextReferences";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";

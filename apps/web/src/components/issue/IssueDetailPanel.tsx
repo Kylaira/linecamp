@@ -15,8 +15,9 @@ import {
 } from "@linecamp/client-runtime/issue-selection";
 import { isSelected, toggleSelection } from "@linecamp/client-runtime/pull-request-selection";
 import { executeAtomQuery, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import type {
-  EnvironmentId,
   IssueAssigneeCandidate,
   IssueComment,
   IssueDetail,
@@ -27,9 +28,8 @@ import type {
   IssueListEntry,
   IssueReaction,
   IssueRef,
-  PullRequestRef,
-  ScopedThreadRef,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/issue";
+import type { PullRequestRef } from "@linecamp/contracts/pullRequest";
 import { formatCount } from "@linecamp/shared/usageFormat";
 import {
   CheckIcon,
@@ -224,7 +224,7 @@ function IssueLabelPicker({
               {candidate.description ? (
                 <span className="text-muted-foreground">
                   {" "}
-                  · <bdi>{candidate.description}</bdi>
+                  · <bdi dir={textDirection(candidate.description)}>{candidate.description}</bdi>
                 </span>
               ) : null}
             </span>
@@ -548,6 +548,7 @@ export function IssueDetailPanel({
     lineBreaks: false,
     threadRef,
     repository: null,
+    projectId: reference.projectId,
   };
 
   const timeline: ReadonlyArray<TimelineItem> = [

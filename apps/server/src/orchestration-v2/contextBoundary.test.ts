@@ -1,18 +1,19 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
   MessageId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   RunId,
   ScheduledTaskId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2Run,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2TurnItem,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import type {
+  OrchestrationV2ProviderThread,
+  OrchestrationV2Run,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2TurnItem,
+} from "@linecamp/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 import {

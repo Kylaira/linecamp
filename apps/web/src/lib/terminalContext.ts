@@ -1,4 +1,4 @@
-import type { ThreadId } from "@linecamp/contracts";
+import type { ThreadId } from "@linecamp/contracts/baseSchemas";
 import { msg } from "gt-react";
 import {
   formatComposerContextReference,

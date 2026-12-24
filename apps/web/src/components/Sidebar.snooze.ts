@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type { TimestampFormat } from "@linecamp/contracts/settings";
 import { mSource, msg } from "gt-react";
 import {

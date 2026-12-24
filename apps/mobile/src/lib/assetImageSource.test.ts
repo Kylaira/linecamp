@@ -1,5 +1,5 @@
 import { assetImageCacheKey } from "@linecamp/client-runtime/state/asset-image-cache-key";
-import { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { assetImageSource } from "./assetImageSource";

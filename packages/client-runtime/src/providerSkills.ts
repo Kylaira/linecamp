@@ -1,15 +1,15 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@linecamp/contracts/project";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import {
-  type EnvironmentId,
-  type ProjectReadFileResult,
   isProviderWorkspaceSnapshotCurrent,
   isProviderWorkspaceSnapshotPending,
   PROVIDER_WORKSPACE_SNAPSHOT_TTL_MS,
-  type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
-} from "@linecamp/contracts";
-import { Atom } from "effect/reactivity";
+} from "@linecamp/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
 
 import { deadlineStore } from "./clock.ts";
 import { maskMarkdownFrontmatter } from "@linecamp/shared/markdownFrontmatter";

@@ -1,5 +1,5 @@
 import { issueEventSentence } from "@linecamp/client-runtime/issue-presentation";
-import type { IssueComment, IssueDetail, IssueEvent, IssueState } from "@linecamp/contracts";
+import type { IssueComment, IssueDetail, IssueEvent, IssueState } from "@linecamp/contracts/issue";
 
 import type { MessageResolver } from "../../i18n/messages.ts";
 

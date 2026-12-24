@@ -1,17 +1,14 @@
 import { graphemeSegmenter } from "@linecamp/shared/graphemes";
 
-import {
-  type CommandId,
-  type EventId,
-  MAX_SCRIPT_ID_LENGTH,
-  type ModelSelection,
-  type ProjectIconOverride,
-  ProjectId,
-  type ProjectScript,
-  type ProjectTrackedFolder,
-  SCRIPT_RUN_COMMAND_PATTERN,
-  type ThreadEnvMode,
-} from "@linecamp/contracts";
+import { type CommandId, type EventId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ThreadEnvMode } from "@linecamp/contracts/environment";
+import { MAX_SCRIPT_ID_LENGTH, SCRIPT_RUN_COMMAND_PATTERN } from "@linecamp/contracts/keybindings";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type {
+  ProjectIconOverride,
+  ProjectScript,
+  ProjectTrackedFolder,
+} from "@linecamp/contracts/project";
 import { countProjectMonogramGraphemes } from "@linecamp/shared/projectMonogram";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";

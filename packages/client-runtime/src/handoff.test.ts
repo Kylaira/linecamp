@@ -1,9 +1,7 @@
-import {
-  ProviderInstanceId,
-  RunId,
-  type OrchestrationV2ThreadProjection,
-  type ServerProvider,
-} from "@linecamp/contracts";
+import { RunId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@linecamp/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 import {
   resolveModelSwitchChange,

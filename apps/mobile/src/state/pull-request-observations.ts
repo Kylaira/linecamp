@@ -6,8 +6,11 @@ import {
   type ObservedPullRequestStatus,
 } from "@linecamp/client-runtime/state/pull-requests";
 import { threadPullRequestKeyOf } from "@linecamp/client-runtime/thread-pull-requests";
-import type { EnvironmentId, PullRequestSummary, ThreadPullRequestLink } from "@linecamp/contracts";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestSummary } from "@linecamp/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@linecamp/contracts/threadPullRequest";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { rememberBounded } from "./thread-pr-presentation";
 

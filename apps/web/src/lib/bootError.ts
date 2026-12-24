@@ -1,5 +1,5 @@
 import { PROJECT_NEW_ISSUE_URL, PROJECT_RELEASES_URL } from "@linecamp/contracts/homepage";
-import type { DesktopBridge, DesktopUpdateState } from "@linecamp/contracts";
+import type { DesktopBridge, DesktopUpdateState } from "@linecamp/contracts/ipc";
 
 const FALLBACK_TRIAGE_COMMAND = "linecamp triage";
 const DOWNLOAD_URL = PROJECT_RELEASES_URL;

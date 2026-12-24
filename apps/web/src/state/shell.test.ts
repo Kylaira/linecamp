@@ -5,13 +5,12 @@ import {
   type SupervisorConnectionState,
 } from "@linecamp/client-runtime/connection";
 import type { EnvironmentCatalogState } from "@linecamp/client-runtime/state/connections";
-import {
-  EMPTY_SHELL_STATE,
-  type EnvironmentShellState,
-} from "@linecamp/client-runtime/state/shell";
-import { EnvironmentId } from "@linecamp/contracts";
+import { EMPTY_SHELL_STATE, type EnvironmentShellState } from "@linecamp/client-runtime/state/shell";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { environmentCatalog } from "../connection/catalog";

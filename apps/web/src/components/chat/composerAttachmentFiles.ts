@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  type ServerConfig,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/chatAttachment";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import {
   indirectUploadRoute,
   type IndirectUploadRoute,

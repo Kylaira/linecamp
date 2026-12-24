@@ -3,7 +3,8 @@ import {
   getProjectFaviconResourceKey,
   isProjectFaviconFallbackUrl,
 } from "@linecamp/shared/projectFavicon";
-import type { ProjectIconOverride, ThreadGroup } from "@linecamp/contracts";
+import type { ThreadGroup } from "@linecamp/contracts/orchestrationV2";
+import type { ProjectIconOverride } from "@linecamp/contracts/project";
 import { FolderCodeIcon, ListTreeIcon } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { createElement, lazy, Suspense, useState } from "react";

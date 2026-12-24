@@ -1,4 +1,4 @@
-import { AgentFeedbackKind, AgentFeedbackTrace } from "@linecamp/contracts";
+import { AgentFeedbackKind, AgentFeedbackTrace } from "@linecamp/contracts/agentFeedback";
 import { resolveLCMcpToolId } from "@linecamp/shared/lcMcpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -180,6 +180,8 @@ const LINECAMP_CLI_COMMANDS: ReadonlyArray<string> = [
   "linecamp thread send",
   "linecamp thread show",
   "linecamp thread configure",
+  "linecamp thread settle",
+  "linecamp thread unsettle",
   "linecamp usage",
   "linecamp usage limits",
   "linecamp usage tokens",
@@ -224,6 +226,7 @@ const LINECAMP_CLI_COMMANDS: ReadonlyArray<string> = [
   "linecamp policy check",
   "linecamp policy templates",
   "linecamp policy settings",
+  "linecamp policy sign",
   "linecamp triage",
   "linecamp connect",
   "linecamp connect link",

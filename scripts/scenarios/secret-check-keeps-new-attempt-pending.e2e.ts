@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import { SecretProviderId, SecretProviderKind } from "@linecamp/contracts";
+import { SecretProviderId } from "@linecamp/contracts/secretReference";
+import { SecretProviderKind } from "@linecamp/contracts/settings";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

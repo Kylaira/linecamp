@@ -1,4 +1,4 @@
-import { trimAsciiWhitespace } from "@linecamp/contracts";
+import { trimAsciiWhitespace } from "@linecamp/contracts/baseSchemas";
 
 // `--short` and `--abbrev-ref` print `heads/<name>` when a tag shares the branch's name, so
 // branch reads take the full ref and strip the prefix themselves.

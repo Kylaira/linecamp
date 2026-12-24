@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { SecretReference } from "@linecamp/contracts/secretReference";
 import {
   isSecretReference,
-  type EnvironmentId,
-  type SecretReference,
   type SettingsSecretValue,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settingsSecretValue";
 import { T, useGT, Var } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
@@ -128,6 +128,7 @@ export function SourceControlTokenSettings({
               <T>Host</T>
             </Label>
             <Input
+              dir="ltr"
               id={`${definition.kind}-token-host-${environmentId}`}
               autoComplete="off"
               size="sm"

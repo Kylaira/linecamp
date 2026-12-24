@@ -34,8 +34,8 @@ import {
   AuthTokenExchangeGrantType,
   AuthEnvironmentBootstrapTokenType,
   AuthAccessTokenType,
-  EnvironmentHttpApi,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/auth";
+import { EnvironmentHttpApi } from "@linecamp/contracts/environmentHttp";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

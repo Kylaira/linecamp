@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
   LINECAMP_PROJECT_FILE_NAME,
-  type EnvironmentId,
   type LCProjectFile,
   type LCProjectFileScript,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/lcProjectFile";
 import { parseLCProjectFile } from "@linecamp/shared/lcProjectFile";
 
 import { useProjectFileQuery } from "~/components/files/projectFilesQueryState";

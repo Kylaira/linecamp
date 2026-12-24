@@ -1,8 +1,8 @@
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/environment";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

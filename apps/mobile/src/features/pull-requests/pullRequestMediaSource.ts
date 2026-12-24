@@ -1,5 +1,6 @@
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
-import { SOURCE_CONTROL_MEDIA_ASSET, type EnvironmentId } from "@linecamp/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET } from "@linecamp/contracts/assets";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type { FilePreviewItem } from "../../components/ui/FilePreviewModal.types";
 import type { AssetUrlState } from "../../state/asset-url-state";
 

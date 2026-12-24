@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import Constants from "expo-constants";
 
 import { authClientMetadata } from "../../lib/authClientMetadata";

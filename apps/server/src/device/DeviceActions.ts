@@ -3,13 +3,13 @@ import {
   type DeviceActionInput,
   type DeviceActionType,
   type DeviceForegroundApp,
-  DeviceOperationError,
-  DeviceActionUnavailableError,
   type DeviceOrientation,
   type DevicePlatform,
   type DeviceSettings,
   type DeviceTextSize,
-} from "@linecamp/contracts";
+  DeviceOperationError,
+  DeviceActionUnavailableError,
+} from "@linecamp/contracts/device";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";

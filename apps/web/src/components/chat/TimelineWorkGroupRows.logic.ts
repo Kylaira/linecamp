@@ -1,5 +1,5 @@
 import { toServerClock } from "@linecamp/client-runtime/clock";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { formatDuration } from "@linecamp/shared/orchestrationTimingCopy";
 import { type M, msg } from "gt-react";
 

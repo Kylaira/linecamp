@@ -1,12 +1,12 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
   PullRequestInvolvement,
   PullRequestListFilters,
   PullRequestListState,
   resolvePullRequestAuthorFilter,
-  type EnvironmentId,
   type PullRequestListEntry,
   type PullRequestListResult,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 import { foldPullRequestCompletionSearch } from "@linecamp/shared/pullRequestComposerTrigger";
 import * as Schema from "effect/Schema";
 

@@ -1,10 +1,9 @@
+import type { SecretReference } from "@linecamp/contracts/secretReference";
+import { secretSettingsFields, type ServerSettings } from "@linecamp/contracts/settings";
 import {
   isSecretReference,
   secretReferencesInSettings,
-  secretSettingsFields,
-  type SecretReference,
-  type ServerSettings,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settingsSecretValue";
 import type * as SecretResolver from "@linecamp/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 

@@ -1,9 +1,9 @@
 import { PrimaryConnectionTarget } from "@linecamp/client-runtime/connection";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
   DEFAULT_READ_ALOUD_SETTINGS,
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
-  EnvironmentId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/readAloud";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

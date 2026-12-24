@@ -3,7 +3,7 @@ import {
   fileAttachmentTooLargeMessage,
 } from "@linecamp/client-runtime/state/attachments";
 import { VoiceTranscriptionError } from "@linecamp/client-runtime/voice-input";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@linecamp/contracts";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@linecamp/contracts/chatAttachment";
 import {
   encodeSpeechWav,
   m4aRecordingName,

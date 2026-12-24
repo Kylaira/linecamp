@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthTerminalOperateScope, type EnvironmentId } from "@linecamp/contracts";
+import { AuthTerminalOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { isWildcardHost } from "@linecamp/shared/hostClassification";
 import { isLoopbackHost } from "@linecamp/shared/preview";
 import { msg, useMessages } from "gt-react";

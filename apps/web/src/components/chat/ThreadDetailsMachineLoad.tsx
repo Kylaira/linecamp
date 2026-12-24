@@ -4,8 +4,13 @@ import {
   percentOf,
   summarizeHostStorage,
 } from "@linecamp/client-runtime/host-storage";
-import type { EnvironmentId, HostPressureLevel, HostResourcesSnapshot } from "@linecamp/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type {
+  HostPressureLevel,
+  HostResourcesSnapshot,
+} from "@linecamp/contracts/resourceTelemetry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, plural, part } from "gt-react";
 import { use, useState, useSyncExternalStore } from "react";
 
@@ -120,7 +125,12 @@ function DiskTooltip({
           {storage.disks.map((disk) => (
             <div key={disk.mount} className="col-span-3 grid grid-cols-subgrid items-baseline">
               <span className="flex min-w-0 items-baseline gap-1.5">
-                <span className="truncate text-foreground">{disk.displayName}</span>
+                <span
+                  dir={disk.displayName === disk.mount ? "ltr" : "auto"}
+                  className="truncate text-foreground"
+                >
+                  {disk.displayName}
+                </span>
                 {disk.isLCStorage ? (
                   <span className="shrink-0 text-3xs text-muted-foreground">LC</span>
                 ) : null}

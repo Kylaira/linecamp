@@ -1,4 +1,5 @@
-import type { ChatAttachment, ScopedThreadRef } from "@linecamp/contracts";
+import type { ChatAttachment } from "@linecamp/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { imageMimeType } from "@linecamp/shared/image";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import type { View } from "nitro-ui-renderer/hybrids";

@@ -1,5 +1,5 @@
 import * as DateTime from "effect/DateTime";
-import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { exhaustedUsageWindow } from "@linecamp/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -1,10 +1,10 @@
+import { TextGenerationError } from "@linecamp/contracts/git";
 import {
   DEFAULT_TEXT_GENERATION_REASONING_EFFORT,
   MUSE_DEFAULT_MODEL,
-  type ModelSelection,
-  type ServerProviderModel,
-  TextGenerationError,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/model";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ServerProviderModel } from "@linecamp/contracts/server";
 import type { MuseSettings } from "../settings.ts";
 import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@linecamp/shared/git";
 import { getModelSelectionStringOptionValue } from "@linecamp/shared/model";

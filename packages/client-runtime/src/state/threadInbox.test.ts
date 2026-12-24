@@ -1,4 +1,5 @@
-import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {

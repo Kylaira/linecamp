@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@linecamp/contracts";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 import {
   getModelSelectionBooleanOptionValue,
   getModelSelectionStringOptionValue,

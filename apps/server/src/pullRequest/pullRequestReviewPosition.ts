@@ -1,4 +1,4 @@
-import type { PullRequestReviewPosition } from "@linecamp/contracts";
+import type { PullRequestReviewPosition } from "@linecamp/contracts/pullRequest";
 
 import { HUNK_HEADER, headerPath } from "./pullRequestReviewGuideNormalize.ts";
 

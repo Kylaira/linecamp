@@ -1,4 +1,5 @@
-import { AuthFilesystemReadScope, EnvironmentId, type AuthSessionState } from "@linecamp/contracts";
+import { AuthFilesystemReadScope, type AuthSessionState } from "@linecamp/contracts/auth";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
@@ -43,7 +44,7 @@ vi.mock("./projects", () => ({
 }));
 vi.mock("./atom-registry", () => ({ appAtomRegistry: {} }));
 vi.mock("./orchestration", () => ({ orchestrationEnvironment: {} }));
-vi.mock("./threads", () => ({ useEnvironmentThread: vi.fn() }));
+vi.mock("./threads", () => ({}));
 vi.mock("./vcs", () => ({ vcsEnvironment: {} }));
 vi.mock("./query", () => ({
   useEnvironmentQuery: (atom: unknown) => ({

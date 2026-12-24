@@ -14,8 +14,8 @@ import type {
   IssueReaction,
   IssueState,
   IssueSummary,
-} from "@linecamp/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@linecamp/contracts/issue";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { useContext, useState } from "react";
 import { Platform, Pressable, Share, View } from "react-native";

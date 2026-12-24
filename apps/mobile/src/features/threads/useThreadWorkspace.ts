@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@linecamp/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
-import { missingWorkspacePath, type EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { missingWorkspacePath } from "@linecamp/contracts/orchestrationV2";
 
 import { useProject } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";

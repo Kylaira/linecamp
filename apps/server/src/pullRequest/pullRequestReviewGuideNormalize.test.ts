@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { type PullRequestReviewGuideStop } from "@linecamp/contracts";
+import type { PullRequestReviewGuideStop } from "@linecamp/contracts/pullRequestReviewGuide";
 import type { ReviewGuideGenerationResult } from "@linecamp/provider-core/server/textGeneration";
 
 import { normalizeReviewGuide, parseReviewGuideChange } from "./pullRequestReviewGuideNormalize.ts";

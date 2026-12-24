@@ -1,4 +1,4 @@
-import { CommandId, type ThreadId } from "@linecamp/contracts";
+import { CommandId, type ThreadId } from "@linecamp/contracts/baseSchemas";
 import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

@@ -8,12 +8,10 @@ import {
   type SecretRequestSource,
 } from "@linecamp/client-runtime/secret-request";
 import { hasFeatureFlag } from "@linecamp/client-runtime/state/server";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type SecretProviderId,
-  type ServerSettings,
-} from "@linecamp/contracts";
+import { AuthProvidersManageScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { SecretProviderId } from "@linecamp/contracts/secretReference";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
 import { useId, useState } from "react";

@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderSessionId } from "@linecamp/contracts";
+import { ProviderSessionId } from "@linecamp/contracts/baseSchemas";
 import * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";

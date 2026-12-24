@@ -1,4 +1,4 @@
-import type { ThreadId } from "@linecamp/contracts";
+import type { ThreadId } from "@linecamp/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

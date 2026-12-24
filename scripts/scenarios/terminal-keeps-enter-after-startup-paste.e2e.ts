@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import { DEFAULT_TERMINAL_ID, ThreadId } from "@linecamp/contracts";
+import { ThreadId } from "@linecamp/contracts/baseSchemas";
+import { DEFAULT_TERMINAL_ID } from "@linecamp/contracts/terminal";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

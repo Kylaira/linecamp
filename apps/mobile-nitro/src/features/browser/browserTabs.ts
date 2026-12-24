@@ -1,4 +1,4 @@
-import type { PreviewSessionSnapshot } from "@linecamp/contracts";
+import type { PreviewSessionSnapshot } from "@linecamp/contracts/preview";
 import { isLoopbackHost } from "@linecamp/shared/preview";
 import { msg } from "gt-i18n";
 

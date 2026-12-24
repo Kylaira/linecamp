@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { collectComposerModelMentions } from "@linecamp/client-runtime/composer-model-mentions";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { buildEnrichedModelReferences } from "../lib/enrichedLinkPresentation";
 import type { SelectableMarkdownModel } from "../native/SelectableMarkdownText.types";

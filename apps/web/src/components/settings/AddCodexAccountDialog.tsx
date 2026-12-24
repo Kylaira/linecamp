@@ -1,12 +1,10 @@
-import { AuthProvidersManageScope } from "@linecamp/contracts";
+import { newChatGptAccount, newChatGptAccountId } from "@linecamp/client-runtime/new-provider";
+import { AuthProvidersManageScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { ProviderDriverKind, type ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type EnvironmentId,
-  type ServerProvider,
-} from "@linecamp/contracts";
 import { T, useGT } from "gt-react";
 import { useState, type ReactNode } from "react";
 import { usesChatGptSharing } from "@linecamp/shared/usageLimits";
@@ -45,7 +43,8 @@ export function AddCodexAccountDialog({
   const [name, setName] = useState(
     () => gt({ context: "default name for a ChatGPT account" })`Personal`,
   );
-  const displayName = `ChatGPT - ${name.trim()}`;
+  const account = newChatGptAccount(name);
+  const displayName = account.displayName!;
   const [instanceId, setInstanceId] = useState<ProviderInstanceId | null>(null);
   const [pending, setPending] = useState(false);
   const provider = useAtomValue(providersIgnoringCheckedAtAtom(environmentId), (providers) =>
@@ -59,19 +58,14 @@ export function AddCodexAccountDialog({
     if (pending || !name.trim() || !readEnvironmentScope(environmentId, AuthProvidersManageScope))
       return;
     setPending(true);
-    const id = ProviderInstanceId.make(`codex_${randomUUID()}`);
+    const id = newChatGptAccountId(randomUUID());
     const result = await update({
       environmentId,
       input: {
         patch: {
           providerInstances: {
             ...settings.providerInstances,
-            [id]: {
-              driver: CODEX_DRIVER_KIND,
-              displayName,
-              enabled: true,
-              config: { enabled: true, setupMode: "managed" },
-            },
+            [id]: account,
           },
         },
       },
@@ -120,7 +114,6 @@ export function AddCodexAccountDialog({
                 control={
                   <Input
                     aria-label={gt`Account name`}
-                    dir="auto"
                     value={name}
                     disabled={pending}
                     onChange={(event) => setName(event.target.value)}

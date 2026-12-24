@@ -1,11 +1,11 @@
 import type {
   ModelCapabilities,
-  ModelSelection,
-  ProviderInstanceId,
   ProviderOptionDescriptor,
   ProviderOptionSelection,
-  ServerProviderModel,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/model";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProviderModel } from "@linecamp/contracts/server";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,

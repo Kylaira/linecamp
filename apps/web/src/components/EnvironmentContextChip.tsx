@@ -1,4 +1,4 @@
-import type { EnvironmentContextRecord } from "@linecamp/contracts";
+import type { EnvironmentContextRecord } from "@linecamp/contracts/composerContext";
 
 import { useGT } from "gt-react";
 

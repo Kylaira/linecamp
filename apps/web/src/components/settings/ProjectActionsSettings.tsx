@@ -2,8 +2,9 @@ import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 import { scopedSettingsTargetMember } from "./scopedSettings";
-import { AuthSettingsWriteScope } from "@linecamp/contracts";
-import { EnvironmentId, type LCProjectFileScript } from "@linecamp/contracts";
+import { AuthSettingsWriteScope } from "@linecamp/contracts/auth";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { LCProjectFileScript } from "@linecamp/contracts/lcProjectFile";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

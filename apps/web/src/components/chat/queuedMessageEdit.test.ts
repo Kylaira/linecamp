@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  MessageId,
-  ProviderInstanceId,
-  ThreadId,
-  TurnItemId,
-} from "@linecamp/contracts";
+import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import {
   environmentContextRecord,

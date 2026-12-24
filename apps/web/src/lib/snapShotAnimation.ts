@@ -1,5 +1,6 @@
 import { scopedThreadKey } from "@linecamp/client-runtime/environment";
-import type { ScopedThreadRef, SnapShotSource } from "@linecamp/contracts";
+import type { SnapShotSource } from "@linecamp/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 
 import type { DraftId } from "../composerDraftStore";
 import { getDesktopSnapShotBridge } from "./desktopSnapShot";

@@ -5,7 +5,7 @@ import {
   createThreadRowProviderInstanceResolver,
   type ThreadRowProviderInstance,
 } from "@linecamp/client-runtime/state/thread-provider-instance";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
 

@@ -3,7 +3,7 @@ import {
   type PullRequestCapabilities,
   type PullRequestListState,
   type PullRequestViewerPermissions,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 import { normalizeHost } from "@linecamp/source-control-core/server/pullRequestUtils";
 import {
   PullRequestProviderError,

@@ -1,7 +1,7 @@
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 
-import { LCProjectFile, LINECAMP_PROJECT_FILE_SCHEMA_URL } from "@linecamp/contracts";
+import { LCProjectFile, LINECAMP_PROJECT_FILE_SCHEMA_URL } from "@linecamp/contracts/lcProjectFile";
 
 import { fromLenientJson } from "./schemaJson.ts";
 

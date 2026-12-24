@@ -1,7 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderDriverKind, type ProviderInstallState } from "@linecamp/contracts";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ProviderInstallState } from "@linecamp/contracts/providerSetup";
 import { withVendorCliInstallPath } from "@linecamp/provider-core/server/instanceEnvironment";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import type { VendorCliInstallDriver } from "@linecamp/shared/vendorCliInstall";

@@ -1,7 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedProjectKey, scopedProjectKey } from "@linecamp/client-runtime/environment";
-import type { EnvironmentId, ProjectCloneSnapshot, ScopedProjectRef } from "@linecamp/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@linecamp/contracts/environment";
+import type { ProjectCloneSnapshot } from "@linecamp/contracts/projectClone";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { create } from "zustand";
 
 import { environmentServerConfigsAtom } from "./server";

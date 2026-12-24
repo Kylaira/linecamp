@@ -4,11 +4,8 @@
  *
  * @module managedLimits
  */
-import type {
-  ManagedPolicyClient,
-  ManagedPolicyDocument,
-  ServerAuthPolicy,
-} from "@linecamp/contracts";
+import type { ServerAuthPolicy } from "@linecamp/contracts/auth";
+import type { ManagedPolicyClient, ManagedPolicyDocument } from "@linecamp/contracts/managedPolicy";
 import {
   disableTailscaleServe,
   disableTailscaleServeTcp,

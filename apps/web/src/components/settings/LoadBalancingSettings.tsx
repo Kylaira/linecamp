@@ -1,4 +1,4 @@
-import { resolveEnvironmentMachineKind } from "@linecamp/contracts";
+import { resolveEnvironmentMachineKind } from "@linecamp/contracts/server";
 import { msg, T, useGT, useMessages } from "gt-react";
 
 import {

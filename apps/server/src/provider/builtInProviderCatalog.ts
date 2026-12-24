@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ProviderInstanceId, ServerProvider } from "@linecamp/contracts";
+import type { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import type * as Stream from "effect/Stream";
 import type { ManagedServerProvider } from "@linecamp/provider-core/server/snapshot";
 

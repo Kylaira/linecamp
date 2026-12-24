@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@linecamp/contracts";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
@@ -175,6 +175,7 @@ describe("newTaskDestination", () => {
         projectId: options.filtered.id,
       },
       lastProject: options.last,
+      onReadyMachine: (project) => project,
     });
   }
 

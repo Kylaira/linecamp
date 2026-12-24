@@ -1,13 +1,10 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  CommandId,
-  EventId,
-  type OrchestrationProjectShell,
-  type RepositoryIdentity,
-  type ServerSettings,
-  SourceControlProviderKind,
-} from "@linecamp/contracts";
+import { CommandId, EventId } from "@linecamp/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@linecamp/contracts/environment";
+import type { OrchestrationProjectShell } from "@linecamp/contracts/orchestrationProject";
+import type { ServerSettings } from "@linecamp/contracts/settings";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
 import type { PullRequestProviderApi } from "@linecamp/source-control-core/server/PullRequestProvider";
 import * as SourceControlRateLimit from "@linecamp/source-control-core/server/SourceControlRateLimit";

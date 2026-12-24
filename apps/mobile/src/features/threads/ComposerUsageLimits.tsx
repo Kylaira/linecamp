@@ -1,5 +1,6 @@
 import { providerClients } from "@linecamp/client-runtime/provider-clients";
-import type { EnvironmentId, UsageLimitsReport } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@linecamp/contracts/providerUsageLimits";
 import { T, useGT } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
 

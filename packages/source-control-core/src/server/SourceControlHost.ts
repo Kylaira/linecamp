@@ -1,14 +1,18 @@
 import type {
   GitCommandError,
+  VcsSwitchRefInput,
+  VcsSwitchRefResult,
+} from "@linecamp/contracts/git";
+import type {
   ServerSettings,
   ServerSettingsError,
   ServerSettingsPatch,
+} from "@linecamp/contracts/settings";
+import type {
   VcsError,
   VcsListRemotesResult,
   VcsProcessExitFailureKind,
-  VcsSwitchRefInput,
-  VcsSwitchRefResult,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/vcs";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";

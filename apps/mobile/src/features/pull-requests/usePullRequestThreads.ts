@@ -1,7 +1,7 @@
 import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { visibleLinkedThreads } from "@linecamp/client-runtime/state/threads";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages, useGT, select } from "gt-react-native";
 import { settlePromise, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
 import * as Dialog from "../../components/ui/Dialog";
@@ -15,10 +15,12 @@ import { threadPullRequestLinkMode } from "@linecamp/client-runtime/thread-pull-
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  ThreadId,
-  type PullRequestDetail,
-  type PullRequestLinkedThreadsResult,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/auth";
+import { ThreadId } from "@linecamp/contracts/baseSchemas";
+import type {
+  PullRequestDetail,
+  PullRequestLinkedThreadsResult,
+} from "@linecamp/contracts/pullRequest";
 import { formatComposerContextReference } from "@linecamp/shared/composerContextReferences";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";

@@ -1,13 +1,14 @@
 import {
   DEFAULT_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
+  type ModelCapabilities,
+} from "@linecamp/contracts/model";
+import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
-  type ModelCapabilities,
   type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@linecamp/contracts/server";
 import { createModelCapabilities, resolveSelectableModel } from "@linecamp/shared/model";
 
 const EMPTY_CAPABILITIES: ModelCapabilities = createModelCapabilities({
@@ -19,6 +20,7 @@ const RUNTIME_MODEL_CATALOG_DRIVERS: ReadonlySet<string> = new Set([
   "opencode",
   "antigravity",
   "cursor",
+  "githubCopilot",
   "pi",
   "acpRegistry",
 ]);

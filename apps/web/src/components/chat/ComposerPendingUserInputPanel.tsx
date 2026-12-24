@@ -1,4 +1,5 @@
-import { type RuntimeRequestId, type ScopedThreadRef } from "@linecamp/contracts";
+import type { RuntimeRequestId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { markdownFieldsDirection, markdownProseDirection, textDirection } from "~/textDirection";
 import { useGT } from "gt-react";
 import {

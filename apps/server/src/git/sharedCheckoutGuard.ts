@@ -1,8 +1,6 @@
-import {
-  GitCommandError,
-  type OrchestrationV2ThreadShell,
-  type ProjectId,
-} from "@linecamp/contracts";
+import type { ProjectId } from "@linecamp/contracts/baseSchemas";
+import { GitCommandError } from "@linecamp/contracts/git";
+import type { OrchestrationV2ThreadShell } from "@linecamp/contracts/orchestrationV2";
 import { isNetworkPath, workspaceRelativeFilePath } from "@linecamp/shared/path";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

@@ -1,10 +1,7 @@
 import { resolveProviderProbeTimeoutMs } from "@linecamp/provider-core/server/snapshotProbe";
-import {
-  ProviderDriverKind,
-  type CustomModelSetting,
-  type ServerProvider,
-  type ServerProviderModel,
-} from "@linecamp/contracts";
+import type { CustomModelSetting } from "@linecamp/contracts/model";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@linecamp/contracts/server";
 import type { PiSettings } from "../settings.ts";
 import { causeErrorTag } from "@linecamp/shared/observability";
 import { resolveSpawnCommand } from "@linecamp/shared/shell";

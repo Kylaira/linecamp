@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProviderCapabilities } from "@linecamp/contracts";
+import type { OrchestrationV2ProviderCapabilities } from "@linecamp/contracts/orchestrationV2";
 
 export const CursorProviderCapabilities = {
   sessions: {

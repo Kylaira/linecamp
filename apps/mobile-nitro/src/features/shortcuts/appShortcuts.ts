@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import type { AppShortcutItem } from "app-lcplatform";
 import { msg } from "gt-i18n";
 

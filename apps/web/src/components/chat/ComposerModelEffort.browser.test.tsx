@@ -1,9 +1,6 @@
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ProviderOptionSelection,
-  type ServerProviderModel,
-} from "@linecamp/contracts";
+import type { ProviderOptionSelection } from "@linecamp/contracts/model";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProviderModel } from "@linecamp/contracts/server";
 import { createModelCapabilities } from "@linecamp/shared/model";
 import { useState } from "react";
 import { createPortal } from "react-dom";

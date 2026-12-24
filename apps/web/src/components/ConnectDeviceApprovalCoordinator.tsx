@@ -5,7 +5,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
-import { AuthAccessWriteScope, type EnvironmentId } from "@linecamp/contracts";
+import { AuthAccessWriteScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
   mergeUnseenConnectDevices,
   unseenConnectDevices,
@@ -13,7 +14,8 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 import { useEffect, useRef, useState } from "react";
 import { useMessages, getMessages, msg, plural, part } from "gt-react";

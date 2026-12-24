@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, type AgentSessionProjectCandidate } from "@linecamp/contracts";
+import type { AgentSessionProjectCandidate } from "@linecamp/contracts/agentSessions";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

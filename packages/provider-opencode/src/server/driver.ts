@@ -1,9 +1,7 @@
 import { resolveProviderProbeTimeoutMs } from "@linecamp/provider-core/server/snapshotProbe";
-import {
-  ProviderDriverKind,
-  settingsSecretLiteral,
-  type ServerProviderModel,
-} from "@linecamp/contracts";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ServerProviderModel } from "@linecamp/contracts/server";
+import { settingsSecretLiteral } from "@linecamp/contracts/settingsSecretValue";
 import { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as Digest from "effect/crypto/Digest";

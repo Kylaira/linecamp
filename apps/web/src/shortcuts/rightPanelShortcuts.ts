@@ -1,4 +1,4 @@
-import type { KeybindingCommand } from "@linecamp/contracts";
+import type { KeybindingCommand } from "@linecamp/contracts/keybindings";
 
 import { isContextMenuOpen } from "../contextMenuFallback";
 

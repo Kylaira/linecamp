@@ -1,10 +1,8 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import {
-  ClaudeSettings,
-  DEFAULT_SPEECH_POST_PROCESSING_PROMPT,
-  ProviderInstanceId,
-} from "@linecamp/contracts";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import { ClaudeSettings } from "@linecamp/contracts/settings";
+import { DEFAULT_SPEECH_POST_PROCESSING_PROMPT } from "@linecamp/contracts/speech";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { createModelSelection } from "@linecamp/shared/model";
 import * as Effect from "effect/Effect";

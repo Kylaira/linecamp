@@ -1,5 +1,5 @@
 import { isAssetAccessLost } from "@linecamp/client-runtime/state/assets";
-import type { EnvironmentId, ThreadId, TurnItemId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@linecamp/contracts/baseSchemas";
 import {
   makeMcpAppHost,
   McpAppHostRefusal,

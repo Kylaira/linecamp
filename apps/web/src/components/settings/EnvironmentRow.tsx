@@ -4,7 +4,8 @@ import {
   connectionRouteLabelText,
   connectionRoutes,
 } from "@linecamp/client-runtime/connection";
-import type { DesktopSshEnvironmentTarget, EnvironmentMachineKind } from "@linecamp/contracts";
+import type { EnvironmentMachineKind } from "@linecamp/contracts/environment";
+import type { DesktopSshEnvironmentTarget } from "@linecamp/contracts/ipc";
 import * as Option from "effect/Option";
 import { mSource, msg, useMessages } from "gt-react";
 import type { ReactNode } from "react";

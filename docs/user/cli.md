@@ -20,7 +20,7 @@ To update or remove LineCamp, use the [install script](./updating.md).
 
 | Command             | Description                                                                                                                                                                                                                      |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `linecamp thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-linecamp-thread). |
+| `linecamp thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `settle`, `unsettle`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-linecamp-thread). |
 | `linecamp project`  | Manage projects on the host (e.g. `linecamp project add <path> --track <folder>`).                                                                                                                                               |
 | `linecamp workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                           |
 
@@ -32,7 +32,7 @@ To update or remove LineCamp, use the [install script](./updating.md).
 | `linecamp auth`        | Manage pairing codes and signed-in devices (`pairing create`, `session list`, `session revoke`).                                                                   |
 | `linecamp mcp`         | Connect outside agents to this server. See [Outside agents](./outside-agents.md).                                                                                  |
 | `linecamp theme`       | Manage themes for everyone who uses this server (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                               |
-| `linecamp policy`      | Check and inspect a [managed policy](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                              |
+| `linecamp policy`      | Check, inspect and sign a [managed policy](./managed-policy.md) (`check`, `show`, `settings`, `templates`, `sign`).                                                              |
 
 ## Diagnostics
 

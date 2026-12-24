@@ -1,11 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  ProjectId,
-  ProviderInstanceId,
-  RuntimeRequestId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-} from "@linecamp/contracts";
+import { ProjectId, RuntimeRequestId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@linecamp/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 import type * as ProjectionStore from "./ProjectionStore.ts";

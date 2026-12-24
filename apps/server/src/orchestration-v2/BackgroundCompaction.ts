@@ -1,15 +1,13 @@
+import type { ProviderSessionId, ProviderThreadId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 import type {
-  ModelSelection,
   OrchestrationV2DomainEvent,
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderTurnTokenUsage,
   OrchestrationV2Run,
   OrchestrationV2ThreadProjection,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ProviderThreadId,
-  ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { modelSelectionsEqual } from "@linecamp/shared/model";
 import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 

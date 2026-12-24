@@ -1,11 +1,12 @@
+import type {
+  ApplicationProjectEvent,
+  ApplicationStoredEvent,
+} from "@linecamp/contracts/applicationEvent";
+import { CommandId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
-  type ApplicationProjectEvent,
-  type ApplicationStoredEvent,
-  CommandId,
   OrchestrationV2DomainEvent,
   OrchestrationV2StoredEvent,
-  ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

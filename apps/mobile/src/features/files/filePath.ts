@@ -1,4 +1,4 @@
-import type { FilesystemEntryMetadata } from "@linecamp/contracts";
+import type { FilesystemEntryMetadata } from "@linecamp/contracts/filesystem";
 import { filePreviewDelimiter } from "@linecamp/shared/delimitedPreview";
 import {
   joinPath,

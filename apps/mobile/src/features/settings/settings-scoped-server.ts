@@ -1,13 +1,12 @@
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import { isManagedSettingPath } from "@linecamp/contracts/managedPolicy";
 import {
-  isManagedSettingPath,
   isNullableProjectSettingsOverride,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
-  type EnvironmentId,
-  type ProjectId,
   type ProjectScopedServerSettingKey,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settings";
 import {
   clearProjectSettingsOverrides,
   resolveProjectSettings,

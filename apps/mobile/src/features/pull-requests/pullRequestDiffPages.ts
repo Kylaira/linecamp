@@ -1,7 +1,7 @@
 import { orderDiffFilesForReview } from "@linecamp/client-runtime/diff-file-order";
 import type { ChangeRequestTerminology } from "@linecamp/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import type { PullRequestDiffResult } from "@linecamp/contracts";
+import type { PullRequestDiffResult } from "@linecamp/contracts/pullRequest";
 import { mSource, msg, select } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

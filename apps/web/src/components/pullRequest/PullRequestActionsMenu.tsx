@@ -6,14 +6,14 @@ import {
 } from "@linecamp/client-runtime/pull-request-editing";
 import type { ChangeRequestTerminology } from "@linecamp/client-runtime/source-control-clients";
 import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import type {
-  EnvironmentId,
   PullRequestAction,
   PullRequestDetail,
   PullRequestMergeMethod,
   PullRequestRef,
-  ScopedThreadRef,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 import {
   ArrowUpRightIcon,
   BookOpenIcon,
@@ -601,7 +601,7 @@ export function PullRequestActionsMenu({
                 <span>
                   {pendingAction === "delete-branch" ? gt`Deleting branch...` : gt`Delete branch`}
                 </span>
-                <span className="truncate text-xs text-muted-foreground">
+                <span dir="ltr" className="truncate text-xs text-muted-foreground">
                   {environmentConnected ? detail.headBranch : gt`Reconnect to delete this branch`}
                 </span>
               </span>

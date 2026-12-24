@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { DEFAULT_TERMINAL_ID, type ProjectScript } from "@linecamp/contracts";
+import type { ProjectScript } from "@linecamp/contracts/project";
+import { DEFAULT_TERMINAL_ID } from "@linecamp/contracts/terminal";
 
 import { getTerminalLabel } from "@linecamp/shared/terminalLabels";
 

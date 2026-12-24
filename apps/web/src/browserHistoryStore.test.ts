@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   type BrowserProfileId,
-  EnvironmentId,
   INCOGNITO_BROWSER_PROFILE_ID,
-  type PreviewSessionSnapshot,
-  ProjectId,
-  ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/browserProfile";
+import type { PreviewSessionSnapshot } from "@linecamp/contracts/preview";
 
 const { readPreparedConnection, entities, settingsHydration } = vi.hoisted(() => ({
   readPreparedConnection: vi.fn<() => { httpBaseUrl: string } | null>(() => null),

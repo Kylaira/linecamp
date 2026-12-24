@@ -10,7 +10,7 @@ import {
   presentConnectionDiagnosis,
 } from "@linecamp/client-runtime/connection";
 import type { SupervisorConnectionState } from "@linecamp/client-runtime/connection";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import type { MessageResolver } from "../../i18n/messages.ts";
 import { lcPlatform } from "../../platform/native.ts";

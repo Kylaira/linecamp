@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestDetailView,
   PullRequestRef,
   PullRequestConversationThread,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 import { canResolvePullRequestThread } from "@linecamp/client-runtime/pull-request-editing";
 import { useMessages, msg, useGT } from "gt-react";
 import { useState } from "react";

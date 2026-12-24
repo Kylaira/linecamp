@@ -1,4 +1,6 @@
-import type { ModelSelection, ProjectId, ServerProvider } from "@linecamp/contracts";
+import type { ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import type { UnifiedSettings } from "@linecamp/contracts/settings";
 import { mSource, msg } from "gt-react";
 

@@ -4,12 +4,9 @@ import {
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ModelSelection,
-  type ThreadId,
-} from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 
 import { scopedThreadKey } from "../lib/scopedEntities";
 import * as Dialog from "../components/ui/Dialog";

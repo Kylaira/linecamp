@@ -1,11 +1,9 @@
-import type {
-  BranchNamingOptions,
-  ChatAttachment,
-  ModelSelection,
-  ProjectId,
-  PullRequestReviewGuide,
-  TextGenerationError,
-} from "@linecamp/contracts";
+import type { ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ChatAttachment } from "@linecamp/contracts/chatAttachment";
+import type { TextGenerationError } from "@linecamp/contracts/git";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { PullRequestReviewGuide } from "@linecamp/contracts/pullRequestReviewGuide";
+import type { BranchNamingOptions } from "@linecamp/contracts/settings";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 
@@ -56,7 +54,7 @@ export interface BranchNameGenerationInput {
   attachments?: ReadonlyArray<ChatAttachment> | undefined;
   modelSelection: ModelSelection;
   projectId?: ProjectId | null | undefined;
-  /** How long to wait for the model's answer once the provider is ready, not for it to start. */
+  /** Limits the model's answer, and separately any wait for a provider update. Startup is not counted. */
   responseTimeout?: `${number} ${Duration.Unit}` | undefined;
 }
 

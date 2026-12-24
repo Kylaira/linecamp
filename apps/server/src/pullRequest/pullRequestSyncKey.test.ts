@@ -1,4 +1,6 @@
-import { ProjectId, SourceControlProviderKind, type RepositoryIdentity } from "@linecamp/contracts";
+import { ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@linecamp/contracts/environment";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import { describe, expect, it } from "vite-plus/test";
 
 import { pullRequestSyncKey } from "./pullRequestSyncKey.ts";

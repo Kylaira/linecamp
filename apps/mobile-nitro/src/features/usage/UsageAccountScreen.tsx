@@ -2,13 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { providerClients } from "@linecamp/client-runtime/provider-clients";
 import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
 import { resetCreditFailureText } from "@linecamp/client-runtime/state/usage";
-import {
-  AuthProvidersManageScope,
-  EnvironmentId,
-  type ProviderConsumeResetCreditInput,
-  type ProviderConsumeResetCreditOutcome,
-  type ServerProviderResetCredits,
-} from "@linecamp/contracts";
+import { AuthProvidersManageScope } from "@linecamp/contracts/auth";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type {
+  ProviderConsumeResetCreditInput,
+  ProviderConsumeResetCreditOutcome,
+  ServerProviderResetCredits,
+} from "@linecamp/contracts/providerUsageLimits";
 import {
   collectLimitAccounts,
   collectLimitPools,

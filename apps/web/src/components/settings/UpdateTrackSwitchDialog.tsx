@@ -2,12 +2,12 @@ import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
 import { settlePromise, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import type { DesktopUpdateChannel } from "@linecamp/contracts";
+import type { DesktopUpdateChannel } from "@linecamp/contracts/ipc";
 import { acceptsTrackSwitchRelease, desktopUpdateChannelOf } from "@linecamp/shared/cliRelease";
 import { isMacPlatform } from "@linecamp/shared/keybindings";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { APP_VERSION } from "~/branding";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";

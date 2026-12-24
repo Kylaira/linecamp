@@ -1,9 +1,6 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@linecamp/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@linecamp/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

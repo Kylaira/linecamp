@@ -1,4 +1,4 @@
-import type { AuthConnectDevice } from "@linecamp/contracts";
+import type { AuthConnectDevice } from "@linecamp/contracts/auth";
 
 /**
  * LineCamp Connect device keys first seen on a host after `seenThrough`, a host-clock watermark each

@@ -1,4 +1,4 @@
-import type { ScheduledTask } from "@linecamp/contracts";
+import type { ScheduledTask } from "@linecamp/contracts/scheduledTask";
 import { msg } from "gt-i18n";
 
 export interface ScheduledTaskTemplate {

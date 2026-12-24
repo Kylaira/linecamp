@@ -4,7 +4,8 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
-import type { AuthClientPresentationMetadata, EnvironmentId } from "@linecamp/contracts";
+import type { AuthClientPresentationMetadata } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 

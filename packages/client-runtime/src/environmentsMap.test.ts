@@ -1,4 +1,5 @@
-import { EnvironmentId, type PeerLinkSummary } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PeerLinkSummary } from "@linecamp/contracts/peerLink";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

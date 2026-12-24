@@ -2,14 +2,10 @@ import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
 } from "@linecamp/client-runtime/providerSkills";
-import type {
-  EnvironmentId,
-  EnvironmentMachineKind,
-  PullRequestContextMetadata,
-  ScopedThreadRef,
-  ServerProviderSkill,
-  ServerProviderSlashCommand,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestContextMetadata } from "@linecamp/contracts/composerContext";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@linecamp/contracts/server";
 import type { ComposerTriggerKind } from "@linecamp/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@linecamp/shared/inlineSkills";
 import { type M, msg, useMessages } from "gt-react-native";
@@ -258,8 +254,8 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
     <PopoverSurface>
       {label ? (
         <View className="px-3.5 pt-2.5 pb-1">
-          <Text className="text-3xs font-lc-bold tracking-[0.8px] uppercase text-foreground-muted">
-            {label}
+          <Text className="text-3xs font-lc-bold tracking-[0.8px] text-foreground-muted">
+            {label.toUpperCase()}
           </Text>
         </View>
       ) : null}

@@ -1,4 +1,4 @@
-import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,

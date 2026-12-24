@@ -1,9 +1,7 @@
 import { managedRuntimeModeDenial } from "@linecamp/client-runtime/contract-labels";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type ModelSelection,
-  type WorktreeSubmodules,
-} from "@linecamp/contracts";
+import type { WorktreeSubmodules } from "@linecamp/contracts/environment";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import { DEFAULT_SERVER_SETTINGS } from "@linecamp/contracts/settings";
 import { createModelSelection, pickModelSelection } from "@linecamp/shared/model";
 import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
@@ -129,7 +127,11 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
     ? resolveProjectSettings(target.settings, null, null, null).settings
     : null;
 
-  const modelDisabledReason = useScopedModelDisabledReason(settings, entries);
+  const modelDisabledReason = useScopedModelDisabledReason(
+    "defaultModelSelection",
+    settings,
+    entries,
+  );
   const effortDisabledReason = selection
     ? modelDisabledReason(selection.instanceId, selection.model)
     : null;

@@ -1,7 +1,7 @@
 import type {
   DesktopPreviewAnnotationTheme,
   DesktopPreviewRecordingInput,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/ipc";
 
 import {
   DEFAULT_RECORDING_INPUT_OPTIONS,

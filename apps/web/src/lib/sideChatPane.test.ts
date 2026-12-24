@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../rightPanelStore";

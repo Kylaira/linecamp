@@ -1,9 +1,7 @@
-import {
-  ProviderDriverKind,
-  type OrchestrationV2ProviderCapabilities,
-  type ProviderOptionDescriptor,
-  type RuntimeMode,
-} from "@linecamp/contracts";
+import type { ProviderOptionDescriptor } from "@linecamp/contracts/model";
+import type { OrchestrationV2ProviderCapabilities } from "@linecamp/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { AcpProviderCapabilities } from "@linecamp/provider-acp/server/capabilities";
 
 export const FX_DRIVER_KIND = ProviderDriverKind.make("fx");

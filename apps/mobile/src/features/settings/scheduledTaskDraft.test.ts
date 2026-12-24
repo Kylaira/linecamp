@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  ProviderInstanceId,
-  ProjectId,
-  ScheduledTaskId,
-  ThreadId,
-  type ScheduledTask,
-} from "@linecamp/contracts";
+import { ProjectId, ScheduledTaskId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ScheduledTask } from "@linecamp/contracts/scheduledTask";
 import {
   changeDraftProject,
   editDraft,

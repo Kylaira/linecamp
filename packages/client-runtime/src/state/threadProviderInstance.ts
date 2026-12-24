@@ -1,8 +1,6 @@
-import {
-  resolveOfficialAcpRegistryIconUrl,
-  type EnvironmentId,
-  type ProviderDriverKind,
-} from "@linecamp/contracts";
+import { resolveOfficialAcpRegistryIconUrl } from "@linecamp/contracts/acpRegistry";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 import {

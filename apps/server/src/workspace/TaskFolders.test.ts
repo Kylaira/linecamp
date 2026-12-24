@@ -9,13 +9,10 @@ import * as NodeFSP from "node:fs/promises";
 import type * as NodeNet from "node:net";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
-import {
-  EventId,
-  type ManagedPolicyDocument,
-  type ProjectTrackedFolder,
-  type TaskFolderError,
-  ThreadId,
-} from "@linecamp/contracts";
+import { EventId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ManagedPolicyDocument } from "@linecamp/contracts/managedPolicy";
+import type { ProjectTrackedFolder } from "@linecamp/contracts/project";
+import type { TaskFolderError } from "@linecamp/contracts/workspaceFolders";
 import * as DateTime from "effect/DateTime";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
@@ -967,6 +964,37 @@ it.live("starts each repository from the base branch where it has one", () =>
   ),
 );
 
+it.live.each([{ baseBranch: "main" }, { baseBranch: "HEAD" }])(
+  "starts a layout command's repository from its default branch, base=$baseBranch",
+  ({ baseBranch }) =>
+    withState((state) =>
+      Effect.gen(function* () {
+        const { fileSystem, path, tmp, run, repository } = yield* fixture;
+        const api = yield* repository("shop/api");
+        yield* run(api, "switch", "-c", "dev");
+        yield* run(api, "commit", "--allow-empty", "-m", "dev work");
+        const shop = path.join(tmp, "shop");
+        yield* fileSystem.writeFileString(
+          path.join(shop, "linecamp.json"),
+          JSON.stringify({
+            worktreeLayout: {
+              create:
+                'git -C "$LINECAMP_PROJECT_ROOT/api" worktree add -q -b "$LINECAMP_WORKTREE_BRANCH" "$LINECAMP_WORKTREE_PROJECT_PATH/api" "${LINECAMP_WORKTREE_BASE:-main}"',
+            },
+          }),
+        );
+        state.workspaceRoot = shop;
+        state.trackedFolders = tracked(api);
+        yield* approveLayoutCommands;
+
+        const { taskFolder } = yield* create("feature", undefined, baseBranch);
+
+        const checkout = path.join(taskFolder.projectPath, "api");
+        assert.equal(yield* run(checkout, "log", "-1", "--format=%s"), "initial");
+      }),
+    ),
+);
+
 it.live("gives parallel renames in shared repositories distinct branch names", () =>
   withState((state) =>
     Effect.gen(function* () {
@@ -1838,6 +1866,41 @@ it.effect("findWorktreeThreadIds matches threads that store a symlink alias of t
     );
     assert.deepEqual(matched, [aliasOwnerId]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live.each([
+  { source: "deleted from the project", copy: "left behind" },
+  { source: "deleted from the project", copy: "deleted too" },
+  { source: "kept in the project", copy: "replaced by a clone" },
+])("resumes once a found repository is $source, its worktree $copy", ({ source, copy }) =>
+  withState((state) =>
+    Effect.gen(function* () {
+      const { fileSystem, path, run, repository } = yield* fixture;
+      const taskFolders = yield* TaskFolders.TaskFolders;
+      const project = yield* repository("app");
+      const dependency = yield* repository("app/vendor/lib");
+      state.workspaceRoot = project;
+      const { taskFolder } = yield* create("feature");
+      assert.lengthOf(taskFolder.repositories, 1);
+      const worktree = path.join(taskFolder.projectPath, "vendor", "lib");
+      if (source === "deleted from the project") {
+        yield* fileSystem.remove(dependency, { recursive: true });
+      }
+      if (copy !== "left behind") yield* fileSystem.remove(worktree, { recursive: true });
+      if (copy === "replaced by a clone") {
+        yield* run(project, "clone", dependency, worktree);
+      }
+
+      yield* taskFolders.restore({
+        taskFolder,
+        branch: "feature",
+        projectCommands: "permitted",
+        recreate: ({ repositoryPath }) =>
+          Effect.die(`nothing to recreate from ${path.relative(project, repositoryPath)}`),
+      });
+      assert.deepEqual((yield* taskFolders.find(taskFolder.root))?.repositories, []);
+    }),
+  ),
 );
 
 // Durable intent changes while these real services keep their original process-local state.

@@ -1,12 +1,10 @@
 import * as KeyedLock from "@linecamp/shared/KeyedLock";
 import { remapComposerContextAttachments } from "@linecamp/shared/composerContextReferences";
 import { appendUserInputAttachmentPaths } from "../provider/userInputAttachments.ts";
-import {
-  AuthProvidersManageScope,
-  type ChatAttachment,
-  type CommandId,
-  type OrchestrationV2Command,
-} from "@linecamp/contracts";
+import { AuthProvidersManageScope } from "@linecamp/contracts/auth";
+import type { CommandId } from "@linecamp/contracts/baseSchemas";
+import type { ChatAttachment } from "@linecamp/contracts/chatAttachment";
+import type { OrchestrationV2Command } from "@linecamp/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
@@ -157,7 +155,8 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
     yield* AttachmentClaims.validateAttachmentLimits(Object.values(incomingByQuestionId).flat());
     const claimedPaths: string[] = [];
     const prepared = yield* Effect.gen(function* () {
-      const attachmentsByQuestionId: import("@linecamp/contracts").UserInputAttachments = {};
+      const attachmentsByQuestionId: import("@linecamp/contracts/providerPolicy").UserInputAttachments =
+        {};
       for (const [questionId, attachments] of Object.entries(incomingByQuestionId)) {
         const claimed = yield* AttachmentClaims.claimPendingAttachments({
           threadId: command.threadId,
@@ -319,7 +318,13 @@ const sendToThread = Effect.fn("ThreadMessageIntake.sendToThread")(function* (
   input: ThreadManagement.ThreadManagementSendInput,
 ) {
   const threads = yield* ThreadManagement.ThreadManagementService;
-  const claimed = yield* AttachmentClaims.claimPendingAttachments(input);
+  const claim = yield* AttachmentClaims.claimPendingAttachments(input).pipe(Effect.result);
+  if (claim._tag === "Failure") {
+    // A rejected send's retry replays its rejection even after the upload is gone.
+    if (yield* threads.hasReceipt(input.commandId)) return yield* threads.sendToThread(input);
+    return yield* claim.failure;
+  }
+  const claimed = claim.success;
   return yield* threads.sendToThread({ ...input, attachments: claimed.attachments }).pipe(
     Effect.tap((result) => releaseUnusedClaims(claimed.claimedPaths, result.message.attachments)),
     Effect.tapError((error) =>

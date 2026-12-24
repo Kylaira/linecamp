@@ -1,13 +1,11 @@
-import { AssetGrantDenied } from "@linecamp/contracts";
-import * as Option from "effect/Option";
+import { AssetGrantDenied } from "@linecamp/contracts/assets";
+import { AuthFilesystemReadScope, type AuthSessionState } from "@linecamp/contracts/auth";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import {
-  AuthFilesystemReadScope,
-  EnvironmentId,
-  ThreadId,
-  type AuthSessionState,
-} from "@linecamp/contracts";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import * as Option from "effect/Option";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({

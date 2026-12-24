@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@linecamp/contracts";
+import type { ServerProviderUsageWindow } from "@linecamp/contracts/providerUsageLimits";
 import { resetCountdown } from "@linecamp/shared/usageLimits";
 import { formatDuration } from "@linecamp/shared/usageLimitsCopy";
 import { msg } from "gt-i18n";

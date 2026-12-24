@@ -1,9 +1,9 @@
 import type {
   AuthClientMetadataDeviceType,
   AuthClientPresentationMetadata,
-  ClientOs,
-  DesktopBridge,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/auth";
+import type { ClientOs } from "@linecamp/contracts/baseSchemas";
+import type { DesktopBridge } from "@linecamp/contracts/ipc";
 
 export interface BrowserIdentity {
   readonly userAgent: string;

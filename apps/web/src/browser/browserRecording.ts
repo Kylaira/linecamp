@@ -1,12 +1,13 @@
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@linecamp/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import {
   DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER,
-  PreviewCaptureFailure,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-} from "@linecamp/contracts";
-import type { DesktopPreviewRecordingArtifact, ScopedThreadRef } from "@linecamp/contracts";
+  type DesktopPreviewRecordingArtifact,
+} from "@linecamp/contracts/ipc";
+import { PreviewCaptureFailure } from "@linecamp/contracts/previewCapture";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { previewBridge } from "~/components/preview/previewBridge";
 import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";

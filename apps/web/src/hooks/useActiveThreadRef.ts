@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { useState } from "react";
 
 function toThreadRef(

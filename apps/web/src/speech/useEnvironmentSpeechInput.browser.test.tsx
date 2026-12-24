@@ -4,16 +4,14 @@ import { page } from "vite-plus/test/browser";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { PreparedConnection } from "@linecamp/client-runtime/connection";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  type EnvironmentSpeechModel,
-  type ProjectId,
-  type SpeechCustomWords,
-  type SpeechPostProcessingOptions,
-  type SpeechTranscriptionOptions,
-} from "@linecamp/contracts";
+import { EnvironmentId, type ProjectId } from "@linecamp/contracts/baseSchemas";
+import { DEFAULT_CLIENT_SETTINGS, DEFAULT_SERVER_SETTINGS } from "@linecamp/contracts/settings";
+import type {
+  EnvironmentSpeechModel,
+  SpeechCustomWords,
+  SpeechPostProcessingOptions,
+  SpeechTranscriptionOptions,
+} from "@linecamp/contracts/speech";
 
 import { act, render, stubGlobal } from "../../test/render";
 import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";

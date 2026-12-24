@@ -1,16 +1,14 @@
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
-import type {
-  CommandId,
-  EnvironmentId,
-  ProjectMutation,
-  ProjectTrackedFolder,
-  ProjectId,
-  ServerConfig,
-  ServerSettings,
-  SourceControlDiscoveryResult,
-  SourceControlRepositoryInfo,
-} from "@linecamp/contracts";
-import { FilesystemBrowseError, SourceControlProviderKind } from "@linecamp/contracts";
+import type { CommandId, EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import { FilesystemBrowseError } from "@linecamp/contracts/filesystem";
+import type { ProjectMutation, ProjectTrackedFolder } from "@linecamp/contracts/project";
+import type { ServerConfig } from "@linecamp/contracts/server";
+import type { ServerSettings } from "@linecamp/contracts/settings";
+import {
+  type SourceControlDiscoveryResult,
+  type SourceControlRepositoryInfo,
+  SourceControlProviderKind,
+} from "@linecamp/contracts/sourceControl";
 import {
   cloneUrlProtocol,
   cloneUrlRepositoryPath,

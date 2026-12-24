@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { desktopDownloadPage } from "@linecamp/shared/cliRelease";
-import type { DesktopUpdateChannel } from "@linecamp/contracts";
+import type { DesktopUpdateChannel } from "@linecamp/contracts/ipc";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 

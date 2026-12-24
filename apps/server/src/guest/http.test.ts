@@ -13,20 +13,23 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
   EventId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+  TurnItemId,
+} from "@linecamp/contracts/baseSchemas";
+import {
   GUEST_HISTORY_ROUTE,
   GUEST_ROUTE_PREFIX,
   GUEST_SHARE_PARAM,
-  GuestStreamEvent,
-  MessageId,
+  guestSessionCookieName,
+} from "@linecamp/contracts/guestShare";
+import { GuestStreamEvent } from "@linecamp/contracts/guestStream";
+import {
   OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2TurnItem,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  TurnItemId,
-  guestSessionCookieName,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 import * as RelayClient from "@linecamp/shared/relayClient";
 import { assert, it } from "@effect/vitest";
@@ -35,7 +38,7 @@ import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpRouter } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
 
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -108,6 +111,7 @@ const makeLayerGuest = () => {
           hostname: "env.lc.test",
           origin: null,
           protocol: "http2",
+          connectedOrConfiguredAt: Effect.succeed(0),
         }),
       }),
     ),

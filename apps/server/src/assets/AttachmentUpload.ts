@@ -4,10 +4,10 @@ import * as NodeFSP from "node:fs/promises";
 import {
   ATTACHMENT_UPLOAD_URL_TTL_MS,
   AssetGrantDenied,
-  type AttachmentCreateUploadUrlInput,
   AttachmentUploadSigningKeyError,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-} from "@linecamp/contracts";
+  type AttachmentCreateUploadUrlInput,
+} from "@linecamp/contracts/assets";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@linecamp/contracts/chatAttachment";
 import { isSvgAttachment } from "@linecamp/shared/image";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

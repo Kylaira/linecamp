@@ -1,4 +1,4 @@
-import type { VcsRef } from "@linecamp/contracts";
+import type { VcsRef } from "@linecamp/contracts/git";
 import { refSearchMatches } from "@linecamp/shared/git";
 
 export interface BaseRefChoice {

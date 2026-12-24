@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from "@linecamp/contracts";
+import type { DesktopUpdateState } from "@linecamp/contracts/ipc";
 import { compareSemverVersions } from "@linecamp/shared/semver";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

@@ -1,4 +1,4 @@
-import type { PullRequestAction, PullRequestDetail } from "@linecamp/contracts";
+import type { PullRequestAction, PullRequestDetail } from "@linecamp/contracts/pullRequest";
 
 export type PullRequestActionSubject = Pick<
   PullRequestDetail,

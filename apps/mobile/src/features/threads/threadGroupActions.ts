@@ -11,7 +11,8 @@ import {
   type ThreadGroupHeadingAction,
   type ThreadListGroupHeading,
 } from "@linecamp/client-runtime/state/thread-list";
-import { AuthOrchestrationOperateScope, type ThreadGroup } from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { ThreadGroup } from "@linecamp/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import { getMessages, type M, msg, part, plural } from "gt-react-native";
 

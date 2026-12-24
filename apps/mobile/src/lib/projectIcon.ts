@@ -1,5 +1,5 @@
 import { isScratchProject } from "@linecamp/client-runtime/state/projects";
-import { ProjectIconColor, type ProjectIconOverride } from "@linecamp/contracts";
+import { ProjectIconColor, type ProjectIconOverride } from "@linecamp/contracts/project";
 import { isProjectFaviconFallbackUrl } from "@linecamp/shared/projectFavicon";
 import { projectMonogram } from "@linecamp/shared/projectMonogram";
 import type { AppSymbolName } from "../components/ui/AppSymbol";

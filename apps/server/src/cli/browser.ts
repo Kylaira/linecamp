@@ -1,10 +1,8 @@
+import { AuthPreviewOperateScope } from "@linecamp/contracts/auth";
+import { ThreadId } from "@linecamp/contracts/baseSchemas";
+import { EnvironmentPreviewOpenUrl } from "@linecamp/contracts/environmentHttp";
+import type { BrowserLinkTarget } from "@linecamp/contracts/settings";
 import { distribution } from "../distribution.ts";
-import {
-  AuthPreviewOperateScope,
-  type BrowserLinkTarget,
-  EnvironmentPreviewOpenUrl,
-  ThreadId,
-} from "@linecamp/contracts";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Console from "effect/Console";
 import { directoryCandidateNames } from "@linecamp/shared/directoryEntries";
@@ -16,7 +14,9 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
-import { Argument, Command, GlobalFlag } from "effect/cli";
+import * as Argument from "effect/cli/Argument";
+import * as Command from "effect/cli/Command";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 

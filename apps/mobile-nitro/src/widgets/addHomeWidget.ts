@@ -1,4 +1,5 @@
-import type { EnvironmentId, HomeWidget } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { HomeWidget } from "@linecamp/contracts/homeWidget";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 

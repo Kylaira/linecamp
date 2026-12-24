@@ -1,8 +1,6 @@
-import type {
-  ModelCapabilities,
-  ProviderDriverKind,
-  ServerProviderModel,
-} from "@linecamp/contracts";
+import type { ModelCapabilities } from "@linecamp/contracts/model";
+import type { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ServerProviderModel } from "@linecamp/contracts/server";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 

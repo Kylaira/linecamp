@@ -1,6 +1,6 @@
 import type { WorkEntryIconName } from "@linecamp/client-runtime/work-log/entry-icon";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { type ToolActivityIcon } from "@linecamp/contracts";
+import type { ToolActivityIcon } from "@linecamp/contracts/providerRuntime";
 import { toolActivityFaviconUrl } from "@linecamp/shared/favicon";
 import { getProjectFaviconCacheKey } from "@linecamp/shared/projectFavicon";
 import { use, useState } from "react";

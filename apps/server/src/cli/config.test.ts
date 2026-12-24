@@ -18,7 +18,7 @@ import * as Schema from "effect/Schema";
 import {
   DesktopBackendBootstrap,
   type DesktopBackendBootstrap as DesktopBackendBootstrapValue,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/desktopBootstrap";
 import * as NetService from "@linecamp/shared/Net";
 import { DEFAULT_SIGNAL_EXPORT } from "@linecamp/shared/observability";
 import * as OtelEnvironment from "@linecamp/shared/otelEnvironment";
@@ -442,6 +442,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         baseDir,
         ...derivedPaths,
         host: undefined,
+        loopbackByDefault: true,
         staticDir: resolved.staticDir,
         devUrl: undefined,
         noBrowser: true,
@@ -685,7 +686,11 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         readonly env?: Record<string, string>;
       }) =>
         resolveServerConfig(minimalWebFlags(baseDir), Option.none()).pipe(
-          Effect.map(({ host, privateNetworkOnly }) => ({ host, privateNetworkOnly })),
+          Effect.map(({ host, privateNetworkOnly, loopbackByDefault }) => ({
+            host,
+            privateNetworkOnly,
+            loopbackByDefault,
+          })),
           Effect.provide(
             Layer.mergeAll(
               ConfigProvider.layer(ConfigProvider.fromEnv({ env: input.env ?? {} })),
@@ -710,25 +715,30 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       expect(yield* resolveHost({ connected: true })).toEqual({
         host: "0.0.0.0",
         privateNetworkOnly: true,
+        loopbackByDefault: undefined,
       });
       // `service.env` reaches the server as its environment.
       expect(yield* resolveHost({ connected: true, env: { LINECAMP_HOST: "127.0.0.1" } })).toEqual({
         host: "127.0.0.1",
         privateNetworkOnly: undefined,
+        loopbackByDefault: undefined,
       });
       expect(yield* resolveHost({ connected: true, env: { LINECAMP_LAN: "false" } })).toEqual({
         host: undefined,
         privateNetworkOnly: undefined,
+        loopbackByDefault: true,
       });
       expect(yield* resolveHost({ connected: false, env: { LINECAMP_LAN: "true" } })).toEqual({
         host: "0.0.0.0",
         privateNetworkOnly: true,
+        loopbackByDefault: undefined,
       });
       // Without the launcher's IPC channel the context was inherited, e.g. by
       // `linecamp serve` started from an agent inside the service.
       expect(yield* resolveHost({ connected: false })).toEqual({
         host: undefined,
         privateNetworkOnly: undefined,
+        loopbackByDefault: true,
       });
     }),
   );

@@ -1,6 +1,6 @@
 import { CoordinatorAccessGate } from "../CoordinatorAccessGate";
 import { isLinkedThreadWorking, linkedThreadFailure } from "@linecamp/client-runtime/linked-thread";
-import type { ScopedThreadRef } from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { EyeIcon, PlugIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";

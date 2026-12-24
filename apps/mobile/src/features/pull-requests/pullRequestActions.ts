@@ -6,11 +6,8 @@ import {
   sourceControlClients,
   type ChangeRequestTerminology,
 } from "@linecamp/client-runtime/source-control-clients";
-import type {
-  PullRequestAction,
-  PullRequestMergeMethod,
-  SourceControlProviderKind,
-} from "@linecamp/contracts";
+import type { PullRequestAction, PullRequestMergeMethod } from "@linecamp/contracts/pullRequest";
+import type { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import { mSource, msg, select } from "gt-react-native";
 
 import type { AppSymbolName } from "../../components/ui/AppSymbol";

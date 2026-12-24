@@ -1,4 +1,4 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import type { ProviderDriverCreateInput } from "./driver.ts";
 export type { ProviderDriverCreateInput as ProviderAdapterDriverCreateInput } from "./driver.ts";
 import * as Schema from "effect/Schema";

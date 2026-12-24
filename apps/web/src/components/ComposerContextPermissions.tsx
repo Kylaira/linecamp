@@ -1,4 +1,6 @@
-import type { EnvironmentId, ProviderInstanceId, RuntimeMode } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { useAtomValue } from "@effect/atom-react";
 import { use } from "react";
 import { T, useGT, useMessages } from "gt-react";

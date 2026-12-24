@@ -1,8 +1,6 @@
-import {
-  AuthOrchestrationReadScope,
-  EnvironmentHttpApi,
-  requiredScopesForProjectMutation,
-} from "@linecamp/contracts";
+import { AuthOrchestrationReadScope } from "@linecamp/contracts/auth";
+import { EnvironmentHttpApi } from "@linecamp/contracts/environmentHttp";
+import { requiredScopesForProjectMutation } from "@linecamp/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 

@@ -1,5 +1,7 @@
-import type { DesktopSshPasswordPromptRequest } from "@linecamp/contracts";
-import { DesktopSshPasswordPromptResolutionInputSchema } from "@linecamp/contracts";
+import {
+  type DesktopSshPasswordPromptRequest,
+  DesktopSshPasswordPromptResolutionInputSchema,
+} from "@linecamp/contracts/ipc";
 import type { SshPasswordRequest } from "@linecamp/ssh/auth";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

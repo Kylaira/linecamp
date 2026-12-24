@@ -1,5 +1,5 @@
 import { speechLanguageLabel } from "@linecamp/client-runtime/speech-model-search";
-import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@linecamp/contracts";
+import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@linecamp/contracts/speech";
 import { T, useLocale, Var } from "gt-react";
 
 import { useFormattingLocale } from "../../i18n/I18nProvider";

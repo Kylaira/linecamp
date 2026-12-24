@@ -1,4 +1,4 @@
-import { RunId, ThreadId } from "@linecamp/contracts";
+import { RunId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { describe, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";

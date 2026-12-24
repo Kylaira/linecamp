@@ -1,14 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
-import {
-  type CommandId,
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  threadMoveMessageId,
-} from "@linecamp/contracts";
+import { type CommandId, EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { threadMoveMessageId } from "@linecamp/contracts/orchestratorMcp";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

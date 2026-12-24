@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import type { GitResolvePullRequestResult } from "@linecamp/contracts";
+import type { GitResolvePullRequestResult } from "@linecamp/contracts/git";
 import { expect } from "e2e";
 
 import { test, WEB } from "./lc.ts";

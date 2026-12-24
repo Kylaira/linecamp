@@ -1,5 +1,6 @@
-import type { EnvironmentId, ServerConfig } from "@linecamp/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ServerConfig } from "@linecamp/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
 import { mSource, msg, part, plural, type M } from "gt-i18n";
 
 import type { NetworkStatus } from "../connection/model.ts";

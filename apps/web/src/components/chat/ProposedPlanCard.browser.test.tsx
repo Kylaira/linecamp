@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";

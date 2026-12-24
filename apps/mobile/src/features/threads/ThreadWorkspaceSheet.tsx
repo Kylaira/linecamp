@@ -5,7 +5,7 @@ import { scopeProjectRef } from "@linecamp/client-runtime/environment";
 import { threadCanStartHandoff } from "@linecamp/client-runtime/state/peerLinks";
 import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
 import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";

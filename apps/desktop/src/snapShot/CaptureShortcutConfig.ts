@@ -10,7 +10,7 @@ import type {
   DesktopCaptureConfigApplied,
   DesktopCaptureConfigPreview,
   DesktopCaptureConfigRequest,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/ipc";
 import {
   captureConfigKeys,
   editCaptureConfig,

@@ -2,7 +2,8 @@ import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 import { splitFilePathPosition } from "@linecamp/shared/fileLinks";
 import { isMacPlatform, isWindowsPlatform } from "./lib/utils";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, type EnvironmentId } from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { useMessages, msg } from "gt-react";
 import type { DragEvent } from "react";
 

@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, type PullRequestSummary } from "@linecamp/contracts";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestSummary } from "@linecamp/contracts/pullRequest";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

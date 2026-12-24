@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProviderCapabilities } from "@linecamp/contracts";
+import type { OrchestrationV2ProviderCapabilities } from "@linecamp/contracts/orchestrationV2";
 
 export function makeMuseEnvironment(
   environment: NodeJS.ProcessEnv = process.env,

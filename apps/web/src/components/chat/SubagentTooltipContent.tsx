@@ -1,12 +1,11 @@
+import type { OrchestrationProjectShell } from "@linecamp/contracts/orchestrationProject";
 import type {
   OrchestrationV2ThreadShell,
   OrchestrationV2TurnItemStatus,
-  OrchestrationProjectShell,
-  ServerProvider,
-  ProviderDriverKind,
-  ProviderInstanceId,
   OrchestrationV2Subagent,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
+import type { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import {
   resolveSubagentMetadata,
   subagentCardPreview,
@@ -60,7 +59,13 @@ export function SubagentTooltipContent(props: {
     modelLabel,
     modelSlug,
     workspace: metadata,
-  } = resolveSubagentMetadata({ ...props, modelSelection: childSelection }, messages);
+  } = resolveSubagentMetadata(
+    {
+      ...props,
+      modelSelection: props.model?.trim() ? props.modelSelection : childSelection,
+    },
+    messages,
+  );
   const hasProjectRow =
     props.parentThread !== undefined &&
     props.childProject !== undefined &&

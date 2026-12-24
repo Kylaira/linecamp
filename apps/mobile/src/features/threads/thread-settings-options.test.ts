@@ -2,12 +2,10 @@ import {
   getPromptControlledTraits,
   getTraitSelectChange,
 } from "@linecamp/client-runtime/model-traits";
-import {
-  ProviderInstanceId,
-  type ManagedPolicySummary,
-  type ProviderOptionDescriptor,
-  type RuntimeMode,
-} from "@linecamp/contracts";
+import type { ManagedPolicySummary } from "@linecamp/contracts/managedPolicy";
+import type { ProviderOptionDescriptor } from "@linecamp/contracts/model";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

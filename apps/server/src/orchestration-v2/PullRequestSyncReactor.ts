@@ -1,14 +1,15 @@
+import { CommandId, type ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
-  CommandId,
   isOrchestrationV2WorkActive,
   type OrchestrationV2TurnItem,
-  type PullRequestSummary,
-  type ThreadId,
-  type ThreadPullRequestKey,
-  type ThreadPullRequestLink,
-  type ThreadPullRequestSnapshot,
-  type ThreadPullRequestStack,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
+import type { PullRequestSummary } from "@linecamp/contracts/pullRequest";
+import type {
+  ThreadPullRequestKey,
+  ThreadPullRequestLink,
+  ThreadPullRequestSnapshot,
+  ThreadPullRequestStack,
+} from "@linecamp/contracts/threadPullRequest";
 import { canonicalizeGitCafePullRequestUrl } from "@linecamp/source-control-definitions/registry";
 import { makeDrainableWorker } from "@linecamp/shared/DrainableWorker";
 import * as KeyedLock from "@linecamp/shared/KeyedLock";

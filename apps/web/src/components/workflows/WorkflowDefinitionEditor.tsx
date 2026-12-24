@@ -2,7 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { normalizeLineBreaks, type FileContents } from "@pierre/diffs";
 import { Editor, type EditorFactory, type EditorOptions, type Marker } from "@pierre/diffs/edit";
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
-import { type EnvironmentId, type WorkflowDefinitionProblem } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { WorkflowDefinitionProblem } from "@linecamp/contracts/workflow";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
@@ -541,6 +542,7 @@ export default function WorkflowDefinitionEditor({
                 }}
               >
                 <Input
+                  dir="ltr"
                   autoFocus
                   size="sm"
                   aria-label={gt`File name`}

@@ -1,4 +1,4 @@
-import type { IssueState, IssueTrackerKind } from "@linecamp/contracts";
+import type { IssueState, IssueTrackerKind } from "@linecamp/contracts/issue";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { CircleCheckIcon, CircleDotIcon, CircleSlashIcon, TicketIcon } from "lucide-react";
 

@@ -7,9 +7,9 @@ import {
   type DescriptionDraft,
 } from "@linecamp/client-runtime/pull-request-editing";
 import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import type { PullRequestDetail } from "@linecamp/contracts";
+import type { PullRequestDetail } from "@linecamp/contracts/pullRequest";
 import { setMarkdownTaskChecked } from "@linecamp/shared/markdownTaskEdits";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import * as Dialog from "../../components/ui/Dialog";

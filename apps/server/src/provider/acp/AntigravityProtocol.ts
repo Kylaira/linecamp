@@ -1,8 +1,8 @@
 import type {
   ProviderApprovalOption,
   ProviderUserInputAnswers,
-  UserInputQuestion,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/providerPolicy";
+import type { UserInputQuestion } from "@linecamp/contracts/providerRuntime";
 import { isWorkspaceImagePreviewPath } from "@linecamp/shared/filePreview";
 import { resolveLCMcpToolId } from "@linecamp/shared/lcMcpToolPresentation";
 import {
@@ -1631,7 +1631,17 @@ export function createAntigravityPromptSteerBoundary(): AcpPromptSteerBoundary {
       answeringSteer = true;
       return "release_deferred";
     },
-    onReplyResumed: () => {
+    onReplyResumed: (answeredRequest) => {
+      // Answering a background subagent's request resumes that subagent, not this reply.
+      if (
+        answeredRequest !== undefined &&
+        antigravityChildToolSessionId(
+          answeredRequest.toolCall.toolCallId,
+          answeredRequest.sessionId,
+        ) !== undefined
+      ) {
+        return;
+      }
       replyOpen = true;
       answeredSteer = false;
     },

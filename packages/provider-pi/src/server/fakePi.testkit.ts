@@ -1,4 +1,4 @@
-import { ProviderInstanceId } from "@linecamp/contracts";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as ProviderContinuationRequests from "@linecamp/provider-core/server/ProviderContinuationRequests";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Cause from "effect/Cause";

@@ -2,7 +2,7 @@ import {
   DATABASE_COMPACTION_RECOMMENDED_BYTES,
   DatabaseReclaimError,
   type DatabaseStorageStatus,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";

@@ -1,9 +1,6 @@
-import {
-  AuthTerminalOperateScope,
-  type DesktopPortForward,
-  type EnvironmentId,
-  type ThreadId,
-} from "@linecamp/contracts";
+import { AuthTerminalOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { DesktopPortForward } from "@linecamp/contracts/ipc";
 import { useAtomValue } from "@effect/atom-react";
 import { useMessages, useGT } from "gt-react";
 import { CableIcon, ClipboardCopyIcon, ExternalLinkIcon, SquareIcon } from "lucide-react";

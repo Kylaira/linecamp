@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { PullRequestDiffResult } from "@linecamp/contracts";
+import type { PullRequestDiffResult } from "@linecamp/contracts/pullRequest";
 import type { ReviewParsedDiff } from "../review/reviewModel";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import {

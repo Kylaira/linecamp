@@ -1,9 +1,6 @@
-import {
-  type EnvironmentId,
-  type VcsStatusResult,
-  type VcsStatusSubscriptionInput,
-  WS_METHODS,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { VcsStatusResult, VcsStatusSubscriptionInput } from "@linecamp/contracts/git";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
 import { applyGitStatusStreamEvent } from "@linecamp/shared/git";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

@@ -1,4 +1,4 @@
-import type { PullRequestContextMetadata } from "@linecamp/contracts";
+import type { PullRequestContextMetadata } from "@linecamp/contracts/composerContext";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { useGT, useMessages, select } from "gt-react";
 import { ArrowRightIcon } from "lucide-react";

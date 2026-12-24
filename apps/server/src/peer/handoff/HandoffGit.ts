@@ -1,9 +1,7 @@
-import {
-  MAX_HANDOFF_SUBAGENT_BRANCHES,
-  LINECAMP_PROJECT_FILE_NAME,
-  VcsProcessTimeoutError,
-  type WorktreeSubmodules,
-} from "@linecamp/contracts";
+import type { WorktreeSubmodules } from "@linecamp/contracts/environment";
+import { MAX_HANDOFF_SUBAGENT_BRANCHES } from "@linecamp/contracts/orchestratorMcp";
+import { LINECAMP_PROJECT_FILE_NAME } from "@linecamp/contracts/lcProjectFile";
+import { VcsProcessTimeoutError } from "@linecamp/contracts/vcs";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as KeyedLock from "@linecamp/shared/KeyedLock";
 import { resolveProjectFileBackedSetting } from "@linecamp/shared/projectSettings";

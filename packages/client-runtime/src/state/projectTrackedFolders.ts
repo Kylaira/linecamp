@@ -1,8 +1,5 @@
-import {
-  PROJECT_TRACKED_FOLDERS_MAX,
-  type ProjectTrackedFolder,
-  type WorkspaceScannedFolder,
-} from "@linecamp/contracts";
+import { PROJECT_TRACKED_FOLDERS_MAX, type ProjectTrackedFolder } from "@linecamp/contracts/project";
+import type { WorkspaceScannedFolder } from "@linecamp/contracts/workspaceFolders";
 
 /**
  * Folders a project's `.code-workspace` file lists that the project does not cover yet. The

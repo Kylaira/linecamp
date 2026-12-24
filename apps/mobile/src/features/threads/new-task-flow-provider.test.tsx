@@ -6,20 +6,19 @@ import {
   EnvironmentSupervisor,
 } from "@linecamp/client-runtime/connection";
 import { createEnvironmentSubscriptionAtomFamily } from "@linecamp/client-runtime/state/runtime";
-import {
-  AuthFilesystemReadScope,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  type VcsListRefsResult,
-} from "@linecamp/contracts";
+import { AuthFilesystemReadScope } from "@linecamp/contracts/auth";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { VcsListRefsResult } from "@linecamp/contracts/git";
+import { DEFAULT_SERVER_SETTINGS } from "@linecamp/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { act, useEffect, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
@@ -76,7 +75,6 @@ vi.mock("../../state/presentation", () => ({
 vi.mock("../../state/orchestration", () => ({ orchestrationEnvironment: {} }));
 vi.mock("../../state/threads", () => ({ olderSettledThreads: {}, threadFamilies: {} }));
 vi.mock("../../state/pull-requests", () => ({ composerPullRequests: {} }));
-vi.mock("../../state/olderSettledShelf", () => ({ useOlderSettledCount: () => 0 }));
 vi.mock("../../state/project-grouping", () => ({
   useMobileProjectGroupingSettings: () => ({ sidebarProjectGroupingMode: "none" }),
 }));

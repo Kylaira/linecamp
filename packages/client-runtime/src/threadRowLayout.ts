@@ -9,7 +9,7 @@ import {
   type SidebarRowLine,
   type StoredSidebarRowLayout,
 } from "@linecamp/shared/sidebarRowLayout";
-import type { ServerSettings } from "@linecamp/contracts";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import { msg } from "gt-i18n";
 
 export type {

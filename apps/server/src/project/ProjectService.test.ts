@@ -7,14 +7,10 @@ import * as Tracer from "effect/Tracer";
 import { assert, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  CommandId,
-  type Project,
-  ProjectId,
-  type ProjectTrackedFolder,
-  ProviderInstanceId,
-  ServerSettingsError,
-} from "@linecamp/contracts";
+import { CommandId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { Project, ProjectTrackedFolder } from "@linecamp/contracts/project";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import { ServerSettingsError } from "@linecamp/contracts/settings";
 import { resolveProjectScripts } from "@linecamp/shared/projectScripts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -26,7 +22,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
-import { TestClock } from "effect/testing";
+import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerConfig from "../config.ts";

@@ -1,9 +1,6 @@
-import type {
-  OrchestrationV2SearchThreadInput,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-} from "@linecamp/contracts";
+import type { RunId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2SearchThreadInput } from "@linecamp/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 
 export type ThreadFindStart = NonNullable<OrchestrationV2SearchThreadInput["start"]>;
 export type ThreadFindPositionReader = (query: string) => ThreadFindStart | undefined;

@@ -1,7 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
-import { missingWorkspacePath, type EnvironmentId } from "@linecamp/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { missingWorkspacePath } from "@linecamp/contracts/orchestrationV2";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { filesystemEnvironment } from "../../state/filesystem.ts";
 import { projectEnvironment } from "../../state/projects.ts";

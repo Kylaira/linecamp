@@ -1,15 +1,12 @@
-import {
-  AuthRelayReadScope,
-  AuthRelayWriteScope,
-  type EnvironmentId,
-  managedCapabilityDenial,
-} from "@linecamp/contracts";
+import { AuthRelayReadScope, AuthRelayWriteScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { managedCapabilityDenial } from "@linecamp/contracts/managedPolicy";
 
 import { useManagedPolicy } from "../state/managedPolicy";
 import { useEnvironmentCanConfigureRelay, useEnvironmentScope } from "../state/session";
 import { useCloudLinkState } from "./cloudLinkState";
 import { hasCloudPublicConfig } from "./publicConfig";
-import { resolveLCConnectTurnOn } from "./lcConnectState";
+import { resolveLCConnectTurnOn } from "@linecamp/client-runtime/lc-connect-state";
 
 /** Whether this client can turn on LineCamp Connect for `environmentId`, and if not, why. */
 export function useLCConnectTurnOn(environmentId: EnvironmentId | null) {

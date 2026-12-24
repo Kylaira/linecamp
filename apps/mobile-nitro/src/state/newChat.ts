@@ -3,21 +3,23 @@ import { managedRuntimeModeDenial } from "@linecamp/client-runtime/contract-labe
 import { deriveThreadTitleSeed } from "@linecamp/client-runtime/operations";
 import {
   CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
   ProjectId,
-  type RuntimeMode,
-  type ScopedThreadRef,
-  type ServerConfig,
   ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationMessageContext } from "@linecamp/contracts/composerContext";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  type RuntimeMode,
+} from "@linecamp/contracts/providerPolicy";
+import type { ServerConfig } from "@linecamp/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@linecamp/contracts/settings";
 import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@linecamp/shared/usageLimits";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 
 import { buildModelOptions, findModelOption } from "../features/modelPicker/modelOptions.ts";
@@ -37,6 +39,7 @@ import {
   waitForComposerDraftsLoaded,
 } from "./composerDrafts.ts";
 import { isScratchProject } from "@linecamp/client-runtime/state/projects";
+import { readNewChatSeed } from "./newThreadProject.ts";
 import { readPreferences, savePreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { serverEnvironment } from "./server.ts";
@@ -215,24 +218,22 @@ export function newChatSent(threadId: ThreadId): Promise<void> {
 /** Opens a draft: reuses the last project when `useLastProjectForNewThreads` is enabled. */
 export function beginNewChat(): void {
   const preferences = readPreferences();
-  if (!preferences.useLastProjectForNewThreads) {
-    appAtomRegistry.set(newChatDraftAtom, freshDraft());
-    return;
-  }
   const previous = appAtomRegistry.get(newChatDraftAtom);
   const remembered = preferences.lastThreadProject;
-  const seed =
-    remembered !== null
+  const seed = !preferences.useLastProjectForNewThreads
+    ? null
+    : remembered !== null
       ? {
           environmentId: EnvironmentId.make(remembered.environmentId),
           projectId: ProjectId.make(remembered.projectId),
         }
-      : previous !== null
-        ? { environmentId: previous.environmentId, projectId: previous.projectId }
-        : undefined;
+      : previous;
   appAtomRegistry.set(newChatDraftAtom, {
     ...freshDraft(),
-    ...(seed === undefined ? {} : seed),
+    ...readNewChatSeed({
+      environmentId: seed?.environmentId ?? null,
+      projectId: seed?.projectId ?? null,
+    }),
   });
 }
 

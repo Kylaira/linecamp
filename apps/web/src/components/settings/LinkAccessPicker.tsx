@@ -1,4 +1,4 @@
-import { AuthMcpClientAccess } from "@linecamp/contracts";
+import { AuthMcpClientAccess } from "@linecamp/contracts/auth";
 import { T, useMessages } from "gt-react";
 import { useId } from "react";
 

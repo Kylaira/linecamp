@@ -1,4 +1,4 @@
-import { AuthOrchestrationOperateScope } from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
 import { CLI_RELEASES_PAGE_URL } from "@linecamp/shared/cliRelease";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 

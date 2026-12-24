@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ProviderInstallState } from "@linecamp/contracts";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ProviderInstallState } from "@linecamp/contracts/providerSetup";
 import { collectUint8StreamText } from "@linecamp/provider-core/server/collectStreamText";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import {

@@ -4,15 +4,17 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@linecamp/client-runtime/state/runtime";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestDiffFileContentsInput,
   PullRequestDiffFileContentsResult,
   PullRequestRef,
+} from "@linecamp/contracts/pullRequest";
+import type {
   ReviewDiffFileContentsInput,
   ReviewDiffFileContentsResult,
   ReviewDiffPreviewSourceKind,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/review";
 
 import { GIT_IGNORED_WHITESPACE, resolveFileDiffPath } from "./diffRendering";
 

@@ -1,4 +1,4 @@
-import { type AssistantCitation } from "@linecamp/contracts";
+import type { AssistantCitation } from "@linecamp/contracts/assistantCitations";
 
 import { MARKDOWN_CHROME_SELECTOR, mathWrapperOf } from "@linecamp/shared/markdownClipboard";
 

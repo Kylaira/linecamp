@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
-import type { EnvironmentId, ProjectEntry } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ProjectEntry } from "@linecamp/contracts/project";
 import { useAtomMount, useAtomSubscribe } from "@effect/atom-react";
 import { executeAtomQuery } from "@linecamp/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";

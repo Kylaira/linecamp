@@ -6,7 +6,12 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
-import type { OtlpEndpointSource } from "@linecamp/contracts";
+import type { OtlpEndpointSource, ServerTelemetryStatus } from "@linecamp/contracts/server";
+import {
+  DEFAULT_TELEMETRY_TIER,
+  isTelemetryTier,
+  type TelemetryTier,
+} from "@linecamp/contracts/settings";
 
 import { OtlpHeadersFromString, OtlpProtocol, type SignalExport } from "./observability.ts";
 
@@ -336,26 +341,69 @@ const CI_VARIABLES = [
   "APPVEYOR",
 ] as const;
 
-/** CI runs are not installs, so telemetry is off there unless `LINECAMP_TELEMETRY_ENABLED` says otherwise. */
-export const isCiEnvironment = (env: Readonly<Record<string, string | undefined>>) =>
+/** CI runs are not installs, so telemetry is off there unless a LineCamp variable says otherwise. */
+const isCiEnvironment = (env: Readonly<Record<string, string | undefined>>) =>
   CI_VARIABLES.some((name) => {
     const value = env[name]?.trim().toLowerCase();
     return value !== undefined && value !== "" && value !== "false" && value !== "0";
   });
 
-/** The cross-tool `DO_NOT_TRACK=1` convention turns off product analytics and relay tracing. */
-export const isDoNotTrackSet = (env: Readonly<Record<string, string | undefined>>) =>
-  LINECAMP_TRUE.includes(env.DO_NOT_TRACK?.trim().toLowerCase() ?? "");
+/**
+ * The tier a host runs at and what locks it. Precedence: managed policy, no
+ * `LINECAMP_TELEMETRY_HOST`, `DO_NOT_TRACK`,
+ * `LINECAMP_TELEMETRY_ENABLED=false`, `LINECAMP_TELEMETRY_TIER`, `LINECAMP_TELEMETRY_ENABLED=true`,
+ * CI detection, then the saved choice. An opt-out always wins over an opt-in.
+ */
+export function resolveTelemetryStatus(input: {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The saved choice. Pass `off` when it exists but cannot be read. */
+  readonly configuredTier?: TelemetryTier | undefined;
+  /** Set when a managed policy denies telemetry; the organization's name, which can be empty. */
+  readonly deniedByPolicy?: string | undefined;
+}): ServerTelemetryStatus {
+  const configuredTier = input.configuredTier ?? DEFAULT_TELEMETRY_TIER;
+  const read = (name: string) => input.env[name]?.trim().toLowerCase() ?? "";
+  const locked = (
+    effectiveTier: TelemetryTier,
+    lockDetail: string,
+    lockedBy: ServerTelemetryStatus["lockedBy"] = "environment",
+  ): ServerTelemetryStatus => ({
+    effectiveTier,
+    configuredTier,
+    lockedBy,
+    ...(lockDetail === "" ? {} : { lockDetail }),
+  });
 
-export const isRelayTracingEnabled = (env: Readonly<Record<string, string | undefined>>) =>
-  Config.all({
-    ...sdkFlags,
-    telemetry: flag("LINECAMP_TELEMETRY_ENABLED", LINECAMP_TRUE, LINECAMP_FALSE, String),
-  }).pipe(
+  if (input.deniedByPolicy !== undefined) {
+    return locked("off", input.deniedByPolicy.trim(), "managed_policy");
+  }
+  // LineCamp runs no ingest service: telemetry stays off until whoever runs this names one.
+  if (read("LINECAMP_TELEMETRY_HOST") === "") return locked("off", "LINECAMP_TELEMETRY_HOST");
+  if (LINECAMP_TRUE.includes(read("DO_NOT_TRACK"))) return locked("off", "DO_NOT_TRACK");
+  const enabled = read("LINECAMP_TELEMETRY_ENABLED");
+  if (LINECAMP_FALSE.includes(enabled)) return locked("off", "LINECAMP_TELEMETRY_ENABLED");
+  const tier = read("LINECAMP_TELEMETRY_TIER");
+  // A value we cannot read may be an opt-out, so it never turns telemetry on.
+  if (tier !== "") return locked(isTelemetryTier(tier) ? tier : "off", "LINECAMP_TELEMETRY_TIER");
+  if (LINECAMP_TRUE.includes(enabled)) {
+    return locked(
+      configuredTier === "off" ? "minimal" : configuredTier,
+      "LINECAMP_TELEMETRY_ENABLED",
+    );
+  }
+  if (isCiEnvironment(input.env)) return locked("off", "CI");
+  return { effectiveTier: configuredTier, configuredTier };
+}
+
+/** Relay traces follow the telemetry tier, and the OTel SDK kill switches also stop them. */
+export const isRelayTracingEnabled = (
+  env: Readonly<Record<string, string | undefined>>,
+  telemetry?: Omit<Parameters<typeof resolveTelemetryStatus>[0], "env">,
+) =>
+  Config.all(sdkFlags).pipe(
     Effect.map(
-      ({ telemetry, lc, spec }) =>
-        (telemetry.value ?? !isCiEnvironment(env)) &&
-        !isDoNotTrackSet(env) &&
+      ({ lc, spec }) =>
+        resolveTelemetryStatus({ env, ...telemetry }).effectiveTier !== "off" &&
         !(lc.value ?? spec.value ?? false),
     ),
     Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(env))),

@@ -1,12 +1,11 @@
+import { EnvironmentAuthorizationError } from "@linecamp/contracts/auth";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import {
   DEFAULT_SERVER_SETTINGS,
-  EnvironmentAuthorizationError,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { applyServerSettingsPatch } from "@linecamp/shared/serverSettings";
 import * as Cause from "effect/Cause";

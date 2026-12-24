@@ -1,10 +1,6 @@
-import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type VcsRef,
-  type ProjectId,
-  type WorktreeSubmodules,
-} from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { EnvironmentMachineKind, WorktreeSubmodules } from "@linecamp/contracts/environment";
+import type { VcsRef } from "@linecamp/contracts/git";
 import { gitCommandErrorDetail, thrownErrorMessage } from "@linecamp/client-runtime/errors";
 import type { ThreadStructureRuntime } from "@linecamp/client-runtime/state/shell";
 import * as Schema from "effect/Schema";

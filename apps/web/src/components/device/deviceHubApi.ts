@@ -1,6 +1,6 @@
 import { withDeviceHubQuery } from "@linecamp/client-runtime/state/deviceHubAccess";
 import type { DeviceHubAccess } from "@linecamp/client-runtime/state/deviceHubAccess";
-import type { DevicePlatform } from "@linecamp/contracts";
+import type { DevicePlatform } from "@linecamp/contracts/device";
 
 export interface DeviceAxElement {
   readonly id: string;

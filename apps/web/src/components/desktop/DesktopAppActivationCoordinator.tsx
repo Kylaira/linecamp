@@ -1,4 +1,4 @@
-import type { DesktopAppActivationRequest } from "@linecamp/contracts";
+import type { DesktopAppActivationRequest } from "@linecamp/contracts/desktopAppActivation";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { useOpenLocalWorkspace } from "../../hooks/useOpenLocalWorkspace";

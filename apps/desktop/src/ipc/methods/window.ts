@@ -1,21 +1,19 @@
+import { EDITORS, EditorId, REMOTE_CAPABLE_EDITOR_IDS } from "@linecamp/contracts/editor";
 import {
   ContextMenuItemSchema,
   ContextMenuSource,
   DesktopAppBrandingSchema,
-  DatabaseMigrationProgress,
   DesktopEnvironmentBootstrapSchema,
   DesktopMediaReadSchema,
   DesktopThemeSchema,
-  EDITORS,
-  EditorId,
   PickedThemeFileSchema,
   PickFolderOptionsSchema,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
-  REMOTE_CAPABLE_EDITOR_IDS,
   SystemSettingsPaneSchema,
   type DesktopEnvironmentBootstrap,
   type PickedThemeFile,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/ipc";
+import { DatabaseMigrationProgress } from "@linecamp/contracts/server";
 import { PROJECT_FAVICON_EXTENSIONS } from "@linecamp/shared/projectFavicon";
 import { resolveEditorCommand } from "@linecamp/shared/editor";
 import * as HostProcess from "@linecamp/shared/HostProcess";
@@ -283,10 +281,9 @@ const windowsPathToWsl = Effect.fn("desktop.ipc.window.windowsPathToWsl")(functi
   const linuxUncPath = wslUncPathToLinuxPath(windowsPath);
   if (linuxUncPath !== null) return Option.some(linuxUncPath);
   const wslEnvironment = yield* DesktopWslEnvironment.DesktopWslEnvironment;
-  return yield* wslEnvironment.windowsToWslPath(
-    extractDistroFromUncPath(windowsPath) ?? distro,
-    windowsPath,
-  );
+  return yield* wslEnvironment
+    .windowsToWslPath(extractDistroFromUncPath(windowsPath) ?? distro, windowsPath)
+    .pipe(Effect.orElseSucceed(() => Option.none<string>()));
 });
 
 // WSL-only mode runs the WSL backend as the primary instance, so a wsl:* target may not be pooled.

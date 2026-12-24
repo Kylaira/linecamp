@@ -1,4 +1,4 @@
-import type { IssueListEntry } from "@linecamp/contracts";
+import type { IssueListEntry } from "@linecamp/contracts/issue";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
 

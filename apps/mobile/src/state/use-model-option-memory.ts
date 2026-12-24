@@ -1,4 +1,4 @@
-import type { ProviderOptionSelection } from "@linecamp/contracts";
+import type { ProviderOptionSelection } from "@linecamp/contracts/model";
 import { appAtomRegistry } from "./atom-registry";
 import {
   modelOptionMemoryAtom,

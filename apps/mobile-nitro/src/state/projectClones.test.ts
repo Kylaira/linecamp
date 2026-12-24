@@ -1,5 +1,7 @@
-import { EnvironmentId, ProjectId, type ProjectCloneSnapshot } from "@linecamp/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ProjectCloneSnapshot } from "@linecamp/contracts/projectClone";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 
 const { clones } = vi.hoisted(() => ({

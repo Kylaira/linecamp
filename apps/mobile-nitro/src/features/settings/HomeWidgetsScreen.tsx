@@ -5,9 +5,10 @@ import {
   runAtomCommand,
   atomCommandFailureMessage,
 } from "@linecamp/client-runtime/state/runtime";
-import { AuthOrchestrationOperateScope, type HomeWidget } from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { HomeWidget } from "@linecamp/contracts/homeWidget";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 

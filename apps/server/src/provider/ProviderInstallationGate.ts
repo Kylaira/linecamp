@@ -1,4 +1,4 @@
-import type { ProviderInstanceId } from "@linecamp/contracts";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import type { ProviderMaintenanceCapabilities } from "@linecamp/provider-core/server/maintenanceResolver";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";

@@ -1,5 +1,5 @@
 import { normalizeHost } from "@linecamp/source-control-core/server/pullRequestUtils";
-import { SourceControlProviderKind } from "@linecamp/contracts";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

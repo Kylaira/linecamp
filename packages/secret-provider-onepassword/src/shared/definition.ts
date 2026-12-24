@@ -1,4 +1,4 @@
-import { SecretProviderKind } from "@linecamp/contracts";
+import { SecretProviderKind } from "@linecamp/contracts/settings";
 import { defineSecretProvider } from "@linecamp/secret-provider-core/shared/definition";
 import * as Schema from "effect/Schema";
 

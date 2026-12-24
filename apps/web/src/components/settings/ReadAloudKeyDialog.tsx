@@ -4,21 +4,18 @@ import {
 } from "@linecamp/client-runtime/secret-request";
 import { hasFeatureFlag } from "@linecamp/client-runtime/state/server";
 import { getCloudSpeechKeys, setCloudSpeechKey } from "@linecamp/client-runtime/voice-input";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@linecamp/contracts/auth";
+import { READ_ALOUD_LABELS, type CloudSpeechSynthesisProvider } from "@linecamp/contracts/readAloud";
+import type { SecretProviderId } from "@linecamp/contracts/secretReference";
 import {
-  AuthOrchestrationOperateScope,
-  AuthSettingsWriteScope,
-  CloudSpeechApiKey,
-  CLOUD_SPEECH_PROVIDER_NAMES,
-  READ_ALOUD_LABELS,
   isSecretReference,
-  type CloudSpeechSynthesisProvider,
-  type SecretProviderId,
   type SettingsSecretValue,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settingsSecretValue";
+import { CloudSpeechApiKey, CLOUD_SPEECH_PROVIDER_NAMES } from "@linecamp/contracts/speech";
 import { T, useGT, useMessages, Var } from "gt-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useId, useState } from "react";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
 import type { EnvironmentPresentation } from "../../state/environments";

@@ -1,8 +1,6 @@
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  type ServerSelfUpdateCapability,
-} from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ServerSelfUpdateCapability } from "@linecamp/contracts/environment";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

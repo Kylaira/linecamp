@@ -20,8 +20,9 @@ import type {
   SpeechTranscriptionOptions,
   SpeechStreamText,
   EnvironmentSpeechStatus,
-} from "@linecamp/contracts";
-import type { CloudSpeechModelId, CloudSpeechProvider } from "@linecamp/contracts";
+  CloudSpeechModelId,
+  CloudSpeechProvider,
+} from "@linecamp/contracts/speech";
 import * as Schema from "effect/Schema";
 
 import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "./appleSpeech";

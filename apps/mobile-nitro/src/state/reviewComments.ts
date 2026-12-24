@@ -1,13 +1,12 @@
 import { scopedThreadKey } from "@linecamp/client-runtime/environment";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   COMPOSER_CONTEXT_MAX_RECORDS,
-  type ComposerContextId,
-  EnvironmentId,
-  type OrchestrationMessageContext,
   ReviewCommentContextRecord,
-  type ScopedThreadRef,
-  ThreadId,
-} from "@linecamp/contracts";
+  type ComposerContextId,
+  type OrchestrationMessageContext,
+} from "@linecamp/contracts/composerContext";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import {
   formatComposerContextReference,
   reidentifyComposerContext,
@@ -17,7 +16,7 @@ import {
   relocateReviewComment,
   type ReviewCommentTarget,
 } from "@linecamp/shared/reviewCommentFormat";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 
 import { clearWhenEnvironmentRemoved } from "../connection/environmentOwnedData.ts";

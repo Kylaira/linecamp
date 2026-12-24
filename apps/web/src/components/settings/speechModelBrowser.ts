@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@linecamp/contracts";
+import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@linecamp/contracts/speech";
 import { speechModelMatchesSearch } from "@linecamp/client-runtime/speech-model-search";
 import { recommendSpeechModels } from "@linecamp/shared/speech";
 

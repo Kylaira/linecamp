@@ -1,5 +1,5 @@
 import { orderDiffFilesForReview } from "@linecamp/client-runtime/diff-file-order";
-import type { PullRequestDiffResult } from "@linecamp/contracts";
+import type { PullRequestDiffResult } from "@linecamp/contracts/pullRequest";
 
 import { msg } from "gt-i18n";
 

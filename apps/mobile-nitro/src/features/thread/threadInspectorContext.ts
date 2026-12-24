@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { createContext, useContext } from "react";
 
 export type ThreadInspectorPreviewTarget =

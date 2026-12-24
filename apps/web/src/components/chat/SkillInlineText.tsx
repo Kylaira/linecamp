@@ -3,7 +3,8 @@ import {
   providerSkillHasFile,
   type ProviderMentionSkill,
 } from "@linecamp/client-runtime/providerSkills";
-import type { EnvironmentId, ScopedThreadRef } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { formatProviderSkillDisplayName } from "@linecamp/shared/inlineSkills";
 import { T, useGT } from "gt-react";
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";

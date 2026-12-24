@@ -1,4 +1,4 @@
-import type { PreviewAnnotationPoint } from "@linecamp/contracts";
+import type { PreviewAnnotationPoint } from "@linecamp/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

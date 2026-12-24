@@ -1,5 +1,5 @@
 import { usesChatGptSharing } from "@linecamp/shared/usageLimits";
-import type { ServerProvider } from "@linecamp/contracts";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import { T, useGT } from "gt-react";
 import { useId } from "react";
 import { OpenAI } from "../Icons";

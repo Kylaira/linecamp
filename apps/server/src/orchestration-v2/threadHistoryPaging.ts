@@ -1,12 +1,10 @@
+import { NonNegativeInt, type ThreadId, type TurnItemId } from "@linecamp/contracts/baseSchemas";
 import {
   isProviderNativeSubagentThread,
-  NonNegativeInt,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-  type ThreadId,
-  type TurnItemId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
 import {
   findTerminalTurnFoldAssistantIndex,
   selectRetainedTurnFoldAssistantIds,

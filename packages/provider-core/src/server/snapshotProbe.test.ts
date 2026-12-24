@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { ModelCapabilities } from "@linecamp/contracts";
+import type { ModelCapabilities } from "@linecamp/contracts/model";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { createModelCapabilities } from "@linecamp/shared/model";
 import * as Effect from "effect/Effect";

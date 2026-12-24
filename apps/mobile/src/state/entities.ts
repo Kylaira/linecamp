@@ -7,14 +7,10 @@ import type {
   EnvironmentThread,
   EnvironmentThreadShell,
 } from "@linecamp/client-runtime/state/shell";
-import {
-  allowsPreviewTunnel,
-  EnvironmentId,
-  ThreadId,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-  type ServerConfig,
-} from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@linecamp/contracts/environment";
+import { allowsPreviewTunnel } from "@linecamp/contracts/managedPolicy";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import { quietThreadShellList } from "@linecamp/client-runtime/state/threads";
 import {
@@ -26,7 +22,8 @@ import {
 } from "@linecamp/shared/threadLinks";
 import { relabelThreadLinks } from "@linecamp/shared/threadLinksCopy";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, useGT, useMessages } from "gt-react-native";
 
 import { orchestrationEnvironment } from "./orchestration";

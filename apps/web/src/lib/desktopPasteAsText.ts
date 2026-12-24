@@ -1,4 +1,4 @@
-import type { DesktopBridge } from "@linecamp/contracts";
+import type { DesktopBridge } from "@linecamp/contracts/ipc";
 
 import { focusedThreadPopout } from "../threadPopoutStore";
 

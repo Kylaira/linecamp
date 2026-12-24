@@ -1,5 +1,5 @@
 import { isActiveSubagentStatus } from "@linecamp/client-runtime/state/subagentRuntime";
-import type { OrchestrationV2Subagent } from "@linecamp/contracts";
+import type { OrchestrationV2Subagent } from "@linecamp/contracts/orchestrationV2";
 import { formatDuration, formatLiveDuration } from "@linecamp/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
 

@@ -1,13 +1,15 @@
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import type {
+  DesktopSnapShotShortcutAvailability,
+  DesktopSnapShotSetupAction,
+} from "@linecamp/contracts/ipc";
 import {
   isModifierPairShortcut,
   type ClientSettingsPatch,
-  type DesktopSnapShotShortcutAvailability,
-  type DesktopSnapShotSetupAction,
   type SnapShotShortcut,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settings";
 import { PlayIcon } from "lucide-react";
 import { settlePromise } from "@linecamp/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";

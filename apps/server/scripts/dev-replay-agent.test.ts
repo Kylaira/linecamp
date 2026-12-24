@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId, ProviderSessionId, ThreadId } from "@linecamp/contracts";
+import { ProviderSessionId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as AcpRegistryRuntimeCoordinator from "@linecamp/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as AcpRegistrySupport from "@linecamp/provider-acp-registry/server/AcpRegistrySupport";
 import { AcpRegistryDriver } from "@linecamp/provider-acp-registry/server/driver";

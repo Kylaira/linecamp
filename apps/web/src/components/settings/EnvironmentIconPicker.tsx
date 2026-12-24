@@ -1,11 +1,10 @@
+import { AuthSettingsWriteScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
-  AuthSettingsWriteScope,
   ENVIRONMENT_MACHINE_KINDS,
   isEnvironmentMachineKind,
-  resolveEnvironmentMachineKind,
-  type EnvironmentId,
-  type ServerConfig,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/environment";
+import { resolveEnvironmentMachineKind, type ServerConfig } from "@linecamp/contracts/server";
 import { mSource, msg, T, useGT, useMessages } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";

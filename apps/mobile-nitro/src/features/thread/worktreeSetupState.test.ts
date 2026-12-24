@@ -1,5 +1,6 @@
 import type { ThreadFeedEntry } from "@linecamp/client-runtime/work-log/thread-feed";
-import { ThreadId, type WorktreeSetupSnapshot } from "@linecamp/contracts";
+import { ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { WorktreeSetupSnapshot } from "@linecamp/contracts/worktreeSetup";
 import { describe, expect, it } from "@effect/vitest";
 
 import {

@@ -1,11 +1,7 @@
 import { pullRequestFilterProjects } from "@linecamp/client-runtime/pull-request-project-filter";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/models";
-import {
-  ISSUE_LIST_MAX_EXCLUDED_PROJECTS,
-  type EnvironmentId,
-  type IssueListInput,
-  type ProjectId,
-} from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import { ISSUE_LIST_MAX_EXCLUDED_PROJECTS, type IssueListInput } from "@linecamp/contracts/issue";
 import type { IssueListTarget } from "@linecamp/client-runtime/state/issues";
 
 import { boundIssueFilterText } from "./issueListPreferences";

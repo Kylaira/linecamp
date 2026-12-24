@@ -1,11 +1,8 @@
 import { ThreadDetailsMoreButton } from "./ThreadDetailsControl";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-  ThreadPullRequestLink,
-  VcsStatusResult,
-} from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { VcsStatusResult } from "@linecamp/contracts/git";
+import type { ThreadPullRequestLink } from "@linecamp/contracts/threadPullRequest";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
 import {
   pullRequestListLines,

@@ -1,8 +1,9 @@
 import { resolveFilesystemReadAccess } from "@linecamp/client-runtime/state/filesystem";
 import { isScratchProject } from "@linecamp/client-runtime/state/projects";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
-import type { ProjectReadFileResult } from "@linecamp/contracts";
-import { DEFAULT_SERVER_SETTINGS, LINECAMP_PROJECT_FILE_NAME } from "@linecamp/contracts";
+import type { ProjectReadFileResult } from "@linecamp/contracts/project";
+import { DEFAULT_SERVER_SETTINGS } from "@linecamp/contracts/settings";
+import { LINECAMP_PROJECT_FILE_NAME } from "@linecamp/contracts/lcProjectFile";
 import { resolveNewThreadEnvMode, resolveProjectSettings } from "@linecamp/shared/projectSettings";
 import { parseLCProjectFile } from "@linecamp/shared/lcProjectFile";
 

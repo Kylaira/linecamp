@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 import { runAtomCommand, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import type { PreviewViewportSetting, ScopedThreadRef } from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { PreviewViewportSetting } from "@linecamp/contracts/preview";
 import * as Schema from "effect/Schema";
 import { getMessages, msg } from "gt-react";
 

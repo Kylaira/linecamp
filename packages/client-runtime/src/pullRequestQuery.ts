@@ -1,4 +1,4 @@
-import type { PullRequestListFilters } from "@linecamp/contracts";
+import type { PullRequestListFilters } from "@linecamp/contracts/pullRequest";
 import { splitsSurrogatePair } from "@linecamp/shared/assistantCitations";
 
 const REVIEW_VALUES: Record<string, PullRequestListFilters["review"]> = {

@@ -4,11 +4,12 @@ import {
   messageFromError,
   translatableMessage,
 } from "@linecamp/client-runtime/errors";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { type M, msg } from "gt-react-native";
 
 import { findEnvironmentUpdate } from "./environment-maintenance";

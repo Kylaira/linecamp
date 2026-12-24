@@ -1,8 +1,6 @@
-import {
-  makeProviderSettingsSchema,
-  SettingsSecretValue,
-  SourceControlProviderKind,
-} from "@linecamp/contracts";
+import { makeProviderSettingsSchema } from "@linecamp/contracts/settings";
+import { SettingsSecretValue } from "@linecamp/contracts/settingsSecretValue";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import {

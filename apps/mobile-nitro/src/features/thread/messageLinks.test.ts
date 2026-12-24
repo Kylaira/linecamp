@@ -1,4 +1,5 @@
-import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { DEFAULT_HOSTED_APP_URL } from "@linecamp/shared/connectAuth";
 import { describe, expect, it } from "@effect/vitest";
 

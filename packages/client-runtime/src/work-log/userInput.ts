@@ -1,7 +1,5 @@
-import {
-  type OrchestrationV2TurnItem,
-  type UserInputAttachmentAnswerPayload,
-} from "@linecamp/contracts";
+import type { OrchestrationV2TurnItem } from "@linecamp/contracts/orchestrationV2";
+import type { UserInputAttachmentAnswerPayload } from "@linecamp/contracts/providerPolicy";
 import { questionAnswerEntries } from "@linecamp/shared/questionAnswers";
 import { mSource, msg, type M } from "gt-i18n";
 

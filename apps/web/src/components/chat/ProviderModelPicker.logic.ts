@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@linecamp/contracts";
+import type { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 
 import type { ModelEsque } from "./providerIconUtils";
 

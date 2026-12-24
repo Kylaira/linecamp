@@ -1,4 +1,4 @@
-import { ModelSelection } from "@linecamp/contracts";
+import { ModelSelection } from "@linecamp/contracts/modelSelection";
 import type { UsageSpeed } from "@linecamp/provider-core/server/usage";
 import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import * as Context from "effect/Context";

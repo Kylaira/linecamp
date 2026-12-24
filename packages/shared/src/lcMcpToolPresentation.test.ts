@@ -45,6 +45,12 @@ describe("resolveLCMcpSummaryAction", () => {
       "thread-transfers",
     );
     expect(resolveLCMcpSummaryAction("lc_thread_configure", {})).toBe("thread-configuration");
+    expect(
+      resolveLCMcpSummaryAction("lc_thread_configure", {
+        toolName: "lc_thread_configure",
+        args: { modelSelection: { provider: "codex", model: "gpt-5" } },
+      }),
+    ).toBe("thread-configure");
     expect(resolveLCMcpSummaryAction("schedule_task", { scheduledTaskId: "task-1" })).toBe(
       "schedule-update",
     );

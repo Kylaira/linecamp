@@ -9,13 +9,13 @@ import {
   resolveUserMessagePresentation,
   withoutVoiceReferences,
 } from "@linecamp/client-runtime/user-message";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type RunId,
-  type ScheduledTaskId,
-  type ThreadId,
-} from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type {
+  EnvironmentId,
+  RunId,
+  ScheduledTaskId,
+  ThreadId,
+} from "@linecamp/contracts/baseSchemas";
 import { assistantCitationsToPlainText } from "@linecamp/shared/assistantCitations";
 import {
   isAttachmentOnlyBootstrapPrompt,
@@ -30,7 +30,7 @@ import {
 import { markdownMathRanges } from "@linecamp/shared/markdownMath";
 import { LCUIKit } from "app-lcuikit";
 import * as Cause from "effect/Cause";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, plural, part } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
 import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";
@@ -311,7 +311,7 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
                   <Text fontSize={11} color={theme.primary}>
                     {m(
                       msg({ context: "status badge on the queued message being edited" })`Editing`,
-                    ).toLocaleUpperCase()}
+                    ).toUpperCase()}
                   </Text>
                 ) : null}
                 <MenuOverlay

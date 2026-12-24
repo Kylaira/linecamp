@@ -1,12 +1,11 @@
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 import type {
-  ModelSelection,
   OrchestrationV2ModelSwitch,
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
-  ProviderInstanceId,
-  ServerProvider,
-  ServerProviderModel,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@linecamp/contracts/server";
 import {
   DEFAULT_VARIANT_CHOICE_ID,
   getModelSelectionStringOptionValue,

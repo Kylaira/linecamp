@@ -1,10 +1,7 @@
-import {
-  SecretProviderId,
-  SecretProviderKind,
-  SecretRequestError,
-  ThreadId,
-  TurnItemId,
-} from "@linecamp/contracts";
+import { ThreadId, TurnItemId } from "@linecamp/contracts/baseSchemas";
+import { SecretProviderId } from "@linecamp/contracts/secretReference";
+import { SecretRequestError } from "@linecamp/contracts/secretRequest";
+import { SecretProviderKind } from "@linecamp/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

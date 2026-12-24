@@ -1,4 +1,4 @@
-import { GitCommandError } from "@linecamp/contracts";
+import { GitCommandError } from "@linecamp/contracts/git";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

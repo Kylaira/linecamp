@@ -4,8 +4,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
-import type { IssueDetail, IssueLabel, IssueState } from "@linecamp/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { IssueDetail, IssueLabel, IssueState } from "@linecamp/contracts/issue";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { mSource, msg, useMessages } from "gt-react-native";
 import { View } from "react-native";
 

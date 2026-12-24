@@ -1,10 +1,8 @@
 import { msg } from "gt-i18n";
 import { detailFromError, translatableDetail } from "../errors/translatable.ts";
-import type {
-  DesktopSshEnvironmentTarget,
-  EnvironmentId,
-  ExecutionEnvironmentDescriptor,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@linecamp/contracts/environment";
+import type { DesktopSshEnvironmentTarget } from "@linecamp/contracts/ipc";
 import { resolveRemotePairingTarget } from "@linecamp/shared/remote";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

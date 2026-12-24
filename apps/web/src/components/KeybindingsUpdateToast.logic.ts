@@ -1,4 +1,4 @@
-import type { ServerConfigStreamEvent } from "@linecamp/contracts";
+import type { ServerConfigStreamEvent } from "@linecamp/contracts/server";
 
 const KEYBINDINGS_TOAST_COOLDOWN_MS = 2_000;
 

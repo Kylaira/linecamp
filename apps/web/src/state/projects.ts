@@ -9,7 +9,7 @@ import {
   sameProjects,
   type ProjectGroupingSettings,
 } from "@linecamp/client-runtime/state/project-grouping";
-import { WS_METHODS } from "@linecamp/contracts";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
 
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -17,7 +17,8 @@ import { environmentShell, environmentSnapshotAtom, expectsPrimaryEnvironment } 
 import { parseScopedProjectKey } from "@linecamp/client-runtime/environment";
 import { AVAILABLE_CONNECTION_STATE } from "@linecamp/client-runtime/connection";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { serverEnvironment } from "./server";
 

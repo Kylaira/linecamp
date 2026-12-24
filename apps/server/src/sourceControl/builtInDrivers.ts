@@ -1,4 +1,4 @@
-import type { SourceControlProviderKind } from "@linecamp/contracts";
+import type { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import type {
   SourceControlDriver,
   SourceControlDriverInstance,
@@ -53,6 +53,8 @@ const DRIVERS: Readonly<Record<string, DriverImport>> = {
   "tanstack-source": () => import("@linecamp/source-control-tanstack-source/server/driver"),
   forgejo: () => import("@linecamp/source-control-forgejo/server/driver"),
   bitbucket: () => import("@linecamp/source-control-bitbucket/server/driver"),
+  "bitbucket-data-center": () =>
+    import("@linecamp/source-control-bitbucket-data-center/server/driver"),
   "azure-devops": () => import("@linecamp/source-control-azure-devops/server/driver"),
 };
 

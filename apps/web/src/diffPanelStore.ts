@@ -4,10 +4,10 @@ import { scopedThreadKey } from "@linecamp/client-runtime/environment";
 import {
   trimAsciiWhitespace,
   type RunId,
-  type ScopedThreadRef,
   type ThreadId,
   type TurnItemId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 

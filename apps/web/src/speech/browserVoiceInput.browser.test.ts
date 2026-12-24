@@ -1,10 +1,10 @@
 import { BearerConnectionTarget } from "@linecamp/client-runtime/connection";
 import { VoiceInputController } from "@linecamp/client-runtime/voice-input";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  EnvironmentId,
   type EnvironmentSpeechStatus,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/speech";
 import { decodeSpeechPcmRequest } from "@linecamp/shared/speech";
 import { expect, it, vi } from "vite-plus/test";
 

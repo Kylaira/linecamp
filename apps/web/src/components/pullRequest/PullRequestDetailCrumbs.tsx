@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { type M, useMessages, T, useGT, select } from "gt-react";

@@ -1,4 +1,4 @@
-import { ProviderDriverKind } from "@linecamp/contracts";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 import { defineProviderClient } from "@linecamp/provider-core/client";
 
 import { OpenCodeSettings } from "./settings.ts";

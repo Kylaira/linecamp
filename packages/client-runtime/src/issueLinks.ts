@@ -1,10 +1,10 @@
+import type { RepositoryIdentity } from "@linecamp/contracts/environment";
 import {
   IssueTrackerKind,
   issueTrackerBindingScopes,
   type IssueRef,
   type IssueTrackerConnectionList,
-  type RepositoryIdentity,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/issue";
 import {
   LINEAR_HOST,
   LINEAR_KIND,

@@ -1,4 +1,4 @@
-import type { PreviewAnnotationSubmission } from "@linecamp/contracts";
+import type { PreviewAnnotationSubmission } from "@linecamp/contracts/ipc";
 
 interface AnnotationKeyboardEvent {
   readonly isTrusted: boolean;

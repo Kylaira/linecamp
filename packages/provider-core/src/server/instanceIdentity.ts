@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ServerProvider } from "@linecamp/contracts";
+import type { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
 
 import type { ProviderInstance } from "@linecamp/provider-core/server/driver";
 import type { ServerProviderDraft } from "@linecamp/provider-core/server/snapshotProbe";

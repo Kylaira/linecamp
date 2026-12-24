@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@linecamp/contracts";
+import type { AssistantCitation } from "@linecamp/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   assistantCitationsToPlainText,
   collectAssistantCitations,
   expandAssistantCitationsForProvider,
   formatAssistantCitationHref,
   parseAssistantCitationHref,
-  renderAssistantCitationsAsText,
   serializeAssistantCitation,
   withAssistantCitationComment,
 } from "./assistantCitations.ts";
@@ -87,7 +87,6 @@ describe("assistant citation references", () => {
       expect(collectAssistantCitations(prompt)).toEqual([]);
       expect(assistantCitationsToPlainText(prompt)).toBe(prompt);
       expect(expandAssistantCitationsForProvider(prompt)).toBe(prompt);
-      expect(renderAssistantCitationsAsText(prompt)).toBe(prompt);
     },
   );
 

@@ -6,18 +6,14 @@ import {
 } from "@linecamp/client-runtime/state/provider-instance-display";
 import { msg, type M, mSource } from "gt-react-native";
 
-import type {
-  ModelCapabilities,
-  ModelSelection,
-  ProjectId,
-  RuntimeMode,
-  ServerConfig as LCServerConfig,
-} from "@linecamp/contracts";
-import {
-  isManagedDriverAllowed,
-  isProviderDriverKind,
-  resolveReportedProviderEnabled,
-} from "@linecamp/contracts";
+import type { ProjectId } from "@linecamp/contracts/baseSchemas";
+import { isManagedDriverAllowed } from "@linecamp/contracts/managedPolicy";
+import type { ModelCapabilities } from "@linecamp/contracts/model";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import { isProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
+import type { ServerConfig as LCServerConfig } from "@linecamp/contracts/server";
+import { resolveReportedProviderEnabled } from "@linecamp/contracts/settings";
 import { normalizeSelectionOptions } from "@linecamp/shared/model";
 import { resolveModelShortName } from "@linecamp/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@linecamp/client-runtime/providerSkills";

@@ -1,4 +1,6 @@
-import { CustomModelSetting, makeProviderSettingsSchema, TrimmedString } from "@linecamp/contracts";
+import { TrimmedString } from "@linecamp/contracts/baseSchemas";
+import { CustomModelSetting } from "@linecamp/contracts/model";
+import { makeProviderSettingsSchema } from "@linecamp/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

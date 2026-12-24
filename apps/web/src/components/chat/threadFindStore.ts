@@ -1,8 +1,6 @@
-import type {
-  OrchestrationThreadSearchMatch,
-  OrchestrationV2SearchThreadResult,
-  ScopedThreadRef,
-} from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { OrchestrationV2SearchThreadResult } from "@linecamp/contracts/orchestrationV2";
+import type { OrchestrationThreadSearchMatch } from "@linecamp/contracts/threadSearch";
 import { parseScopedThreadKey, scopedThreadKey } from "@linecamp/client-runtime/environment";
 import {
   findMessagePhrase,

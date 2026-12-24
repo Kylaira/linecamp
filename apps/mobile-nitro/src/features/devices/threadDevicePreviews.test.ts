@@ -1,4 +1,5 @@
-import { ThreadId, type DeviceServiceState } from "@linecamp/contracts";
+import { ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { DeviceServiceState } from "@linecamp/contracts/device";
 import { describe, expect, it } from "vite-plus/test";
 import { selectedThreadDevicePreview, threadDevicePreviews } from "./threadDevicePreviews.ts";
 

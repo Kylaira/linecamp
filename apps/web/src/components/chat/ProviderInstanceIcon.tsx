@@ -9,7 +9,7 @@ import {
   providerInstanceTabMetrics,
 } from "@linecamp/client-runtime/state/provider-instance-display";
 
-import { ProviderDriverKind } from "@linecamp/contracts";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 import {
   AnthropicIcon,
   AntigravityIcon,

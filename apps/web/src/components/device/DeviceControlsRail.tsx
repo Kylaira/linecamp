@@ -1,4 +1,4 @@
-import type { DeviceHostSummary, DevicePlatform } from "@linecamp/contracts";
+import type { DeviceHostSummary, DevicePlatform } from "@linecamp/contracts/device";
 import {
   Camera,
   ChevronLeft,

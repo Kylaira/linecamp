@@ -1,4 +1,4 @@
-import type { ProjectId } from "@linecamp/contracts";
+import type { ProjectId } from "@linecamp/contracts/baseSchemas";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@linecamp/contracts/settings";
 import {
   generateSpreadPinOrderKeys,

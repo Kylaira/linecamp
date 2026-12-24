@@ -1,9 +1,9 @@
+import type { OrchestrationV2AppThread } from "@linecamp/contracts/orchestrationV2";
 import type {
-  OrchestrationV2AppThread,
   ThreadLinkedPullRequest,
   ThreadPullRequestKey,
   ThreadPullRequestLink,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/threadPullRequest";
 import { canonicalRepositoryPath } from "@linecamp/shared/git";
 import { visibleThreadPullRequests } from "@linecamp/shared/threadPullRequests";
 

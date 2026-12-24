@@ -1,4 +1,4 @@
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import {
   secretRequestAnswerInput,
   secretRequestDisplay,
@@ -19,13 +19,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  type SecretProviderId,
-  type ServerSettings,
-} from "@linecamp/contracts";
+import { AuthProvidersManageScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@linecamp/contracts/orchestrationV2";
+import type { SecretProviderId } from "@linecamp/contracts/secretReference";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { hasFeatureFlag } from "@linecamp/client-runtime/state/server";
 import { T, useGT, useMessages } from "gt-react";
@@ -226,7 +224,7 @@ function PendingSecretRequestForm(props: {
     }
     setValues(typed);
     if (!isAtomCommandInterrupted(result)) {
-      pipe(
+      Function.pipe(
         squashAtomCommandFailure(result),
         (failure) => secretRequestFailureMessage(failure, messages),
         setError,
@@ -287,9 +285,12 @@ function PendingSecretRequestForm(props: {
       <div className="flex min-h-9 min-w-0 items-center gap-2 px-2.5 py-1.5">
         <KeyRoundIcon aria-hidden className="size-4 shrink-0 text-warning" />
         {multiple ? (
-          <p className="flex-1 truncate text-sm font-medium text-foreground">{item.label}</p>
+          <p dir="auto" className="flex-1 truncate text-sm font-medium text-foreground">
+            {item.label}
+          </p>
         ) : (
           <label
+            dir="auto"
             htmlFor={inputId(0)}
             className="flex-1 truncate text-sm font-medium text-foreground"
           >

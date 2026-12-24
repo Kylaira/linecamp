@@ -1,4 +1,6 @@
-import { ProjectId, type PullRequestStack, type ThreadPullRequestLink } from "@linecamp/contracts";
+import { ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestStack } from "@linecamp/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@linecamp/contracts/threadPullRequest";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -2,7 +2,7 @@ import {
   suggestMcpServerName,
   type AgentMcpServer,
   type McpServerConfig,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/agentTools";
 import { describe, expect, it } from "vite-plus/test";
 
 import { isAgentMcpServerInLC } from "./toolsSettings.ts";

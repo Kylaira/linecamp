@@ -1,15 +1,12 @@
 import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import { useAtomMount, useAtomSubscribe } from "@effect/atom-react";
 import { executeAtomQuery } from "@linecamp/client-runtime/state/runtime";
-import {
-  ProjectListEntriesError,
-  type EnvironmentId,
-  type ProjectEntry,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { ProjectListEntriesError, type ProjectEntry } from "@linecamp/contracts/project";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMessages, msg } from "gt-react-native";
 
 import { environmentCatalog } from "../../connection/catalog";

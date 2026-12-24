@@ -1,9 +1,7 @@
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
-import {
-  AuthFilesystemWriteScope,
-  type EnvironmentId,
-  ProjectWriteFileError,
-} from "@linecamp/contracts";
+import { AuthFilesystemWriteScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { ProjectWriteFileError } from "@linecamp/contracts/project";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -13,7 +11,7 @@ import {
 } from "@linecamp/client-runtime/state/runtime";
 import { fileContentRevision } from "@linecamp/shared/fileContentRevision";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { getMessages, msg } from "gt-react";
 import { useEffect } from "react";
 

@@ -1,9 +1,7 @@
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
-import {
-  AuthOrchestrationOperateScope,
-  type EditorId,
-  type EnvironmentId,
-} from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { EditorId } from "@linecamp/contracts/editor";
 import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
 import { useMessages, T, useGT, Var } from "gt-react";
 

@@ -3,7 +3,7 @@ import {
   excerptExpansionOldContents,
   type DiffRow,
 } from "@linecamp/client-runtime/review-guide-tour";
-import type { PullRequestReviewGuideExcerpt } from "@linecamp/contracts";
+import type { PullRequestReviewGuideExcerpt } from "@linecamp/contracts/pullRequestReviewGuide";
 
 // Other hunks shift old-side context; expand against an excerpt-matching old side.
 // Loads with the source file's diff, which the loaded contents must reproduce.

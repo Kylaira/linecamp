@@ -5,13 +5,12 @@ import * as Dialog from "./ui/Dialog";
 import { useOpenPullRequest } from "../native/useOpenPullRequest";
 import { SourceFileSurface } from "../features/files/SourceFileSurface";
 import { filePreviewKind } from "@linecamp/shared/filePreview";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import type {
   ComposerContextRecord,
   ElementContextSource,
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/composerContext";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { formatAttachmentSize } from "@linecamp/client-runtime/state/attachments";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";

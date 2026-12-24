@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
-import type { EnvironmentId, SourceControlSignInPrompt } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { SourceControlSignInPrompt } from "@linecamp/contracts/sourceControl";
 import {
   readHostCredentialSettings,
   type SourceControlAppSignIn,

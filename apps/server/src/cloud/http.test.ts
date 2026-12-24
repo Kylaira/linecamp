@@ -10,9 +10,9 @@ import {
   AuthAccessTokenType,
   AuthEnvironmentBootstrapTokenType,
   AuthTokenExchangeGrantType,
-  EnvironmentHttpApi,
-  EnvironmentId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/auth";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { EnvironmentHttpApi } from "@linecamp/contracts/environmentHttp";
 import {
   RelayEnvironmentLinkProofPayload,
   type RelayLinkProofRequest,
@@ -22,7 +22,8 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { HttpClient, HttpServer } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpServer from "effect/http/HttpServer";
 import * as Etag from "effect/http/Etag";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -124,6 +125,7 @@ const layerLinkProofRoutes = HttpApiBuilder.layer(LinkProofTestApi).pipe(
         requestRecovery: () => Effect.void,
         restartConnector: () => Effect.succeed(false),
         tunnelConnected: Stream.never,
+        tunnelWanted: Stream.empty,
         withLinkStateLock: (effect) => effect,
       }),
     ),

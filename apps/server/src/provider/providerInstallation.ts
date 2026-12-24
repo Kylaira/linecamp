@@ -1,14 +1,11 @@
+import { ProviderDriverKind, type ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import {
-  AntigravitySettings,
-  ClaudeSettings,
-  CodexSettings,
-  ProviderDriverKind,
   type ProviderInstallCancelInput,
   type ProviderInstallState,
-  type ProviderInstanceId,
-  ProviderSetupError,
   type ProviderSetupInput,
-} from "@linecamp/contracts";
+  ProviderSetupError,
+} from "@linecamp/contracts/providerSetup";
+import { AntigravitySettings, ClaudeSettings, CodexSettings } from "@linecamp/contracts/settings";
 import { resolveCommandPath } from "@linecamp/shared/shell";
 import type { VendorCliInstallDriver } from "@linecamp/shared/vendorCliInstall";
 import * as Context from "effect/Context";

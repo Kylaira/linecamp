@@ -1,4 +1,5 @@
-import type { EnvironmentId, ThreadGroup } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ThreadGroup } from "@linecamp/contracts/orchestrationV2";
 
 import { readEnvironmentThreadGroupsEnabled, readThreadShells } from "../state/entities";
 

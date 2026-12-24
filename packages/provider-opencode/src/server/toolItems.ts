@@ -1,4 +1,4 @@
-import type { OrchestrationV2TurnItem } from "@linecamp/contracts";
+import type { OrchestrationV2TurnItem } from "@linecamp/contracts/orchestrationV2";
 import { splitsSurrogatePair } from "@linecamp/shared/assistantCitations";
 import { parseGrepOutput } from "@linecamp/shared/grepOutput";
 import { HTML_RENDER_TOOL_NAME } from "@linecamp/shared/htmlRender";

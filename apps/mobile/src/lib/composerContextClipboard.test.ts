@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   COMPOSER_CONTEXT_MAX_RECORDS,
   ComposerContextId,
-  EnvironmentId,
-  ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/composerContext";
 import { DEFAULT_HOSTED_APP_URL } from "@linecamp/shared/connectAuth";
 import { encodeComposerContextFragment } from "@linecamp/shared/composerContextClipboard";
 import {

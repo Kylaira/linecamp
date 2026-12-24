@@ -1,11 +1,8 @@
 import { availableScratchWorkspaceRoot } from "@linecamp/client-runtime/operations/projects";
 import { isScratchProject } from "@linecamp/client-runtime/state/projects";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  resolveEnvironmentMachineKind,
-} from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@linecamp/contracts/server";
 
 import type { EnvironmentOption } from "../components/BranchToolbar.logic";
 import {

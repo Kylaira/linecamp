@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import type { ChildThreadApproval } from "@linecamp/client-runtime/state/thread-requests";
 import {
   isAtomCommandInterrupted,

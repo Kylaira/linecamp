@@ -6,12 +6,10 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadHandoffProjectChoice,
-  type TurnItemId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/auth";
+import type { EnvironmentId, ProjectId, TurnItemId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { ThreadHandoffProjectChoice } from "@linecamp/contracts/rpc";
 import { withoutRemoteUrlCredentials } from "@linecamp/shared/cloneUrl";
 import { useGT } from "gt-react-native";
 import { useState } from "react";

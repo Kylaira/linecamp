@@ -4,16 +4,16 @@ import {
   resolveVisibleWorktreeSetup,
   worktreeSetupAgentStarted,
 } from "@linecamp/client-runtime/worktree-setup";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
-  type EnvironmentId,
-  type ThreadId,
   WORKTREE_SETUP_STAGE_ORDER,
   type WorktreeSetupSnapshot,
   type WorktreeSetupStage,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/worktreeSetup";
 import { formatDuration, formatLiveDuration } from "@linecamp/shared/orchestrationTimingCopy";
 import { LCUIKit } from "app-lcuikit";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, type Msg } from "gt-i18n";
 import { useState } from "react";
 import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";

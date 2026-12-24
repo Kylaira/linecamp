@@ -4,7 +4,7 @@ import type {
   PullRequestComment,
   PullRequestDetail,
   PullRequestViewerPermissions,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

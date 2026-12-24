@@ -13,21 +13,20 @@ import {
 } from "@linecamp/client-runtime/state/thread-subagents";
 import type { SubagentWorkflowGroup } from "@linecamp/client-runtime/state/subagentRuntime";
 import { threadFamilyRead } from "@linecamp/client-runtime/state/threads";
+import type { EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@linecamp/contracts/orchestrationProject";
 import {
   isOrchestrationV2WorkActive,
-  type EnvironmentId,
-  type OrchestrationProjectShell,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
-  type ProjectId,
-  type ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
 import { deriveSubagentElapsedMs } from "@linecamp/shared/orchestrationTiming";
 import { formatDuration, formatLiveDuration } from "@linecamp/shared/orchestrationTimingCopy";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Haptics from "expo-haptics";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react-native";
 import { use, useState } from "react";

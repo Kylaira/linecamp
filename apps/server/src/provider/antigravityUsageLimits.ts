@@ -1,9 +1,9 @@
-import {
-  ProviderDriverKind,
-  type AntigravitySettings,
-  type ServerProviderUsageLimits,
-  type ServerProviderUsageWindow,
-} from "@linecamp/contracts";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type {
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+} from "@linecamp/contracts/providerUsageLimits";
+import type { AntigravitySettings } from "@linecamp/contracts/settings";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { compareSemverVersions } from "@linecamp/shared/semver";
 import { resolveSpawnCommand } from "@linecamp/shared/shell";

@@ -1,4 +1,4 @@
-import type { AgentFeedbackMode } from "@linecamp/contracts";
+import type { AgentFeedbackMode } from "@linecamp/contracts/settings";
 
 import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
 

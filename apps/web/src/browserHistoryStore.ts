@@ -3,13 +3,10 @@ import {
   scopedThreadKey,
   scopeProjectRef,
 } from "@linecamp/client-runtime/environment";
-import {
-  type EnvironmentId,
-  INCOGNITO_BROWSER_PROFILE_ID,
-  type PreviewSessionSnapshot,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { INCOGNITO_BROWSER_PROFILE_ID } from "@linecamp/contracts/browserProfile";
+import type { ScopedProjectRef, ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { PreviewSessionSnapshot } from "@linecamp/contracts/preview";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 

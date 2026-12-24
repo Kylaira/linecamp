@@ -1,8 +1,6 @@
-import {
-  PROVIDER_DISPLAY_NAMES,
-  ProviderDriverKind,
-  type UsageProviderKind,
-} from "@linecamp/contracts";
+import { PROVIDER_DISPLAY_NAMES } from "@linecamp/contracts/model";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { UsageProviderKind } from "@linecamp/contracts/usage";
 
 export const PROVIDER_ORDER: readonly UsageProviderKind[] = [
   "codex",
@@ -12,6 +10,7 @@ export const PROVIDER_ORDER: readonly UsageProviderKind[] = [
   "opencode",
   "antigravity",
   "pi",
+  "githubCopilot",
   "muse",
 ];
 
@@ -28,5 +27,6 @@ export const PROVIDER_LABEL: Record<UsageProviderKind, string> = {
   opencode: "OpenCode",
   antigravity: "Antigravity",
   pi: "Pi",
+  githubCopilot: "GitHub Copilot",
   muse: "Muse Code",
 };

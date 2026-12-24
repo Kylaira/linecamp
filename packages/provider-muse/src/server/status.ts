@@ -1,4 +1,4 @@
-import { ServerProviderModel } from "@linecamp/contracts";
+import { ServerProviderModel } from "@linecamp/contracts/server";
 import { MuseSettings } from "../settings.ts";
 import { resolveSpawnCommand } from "@linecamp/shared/shell";
 import * as HostProcess from "@linecamp/shared/HostProcess";

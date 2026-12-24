@@ -1,5 +1,5 @@
-import type { EnvironmentId } from "@linecamp/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 

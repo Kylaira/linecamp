@@ -1,4 +1,4 @@
-import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@linecamp/contracts";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@linecamp/contracts/chatAttachment";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { isComposerSubmissionBlocked, submitComposerDraft } from "./composerSubmission";

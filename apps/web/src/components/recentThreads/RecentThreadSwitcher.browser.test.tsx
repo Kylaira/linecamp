@@ -1,14 +1,9 @@
 import { RegistryContext } from "@effect/atom-react";
 import { scopedThreadKey, scopeThreadRef } from "@linecamp/client-runtime/environment";
 import { scopeProject, scopeThreadShell } from "@linecamp/client-runtime/state/models";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type EnvironmentMachineKind,
-} from "@linecamp/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@linecamp/contracts/environment";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { compileResolvedKeybindingsConfig } from "@linecamp/shared/keybindings";
 import {
   createMemoryHistory,
@@ -20,7 +15,8 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

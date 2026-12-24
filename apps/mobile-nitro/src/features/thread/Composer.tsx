@@ -19,6 +19,7 @@ import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
 } from "@linecamp/client-runtime/state/thread-requests";
+import { isBackgroundWorkRefusal } from "@linecamp/client-runtime/state/thread-execution";
 import { parseCodexFeedbackCommand } from "@linecamp/client-runtime/state/threads";
 import {
   pastedTextDisposition,
@@ -26,16 +27,18 @@ import {
   wouldTextPasteExceedLimit,
   PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES,
 } from "@linecamp/client-runtime/text-paste";
+import type { AssistantCitation } from "@linecamp/contracts/assistantCitations";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
 import {
-  type AssistantCitation,
-  AuthOrchestrationOperateScope,
   type ChatAttachment,
-  type ComposerContextRecord,
-  type OrchestrationMessageContext,
-  type OrchestrationV2PromptSuggestion,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type ScopedThreadRef,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/chatAttachment";
+import type {
+  ComposerContextRecord,
+  OrchestrationMessageContext,
+} from "@linecamp/contracts/composerContext";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { OrchestrationV2PromptSuggestion } from "@linecamp/contracts/orchestrationV2";
 import {
   collectAssistantCitations,
   serializeAssistantCitation,
@@ -65,7 +68,7 @@ import { isUsageLimitsCommand } from "@linecamp/shared/usageLimits";
 import { trimMessageText } from "@linecamp/shared/model";
 import { msg } from "gt-i18n";
 import * as Cause from "effect/Cause";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import {
   memo,
   type RefObject,
@@ -79,7 +82,7 @@ import {
 } from "react";
 import { Platform } from "nitro-ui-core";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
-import { Text, View } from "nitro-ui-renderer";
+import { Text, View, type ViewRef } from "nitro-ui-renderer";
 
 import { useIsSplitExpanded } from "../../navigation/splitView.ts";
 import { openAppLink } from "../../navigation/rootNavigation.ts";
@@ -174,6 +177,7 @@ import {
 } from "@linecamp/client-runtime/secret-request";
 import {
   assistantCitationDraftWithinLimit,
+  goToCitedMessage,
   openAssistantCitationSheet,
 } from "./AssistantCitationSheet.tsx";
 import { CompactBeforeSendControl, useCompactBeforeSend } from "./CompactBeforeSend.tsx";
@@ -254,6 +258,7 @@ function SendButton(props: {
   return (
     <RoundButton
       icon={presentation.icon}
+      title={presentation.label}
       onPress={() => props.onSend()}
       filled
       large={props.large}
@@ -345,6 +350,7 @@ function ComposerNotice(props: {
   readonly onDismiss?: () => void;
 }) {
   const theme = useTheme();
+  const m = useMessages();
   const color = props.tone === "danger" ? theme.danger : theme.muted;
   return (
     <View
@@ -370,6 +376,7 @@ function ComposerNotice(props: {
       {props.onDismiss ? (
         <Pressable
           onPress={props.onDismiss}
+          accessibilityTitle={m(msg("Dismiss message"))}
           layout={{ width: 32, height: 32, justifyContent: "center", alignItems: "center" }}
         >
           <Icon name="xmark" size={11} color={theme.secondary} />
@@ -383,9 +390,11 @@ function ComposerNotice(props: {
 function ModelChip(props: { readonly threadRef: ScopedThreadRef; readonly compact: boolean }) {
   const theme = useTheme();
   const summary = useModelSummary(props.threadRef);
+  const title = summary.effortLabel ? `${summary.label} · ${summary.effortLabel}` : summary.label;
   return (
     <Pressable
       onPress={() => openModelPicker(props.threadRef)}
+      accessibilityTitle={props.compact ? title : undefined}
       layout={{
         flexDirection: "row",
         alignItems: "center",
@@ -410,7 +419,7 @@ function ModelChip(props: { readonly threadRef: ScopedThreadRef; readonly compac
           ellipsizeMode="tail"
           layout={{ flexShrink: 1 }}
         >
-          {summary.effortLabel ? `${summary.label} · ${summary.effortLabel}` : summary.label}
+          {title}
         </Text>
       )}
       <Icon name="chevron.down" size={10} color={theme.secondary} />
@@ -429,7 +438,7 @@ const draftLoaders = new Map<
     readonly editor: RefObject<ComposerEditorHandle | null>;
   }
 >();
-const citationInserters = new Map<string, (citation: AssistantCitation) => void>();
+const citationInserters = new Map<string, (citation: AssistantCitation) => boolean>();
 
 const draftKeyOf = (ref: ScopedThreadRef) => `${ref.environmentId}:${ref.threadId}`;
 
@@ -466,18 +475,17 @@ export function queueComposerDraft(
 }
 
 /** Inserts an assistant citation chip into the thread's composer and focuses it. */
-export function insertComposerCitation(ref: ScopedThreadRef, citation: AssistantCitation): void {
+export function insertComposerCitation(ref: ScopedThreadRef, citation: AssistantCitation): boolean {
   const key = draftKeyOf(ref);
-  if (hasQueuedDictationSend(key)) return;
+  if (hasQueuedDictationSend(key)) return false;
   const inserter = citationInserters.get(key);
-  if (inserter) {
-    inserter(citation);
-    return;
-  }
+  if (inserter) return inserter(citation);
   const current = readComposerDraft(key).text;
   const prefix = current.length > 0 && !/\s$/.test(current) ? " " : "";
   const next = `${current}${prefix}${serializeAssistantCitation(citation)} `;
-  if (assistantCitationDraftWithinLimit(next)) setComposerDraftText(key, next);
+  if (!assistantCitationDraftWithinLimit(next)) return false;
+  setComposerDraftText(key, next);
+  return true;
 }
 
 /** The thread's glass composer: a growing multi-line draft, dictation and send. */
@@ -508,6 +516,8 @@ export const Composer = memo(function Composer(props: {
     readonly approvals: ReadonlyArray<ThreadPendingApproval>;
     readonly onStop: () => void;
     readonly onResume: () => Promise<void>;
+    /** Background work refused a send, whose error says to press Stop. */
+    readonly onBackgroundWorkRefusal: () => void;
     /** The provider's predicted next prompt; a space typed into the empty composer inserts it. */
     readonly promptSuggestion: OrchestrationV2PromptSuggestion | null;
   };
@@ -546,6 +556,7 @@ export const Composer = memo(function Composer(props: {
         : props.bottomInset + 8;
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const editor = useRef<ComposerEditorHandle | null>(null);
+  const pillRow = useRef<ViewRef | null>(null);
   const composerKey = draftKeyOf(props.threadRef);
   const queuedEdit = useQueuedRunEdit(props.run ? props.threadRef : null);
   // A queued message is edited in a draft of its own, so the thread's unsent one comes back after.
@@ -1326,6 +1337,9 @@ export const Composer = memo(function Composer(props: {
         : result._tag === "Failure"
           ? failureText(result.cause)
           : null;
+    if (result?._tag === "Failure" && isBackgroundWorkRefusal(Cause.squash(result.cause))) {
+      props.run?.onBackgroundWorkRefusal();
+    }
     if (failure !== null) {
       setSentOverSuggestion(composerKey, null);
     } else {
@@ -1440,6 +1454,34 @@ export const Composer = memo(function Composer(props: {
       : null;
   // apps/mobile's expanded editor: a multi-line draft takes the row and the controls move below.
   const expanded = textSize.expanded && (draft !== "" || offeredPromptSuggestion !== null);
+  const suggestionHint = m(msg("Space to use"));
+  // A new offer is sized from a native measure before it draws. The editor's own report lands
+  // frames later, so the offer would wrap in the one-row composer, then grow and shrink.
+  useLayoutEffect(() => {
+    const handle = editor.current;
+    const row = pillRow.current;
+    if (offeredPromptSuggestion === null || handle === null || row === null) return;
+    if (textSize.inlineWidth === 0) return;
+    const inline = handle.measurePlaceholder(
+      offeredPromptSuggestion,
+      suggestionHint,
+      textSize.inlineWidth,
+    );
+    const fitsInline = inline.height <= LINE_HEIGHT * 1.5;
+    // Expanded, the editor spans the row between its insets.
+    const measured = fitsInline
+      ? inline
+      : handle.measurePlaceholder(
+          offeredPromptSuggestion,
+          suggestionHint,
+          row.getFrame().width - 2 * EXPANDED_TEXT_INSET,
+        );
+    setTextSize((size) =>
+      size.height === measured.height && size.expanded === !fitsInline
+        ? size
+        : { height: measured.height, expanded: !fitsInline, inlineWidth: size.inlineWidth },
+    );
+  }, [offeredPromptSuggestion, suggestionHint, textSize.inlineWidth]);
   const showAttachmentStrip =
     keptAttachments.length > 0 ||
     (expanded && attachments.length > 0) ||
@@ -1488,7 +1530,10 @@ export const Composer = memo(function Composer(props: {
   };
 
   const insertCitation = (citation: AssistantCitation) => {
-    if (!editable) return;
+    if (!editable) {
+      void showAlert(m(msg("Could not add quote")), m(msg("Try again in a moment.")));
+      return false;
+    }
     const current = draftRef.current;
     const range = selection.current ?? { start: current.length, end: current.length };
     const prefix = range.start > 0 && !/\s/.test(current[range.start - 1]!) ? " " : "";
@@ -1503,10 +1548,11 @@ export const Composer = memo(function Composer(props: {
           ),
         ),
       );
-      return;
+      return false;
     }
     replaceDraft(next, range.start + inserted.length);
     editor.current?.focus();
+    return true;
   };
   const latestInsertCitation = useRef(insertCitation);
   useLayoutEffect(() => {
@@ -1559,20 +1605,7 @@ export const Composer = memo(function Composer(props: {
           if (change) replaceDraft(change.next, change.caret);
         },
         canChangeComment: (comment) => withComment(comment) !== null,
-        onOpenThread: (target) => {
-          if (
-            target.environmentId === props.threadRef.environmentId &&
-            target.threadId === props.threadRef.threadId
-          ) {
-            return;
-          }
-          navigation.push("Thread", {
-            environmentId: target.environmentId,
-            threadId: target.threadId,
-            title: "",
-            subtitle: "",
-          });
-        },
+        onOpenThread: (target) => goToCitedMessage(navigation, props.threadRef, target),
       });
       return;
     }
@@ -1632,6 +1665,13 @@ export const Composer = memo(function Composer(props: {
       {dictation.isAvailable || dictating ? (
         <RoundButton
           icon={phase === "recording" ? "stop.fill" : "mic"}
+          title={
+            dictationBusy
+              ? m(msg("Preparing voice input"))
+              : phase === "recording"
+                ? m(msg("Stop voice input"))
+                : m(msg("Start dictation"))
+          }
           onPress={phase === "recording" ? dictation.stop : () => void startVoiceInput()}
           filled={false}
           large={usesLargeControls}
@@ -1650,6 +1690,7 @@ export const Composer = memo(function Composer(props: {
       ) : showStop ? (
         <RoundButton
           icon="stop.fill"
+          title={m(msg("Stop agent"))}
           onPress={onStop}
           enabled={canOperate}
           filled
@@ -1660,6 +1701,7 @@ export const Composer = memo(function Composer(props: {
       ) : showResume ? (
         <RoundButton
           icon="play"
+          title={m(msg("Resume thread"))}
           onPress={() => void resume()}
           filled
           large={usesLargeControls}
@@ -1864,7 +1906,7 @@ export const Composer = memo(function Composer(props: {
                 if (text !== draftRef.current) replaceDraft(text);
               }}
               onPreview={(id) => {
-                if (editable) previewDraftAttachments(attachments, id);
+                if (editable) void previewDraftAttachments(attachments, id);
               }}
               onPreviewQueued={(attachment) => {
                 if (editable) openAttachment(navigation, props.threadRef, attachment);
@@ -1872,15 +1914,13 @@ export const Composer = memo(function Composer(props: {
             />
           </View>
         ) : null}
-        <View layout={pillContainerLayout}>
+        <View ref={pillRow} layout={pillContainerLayout}>
           <View layout={{ flexDirection: "row", alignItems: "flex-end", gap: 2 }}>
             {expanded ? null : attachButton}
             <View layout={textLayout}>
               <ComposerEditor
                 placeholder={offeredPromptSuggestion ?? placeholder}
-                placeholderHint={
-                  offeredPromptSuggestion === null ? undefined : m(msg("Space to use"))
-                }
+                placeholderHint={offeredPromptSuggestion === null ? undefined : suggestionHint}
                 textColor={theme.foreground}
                 placeholderColor={theme.secondary}
                 fontSize={FONT_SIZE}
@@ -1995,7 +2035,7 @@ export const Composer = memo(function Composer(props: {
                         }
                       : {})}
                     onPreview={(id) => {
-                      if (editable) previewDraftAttachments(attachments, id);
+                      if (editable) void previewDraftAttachments(attachments, id);
                     }}
                   />
                 ) : null}

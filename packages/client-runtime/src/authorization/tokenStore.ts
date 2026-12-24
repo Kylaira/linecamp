@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { RelayManagedEndpoint } from "@linecamp/contracts/relay";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";

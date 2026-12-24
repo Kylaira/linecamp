@@ -1,4 +1,4 @@
-import type { PreviewViewportSetting, PreviewViewportSize } from "@linecamp/contracts";
+import type { PreviewViewportSetting, PreviewViewportSize } from "@linecamp/contracts/preview";
 import {
   useEffect,
   useLayoutEffect,

@@ -1,4 +1,5 @@
-import { type OrchestrationV2UserInputQuestion, TrimmedNonEmptyString } from "@linecamp/contracts";
+import { TrimmedNonEmptyString } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2UserInputQuestion } from "@linecamp/contracts/orchestrationV2";
 import type { AcpAdapterFlavor } from "@linecamp/provider-acp/server/adapter";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";

@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import type { ServerInstallation } from "@linecamp/contracts";
+import type { ServerInstallation } from "@linecamp/contracts/environment";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { resolveCommandPath } from "@linecamp/shared/shell";
 

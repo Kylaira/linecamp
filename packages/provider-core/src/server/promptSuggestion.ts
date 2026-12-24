@@ -1,4 +1,7 @@
-import { isCompactionCommandMessage, isDelegatedAppThread } from "@linecamp/contracts";
+import {
+  isCompactionCommandMessage,
+  isDelegatedAppThread,
+} from "@linecamp/contracts/orchestrationV2";
 import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@linecamp/shared/composerContextReferences";
 import { causeErrorTag } from "@linecamp/shared/observability";
 import * as Effect from "effect/Effect";

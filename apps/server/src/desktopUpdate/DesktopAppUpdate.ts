@@ -1,10 +1,10 @@
+import type { DesktopUpdateState } from "@linecamp/contracts/ipc";
+import type { DesktopUpdateStatusReport } from "@linecamp/contracts/resourceTelemetry";
 import {
   ServerSelfUpdateError,
-  type DesktopUpdateState,
-  type DesktopUpdateStatusReport,
   type ServerSelfUpdateProgressStage,
   type ServerSelfUpdateResult,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/server";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";

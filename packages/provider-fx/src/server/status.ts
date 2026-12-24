@@ -1,8 +1,8 @@
-import {
-  type ServerProviderAuth,
-  type ServerProviderModel,
-  type ServerProviderSubProvider,
-} from "@linecamp/contracts";
+import type {
+  ServerProviderAuth,
+  ServerProviderModel,
+  ServerProviderSubProvider,
+} from "@linecamp/contracts/server";
 import type { FxSettings } from "../settings.ts";
 import { createModelCapabilities } from "@linecamp/shared/model";
 import { resolveSpawnCommand } from "@linecamp/shared/shell";

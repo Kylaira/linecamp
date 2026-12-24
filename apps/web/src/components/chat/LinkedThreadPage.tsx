@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
-import type { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { Navigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 

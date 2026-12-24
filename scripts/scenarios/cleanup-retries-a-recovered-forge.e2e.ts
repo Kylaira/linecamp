@@ -1,4 +1,5 @@
-import { CommandId, ProviderInstanceId, ThreadId } from "@linecamp/contracts";
+import { CommandId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { writeFakeCli } from "@linecamp/provider-testing/fakeCli";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";

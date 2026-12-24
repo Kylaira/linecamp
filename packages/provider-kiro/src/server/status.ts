@@ -1,23 +1,19 @@
 import { loadProviderModule } from "@linecamp/provider-core/server/lazyAdapter";
 import { resolveProviderProbeTimeoutMs } from "@linecamp/provider-core/server/snapshotProbe";
-import {
-  type ModelCapabilities,
-  ProviderDriverKind,
-  type ProviderOptionDescriptor,
-  type ServerProviderAuth,
-  type ServerProviderModel,
-} from "@linecamp/contracts";
+import type { ModelCapabilities, ProviderOptionDescriptor } from "@linecamp/contracts/model";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ServerProviderAuth, ServerProviderModel } from "@linecamp/contracts/server";
 import type { KiroSettings } from "../settings.ts";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { createModelCapabilities } from "@linecamp/shared/model";
 import { resolveSpawnCommand } from "@linecamp/shared/shell";
-import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { ChildProcess, type ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { KIRO_AGENT_CONFIG_ID, KIRO_SUPPORTED_RUNTIME_MODES } from "./constants.ts";
 import {
@@ -357,11 +353,7 @@ const probeKiroAgents = Effect.fn("KiroProvider.probeKiroAgents")(function* (
 export const checkKiroProviderStatus = Effect.fn("checkKiroProviderStatus")(function* (
   settings: KiroSettings,
   environment: NodeJS.ProcessEnv,
-): Effect.fn.Return<
-  ServerProviderDraft,
-  never,
-  ChildProcessSpawner.ChildProcessSpawner | SecureRandom.SecureRandom
-> {
+): Effect.fn.Return<ServerProviderDraft, never, ChildProcessSpawner.ChildProcessSpawner> {
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
   if (!settings.enabled) {
     return snapshot(settings, checkedAt, {

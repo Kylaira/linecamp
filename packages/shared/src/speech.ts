@@ -1,10 +1,10 @@
 import {
   SPEECH_MAX_OPTIONS_BYTES,
+  SpeechTranscriptionOptions,
   type SpeechCustomWords,
   type SpeechAudioEncoding,
   type SpeechBenchmarkTier,
-  SpeechTranscriptionOptions,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/speech";
 import * as Schema from "effect/Schema";
 import recommendationPolicy from "./speechRecommendationPolicy.json" with { type: "json" };
 

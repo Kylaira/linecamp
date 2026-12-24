@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  IssueTrackerKind,
-  ProjectId,
-  ThreadId,
-  type ThreadIssueLink,
-} from "@linecamp/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { IssueTrackerKind, type ThreadIssueLink } from "@linecamp/contracts/issue";
 import { expect, it } from "vite-plus/test";
 
 import "~/index.css";

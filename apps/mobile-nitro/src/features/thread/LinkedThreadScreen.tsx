@@ -11,7 +11,7 @@ import {
   createThreadFeedCache,
   type ThreadFeedEntry,
 } from "@linecamp/client-runtime/work-log/thread-feed";
-import { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import { msg } from "gt-i18n";
 import { useState } from "react";

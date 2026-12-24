@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { MessageId, ProviderDriverKind, ProviderTurnId, ThreadId } from "@linecamp/contracts";
+import { MessageId, ProviderTurnId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 import * as KeyedLock from "@linecamp/shared/KeyedLock";
 import * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";

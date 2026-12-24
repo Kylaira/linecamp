@@ -1,9 +1,9 @@
+import type { ChatAttachment } from "@linecamp/contracts/chatAttachment";
 import {
-  type ChatAttachment,
   isCompactionCommandMessage,
   type OrchestrationV2Actor,
   type OrchestrationV2CreationSource,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
 import { assistantCitationsToPlainText } from "@linecamp/shared/assistantCitations";
 import { isAttachmentOnlyBootstrapPrompt } from "@linecamp/shared/composerContextReferences";
 import { voiceMessageDuration } from "@linecamp/shared/speech";

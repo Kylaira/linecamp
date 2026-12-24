@@ -1,4 +1,4 @@
-import { AgentChatFileAttachment, ChatImageAttachment } from "@linecamp/contracts";
+import { AgentChatFileAttachment, ChatImageAttachment } from "@linecamp/contracts/chatAttachment";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 

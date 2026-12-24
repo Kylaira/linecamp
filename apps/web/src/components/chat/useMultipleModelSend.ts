@@ -1,12 +1,9 @@
 import { useMessages, msg, plural, part } from "gt-react";
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ThreadId,
-} from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";

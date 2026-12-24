@@ -1,11 +1,10 @@
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   IssueListEntry,
   IssueListResult,
   IssueTrackerKind,
   IssueTrackerSummary,
-  ProjectId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/issue";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

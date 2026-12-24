@@ -2,7 +2,7 @@ import {
   pullRequestConversationThreads,
   type PullRequestActivity,
   type PullRequestDetail,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 import type { ReviewGuideGenerationInput } from "@linecamp/provider-core/server/textGeneration";
 import { graphemePrefix } from "@linecamp/shared/graphemes";
 

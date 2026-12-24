@@ -1,11 +1,8 @@
-import type {
-  OrchestrationV2TurnItem,
-  ProviderInstanceId,
-  RunAttemptId,
-  ServerProvider,
-  ServerProviderUsageWindow,
-  ThreadId,
-} from "@linecamp/contracts";
+import type { RunAttemptId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@linecamp/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@linecamp/contracts/providerUsageLimits";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import type { ProviderInstance } from "@linecamp/provider-core/server/driver";
 import {
   type UsageReport,
@@ -55,6 +52,7 @@ const pressureCodes = new Set([
   "api_error_529",
   "overloaded",
   "rate_limit",
+  "provider.rate-limit",
 ]);
 
 type LimitSignal =

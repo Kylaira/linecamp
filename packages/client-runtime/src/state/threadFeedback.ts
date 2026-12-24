@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "../errors/translatable.ts";
-import { MessageId, type ProviderUploadFeedbackResult } from "@linecamp/contracts";
+import { MessageId } from "@linecamp/contracts/baseSchemas";
+import type { ProviderUploadFeedbackResult } from "@linecamp/contracts/provider";
 
 import {
   isAtomCommandInterrupted,

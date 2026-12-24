@@ -1,10 +1,5 @@
-import {
-  ComposerContextId,
-  type ComposerContextRecord,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
-} from "@linecamp/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ComposerContextId, type ComposerContextRecord } from "@linecamp/contracts/composerContext";
 import { describe, expect, it } from "vite-plus/test";
 
 import { serializeAssistantCitation } from "./assistantCitations.ts";

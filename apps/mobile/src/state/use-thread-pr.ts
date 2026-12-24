@@ -4,9 +4,10 @@ import {
   createLinkedPullRequestSummaryAtomFamily,
   pullRequestDetailToVcsStatus,
 } from "@linecamp/client-runtime/state/pull-requests";
-import type { EnvironmentId, PullRequestSummary } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestSummary } from "@linecamp/contracts/pullRequest";
 import * as Effect from "effect/Effect";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMessages } from "gt-react-native";
 import { use, useMemo } from "react";
 

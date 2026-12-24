@@ -1,7 +1,7 @@
 import {
   PULL_REQUEST_CHANGE_BATCH_LIMIT,
   type PullRequestLabelCandidate,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 import { foldPullRequestCompletionSearch } from "@linecamp/shared/pullRequestComposerTrigger";
 
 /** Picks that differ from the host, keyed by candidate. Nothing is sent until the picker closes. */

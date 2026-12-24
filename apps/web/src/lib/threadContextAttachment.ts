@@ -1,4 +1,5 @@
-import type { EnvironmentId, OrchestrationV2ThreadTranscript } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2ThreadTranscript } from "@linecamp/contracts/orchestrationV2";
 import { splitsSurrogatePair } from "@linecamp/shared/assistantCitations";
 import { toKindScopedComposerContextId } from "@linecamp/shared/composerContextReferences";
 import { threadTranscriptHeader } from "@linecamp/shared/threadTranscript";

@@ -4,7 +4,7 @@
  *
  * @module provider-fx/client
  */
-import { ProviderDriverKind } from "@linecamp/contracts";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 import { defineProviderClient } from "@linecamp/provider-core/client";
 
 import { FxSettings } from "./settings.ts";

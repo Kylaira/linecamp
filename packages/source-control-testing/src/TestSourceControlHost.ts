@@ -1,12 +1,11 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { GitCommandError } from "@linecamp/contracts/git";
 import {
   DEFAULT_SERVER_SETTINGS,
-  GitCommandError,
   type ServerSettings,
   type ServerSettingsPatch,
-  VcsProcessExitError,
-  VcsProcessSpawnError,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settings";
+import { VcsProcessExitError, VcsProcessSpawnError } from "@linecamp/contracts/vcs";
 import { applyServerSettingsPatch } from "@linecamp/shared/serverSettings";
 import * as SourceControlHost from "@linecamp/source-control-core/server/SourceControlHost";
 import * as Context from "effect/Context";

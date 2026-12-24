@@ -1,10 +1,10 @@
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { OrchestrationProjectShell } from "@linecamp/contracts/orchestrationProject";
 import type {
-  ModelSelection,
   OrchestrationV2TurnItemStatus,
   OrchestrationV2ThreadShell,
-  OrchestrationProjectShell,
-  ServerProvider,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import { formatModelSlugName, resolveSelectableModel } from "@linecamp/shared/model";
 import { fileDisplayName } from "@linecamp/shared/path";
 import { graphemeCutIndex, trimCutPrefix } from "@linecamp/shared/String";

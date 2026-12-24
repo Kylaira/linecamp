@@ -2,11 +2,13 @@ import {
   DEFAULT_BROWSER_PROFILE_ID,
   resolveBrowserProfiles,
   type BrowserProfile,
-  type DesktopPreviewTabDefaults,
-  type PreviewAppearancePreference,
-  type PreviewViewportSetting,
-  type PreviewZoomFactor,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/browserProfile";
+import type { DesktopPreviewTabDefaults } from "@linecamp/contracts/ipc";
+import type {
+  PreviewAppearancePreference,
+  PreviewViewportSetting,
+  PreviewZoomFactor,
+} from "@linecamp/contracts/preview";
 
 import {
   ensureClientSettingsHydrated,

@@ -1,8 +1,8 @@
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import {
   requireSettingsSecretLiteral,
-  type ServerSettings,
   type SettingsSecretUnresolvedError,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settingsSecretValue";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { normalizeHost } from "@linecamp/source-control-core/server/pullRequestUtils";
 import * as SourceControlHost from "@linecamp/source-control-core/server/SourceControlHost";

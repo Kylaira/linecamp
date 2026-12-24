@@ -1,4 +1,4 @@
-import type { DesktopPreviewRecordingInput } from "@linecamp/contracts";
+import type { DesktopPreviewRecordingInput } from "@linecamp/contracts/ipc";
 
 import { readPreviewAnnotationTheme } from "./annotationTheme";
 

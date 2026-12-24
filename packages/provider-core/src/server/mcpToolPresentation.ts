@@ -1,4 +1,4 @@
-import type { ToolActivityIcon, ToolActivitySource } from "@linecamp/contracts";
+import type { ToolActivityIcon, ToolActivitySource } from "@linecamp/contracts/providerRuntime";
 import {
   isLCMcpServerName,
   resolveLCMcpToolDefinition,

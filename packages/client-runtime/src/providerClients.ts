@@ -1,13 +1,9 @@
-import {
-  AntigravitySettings,
-  ClaudeSettings,
-  CodexSettings,
-  isProviderDriverKind,
-  ProviderDriverKind,
-} from "@linecamp/contracts";
+import { isProviderDriverKind, ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import { AntigravitySettings, ClaudeSettings, CodexSettings } from "@linecamp/contracts/settings";
 import { acpRegistryClient } from "@linecamp/provider-acp-registry/client";
 import { makeProviderClientRegistry, type ProviderIcon } from "@linecamp/provider-core/client";
 import { modelShortName } from "@linecamp/provider-core/modelShortName";
+import { copilotClient } from "@linecamp/provider-copilot/client";
 import { cursorClient } from "@linecamp/provider-cursor/client";
 import { fxClient } from "@linecamp/provider-fx/client";
 import { kiroClient } from "@linecamp/provider-kiro/client";
@@ -65,6 +61,7 @@ export const providerClients = makeProviderClientRegistry([
   cursorClient,
   fxClient,
   openCodeClient,
+  copilotClient,
   {
     driverKind: ProviderDriverKind.make("antigravity"),
     label: "Antigravity",

@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { ThreadId, type OrchestrationV2ServerCommand } from "@linecamp/contracts";
+import { ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2ServerCommand } from "@linecamp/contracts/orchestrationV2";
 import * as Quiescence from "@linecamp/shared/Quiescence";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

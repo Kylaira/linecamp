@@ -1,4 +1,5 @@
-import { EnvironmentId, type PersistedSavedEnvironmentRecord } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PersistedSavedEnvironmentRecord } from "@linecamp/contracts/ipc";
 import { fromLenientJson } from "@linecamp/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

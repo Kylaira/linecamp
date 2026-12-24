@@ -1,5 +1,5 @@
 import { deriveProjectGroupLabel } from "@linecamp/client-runtime/state/project-grouping";
-import type { ProjectIconOverride } from "@linecamp/contracts";
+import type { ProjectIconOverride } from "@linecamp/contracts/project";
 
 import type {
   SidebarProjectGroupMember,

@@ -12,8 +12,8 @@ import type {
   PullRequestMergeability,
   PullRequestReviewThread,
   PullRequestViewerPermissions,
-} from "@linecamp/contracts";
-import { SourceControlProviderKind } from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import {
   PullRequestProviderError,
   type ProviderChangeRequest,

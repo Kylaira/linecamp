@@ -4,12 +4,9 @@ import {
   request,
   type EnvironmentRpcSubscriptionObservation,
 } from "@linecamp/client-runtime/rpc";
-import {
-  type BackgroundScope,
-  type ClientActivityReportInput,
-  type EnvironmentId,
-  WS_METHODS,
-} from "@linecamp/contracts";
+import type { BackgroundScope, ClientActivityReportInput } from "@linecamp/contracts/background";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

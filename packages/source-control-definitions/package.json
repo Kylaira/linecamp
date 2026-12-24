@@ -3,14 +3,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./registry": {
-      "types": "./src/registry.ts",
-      "import": "./src/registry.ts"
-    }
+    "./registry": "./src/registry.ts"
   },
   "dependencies": {
     "@linecamp/source-control-azure-devops": "workspace:*",
     "@linecamp/source-control-bitbucket": "workspace:*",
+    "@linecamp/source-control-bitbucket-data-center": "workspace:*",
     "@linecamp/source-control-core": "workspace:*",
     "@linecamp/source-control-cursor-origin": "workspace:*",
     "@linecamp/source-control-forgejo": "workspace:*",

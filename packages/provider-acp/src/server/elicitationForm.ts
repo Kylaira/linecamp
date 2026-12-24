@@ -1,7 +1,5 @@
-import type {
-  OrchestrationV2UserInputQuestion,
-  ProviderUserInputAnswers,
-} from "@linecamp/contracts";
+import type { OrchestrationV2UserInputQuestion } from "@linecamp/contracts/orchestrationV2";
+import type { ProviderUserInputAnswers } from "@linecamp/contracts/providerPolicy";
 import type * as EffectAcpSchema from "effect-acp/compat";
 
 import { unknownRecord } from "./clientPolicy.ts";

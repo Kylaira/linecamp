@@ -1,12 +1,12 @@
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
-import CoordinatorActivationMigration from "../persistence/Migrations/179_CoordinatorActivation.ts";
-import CoordinatorPolicyMigration from "../persistence/Migrations/177_CoordinatorPolicy.ts";
+import CoordinatorActivationMigration from "../persistence/LineCampMigrations/006_CoordinatorActivation.ts";
+import CoordinatorPolicyMigration from "../persistence/LineCampMigrations/004_CoordinatorPolicy.ts";
+import { ProjectId } from "@linecamp/contracts/baseSchemas";
 import {
   VERIFIED_TASK_WORKFLOW,
-  ProjectId,
   type VerifiedTaskInput,
   type VerificationReceipt,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/verifiedTasks";
 import * as VerifiedTask from "../verifiedTasks/VerifiedTask.ts";
 import * as TaskVerifier from "../verifiedTasks/TaskVerifier.ts";
 import type { WorkflowDefinition } from "./workflow.ts";
@@ -26,7 +26,8 @@ import * as Queue from "effect/Queue";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import WorkflowsMigration from "../persistence/Migrations/110_Workflows.ts";
 import WorkflowSkippedRunsMigration from "../persistence/Migrations/113_WorkflowSkippedRuns.ts";
@@ -37,6 +38,7 @@ import WorkflowRunSubjectMigration from "../persistence/Migrations/119_WorkflowR
 import WorkflowOpenedRunReceiptsMigration from "../persistence/Migrations/122_WorkflowOpenedRunReceipts.ts";
 import WorkflowRunTagIndexMigration from "../persistence/Migrations/123_WorkflowRunTagIndex.ts";
 import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_WorkflowRunResultPreviews.ts";
+import WorkflowStepMessageMigration from "../persistence/Migrations/182_WorkflowStepMessage.ts";
 import { type AgentResult, WorkflowAgents, WorkflowAgentError } from "./WorkflowAgents.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import * as WorkflowRuntime from "./WorkflowRuntime.ts";
@@ -132,6 +134,7 @@ const setup = Effect.fn("setup")(function* (
       Effect.andThen(WorkflowOpenedRunReceiptsMigration),
       Effect.andThen(WorkflowRunTagIndexMigration),
       Effect.andThen(WorkflowRunResultPreviewsMigration),
+      Effect.andThen(WorkflowStepMessageMigration),
       Effect.andThen(CoordinatorPolicyMigration),
       Effect.andThen(CoordinatorActivationMigration),
     ),

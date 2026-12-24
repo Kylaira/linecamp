@@ -1,5 +1,5 @@
 import { pushHooksApprovalRows } from "@linecamp/client-runtime/state/thread-requests";
-import type { ProviderApprovalPushHooks } from "@linecamp/contracts";
+import type { ProviderApprovalPushHooks } from "@linecamp/contracts/providerPolicy";
 import { useMessages } from "gt-react";
 
 /** The branch and hooks a push hooks approval names, under its question. */

@@ -1,10 +1,8 @@
 import type { PreparedConnection } from "@linecamp/client-runtime/connection";
-import {
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-  type EnvironmentId,
-  type ProviderRuntimeModeLimit,
-  type RuntimeMode,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@linecamp/contracts/ipc";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimit } from "@linecamp/contracts/server";
 
 import { desktopLocalBackendId, isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isLoopbackHostname } from "~/environments/primary/target";

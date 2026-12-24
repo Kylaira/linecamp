@@ -1,6 +1,6 @@
 import { bootstrapRemoteBearerSession } from "@linecamp/client-runtime/authorization";
 import type { RemoteEnvironmentRequestError } from "@linecamp/client-runtime/rpc";
-import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@linecamp/contracts";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@linecamp/contracts/ipc";
 import { currentDesktopBootstrapToken } from "@linecamp/shared/desktopBootstrapToken";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

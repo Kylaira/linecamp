@@ -1,11 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ScheduledTaskId,
-} from "@linecamp/contracts";
+import { EnvironmentId, NodeId, ScheduledTaskId } from "@linecamp/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { projectThreadAwarenessV2 } from "@linecamp/shared/agentAwareness";
 import * as DateTime from "effect/DateTime";
 

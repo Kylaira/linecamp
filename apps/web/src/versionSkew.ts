@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type {
-  EnvironmentId,
-  ServerConfig,
   ServerInstallation,
   ServerSelfUpdateCapability,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/environment";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import type { ServerUpdateState } from "@linecamp/client-runtime/state/server";
 import { compareSemverVersions, parseSemver } from "@linecamp/shared/semver";
 import * as Schema from "effect/Schema";

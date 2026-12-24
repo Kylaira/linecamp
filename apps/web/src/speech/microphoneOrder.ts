@@ -1,4 +1,4 @@
-import type { ClientSettings, VoiceMicrophoneEntry } from "@linecamp/contracts";
+import type { ClientSettings, VoiceMicrophoneEntry } from "@linecamp/contracts/settings";
 
 import type { BrowserMicrophone } from "./browserMicrophones";
 

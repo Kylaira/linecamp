@@ -1,4 +1,5 @@
-import { ComposerContextRecord, EnvironmentId, ForwardCompatibleArray } from "@linecamp/contracts";
+import { EnvironmentId, ForwardCompatibleArray } from "@linecamp/contracts/baseSchemas";
+import { ComposerContextRecord } from "@linecamp/contracts/composerContext";
 import {
   collectComposerContextReferences,
   toKindScopedComposerContextId,

@@ -2,17 +2,19 @@ import {
   AuthMcpClientAccess,
   AuthMcpRegistrationError,
   AuthMcpTokenError,
-  EnvironmentHttpApi,
-  EnvironmentId,
-  type ExecutionEnvironmentCapabilities,
-  managedCapabilityDenial,
   MCP_PEER_LINK_SOFTWARE_ID,
+} from "@linecamp/contracts/auth";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ExecutionEnvironmentCapabilities } from "@linecamp/contracts/environment";
+import { EnvironmentHttpApi } from "@linecamp/contracts/environmentHttp";
+import { managedCapabilityDenial } from "@linecamp/contracts/managedPolicy";
+import {
   type PeerLink,
   type PeerLinkCreateInput,
-  PeerLinkError,
   type PeerLinkName,
   type PeerLinkSummary,
-} from "@linecamp/contracts";
+  PeerLinkError,
+} from "@linecamp/contracts/peerLink";
 import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";

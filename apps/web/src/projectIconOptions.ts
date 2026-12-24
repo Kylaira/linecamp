@@ -1,5 +1,5 @@
 import { searchIconNames } from "@linecamp/client-runtime/icon-search";
-import { ProjectMonogramText } from "@linecamp/contracts";
+import { ProjectMonogramText } from "@linecamp/contracts/project";
 import { countProjectMonogramGraphemes } from "@linecamp/shared/projectMonogram";
 import * as Schema from "effect/Schema";
 import { msg, type Msg } from "gt-react";

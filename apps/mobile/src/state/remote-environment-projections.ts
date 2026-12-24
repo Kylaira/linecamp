@@ -3,9 +3,10 @@ import type {
   PreparedConnection,
 } from "@linecamp/client-runtime/connection";
 import { connectionCatalogDisplayUrl } from "@linecamp/client-runtime/connection";
-import type { EnvironmentId, ServerConfig } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { SavedRemoteConnection } from "../lib/connection";
 import type { EnvironmentRuntimeState } from "./remote-runtime-types";

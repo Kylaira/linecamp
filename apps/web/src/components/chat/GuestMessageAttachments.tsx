@@ -1,4 +1,4 @@
-import type { ChatAttachment } from "@linecamp/contracts";
+import type { ChatAttachment } from "@linecamp/contracts/chatAttachment";
 import { useGT, useMessages } from "gt-react";
 import { formatAttachmentSize } from "@linecamp/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";

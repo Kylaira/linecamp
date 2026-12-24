@@ -15,15 +15,12 @@ import {
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
 import { hasFeatureFlag } from "@linecamp/client-runtime/state/server";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type SecretProviderId,
-  type ServerSettings,
-  type ThreadId,
-} from "@linecamp/contracts";
+import { AuthProvidersManageScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { SecretProviderId } from "@linecamp/contracts/secretReference";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import { type SecureTextFieldView, LCUIKit } from "app-lcuikit";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";
 import { renderRoot, Text, TextInput, View, ViewController } from "nitro-ui-renderer";

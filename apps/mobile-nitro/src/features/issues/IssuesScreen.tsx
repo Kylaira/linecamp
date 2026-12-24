@@ -11,16 +11,17 @@ import {
   issueProjectChoices,
   type IssueProjectFilter,
 } from "@linecamp/client-runtime/issue-list";
+import { issueKeyIncludesScope } from "@linecamp/client-runtime/issue-presentation";
 import type { MergedIssueList } from "@linecamp/client-runtime/state/issues";
 import { issueTrackerDetailText } from "@linecamp/client-runtime/state/issue-trackers";
 import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   IssueInvolvement,
   IssueListInput,
   IssueListSort,
   IssueListState,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/issue";
 import { msg, type Msg } from "gt-i18n";
 import {
   createContext,
@@ -111,8 +112,7 @@ function IssueRow(props: Rows["issue"]) {
   const splitRole = useSplitRole();
   const { entry } = props;
   const status = issueStatus(entry.state);
-  // A Linear key already names its team; a git host's number needs the repository.
-  const keyNamesScope = entry.displayKey.startsWith(`${entry.scope}-`);
+  const keyNamesScope = issueKeyIncludesScope(entry);
   return (
     <ForgeListRow
       icon={status.icon}
@@ -269,7 +269,7 @@ function issueListModel(input: {
     entries,
     notices,
     emptyMessage,
-    loadingFirst: list.isPending && list.answers.length === 0,
+    loadingFirst: list.awaitingFirstAnswer && list.answers.length === 0,
     moreFailure,
     continuable: [...held.values()].some((page) => Object.keys(page.nextCursors).length > 0),
   };

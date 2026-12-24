@@ -2,8 +2,8 @@
 import type {
   ProviderInstanceConfigMap,
   ProviderInstanceId,
-  SecretReference,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/providerInstance";
+import type { SecretReference } from "@linecamp/contracts/secretReference";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 

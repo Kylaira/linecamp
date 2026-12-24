@@ -2,8 +2,8 @@ import { managedRuntimeModeDenial } from "@linecamp/client-runtime/contract-labe
 import {
   clampManagedRuntimeMode,
   type ManagedPolicySummary,
-  type RuntimeMode,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/managedPolicy";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 

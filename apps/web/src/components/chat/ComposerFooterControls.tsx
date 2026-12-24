@@ -1,4 +1,6 @@
-import type { ModelSelection, ProviderInstanceId, RuntimeMode } from "@linecamp/contracts";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { createModelSelection } from "@linecamp/shared/model";
 import { T, useGT, useMessages } from "gt-react";
 import { type ComponentProps, memo, use, useId, useRef, useState } from "react";

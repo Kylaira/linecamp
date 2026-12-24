@@ -1,4 +1,4 @@
-import type { ScheduledTaskWebhookFilter } from "@linecamp/contracts";
+import type { ScheduledTaskWebhookFilter } from "@linecamp/contracts/scheduledTask";
 
 import {
   hasWebhookWildcard,

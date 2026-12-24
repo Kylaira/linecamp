@@ -1,10 +1,10 @@
-import {
-  AuthStandardClientScopes,
-  EnvironmentId,
-  type DesktopBridge,
-  type DesktopSshEnvironmentBootstrap,
-  type DesktopSshEnvironmentTarget,
-} from "@linecamp/contracts";
+import { AuthStandardClientScopes } from "@linecamp/contracts/auth";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type {
+  DesktopBridge,
+  DesktopSshEnvironmentBootstrap,
+  DesktopSshEnvironmentTarget,
+} from "@linecamp/contracts/ipc";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

@@ -1,6 +1,6 @@
 import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import { type M, useGT, useMessages } from "gt-react-native";
-import type { SourceControlSignInPrompt } from "@linecamp/contracts";
+import type { SourceControlSignInPrompt } from "@linecamp/contracts/sourceControl";
 import {
   readHostCredentialSettings,
   type SourceControlAppSignIn,

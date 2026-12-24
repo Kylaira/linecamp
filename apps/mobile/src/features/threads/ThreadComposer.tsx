@@ -4,7 +4,7 @@ import type { ComposerTextPaste } from "../../native/LCComposerEditor.types";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
 import { settlePromise, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { isSkillReloadCommand } from "@linecamp/client-runtime/providerSkills";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -12,16 +12,15 @@ import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
 import { clampFileAttachmentUploadBytes } from "@linecamp/client-runtime/state/attachments";
 import { pastedTextDisposition, replaceTextSelection } from "@linecamp/client-runtime/text-paste";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId, MessageId } from "@linecamp/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type EnvironmentId,
-  type MessageId,
-  type ModelSelection,
-  type ServerConfig as LCServerConfig,
-  type UsageLimitsReport,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/chatAttachment";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { UsageLimitsReport } from "@linecamp/contracts/providerUsageLimits";
+import type { ServerConfig as LCServerConfig } from "@linecamp/contracts/server";
 import {
   collectProviderUsageLimits,
   hasProviderUsageLimits,

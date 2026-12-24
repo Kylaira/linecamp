@@ -1,5 +1,9 @@
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
-import type { DesktopBridge, DesktopUpdateChannel, DesktopUpdateState } from "@linecamp/contracts";
+import type {
+  DesktopBridge,
+  DesktopUpdateChannel,
+  DesktopUpdateState,
+} from "@linecamp/contracts/ipc";
 import { acceptsTrackSwitchRelease } from "@linecamp/shared/cliRelease";
 import { mSource, getMessages, msg } from "gt-react";
 

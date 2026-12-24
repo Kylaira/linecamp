@@ -7,7 +7,7 @@ import {
   scheduledTaskBaseBranches,
   scheduledTaskWorktreeBaseRef,
 } from "@linecamp/client-runtime/scheduled-task-worktree";
-import { trimAsciiWhitespace } from "@linecamp/contracts";
+import { trimAsciiWhitespace } from "@linecamp/contracts/baseSchemas";
 import { sanitizeNewRefName } from "@linecamp/shared/git";
 import * as Haptics from "expo-haptics";
 import { useMemo, useState } from "react";

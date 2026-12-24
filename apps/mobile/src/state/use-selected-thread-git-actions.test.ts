@@ -1,8 +1,11 @@
-import { AuthOrchestrationOperateScope, AuthSourceControlWriteScope } from "@linecamp/contracts";
-import type { VcsListRefsResult } from "@linecamp/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthSourceControlWriteScope,
+} from "@linecamp/contracts/auth";
+import type { VcsListRefsResult } from "@linecamp/contracts/git";
 import { resolveAutoFeatureBranchName } from "@linecamp/shared/git";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({

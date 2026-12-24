@@ -1,4 +1,5 @@
-import { ProviderInstanceId, ThreadId } from "@linecamp/contracts";
+import { ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import {
   buildThreadFindInput,

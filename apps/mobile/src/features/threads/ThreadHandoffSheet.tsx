@@ -3,7 +3,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import * as Haptics from "expo-haptics";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

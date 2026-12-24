@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@linecamp/contracts";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";

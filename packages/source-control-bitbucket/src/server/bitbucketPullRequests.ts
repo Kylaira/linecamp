@@ -2,7 +2,7 @@ import { trimOptionalString } from "@linecamp/source-control-core/server/pullReq
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { GitRefName, PositiveInt, TrimmedNonEmptyString } from "@linecamp/contracts";
+import { GitRefName, PositiveInt, TrimmedNonEmptyString } from "@linecamp/contracts/baseSchemas";
 
 export interface NormalizedBitbucketPullRequestRecord {
   readonly number: number;

@@ -1,4 +1,5 @@
-import { ThreadId, type DesktopPreviewTabState } from "@linecamp/contracts";
+import { ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { DesktopPreviewTabState } from "@linecamp/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildReportInput } from "./usePreviewBridge";

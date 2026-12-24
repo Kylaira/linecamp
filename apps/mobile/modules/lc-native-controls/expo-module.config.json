@@ -14,7 +14,8 @@
       "expo.modules.lcnativecontrols.LCWorkspaceNavigationModule",
       "expo.modules.lcnativecontrols.LCKeyboardCommandsModule",
       "expo.modules.lcnativecontrols.LCFoldPostureModule",
-      "expo.modules.lcnativecontrols.LCSecretInputModule"
+      "expo.modules.lcnativecontrols.LCSecretInputModule",
+      "expo.modules.lcnativecontrols.LCStoreUpdateModule"
     ]
   }
 }

@@ -1,12 +1,9 @@
 // What a run touched, for a person reading the run: the issue that started it, the pull request a
 // step merged. Anything that touches something calls `noteReference`; a new kind of thing is a
 // new caller, and nothing else changes.
-import {
-  type IssueRef,
-  type IssueState,
-  type PullRequestRef,
-  WorkflowReferenceKind,
-} from "@linecamp/contracts";
+import type { IssueRef, IssueState } from "@linecamp/contracts/issue";
+import type { PullRequestRef } from "@linecamp/contracts/pullRequest";
+import { WorkflowReferenceKind } from "@linecamp/contracts/workflow";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

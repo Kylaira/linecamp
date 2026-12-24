@@ -1,8 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { compactBeforeSendTokens } from "@linecamp/client-runtime/state/context-window";
-import type { ModelSelection, ScopedThreadRef, ServerConfig } from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import { formatTokens } from "@linecamp/shared/usageFormat";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { Text } from "nitro-ui-renderer";
 
 import { keepFullHistoryAtom, setKeepFullHistory } from "../../state/composerDrafts.ts";

@@ -11,7 +11,8 @@ import {
   type SourceControlHostCredentials,
   type SourceControlHostSettings,
 } from "@linecamp/client-runtime/source-control-clients";
-import type { EnvironmentId, SettingsSecretValue } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { SettingsSecretValue } from "@linecamp/contracts/settingsSecretValue";
 import * as Option from "effect/Option";
 import { useNavigation } from "@react-navigation/native";
 import { type M, msg, useGT, useMessages } from "gt-react-native";
@@ -325,8 +326,8 @@ export function SourceControlHostFieldsForm(props: {
         <View key={field.key} className="gap-1.5">
           {field.secret ? (
             <>
-              <Text className="text-2xs font-lc-bold tracking-[0.8px] uppercase text-foreground-muted">
-                {field.label}
+              <Text className="text-2xs font-lc-bold tracking-[0.8px] text-foreground-muted">
+                {field.label.toUpperCase()}
               </Text>
               <SecretTextInput
                 accessibilityLabel={field.label}

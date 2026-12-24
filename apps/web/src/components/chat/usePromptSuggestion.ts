@@ -1,4 +1,5 @@
-import type { EnvironmentId, OrchestrationV2Run, RunId } from "@linecamp/contracts";
+import type { EnvironmentId, RunId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2Run } from "@linecamp/contracts/orchestrationV2";
 import { useSyncExternalStore } from "react";
 
 import type { Thread } from "../../types";

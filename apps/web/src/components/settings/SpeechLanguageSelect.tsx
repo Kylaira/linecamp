@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechStatus } from "@linecamp/contracts";
+import type { EnvironmentSpeechStatus } from "@linecamp/contracts/speech";
 import { speechLanguageLabel } from "@linecamp/client-runtime/speech-model-search";
 import { effectiveSpeechLanguage } from "@linecamp/shared/speech";
 import { useGT, useLocale } from "gt-react";

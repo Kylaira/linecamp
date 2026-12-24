@@ -4,7 +4,7 @@ import type {
   PullRequestAction,
   PullRequestDetail,
   PullRequestUpdateMethod,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 import { msg, select } from "gt-i18n";
 import { useCallback, useMemo, useRef, useState } from "react";
 

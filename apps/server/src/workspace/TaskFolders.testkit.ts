@@ -1,11 +1,9 @@
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
-import {
-  type ManagedPolicyDocument,
-  type OrchestrationV2ThreadShell,
-  ProjectId,
-  type ProjectTrackedFolder,
-  type TaskFolderError,
-} from "@linecamp/contracts";
+import { ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ManagedPolicyDocument } from "@linecamp/contracts/managedPolicy";
+import type { OrchestrationV2ThreadShell } from "@linecamp/contracts/orchestrationV2";
+import type { ProjectTrackedFolder } from "@linecamp/contracts/project";
+import type { TaskFolderError } from "@linecamp/contracts/workspaceFolders";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";

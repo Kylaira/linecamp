@@ -6,15 +6,14 @@ import {
 } from "@linecamp/client-runtime/state/provider-instance-display";
 import { resolveSubagentMetadata } from "@linecamp/client-runtime/state/subagent-display";
 import { formatSubagentEffort } from "@linecamp/client-runtime/state/thread-execution";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@linecamp/contracts/orchestrationProject";
 import type {
-  EnvironmentId,
-  OrchestrationProjectShell,
   OrchestrationV2Subagent,
   OrchestrationV2ThreadShell,
-  ProjectId,
-  ProviderInstanceId,
-  ServerConfig,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import { msg, T, useMessages, Var } from "gt-react-native";
 import type { ComponentProps, ReactNode } from "react";
 import { View } from "react-native";

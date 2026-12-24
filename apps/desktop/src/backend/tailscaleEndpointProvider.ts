@@ -1,9 +1,9 @@
 import { createAdvertisedEndpoint } from "@linecamp/shared/advertisedEndpoint";
-import {
-  ExecutionEnvironmentDescriptor,
-  type AdvertisedEndpoint,
-  type AdvertisedEndpointProvider,
-} from "@linecamp/contracts";
+import { ExecutionEnvironmentDescriptor } from "@linecamp/contracts/environment";
+import type {
+  AdvertisedEndpoint,
+  AdvertisedEndpointProvider,
+} from "@linecamp/contracts/remoteAccess";
 import {
   buildTailscaleHttpsBaseUrl,
   isTailscaleIpv4Address,

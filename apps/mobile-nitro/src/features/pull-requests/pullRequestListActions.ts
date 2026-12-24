@@ -2,8 +2,8 @@ import { resolveChangeRequestLinkTarget } from "@linecamp/client-runtime/change-
 import { parsePullRequestReference } from "@linecamp/client-runtime/pull-request-link-input";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { executeAtomQuery, runAtomCommand } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId } from "@linecamp/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, select } from "gt-i18n";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 

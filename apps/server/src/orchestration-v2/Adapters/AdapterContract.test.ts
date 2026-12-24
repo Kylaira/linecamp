@@ -1,9 +1,5 @@
-import {
-  ClaudeSettings,
-  CodexSettings,
-  ProviderDriverKind,
-  ProviderInstanceId,
-} from "@linecamp/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import { ClaudeSettings, CodexSettings } from "@linecamp/contracts/settings";
 import {
   AcpProviderCapabilities,
   makeAcpAdapter,

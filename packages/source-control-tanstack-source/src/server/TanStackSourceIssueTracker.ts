@@ -4,7 +4,7 @@ import {
   type IssueComment,
   type IssueEvent,
   type IssueState,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/issue";
 import {
   IssueTrackerError,
   type IssueScopeTarget,

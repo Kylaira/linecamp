@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import type { ClientSettings } from "@linecamp/contracts/settings";
 import { msg, type Msg } from "gt-react";
 

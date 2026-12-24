@@ -3,7 +3,9 @@ import {
   EnvironmentRegistry,
   type SupervisorConnectionState,
 } from "@linecamp/client-runtime/connection";
-import { type ClientActivityReportInput, EnvironmentId, WS_METHODS } from "@linecamp/contracts";
+import type { ClientActivityReportInput } from "@linecamp/contracts/background";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";

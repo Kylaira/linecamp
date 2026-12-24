@@ -14,13 +14,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
-import {
-  AuthAccessWriteScope,
-  type AuthMcpClientAccess,
-  type EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  type ProjectId,
-} from "@linecamp/contracts";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@linecamp/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@linecamp/contracts/orchestrationV2";
 import * as Result from "effect/Result";
 import { T, msg, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";

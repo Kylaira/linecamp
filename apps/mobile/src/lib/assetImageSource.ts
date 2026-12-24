@@ -1,5 +1,6 @@
 import { assetImageCacheKey } from "@linecamp/client-runtime/state/asset-image-cache-key";
-import type { AssetResource, EnvironmentId } from "@linecamp/contracts";
+import type { AssetResource } from "@linecamp/contracts/assets";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type { ImageSource } from "expo-image";
 
 export function assetImageSource(

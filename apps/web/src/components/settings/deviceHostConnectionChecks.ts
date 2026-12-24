@@ -1,10 +1,10 @@
 import { translatableError, thrownErrorMessage } from "@linecamp/client-runtime/errors";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
   type DeviceHostSummary,
   type DevicePlatformAvailability,
-  type EnvironmentId,
   SshDeviceHostConfig,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/device";
 import * as Schema from "effect/Schema";
 import { getMessages, msg } from "gt-react";
 

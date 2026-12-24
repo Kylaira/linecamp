@@ -23,21 +23,17 @@ import {
   sideChatHasStarted,
   sideChatTurnKey,
 } from "@linecamp/client-runtime/unconfirmed-side-chat-fork";
-import {
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
-  CommandId,
-  MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type RuntimeMode,
-  type ScopedThreadRef,
-  ThreadId,
-} from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import { CommandId, MessageId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ChatAttachment } from "@linecamp/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@linecamp/contracts/composerContext";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { stripAttachmentOnlyBootstrapPrompt } from "@linecamp/shared/composerContextReferences";
 import { orchestrationV2WorktreePending } from "@linecamp/shared/orchestrationV2ThreadError";
 import { hasProviderUsageLimits } from "@linecamp/shared/usageLimits";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useNavigation } from "nitro-ui-navigation";
 import { msg } from "gt-i18n";
 

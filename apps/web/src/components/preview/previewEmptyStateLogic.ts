@@ -1,4 +1,4 @@
-import type { ProjectScript } from "@linecamp/contracts";
+import type { ProjectScript } from "@linecamp/contracts/project";
 
 export function getConfiguredPreviewUrls(
   scripts: ReadonlyArray<ProjectScript> | undefined,

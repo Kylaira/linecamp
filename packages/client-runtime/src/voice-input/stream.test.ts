@@ -1,6 +1,8 @@
-import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@linecamp/contracts";
+import {
+  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+  type SpeechStreamEvent,
+} from "@linecamp/contracts/speech";
 import { expect, it, vi } from "vite-plus/test";
-import { type SpeechStreamEvent } from "@linecamp/contracts";
 import { openSpeechStream } from "./stream.ts";
 
 class TestSocket extends EventTarget {

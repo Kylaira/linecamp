@@ -8,6 +8,7 @@ import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import { TrimmedNonEmptyString } from "@linecamp/contracts/baseSchemas";
 import type {
   PullRequestActor,
   PullRequestCheckStatus,
@@ -17,8 +18,7 @@ import type {
   PullRequestReviewThread,
   PullRequestReviewerCandidate,
   PullRequestState,
-} from "@linecamp/contracts";
-import { TrimmedNonEmptyString } from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 import { decodeJsonResult } from "@linecamp/shared/schemaJson";
 
 import { dedupeChecks } from "@linecamp/source-control-core/server/pullRequestChecks";

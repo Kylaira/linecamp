@@ -5,8 +5,16 @@ import {
   type RemoteEnvironmentAuthError,
 } from "@linecamp/client-runtime/authorization";
 import { fetchRemoteEnvironmentDescriptor } from "@linecamp/client-runtime/environment";
+import { AuthAccessTokenResult, AuthSessionState } from "@linecamp/contracts/auth";
+import { ExecutionEnvironmentDescriptor } from "@linecamp/contracts/environment";
+import { EnvironmentScopeRequiredError } from "@linecamp/contracts/environmentConnectHttp";
 import {
   EnvironmentAuthInvalidError,
+  EnvironmentInternalError,
+  EnvironmentOperationForbiddenError,
+  EnvironmentRequestInvalidError,
+} from "@linecamp/contracts/environmentHttp";
+import {
   DesktopDiscoveredSshHostSchema,
   DesktopSshBearerBootstrapInputSchema,
   DesktopSshBearerRequestInputSchema,
@@ -16,14 +24,7 @@ import {
   DesktopSshHttpBaseUrlInputSchema,
   DesktopSshPasswordPromptCancelledType,
   DesktopSshPasswordPromptResolutionInputSchema,
-  ExecutionEnvironmentDescriptor,
-  EnvironmentInternalError,
-  EnvironmentOperationForbiddenError,
-  EnvironmentRequestInvalidError,
-  EnvironmentScopeRequiredError,
-  AuthAccessTokenResult,
-  AuthSessionState,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/ipc";
 import { SshHttpBridgeError } from "@linecamp/ssh/errors";
 import { resolveLoopbackSshHttpBaseUrl } from "@linecamp/ssh/tunnel";
 import * as Effect from "effect/Effect";

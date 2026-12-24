@@ -4,7 +4,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
   RUN_STOPPED_BY_PROVIDER_REASON,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
 import type * as DateTime from "effect/DateTime";
 import type * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
 

@@ -5,9 +5,9 @@ import {
   v2ItemSupportEqual,
   type V2ItemSupport,
 } from "@linecamp/client-runtime/state/item-support";
-import type { EnvironmentId, ThreadId, TurnItemId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@linecamp/contracts/baseSchemas";
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadDetails } from "./threads";
 

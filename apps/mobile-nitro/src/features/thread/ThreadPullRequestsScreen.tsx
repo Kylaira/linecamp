@@ -20,11 +20,9 @@ import {
   type PullRequestListLine,
   threadPullRequestKeyOf,
 } from "@linecamp/client-runtime/thread-pull-requests";
-import {
-  AuthOrchestrationOperateScope,
-  type ScopedThreadRef,
-  type ThreadPullRequestLink,
-} from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { ThreadPullRequestLink } from "@linecamp/contracts/threadPullRequest";
 import { msg, select } from "gt-i18n";
 import { useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";

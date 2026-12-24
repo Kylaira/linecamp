@@ -1,6 +1,8 @@
-import type { PullRequestReviewCommentDraft } from "@linecamp/contracts";
+import {
+  type PullRequestReviewCommentDraft,
+  PullRequestReviewCommentDraft as CommentSchema,
+} from "@linecamp/contracts/pullRequest";
 import * as Schema from "effect/Schema";
-import { PullRequestReviewCommentDraft as CommentSchema } from "@linecamp/contracts";
 
 export type PendingReviewComment = PullRequestReviewCommentDraft & {
   readonly id: string;

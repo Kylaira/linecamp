@@ -1,4 +1,5 @@
-import { makeProviderSettingsSchema, SourceControlProviderKind } from "@linecamp/contracts";
+import { makeProviderSettingsSchema } from "@linecamp/contracts/settings";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import { canonicalRepositoryPath } from "@linecamp/shared/git";
 import {
   buildCommitUrl,

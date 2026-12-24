@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderDriverKind } from "@linecamp/contracts";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 import { makeProviderFailure } from "@linecamp/provider-core/server/failure";
 
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";

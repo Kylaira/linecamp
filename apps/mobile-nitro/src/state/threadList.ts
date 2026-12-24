@@ -24,10 +24,12 @@ import {
   isEnvironmentShellPending,
   projectWorkspaceState,
 } from "@linecamp/client-runtime/state/workspace";
-import { AuthOrchestrationOperateScope, type EnvironmentId } from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { messageSearchTokens } from "@linecamp/shared/paletteSearch";
 import { normalizeThreadSearchQuery } from "@linecamp/shared/String";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";

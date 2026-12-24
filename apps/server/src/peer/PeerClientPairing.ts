@@ -1,16 +1,15 @@
+import { type AuthEnvironmentScope, AuthStandardClientScopes } from "@linecamp/contracts/auth";
+import type { AuthSessionId } from "@linecamp/contracts/baseSchemas";
+import { EnvironmentHttpApi } from "@linecamp/contracts/environmentHttp";
+import { managedCapabilityDenial } from "@linecamp/contracts/managedPolicy";
 import {
-  type AuthEnvironmentScope,
-  type AuthSessionId,
-  AuthStandardClientScopes,
-  EnvironmentHttpApi,
-  managedCapabilityDenial,
   type PeerLinkClientPairingCredential,
   type PeerLinkClientPairingInput,
   type PeerLinkClientPairingRequest,
   type PeerLinkClientPairingResult,
-  PeerLinkError,
   type PeerLinkLinkPairingInput,
-} from "@linecamp/contracts";
+  PeerLinkError,
+} from "@linecamp/contracts/peerLink";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";

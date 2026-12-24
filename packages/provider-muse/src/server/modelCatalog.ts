@@ -1,6 +1,7 @@
 import { resolveProviderProbeTimeoutMs } from "@linecamp/provider-core/server/snapshotProbe";
 import type { SendUserTurnOptions } from "@muse-code/sdk";
-import { ModelCapabilities, ServerProviderModel } from "@linecamp/contracts";
+import { ModelCapabilities } from "@linecamp/contracts/model";
+import { ServerProviderModel } from "@linecamp/contracts/server";
 import { MuseSettings } from "../settings.ts";
 import { createModelCapabilities, getProviderOptionDescriptors } from "@linecamp/shared/model";
 import * as HostProcess from "@linecamp/shared/HostProcess";

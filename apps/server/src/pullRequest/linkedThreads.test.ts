@@ -1,10 +1,9 @@
-import {
-  ProjectId,
-  ThreadId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2DomainEvent,
-  type ThreadPullRequestLink,
-} from "@linecamp/contracts";
+import { ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2DomainEvent,
+} from "@linecamp/contracts/orchestrationV2";
+import type { ThreadPullRequestLink } from "@linecamp/contracts/threadPullRequest";
 import { assert, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

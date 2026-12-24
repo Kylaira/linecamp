@@ -6,7 +6,8 @@ import {
   issueCommentDraftAtom,
 } from "@linecamp/client-runtime/state/issues";
 import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId, IssueCommentAudience, IssueRef } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { IssueCommentAudience, IssueRef } from "@linecamp/contracts/issue";
 import { useMessages, msg, useGT } from "gt-react";
 import { ArrowUpIcon, ChevronDownIcon } from "lucide-react";
 import { useContext, useRef } from "react";

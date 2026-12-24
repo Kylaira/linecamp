@@ -1,4 +1,4 @@
-import type { OrchestrationV2TurnItem } from "@linecamp/contracts";
+import type { OrchestrationV2TurnItem } from "@linecamp/contracts/orchestrationV2";
 import { limitCommandOutput } from "@linecamp/provider-core/server/handoffBudget";
 import { MCP_APP_OUTPUT_KEY } from "@linecamp/shared/mcpApp";
 import {

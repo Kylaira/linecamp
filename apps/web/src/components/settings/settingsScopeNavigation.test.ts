@@ -1,4 +1,5 @@
-import { EnvironmentId, ProviderInstanceId, ScheduledTaskId } from "@linecamp/contracts";
+import { EnvironmentId, ScheduledTaskId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import {
   createMemoryHistory,
   createRootRoute,

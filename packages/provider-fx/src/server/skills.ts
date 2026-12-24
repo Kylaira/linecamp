@@ -5,7 +5,7 @@
  *
  * @module provider-fx/server/skills
  */
-import type { ServerProviderSkill } from "@linecamp/contracts";
+import type { ServerProviderSkill } from "@linecamp/contracts/server";
 import { resolveEntryType } from "@linecamp/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

@@ -1,4 +1,4 @@
-import { ScheduledTaskId } from "@linecamp/contracts";
+import { ScheduledTaskId } from "@linecamp/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -1,10 +1,9 @@
-import { AuthDiagnosticsReadScope } from "@linecamp/contracts";
-import { AuthEnvironmentMaintainScope } from "@linecamp/contracts";
+import { AuthDiagnosticsReadScope, AuthEnvironmentMaintainScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   ResourceTelemetryHistoryInput,
   ResourceTelemetrySnapshot,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/resourceTelemetry";
 import * as Cause from "effect/Cause";
 import { msg, useMessages } from "gt-react";
 

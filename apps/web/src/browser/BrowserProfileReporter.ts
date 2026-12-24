@@ -1,7 +1,8 @@
 import { type AtomCommandResult, runAtomCommand } from "@linecamp/client-runtime/state/runtime";
-import { AuthPreviewOperateScope, type EnvironmentId } from "@linecamp/contracts";
+import { AuthPreviewOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type { ClientSettings } from "@linecamp/contracts/settings";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "~/connection/catalog";
 import {

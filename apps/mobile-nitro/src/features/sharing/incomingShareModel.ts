@@ -1,4 +1,4 @@
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@linecamp/contracts";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@linecamp/contracts/chatAttachment";
 import type { IncomingSharePayload } from "app-lcplatform";
 
 export interface ParsedIncomingShare {

@@ -1,4 +1,4 @@
-import type { PullRequestState } from "@linecamp/contracts";
+import type { PullRequestState } from "@linecamp/contracts/pullRequest";
 
 interface ObservedPullRequest {
   readonly state: PullRequestState;

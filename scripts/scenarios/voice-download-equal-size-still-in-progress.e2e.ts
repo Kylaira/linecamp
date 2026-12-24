@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechModel, EnvironmentSpeechStatus } from "@linecamp/contracts";
+import type { EnvironmentSpeechModel, EnvironmentSpeechStatus } from "@linecamp/contracts/speech";
 import { expect } from "e2e";
 
 import { test, WEB } from "./lc.ts";

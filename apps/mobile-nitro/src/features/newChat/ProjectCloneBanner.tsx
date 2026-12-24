@@ -6,7 +6,10 @@ import {
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
-import { projectCloneDisplayName, type ProjectCloneSnapshot } from "@linecamp/contracts";
+import {
+  projectCloneDisplayName,
+  type ProjectCloneSnapshot,
+} from "@linecamp/contracts/projectClone";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 

@@ -4,7 +4,7 @@ import type {
   DesktopBridge,
   DesktopUpdateActionResult,
   DesktopUpdateState,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/ipc";
 import { desktopUpdateChannelOf } from "@linecamp/shared/cliRelease";
 import { mSource, msg } from "gt-react";
 

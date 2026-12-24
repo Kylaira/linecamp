@@ -1,6 +1,6 @@
 import "~/index.css";
 
-import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@linecamp/shared/assistantCitations";
 import { expect, it } from "vite-plus/test";
 

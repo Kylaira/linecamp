@@ -1,4 +1,4 @@
-import type { WorktreeLayoutCommandKind } from "@linecamp/contracts";
+import type { WorktreeLayoutCommandKind } from "@linecamp/contracts/workspaceFolders";
 import { msg, T, useMessages, Var } from "gt-react";
 import { useSyncExternalStore } from "react";
 

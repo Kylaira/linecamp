@@ -1,9 +1,8 @@
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OrchestrationGetFullThreadDiffResult,
   OrchestrationGetTurnDiffResult,
-  ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/checkpointDiff";
 
 export type CheckpointDiffResult =
   | OrchestrationGetTurnDiffResult

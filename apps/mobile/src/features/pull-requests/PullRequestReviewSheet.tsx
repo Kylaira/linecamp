@@ -1,11 +1,11 @@
 import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useAtomRefresh } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { settlePromise, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import type { PullRequestReviewVerdict } from "@linecamp/contracts";
+import type { PullRequestReviewVerdict } from "@linecamp/contracts/pullRequest";
 import { msg, T, useGT, useMessages, plural, part, select } from "gt-react-native";
 import { useRef, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";

@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ProviderInstanceId } from "@linecamp/contracts";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { KiroSettings } from "@linecamp/provider-kiro/settings";
 import { resolveSelfInvocation } from "@linecamp/shared/nodeRuntime";
 import * as Effect from "effect/Effect";

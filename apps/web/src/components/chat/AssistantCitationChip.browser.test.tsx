@@ -1,4 +1,5 @@
-import { type AssistantCitation, EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts";
+import type { AssistantCitation } from "@linecamp/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,

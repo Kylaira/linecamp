@@ -1,10 +1,9 @@
 import * as Dialog from "../../components/ui/Dialog";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   ComposerContextId,
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
-  type EnvironmentId,
-  type ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/composerContext";
 import { formatComposerContextReference } from "@linecamp/shared/composerContextReferences";
 import { useMessages, msg, T, useGT } from "gt-react-native";
 import { useState } from "react";

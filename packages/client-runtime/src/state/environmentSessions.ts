@@ -1,11 +1,11 @@
 import {
   type AuthSessionState,
-  clientRpcRequiredScopes,
   type EnvironmentAuthorizationError,
-  type EnvironmentId,
-  type ServerConfig,
   sessionGrantsScope,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { clientRpcRequiredScopes } from "@linecamp/contracts/clientRpcPermissions";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -18,7 +18,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection, SupervisorConnectionState } from "../connection/model.ts";

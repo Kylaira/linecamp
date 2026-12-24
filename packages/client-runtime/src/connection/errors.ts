@@ -1,8 +1,5 @@
-import type {
-  ClientConnectionMethod,
-  EnvironmentAuthInvalidError,
-  EnvironmentId,
-} from "@linecamp/contracts";
+import type { ClientConnectionMethod, EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { EnvironmentAuthInvalidError } from "@linecamp/contracts/environmentHttp";
 import type { RelayProtectedError } from "@linecamp/contracts/relay";
 import type { ManagedRelayClientError } from "../relay/managedRelay.ts";
 import { msg } from "gt-i18n";
@@ -376,6 +373,8 @@ export function mapRemoteEnvironmentError(
         traceId: error.traceId,
         hop: "server",
         via,
+        failureCause: "server_error",
+        httpStatus: 500,
       });
     case "RemoteEnvironmentAuthInvalidJsonError":
     case "RemoteEnvironmentAuthUndeclaredStatusError":

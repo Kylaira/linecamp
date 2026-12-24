@@ -1,9 +1,6 @@
-import type {
-  EnvironmentId,
-  PullRequestArtifactsInput,
-  PullRequestRef,
-  ScopedThreadRef,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { PullRequestArtifactsInput, PullRequestRef } from "@linecamp/contracts/pullRequest";
 import { pullRequestArtifactDocument } from "@linecamp/shared/pullRequestArtifact";
 import { T, useGT } from "gt-react";
 import {

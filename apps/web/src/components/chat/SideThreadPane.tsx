@@ -13,11 +13,9 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
-import {
-  AuthOrchestrationOperateScope,
-  isOrchestrationV2WorkActive,
-  type ScopedThreadRef,
-} from "@linecamp/contracts";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import { isOrchestrationV2WorkActive } from "@linecamp/contracts/orchestrationV2";
 import { threadContextRecord } from "@linecamp/shared/composerContextReferences";
 import { deriveSubagentElapsedMs } from "@linecamp/shared/orchestrationTiming";
 import { T, useGT, useMessages } from "gt-react";

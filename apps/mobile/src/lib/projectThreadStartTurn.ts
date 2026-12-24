@@ -1,14 +1,8 @@
-import {
-  CommandId,
-  MessageId,
-  ThreadId,
-  type ChatAttachment,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type ProjectId,
-  type ProviderInteractionMode,
-  type RuntimeMode,
-} from "@linecamp/contracts";
+import { CommandId, MessageId, ThreadId, type ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ChatAttachment } from "@linecamp/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@linecamp/contracts/composerContext";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ProviderInteractionMode, RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import {
   deriveThreadTitleSeed,
   threadTitleTextFromPrompt,

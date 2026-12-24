@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { appSignInTargetForRemote } from "@linecamp/client-runtime/source-control-clients";
 import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
 import { getMessages, msg } from "gt-react";

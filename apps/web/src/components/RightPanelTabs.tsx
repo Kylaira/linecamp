@@ -13,19 +13,15 @@ import {
   threadRuntimeIsActive,
   type EnvironmentThreadShell,
 } from "@linecamp/client-runtime/state/shell";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useProjects, useServerConfigs } from "~/state/entities";
 import { environmentThreadShells } from "~/state/threads";
-import type {
-  ContextMenuItem,
-  EnvironmentId,
-  IssueTrackerKind,
-  PreviewSessionSnapshot,
-  ProjectId,
-  PullRequestState,
-  ResolvedKeybindingsConfig,
-  ThreadId,
-} from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ContextMenuItem } from "@linecamp/contracts/ipc";
+import type { IssueTrackerKind } from "@linecamp/contracts/issue";
+import type { ResolvedKeybindingsConfig } from "@linecamp/contracts/keybindings";
+import type { PreviewSessionSnapshot } from "@linecamp/contracts/preview";
+import type { PullRequestState } from "@linecamp/contracts/pullRequest";
 import { getTerminalLabel } from "@linecamp/shared/terminalLabelsCopy";
 import { formatSubagentDisplayTitle } from "@linecamp/client-runtime/state/subagent-display";
 import {
@@ -233,6 +229,7 @@ const SURFACE_DISABLED_REASONS = {
 // Closed keepMounted popups must stop blocking shortcuts once their exit transition ends.
 const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
   "dialog-popup",
+  "media-dialog-popup",
   "alert-dialog-popup",
   "command-dialog-popup",
   "menu-popup",
@@ -1243,7 +1240,7 @@ function RightPanelTab(
                 className={cn("truncate", isPreviewFileSurface(surface) && "italic")}
                 dir={
                   sideChatTitle === null && surface.kind !== "device"
-                    ? undefined
+                    ? "auto"
                     : textDirection(title)
                 }
               >

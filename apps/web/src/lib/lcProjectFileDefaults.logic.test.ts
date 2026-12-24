@@ -1,7 +1,8 @@
-import { EnvironmentId, type ProjectReadFileResult } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@linecamp/contracts/project";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const projectFile = vi.hoisted(async () => {

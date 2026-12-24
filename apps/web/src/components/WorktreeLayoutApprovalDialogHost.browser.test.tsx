@@ -1,10 +1,6 @@
-import {
-  AuthFilesystemReadScope,
-  AuthTerminalOperateScope,
-  EnvironmentId,
-  ProjectId,
-  type WorktreeLayoutCommand,
-} from "@linecamp/contracts";
+import { AuthFilesystemReadScope, AuthTerminalOperateScope } from "@linecamp/contracts/auth";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { WorktreeLayoutCommand } from "@linecamp/contracts/workspaceFolders";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { commands, page, userEvent } from "vite-plus/test/browser";
 

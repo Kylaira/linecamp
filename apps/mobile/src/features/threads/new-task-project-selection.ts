@@ -5,11 +5,9 @@ import {
   isRepositoryRootProject,
 } from "@linecamp/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
-import {
-  repositoryGroupingKeyOf,
-  type EnvironmentId,
-  type ServerConfig,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { repositoryGroupingKeyOf } from "@linecamp/contracts/environment";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import { fileBasename, foldLatinDiacritics } from "@linecamp/shared/path";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
@@ -252,6 +250,8 @@ export function newTaskDestination(options: {
   readonly currentProject: ProjectRef | undefined;
   readonly filteredProject: ProjectRef | undefined;
   readonly lastProject: ProjectRef | undefined;
+  /** Moves the pick off a machine that cannot run a thread. */
+  readonly onReadyMachine: (project: EnvironmentProject) => EnvironmentProject;
 }) {
   const find = (ref: ProjectRef | undefined) =>
     ref &&
@@ -260,12 +260,13 @@ export function newTaskDestination(options: {
     );
   // A remembered project that was archived since opens the picker; the current one still wins.
   const last = find(options.lastProject);
-  const project =
+  const picked =
     options.useLastProject === false
       ? undefined
       : (find(options.currentProject) ??
         find(options.filteredProject) ??
         (last?.archivedAt == null ? last : undefined));
+  const project = picked && options.onReadyMachine(picked);
   return project
     ? {
         draft: {

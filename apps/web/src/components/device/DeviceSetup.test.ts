@@ -1,4 +1,4 @@
-import type { DeviceServiceState } from "@linecamp/contracts";
+import type { DeviceServiceState } from "@linecamp/contracts/device";
 import { describe, expect, it } from "vite-plus/test";
 
 import { deviceHubReadiness, platformSetupStatus } from "./DeviceSetup";

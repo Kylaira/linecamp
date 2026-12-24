@@ -1,12 +1,11 @@
+import type { McpServerConfig } from "@linecamp/contracts/agentTools";
+import { AuthProvidersManageScope, AuthSettingsWriteScope } from "@linecamp/contracts/auth";
+import { ProjectId } from "@linecamp/contracts/baseSchemas";
 import {
-  AuthProvidersManageScope,
-  AuthSettingsWriteScope,
   DEFAULT_SERVER_SETTINGS,
-  ProjectId,
   requiredScopesForServerSettingsPatch,
   ServerSettings,
-  type McpServerConfig,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import { applyThreadToolOverrides } from "./agentTools.ts";

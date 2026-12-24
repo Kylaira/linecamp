@@ -1,7 +1,7 @@
 import { useMessages, msg } from "gt-react";
 
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
-import type { UnifiedSettings } from "@linecamp/contracts";
+import type { UnifiedSettings } from "@linecamp/contracts/settings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { scopeProjectRef } from "@linecamp/client-runtime/environment";
 import { resolveProjectSettings } from "@linecamp/shared/projectSettings";

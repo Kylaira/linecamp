@@ -17,7 +17,7 @@ import {
   type IssueInvolvement,
   type IssueLinkedPullRequest,
   type IssueViewerPermissions,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/issue";
 import {
   IssueTrackerError,
   type IssueTrackerApi,

@@ -1,10 +1,7 @@
-import {
-  ProviderOptionDescriptor,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerSettings,
-} from "@linecamp/contracts";
+import { ProviderOptionDescriptor } from "@linecamp/contracts/model";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@linecamp/contracts/server";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import { createModelCapabilities } from "@linecamp/shared/model";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";

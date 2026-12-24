@@ -4,7 +4,8 @@ import {
   scopedThreadKey,
   scopeProjectRef,
 } from "@linecamp/client-runtime/environment";
-import type { DesktopPreviewFavicon, ScopedProjectRef, ScopedThreadRef } from "@linecamp/contracts";
+import type { ScopedProjectRef, ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { DesktopPreviewFavicon } from "@linecamp/contracts/ipc";
 import * as Option from "effect/Option";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";

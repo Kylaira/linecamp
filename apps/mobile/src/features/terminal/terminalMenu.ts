@@ -1,5 +1,6 @@
 import { type KnownTerminalSession } from "@linecamp/client-runtime/state/terminal";
-import { DEFAULT_TERMINAL_ID, type ProjectScript } from "@linecamp/contracts";
+import type { ProjectScript } from "@linecamp/contracts/project";
+import { DEFAULT_TERMINAL_ID } from "@linecamp/contracts/terminal";
 import { fileBasename, isWindowsAbsolutePath } from "@linecamp/shared/path";
 import { projectScriptMenuLabel } from "@linecamp/shared/projectScriptsCopy";
 import { nextTerminalId } from "@linecamp/shared/terminalLabels";

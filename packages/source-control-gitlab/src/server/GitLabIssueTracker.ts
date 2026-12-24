@@ -11,7 +11,7 @@ import {
   type IssueCapabilities,
   type IssueEvent,
   type IssueViewerPermissions,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/issue";
 import {
   IssueTrackerError,
   type IssueInvolvementFilter,

@@ -1,4 +1,4 @@
-import { MessageId, ProjectId, ThreadId } from "@linecamp/contracts";
+import { MessageId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { isMacPlatform } from "@linecamp/shared/keybindings";
 import { normalizeSearchText } from "@linecamp/shared/searchRanking";
 import { type CxOptions, cx } from "class-variance-authority";

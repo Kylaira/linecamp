@@ -3,7 +3,7 @@ import {
   createConnectMcpApprovalCommand,
 } from "@linecamp/client-runtime/state/connectMcpApproval";
 import { runAtomCommand, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import * as Result from "effect/Result";
 
 import { connectionAtomRuntime } from "../connection/runtime";

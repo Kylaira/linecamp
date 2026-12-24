@@ -1,4 +1,4 @@
-import type { OrchestrationV2TurnItem } from "@linecamp/contracts";
+import type { OrchestrationV2TurnItem } from "@linecamp/contracts/orchestrationV2";
 import { MCP_APP_OUTPUT_KEY, readMcpAppReference } from "@linecamp/shared/mcpApp";
 import { viewedImagePreviewPath } from "@linecamp/shared/mediaPreview";
 import {

@@ -1,12 +1,11 @@
-import type {
-  EnvironmentId,
-  TerminalAttachStreamEvent,
-  TerminalMetadataStreamEvent,
-  TerminalSessionSnapshot,
-  TerminalSummary,
-  ThreadId,
-} from "@linecamp/contracts";
-import { DEFAULT_MAX_TERMINAL_BUFFER_BYTES } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import {
+  type TerminalAttachStreamEvent,
+  type TerminalMetadataStreamEvent,
+  type TerminalSessionSnapshot,
+  type TerminalSummary,
+  DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
+} from "@linecamp/contracts/terminal";
 import {
   appendOutput,
   clearOutput,
@@ -24,7 +23,7 @@ export {
   type TerminalOutputState,
   type TerminalOutputUpdate,
 } from "./terminalOutput.ts";
-export { DEFAULT_MAX_TERMINAL_BUFFER_BYTES } from "@linecamp/contracts";
+export { DEFAULT_MAX_TERMINAL_BUFFER_BYTES } from "@linecamp/contracts/terminal";
 
 /** The PTY grid every renderer of a shared terminal draws. */
 export interface TerminalGrid {

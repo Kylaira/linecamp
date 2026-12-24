@@ -1,5 +1,7 @@
 import { assert, it } from "@effect/vitest";
-import { DeviceHostId, SecretProviderId, UsageLimitSourceId } from "@linecamp/contracts";
+import { DeviceHostId } from "@linecamp/contracts/device";
+import { SecretProviderId } from "@linecamp/contracts/secretReference";
+import { UsageLimitSourceId } from "@linecamp/contracts/usageLimitSourceId";
 import * as SecretResolver from "@linecamp/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 

@@ -1,4 +1,4 @@
-import { type RemoteOpenTarget } from "@linecamp/contracts";
+import type { RemoteOpenTarget } from "@linecamp/contracts/editor";
 import { isLocalLoopbackHost, isTailnetHost } from "@linecamp/shared/hostClassification";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as NetService from "@linecamp/shared/Net";

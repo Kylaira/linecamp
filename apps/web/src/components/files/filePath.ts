@@ -1,5 +1,5 @@
 import { projectEntryPath, projectPanelPath } from "@linecamp/client-runtime/project-entry-path";
-import type { ProjectEntry } from "@linecamp/contracts";
+import type { ProjectEntry } from "@linecamp/contracts/project";
 import { isWindowsAbsolutePath, isHostPath } from "@linecamp/shared/path";
 
 export interface FileBreadcrumb {

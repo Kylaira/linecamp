@@ -1,4 +1,5 @@
-import { ProviderInstanceId, ThreadId } from "@linecamp/contracts";
+import { ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -9,7 +10,7 @@ import * as Result from "effect/Result";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as SynchronizedRef from "effect/SynchronizedRef";
-import { HttpServer } from "effect/http";
+import * as HttpServer from "effect/http/HttpServer";
 import * as NetAddress from "effect/net/NetAddress";
 
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";

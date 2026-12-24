@@ -1,12 +1,10 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  IssueTrackerKind,
-  type OrchestrationProjectShell,
-  ProjectId,
-  type RepositoryIdentity,
-  SourceControlProviderKind,
-} from "@linecamp/contracts";
+import { ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@linecamp/contracts/environment";
+import { IssueTrackerKind } from "@linecamp/contracts/issue";
+import type { OrchestrationProjectShell } from "@linecamp/contracts/orchestrationProject";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import type {
   IssueTrackerApi,
   TrackerIssueDetail,

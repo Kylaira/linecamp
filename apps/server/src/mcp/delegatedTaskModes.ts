@@ -1,14 +1,12 @@
+import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@linecamp/contracts/model";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 import {
-  type ModelSelection,
   OrchestratorMcpFailure,
   type OrchestratorMcpDelegateTaskInput,
   type OrchestratorMcpInteractionMode,
   type OrchestratorMcpRuntimeMode,
-  type ProviderInteractionMode,
-  type ProviderOptionDescriptor,
-  type ProviderOptionSelection,
-  type RuntimeMode,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestratorMcp";
+import type { ProviderInteractionMode, RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { ACP_SESSION_MODE_OPTION_ID } from "@linecamp/provider-acp/server/sessionConfig";
 import { SLASH_COMMAND_PATTERN } from "@linecamp/shared/model";
 import * as Effect from "effect/Effect";

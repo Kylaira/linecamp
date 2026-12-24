@@ -1,4 +1,4 @@
-import type { DesktopBridge } from "@linecamp/contracts";
+import type { DesktopBridge } from "@linecamp/contracts/ipc";
 
 const SNAP_SHOT_FOCUS_EVENT = "linecamp:focus-composer";
 

@@ -1,4 +1,4 @@
-import type { PreviewViewportSetting } from "@linecamp/contracts";
+import type { PreviewViewportSetting } from "@linecamp/contracts/preview";
 
 export async function commitViewportAndAspectRatio(
   setting: PreviewViewportSetting,

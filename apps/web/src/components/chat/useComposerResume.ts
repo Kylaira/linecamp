@@ -1,12 +1,8 @@
 import { useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 
-import {
-  type EnvironmentId,
-  type ProviderInteractionMode,
-  type RunId,
-  type RuntimeMode,
-} from "@linecamp/contracts";
+import type { EnvironmentId, RunId } from "@linecamp/contracts/baseSchemas";
+import type { ProviderInteractionMode, RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,

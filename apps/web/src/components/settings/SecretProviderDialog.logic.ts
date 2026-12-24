@@ -1,9 +1,9 @@
+import { SecretProviderId } from "@linecamp/contracts/secretReference";
 import {
-  SecretProviderId,
   SecretProviderKind,
   SecretProviderLabel,
   type SecretProviderConfig,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settings";
 import {
   OnePasswordSecretProviderConfig,
   type OnePasswordAccount,

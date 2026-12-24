@@ -8,7 +8,8 @@ import {
   type SubagentWorkflowGroup,
 } from "@linecamp/client-runtime/state/subagentRuntime";
 import type { ThreadSubagentOverviewRow } from "@linecamp/client-runtime/state/thread-subagents";
-import { ThreadId, type EnvironmentId, type OrchestrationV2Subagent } from "@linecamp/contracts";
+import { ThreadId, type EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2Subagent } from "@linecamp/contracts/orchestrationV2";
 import { deriveSubagentElapsedMs } from "@linecamp/shared/orchestrationTiming";
 import { formatDuration, formatLiveDuration } from "@linecamp/shared/orchestrationTimingCopy";
 import { T, useGT, useMessages, select } from "gt-react-native";

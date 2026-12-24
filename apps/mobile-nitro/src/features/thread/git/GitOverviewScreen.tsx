@@ -1,5 +1,5 @@
 import { resolveCheckoutBranch } from "@linecamp/client-runtime/checkout-branch";
-import type { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   buildMenuItems,
   type GitActionMenuItem,

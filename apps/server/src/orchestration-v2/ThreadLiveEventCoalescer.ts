@@ -1,4 +1,4 @@
-import type { OrchestrationV2ThreadStreamItem } from "@linecamp/contracts";
+import type { OrchestrationV2ThreadStreamItem } from "@linecamp/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";

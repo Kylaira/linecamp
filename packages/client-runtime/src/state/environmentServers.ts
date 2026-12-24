@@ -1,19 +1,18 @@
 import { maskCoordinatorStream } from "./environmentStreams.ts";
+import { type EnvironmentId, TrimmedNonEmptyString } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
 import {
-  type EnvironmentId,
   isProviderWorkspaceSnapshotPending,
-  ProviderInstanceId,
   type ServerConfig,
-  SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfigStreamEvent,
   type ServerLifecycleLegacyThreadMigrationPayload,
   type ServerLifecycleReadyPayload,
   type ServerLifecycleWelcomePayload,
   type ServerSelfUpdateOutcome,
   type ServerProviderWorkspaceSnapshot,
-  TrimmedNonEmptyString,
-  WS_METHODS,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/server";
+import { SERVER_SETTINGS_DEFAULTS_DIGEST } from "@linecamp/contracts/settings";
 import { KEYBINDINGS_DEFAULTS_DIGEST } from "@linecamp/shared/keybindings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

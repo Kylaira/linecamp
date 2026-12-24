@@ -1,9 +1,8 @@
+import type { ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   OrchestratorMcpFailure,
   type OrchestratorMcpThreadImportInput,
-  type ProjectId,
-  type ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestratorMcp";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
 import * as Context from "effect/Context";

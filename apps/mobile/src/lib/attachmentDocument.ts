@@ -6,13 +6,15 @@ import {
   translatableMessage,
   translatableError,
 } from "@linecamp/client-runtime/errors";
-import { Atom, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { settlePromise, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
 import * as Dialog from "../components/ui/Dialog";
 import { msg, useMessages } from "gt-react-native";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@linecamp/shared/delimitedPreview";
-import type { AssetResource, EnvironmentId } from "@linecamp/contracts";
-import { readFilePreviewResponse } from "@linecamp/client-runtime/file-preview";
+import { AssetGrantDenied, type AssetResource } from "@linecamp/contracts/assets";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { downloadWithRetry, readFilePreviewResponse } from "@linecamp/client-runtime/file-preview";
 import {
   isFilePreviewDecodeError,
   filePreviewKind,
@@ -28,10 +30,18 @@ import { useEffect, useRef, useState } from "react";
 import type { FileBackedComposerAttachment } from "./composerImages";
 import { localAttachmentPreviewAtom, localAttachmentPreviewState } from "./localAttachmentPreview";
 import { downloadAndShareAttachment, shareLocalAttachment } from "./attachmentDownload";
-import { refreshAssetUrl, useFreshAssetUrl, useRefreshAssetUrl } from "../state/assets";
+import {
+  type AuthorizedAssetUrl,
+  refreshAssetUrl,
+  useFreshAssetUrl,
+  useNewSession,
+  useRefreshAssetUrl,
+} from "../state/assets";
+import { useShownValue } from "./useShownValue";
 import { attachmentDocumentPresentation } from "./attachmentDocumentPresentation";
 
 const isLocalUri = (uri: string) => /^(file|content):/.test(uri);
+const isAssetGrantDenied = Schema.is(AssetGrantDenied);
 
 /** Signed asset URLs live for an hour; treat anything older than this as worth re-minting. */
 const STALE_URL_MS = 5 * 60_000;
@@ -46,13 +56,17 @@ interface AttachmentTextKey {
   readonly revision: number;
 }
 
-async function readAttachmentText(key: AttachmentTextKey, signal: AbortSignal) {
+async function readAttachmentText(
+  key: AttachmentTextKey,
+  signal: AbortSignal,
+  newUrl: string | null,
+) {
   if (isLocalUri(key.uri)) {
     return readFilePreviewResponse({ ok: true, body: new File(key.uri).readableStream() }, signal);
   }
   // Reauthorize before source reads; the opening URL may have expired.
-  let target = key.uri;
-  if (key.authorizedAt === null || Date.now() - key.authorizedAt > STALE_URL_MS) {
+  let target = newUrl ?? key.uri;
+  if (!newUrl && (key.authorizedAt === null || Date.now() - key.authorizedAt > STALE_URL_MS)) {
     const refreshed =
       key.environmentId === null
         ? null
@@ -67,7 +81,9 @@ async function readAttachmentText(key: AttachmentTextKey, signal: AbortSignal) {
       ...(key.revision > 0 ? { "Cache-Control": "no-cache" } : {}),
     },
   });
-  return readFilePreviewResponse(response, signal);
+  // The size of a host file can be out of date, but an attachment never changes.
+  const size = key.resource._tag === "attachment" ? key.sizeBytes : 0;
+  return readFilePreviewResponse(response, signal, size);
 }
 
 class AttachmentTextReadError extends Schema.TaggedError<AttachmentTextReadError>()(
@@ -84,7 +100,13 @@ class AttachmentTextReadError extends Schema.TaggedError<AttachmentTextReadError
 export const attachmentTextAtom = Atom.family((key: AttachmentTextKey) =>
   Atom.make(
     Effect.tryPromise({
-      try: (signal) => readAttachmentText(key, signal),
+      try: (signal) =>
+        downloadWithRetry((newUrl) => readAttachmentText(key, signal, newUrl), {
+          signal,
+          canRetry: () => !isLocalUri(key.uri),
+          refresh: async () =>
+            key.environmentId && refreshAssetUrl(key.environmentId, key.resource, signal),
+        }),
       catch: (cause) =>
         new AttachmentTextReadError({
           ...(cause instanceof Error
@@ -136,13 +158,30 @@ export function useAttachmentDocument(input: {
   const localPreview = localAttachmentPreviewState(useAtomValue(localPreviewAtom));
   const refreshLocalPreview = useAtomRefresh(localPreviewAtom);
   const remote = useFreshAssetUrl(environmentId, attachment ? null : resource, revision);
-  const remoteUrl = AsyncResult.isSuccess(remote) && !remote.waiting ? remote.value : null;
+  const needsText = kind === "text" || kind === "markdown" || (kind === "html" && !rendered);
+  // The first URL stays until Retry: a dropped connection clears `remote`, but not the file's own
+  // download. A text of unknown size is read again from the URL minted after a reconnect, as
+  // nothing shows that a read of it was cut.
+  // LineCamp: a refused grant is not a dropped connection. It ends the kept URL and the text read
+  // from it; counting refusals in the key drops both, and a grant given again starts over.
+  const accessLost =
+    AsyncResult.isFailure(remote) &&
+    isAssetGrantDenied(Option.getOrNull(AsyncResult.error(remote)));
+  const [denial, setDenial] = useState({ lost: false, count: 0 });
+  const denials = denial.count + (accessLost && !denial.lost ? 1 : 0);
+  if (denial.lost !== accessLost) setDenial({ lost: accessLost, count: denials });
+  const urlKey = JSON.stringify([environmentId, resource, revision, denials]);
+  const [kept, setKept] = useState<{ key: string; url: AuthorizedAssetUrl } | null>(null);
+  const freshUrl = AsyncResult.isSuccess(remote) && !remote.waiting ? remote.value : null;
+  const keepsUrl = !needsText || input.sizeBytes > 0;
+  if (freshUrl !== null && (kept?.key !== urlKey || (!keepsUrl && kept.url !== freshUrl)))
+    setKept({ key: urlKey, url: freshUrl });
+  const remoteUrl = kept?.key === urlKey ? kept.url : freshUrl;
   const uri = attachment ? localPreview.uri : (remoteUrl?.url ?? null);
   // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- Losing the authorized URI cancels an in-flight share download.
   useEffect(() => {
     if (!uri) shareController.current?.abort();
   }, [uri]);
-  const needsText = kind === "text" || kind === "markdown" || (kind === "html" && !rendered);
   const text = useAtomValue(
     uri && needsText
       ? attachmentTextAtom({
@@ -155,8 +194,11 @@ export function useAttachmentDocument(input: {
         })
       : noAttachmentText,
   );
-  const content = AsyncResult.isSuccess(text) ? text.value : null;
-  const readError = Option.getOrNull(AsyncResult.error(text));
+  const content = useShownValue(
+    urlKey,
+    needsText && AsyncResult.isSuccess(text) ? text.value : null,
+  );
+  const readError = content === null ? Option.getOrNull(AsyncResult.error(text)) : null;
   const openNative = needsText && isFilePreviewDecodeError(readError?.cause);
   const contentError =
     readError && !openNative
@@ -176,10 +218,34 @@ export function useAttachmentDocument(input: {
     ? localPreview.error &&
       (errorDisplayMessage(localPreview.error, resolve) ??
         resolve(msg("The local file is unavailable.")))
-    : AsyncResult.isFailure(remote)
+    : remoteUrl === null && AsyncResult.isFailure(remote)
       ? (errorDisplayMessage(Option.getOrNull(AsyncResult.error(remote)), resolve) ??
         resolve(msg("The attachment is unavailable.")))
       : null;
+  const [loadFailed, setLoadFailed] = useState(false);
+  const loadError = loadFailed && !needsText ? resolve(msg("Could not read this file.")) : null;
+  const retriedLoad = useRef(false);
+  const [loadedRevision, setLoadedRevision] = useState(-1);
+  if (needsText && loadedRevision !== -1) setLoadedRevision(-1);
+  const reload = () => {
+    setLoadFailed(false);
+    setRevision((value) => value + 1);
+    if (attachment) refreshLocalPreview();
+  };
+  const handleLoad = () => setLoadedRevision(revision);
+  const handleLoadError = () => {
+    if (retriedLoad.current) return setLoadFailed(true);
+    retriedLoad.current = true;
+    reload();
+  };
+  useNewSession(environmentId, () => {
+    retriedLoad.current = false;
+    // Android sets no time limit, so a load over a connection that went silent never fails.
+    const loaded = needsText
+      ? content !== null || openNative
+      : loadError === null && (loadedRevision === revision || !["html", "epub"].includes(kind));
+    if (!loaded) reload();
+  });
   const share = async () => {
     if (!uri || sharing) return;
     setSharing(true);
@@ -213,15 +279,17 @@ export function useAttachmentDocument(input: {
     resource,
     content,
     table,
-    error: error ?? contentError,
+    error: error ?? contentError ?? loadError,
     needsText: needsText && !openNative,
     rendered,
     setRendered,
     revision,
     retry: () => {
-      setRevision((value) => value + 1);
-      if (attachment) refreshLocalPreview();
+      retriedLoad.current = false;
+      reload();
     },
+    /** For a web view that loads `uri`. A load that fails is tried once more, then the error shows. */
+    loadEvents: { onLoad: handleLoad, onLoadError: handleLoadError },
     share,
     sharing,
   };

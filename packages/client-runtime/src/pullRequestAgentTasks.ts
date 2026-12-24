@@ -2,9 +2,9 @@ import {
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   ComposerContextId,
   type PullRequestContextMetadata,
-  type PullRequestLinkedThreadsResult,
   type ReviewCommentContextRecord,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/composerContext";
+import type { PullRequestLinkedThreadsResult } from "@linecamp/contracts/pullRequest";
 import { sanitizeComposerContextLabel } from "@linecamp/shared/composerContextReferences";
 
 import { sourceControlClients, type ChangeRequestTerminology } from "./sourceControlClients.ts";

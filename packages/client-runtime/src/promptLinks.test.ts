@@ -1,9 +1,6 @@
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type RepositoryIdentity,
-  type ThreadPullRequestLink,
-} from "@linecamp/contracts";
+import type { RepositoryIdentity } from "@linecamp/contracts/environment";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ThreadPullRequestLink } from "@linecamp/contracts/threadPullRequest";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

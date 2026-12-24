@@ -1,4 +1,5 @@
-import type { ProjectScript, ResolvedKeybindingsConfig } from "@linecamp/contracts";
+import type { ResolvedKeybindingsConfig } from "@linecamp/contracts/keybindings";
+import type { ProjectScript } from "@linecamp/contracts/project";
 import { T, useGT } from "gt-react";
 import { SettingsIcon } from "lucide-react";
 import { shortcutLabelForCommand } from "../../keybindings";

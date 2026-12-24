@@ -3,7 +3,7 @@ import {
   createPreviewStreamClient,
   type PreviewStreamClient,
 } from "@linecamp/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { scopedThreadKey } from "@linecamp/client-runtime/environment";
 import { previewPdfAssetUrl } from "@linecamp/shared/preview";
 import { useSyncExternalStore } from "react";

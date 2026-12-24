@@ -1,5 +1,6 @@
 import { startSpeechSynthesis } from "@linecamp/client-runtime/voice-input";
-import { DEFAULT_READ_ALOUD_SETTINGS, EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { DEFAULT_READ_ALOUD_SETTINGS } from "@linecamp/contracts/readAloud";
 import { expect, it, vi } from "vite-plus/test";
 import * as Speech from "expo-speech";
 import { AppState, Platform } from "react-native";
@@ -62,7 +63,7 @@ vi.mock("@linecamp/client-runtime/voice-input", () => ({
   })),
 }));
 vi.mock("../voice-input/voiceDestination", async () => {
-  const { EMPTY_SPEECH_SYNTHESIS_CATALOG } = await import("@linecamp/contracts");
+  const { EMPTY_SPEECH_SYNTHESIS_CATALOG } = await import("@linecamp/contracts/readAloud");
   return {
     runSpeech: async (operation: { kind: string; provider?: string }) =>
       operation.kind === "catalog"

@@ -1,13 +1,13 @@
+import { AuthProvidersManageScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
   type ProviderConsumeResetCreditOutcome,
   ProviderConsumeResetCreditInput,
-  ServerProvider,
   ServerProviderResetCredits,
   ServerProviderUsageWindow,
-  UsageProviderKind,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/providerUsageLimits";
+import { ServerProvider } from "@linecamp/contracts/server";
+import { UsageProviderKind } from "@linecamp/contracts/usage";
 import { useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@linecamp/client-runtime/state/provider-instance-display";
 import { resetCreditFailureText } from "@linecamp/client-runtime/state/usage";

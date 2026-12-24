@@ -1,5 +1,5 @@
 import type { EnvironmentShellStatus } from "@linecamp/client-runtime/state/shell";
-import type { EnvironmentId, MessageId, ProjectId } from "@linecamp/contracts";
+import type { EnvironmentId, MessageId, ProjectId } from "@linecamp/contracts/baseSchemas";
 
 import { mSource } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";

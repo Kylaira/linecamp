@@ -1,5 +1,6 @@
 import { serviceTierSpeed } from "@linecamp/client-runtime/model-traits";
-import type { ProviderDriverKind, ProviderOptionDescriptor } from "@linecamp/contracts";
+import type { ProviderOptionDescriptor } from "@linecamp/contracts/model";
+import type { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 import { getProviderOptionCurrentValue } from "@linecamp/shared/model";
 import { mSource, msg, T } from "gt-react";
 import { ZapIcon } from "lucide-react";

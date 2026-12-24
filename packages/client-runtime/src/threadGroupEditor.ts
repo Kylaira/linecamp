@@ -1,10 +1,9 @@
+import { sameThreadGroup, type ThreadGroup } from "@linecamp/contracts/orchestrationV2";
 import {
   ProjectMonogramText,
-  sameThreadGroup,
   type ProjectIconColor,
   type ProjectIconOverride,
-  type ThreadGroup,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/project";
 import { PROJECT_ICON_COLORS } from "@linecamp/shared/mobileTheme";
 import { countProjectMonogramGraphemes, projectMonogram } from "@linecamp/shared/projectMonogram";
 import * as Schema from "effect/Schema";

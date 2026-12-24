@@ -3,14 +3,12 @@ import {
   managedUpdatesDenial,
 } from "@linecamp/client-runtime/contract-labels";
 import type { ServerUpdateState } from "@linecamp/client-runtime/state/server";
-import {
-  type DesktopUpdateChannel,
-  type EnvironmentId,
-  PROVIDER_DISPLAY_NAMES,
-  type ProviderDriverKind,
-  type ServerConfig,
-  type ServerSelfUpdateCapability,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ServerSelfUpdateCapability } from "@linecamp/contracts/environment";
+import type { DesktopUpdateChannel } from "@linecamp/contracts/ipc";
+import { PROVIDER_DISPLAY_NAMES } from "@linecamp/contracts/model";
+import type { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@linecamp/shared/cliRelease";
 import { compareSemverVersions } from "@linecamp/shared/semver";
 import { formatConjunctionList } from "@linecamp/client-runtime/list-format";
@@ -25,7 +23,7 @@ import {
 import {
   countUpdatedProviders,
   type ProviderUpdateRunOutcome,
-} from "../ProviderUpdateLaunchNotification.logic";
+} from "@linecamp/client-runtime/provider-update-all";
 import type { ServerUpdateOutcome, ServerUpdateTarget } from "../ServerUpdateAction";
 
 export interface UpdateEverythingMachine {

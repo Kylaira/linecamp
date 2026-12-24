@@ -1,10 +1,10 @@
+import { requireSettingsSecretLiteral } from "@linecamp/contracts/settingsSecretValue";
 import {
-  requireSettingsSecretLiteral,
   SourceControlProviderError,
   type ChangeRequest,
   type SourceControlProviderAuth,
   type SourceControlProviderDiscoveryItem,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/sourceControl";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import {
   isExecutableOnPath,

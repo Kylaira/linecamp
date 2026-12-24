@@ -3,10 +3,12 @@ import type {
   CheckpointRef,
   CheckpointScopeId,
   MessageId,
+  RunId,
+} from "@linecamp/contracts/baseSchemas";
+import type {
   OrchestrationV2CheckpointFileTotals,
   OrchestrationV2ThreadProjection,
-  RunId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import { needsWorkspaceBasenameLookup } from "../workspaceBasenameLookup.ts";

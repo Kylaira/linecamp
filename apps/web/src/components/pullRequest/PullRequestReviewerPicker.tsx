@@ -1,9 +1,6 @@
 import { useAtomCommand } from "~/state/use-atom-command";
-import type {
-  EnvironmentId,
-  PullRequestRef,
-  PullRequestReviewerCandidate,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestRef, PullRequestReviewerCandidate } from "@linecamp/contracts/pullRequest";
 import {
   hostReviewerQuery,
   reviewerCandidateView,

@@ -1,7 +1,7 @@
 import { offersLinkedEnvironments } from "@linecamp/client-runtime/link-request";
 import { createThreadHandoffEnvironmentAtoms } from "@linecamp/client-runtime/state/peerLinks";
-import type { EnvironmentId } from "@linecamp/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { createThreadDialog } from "../components/chat/threadOverlayRetention";
 import { connectionAtomRuntime } from "../connection/runtime";

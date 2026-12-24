@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProjectId, ServerSettings } from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 
 export type AutoSettleSettings = Pick<
   ServerSettings,

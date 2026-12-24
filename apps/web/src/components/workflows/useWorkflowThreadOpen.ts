@@ -2,7 +2,7 @@ import {
   type LinkedThreadOpen,
   resolveLinkedThreadOpen,
 } from "@linecamp/client-runtime/linked-thread";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 
 import { useConnectedEnvironmentIds, useEnvironmentLabel } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";

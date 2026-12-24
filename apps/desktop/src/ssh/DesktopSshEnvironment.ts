@@ -3,7 +3,7 @@ import type {
   DesktopSshEnvironmentBootstrap,
   DesktopSshEnvironmentTarget,
   DesktopSshEnvironmentEnsureOptions,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/ipc";
 import { CLI_RELEASE_BASE_URL_ENV } from "@linecamp/shared/cliRelease";
 import * as NetService from "@linecamp/shared/Net";
 import * as SshAuth from "@linecamp/ssh/auth";

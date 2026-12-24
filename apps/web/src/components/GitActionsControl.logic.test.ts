@@ -1,4 +1,4 @@
-import { type VcsStatusResult } from "@linecamp/contracts";
+import type { VcsStatusResult } from "@linecamp/contracts/git";
 import { resolveAutoFeatureBranchName } from "@linecamp/shared/git";
 import { assert, describe, it } from "vite-plus/test";
 import {

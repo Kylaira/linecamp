@@ -1,10 +1,8 @@
 import { scopedThreadKey } from "@linecamp/client-runtime/environment";
-import {
-  ChatFileAttachment,
-  INCOGNITO_BROWSER_PROFILE_ID,
-  PreviewSessionSnapshot,
-  ScopedThreadRef,
-} from "@linecamp/contracts";
+import { INCOGNITO_BROWSER_PROFILE_ID } from "@linecamp/contracts/browserProfile";
+import { ChatFileAttachment } from "@linecamp/contracts/chatAttachment";
+import { ScopedThreadRef } from "@linecamp/contracts/environment";
+import { PreviewSessionSnapshot } from "@linecamp/contracts/preview";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";

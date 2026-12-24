@@ -1,4 +1,5 @@
-import type { EnvironmentId, PullRequestAction } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestAction } from "@linecamp/contracts/pullRequest";
 import { type EnvironmentPullRequestEntry } from "@linecamp/client-runtime/pull-request-list-merge";
 import { EyeIcon, LayersIcon, PenLineIcon, UsersIcon, type LucideIcon } from "lucide-react";
 import { useMessages } from "gt-react";

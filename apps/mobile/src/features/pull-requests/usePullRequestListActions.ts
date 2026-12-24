@@ -6,8 +6,10 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId, PullRequestAction } from "@linecamp/contracts";
-import { Atom, AsyncResult } from "effect/reactivity";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestAction } from "@linecamp/contracts/pullRequest";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages, select as gtSelect } from "gt-react-native";
 import { use, useRef, useState } from "react";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";

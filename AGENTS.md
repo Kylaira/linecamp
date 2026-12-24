@@ -1,6 +1,6 @@
 # LineCamp
 
-LineCamp is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code): a web UI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves the web client. The fork adds rooms, named agents, checked tasks and device roles.
+LineCamp is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code): a web UI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx, GitHub Copilot) and serves the web client. The fork adds rooms, named agents, checked tasks and device roles.
 
 ## What matters here
 

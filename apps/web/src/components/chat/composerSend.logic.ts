@@ -1,4 +1,5 @@
-import type { EnvironmentId, ThreadContextRecord } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ThreadContextRecord } from "@linecamp/contracts/composerContext";
 import { mSource, msg } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 import { collectInlineContextIds } from "@linecamp/client-runtime/composer-editor/inline-context-references";

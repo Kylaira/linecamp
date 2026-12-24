@@ -5,8 +5,8 @@ import {
   type VcsActionState,
   type VcsActionTarget,
 } from "@linecamp/client-runtime/state/vcs";
-import type { ScopedThreadRef } from "@linecamp/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 import * as Haptics from "expo-haptics";
 import { msg, useMessages } from "gt-react-native";
 import { useSyncExternalStore } from "react";

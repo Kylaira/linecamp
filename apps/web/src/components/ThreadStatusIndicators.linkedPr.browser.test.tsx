@@ -1,4 +1,5 @@
-import { EnvironmentId, type ThreadPullRequestLink } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@linecamp/contracts/threadPullRequest";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../test/render";

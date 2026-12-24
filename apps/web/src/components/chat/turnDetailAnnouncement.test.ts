@@ -1,4 +1,5 @@
-import { MessageId, RunId, type ScreenReaderAnnouncements } from "@linecamp/contracts";
+import { MessageId, RunId } from "@linecamp/contracts/baseSchemas";
+import type { ScreenReaderAnnouncements } from "@linecamp/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { TimelineEntry, WorkLogEntry } from "../../session-logic";

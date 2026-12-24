@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@linecamp/contracts";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import { pullRequestFilterProjects } from "@linecamp/client-runtime/pull-request-project-filter";
 

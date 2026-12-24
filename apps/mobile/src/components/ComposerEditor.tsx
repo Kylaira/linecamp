@@ -5,13 +5,13 @@ import {
   secretRequestPrivacyNote,
 } from "@linecamp/client-runtime/secret-request";
 import * as Dialog from "./ui/Dialog";
-import { ComposerContextId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { ComposerContextId } from "@linecamp/contracts/composerContext";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { settlePromise, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
 import { useMessages, T, useGT, plural, part } from "gt-react-native";
 import { useEffect, useState } from "react";
-import type { EnvironmentId } from "@linecamp/contracts";
 import { encodeComposerContextFragment } from "@linecamp/shared/composerContextClipboard";
 import { collectComposerContextReferences } from "@linecamp/shared/composerContextReferences";
 import { resolveComposerChipRange } from "@linecamp/shared/composerInlineTokens";

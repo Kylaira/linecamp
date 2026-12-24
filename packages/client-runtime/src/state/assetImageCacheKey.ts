@@ -1,8 +1,5 @@
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type EnvironmentId,
-} from "@linecamp/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@linecamp/contracts/assets";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 
 import { sourceControlClients } from "../sourceControlClients.ts";
 

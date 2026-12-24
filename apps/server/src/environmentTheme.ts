@@ -4,14 +4,13 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 import {
-  type DefaultAppearancePreference,
   EnvironmentTheme,
-  type ServerSettingsError,
   EnvironmentThemeFile,
   EnvironmentThemeId,
   environmentThemeFileHasColors,
   THEME_CSS_MAX_LENGTH,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/server";
+import type { DefaultAppearancePreference, ServerSettingsError } from "@linecamp/contracts/settings";
 import { fromJsonStringPretty } from "@linecamp/shared/schemaJson";
 import type { StoredSidebarRowLayout } from "@linecamp/shared/sidebarRowLayout";
 import { themeCssLoadsRemoteFiles } from "@linecamp/shared/themeCss";

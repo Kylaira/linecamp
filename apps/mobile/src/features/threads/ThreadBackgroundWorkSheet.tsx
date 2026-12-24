@@ -9,7 +9,8 @@ import {
 } from "@linecamp/client-runtime/state/thread-subagents";
 import { pullRequestAuthorPriority } from "@linecamp/client-runtime/thread-pull-requests";
 import { commandDisplayText } from "@linecamp/client-runtime/work-log/command-label";
-import type { EnvironmentId, ThreadId, ThreadPullRequestLink } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@linecamp/contracts/threadPullRequest";
 import {
   isPullRequestWatchTask,
   pullRequestWatchTaskId,

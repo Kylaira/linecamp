@@ -16,8 +16,11 @@ import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.URI
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -46,11 +49,13 @@ class LCNativeControlsModule : Module() {
 
     AsyncFunction("generateDpopKey") { LCDpopKeys.generate() }
 
-    AsyncFunction("dpopKeyMatches") { privateKey: ByteArray, publicKey: ByteArray ->
-      LCDpopKeys.matches(privateKey, publicKey)
-    }
+    AsyncFunction("dpopKeyMatches", LCDpopKeys::matches)
 
     AsyncFunction("signDpop") { key: ByteArray, input: ByteArray -> LCDpopKeys.sign(key, input) }
+
+    AsyncFunction("compressText", ::compressText)
+
+    AsyncFunction("decompressText", ::decompressText)
 
     AsyncFunction("openFile") { uri: String, mimeType: String, promise: Promise ->
       check(filePreviewPromise == null) { "A document viewer is already open." }
@@ -124,6 +129,15 @@ class LCNativeControlsModule : Module() {
         ?.writeText(scene)
     }
   }
+
+  private fun compressText(text: String): ByteArray {
+    val data = ByteArrayOutputStream()
+    GZIPOutputStream(data).use { it.write(text.toByteArray()) }
+    return data.toByteArray()
+  }
+
+  private fun decompressText(data: ByteArray): String =
+    GZIPInputStream(data.inputStream()).bufferedReader().use { it.readText() }
 
   // Clears a consumed cold-start navigation intent so an in-process JS reload
   // (such as an expo-updates background restart) or activity recreation cannot reopen the same thread.

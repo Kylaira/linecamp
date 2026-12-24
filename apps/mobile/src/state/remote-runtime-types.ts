@@ -1,6 +1,7 @@
 import { type EnvironmentConnectionPhase } from "@linecamp/client-runtime/connection";
 import type { MarkedText } from "@linecamp/client-runtime/errors";
-import { EnvironmentId, ThreadId, type ServerConfig } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ServerConfig } from "@linecamp/contracts/server";
 
 export interface EnvironmentRuntimeState {
   readonly connectionState: EnvironmentConnectionPhase;

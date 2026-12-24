@@ -1,4 +1,5 @@
-import { MessageId, ProviderDriverKind, ThreadId, TurnItemId } from "@linecamp/contracts";
+import { MessageId, ThreadId, TurnItemId } from "@linecamp/contracts/baseSchemas";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
 import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import { assert, it } from "vite-plus/test";

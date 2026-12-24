@@ -1,4 +1,5 @@
-import { NonNegativeInt, ThreadId, type VcsError } from "@linecamp/contracts";
+import { NonNegativeInt, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { VcsError } from "@linecamp/contracts/vcs";
 import * as Schema from "effect/Schema";
 
 import type { ProjectionRepositoryError } from "../persistence/Errors.ts";

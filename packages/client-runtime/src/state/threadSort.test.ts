@@ -1,4 +1,4 @@
-import { RunId } from "@linecamp/contracts";
+import { RunId } from "@linecamp/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

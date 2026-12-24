@@ -1,5 +1,5 @@
 import { rankComposerModelMentions } from "@linecamp/client-runtime/composer-model-mentions";
-import type { ProviderInstanceId } from "@linecamp/contracts";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 
 import { isProviderInstancePickerReady, type ProviderInstanceEntry } from "../../providerInstances";
 import type { ComposerCommandItem } from "./ComposerCommandMenu";

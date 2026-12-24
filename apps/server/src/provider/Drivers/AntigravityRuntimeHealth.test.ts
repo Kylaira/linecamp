@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@linecamp/contracts";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
 import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";

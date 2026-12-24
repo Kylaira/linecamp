@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechModel } from "@linecamp/contracts";
+import type { EnvironmentSpeechModel } from "@linecamp/contracts/speech";
 import { foldSearchText } from "@linecamp/shared/path";
 
 const languageNames = new Map<string, Intl.DisplayNames>();

@@ -1,13 +1,10 @@
-import type { SnapShotSource } from "@linecamp/contracts";
+import type { AssetCreateUrlResult, AssetResource } from "@linecamp/contracts/assets";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { SnapShotSource } from "@linecamp/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 
 import type { ComposerFileAttachment } from "../../composerDraftStore";
 import { type ChatFileAttachment, type ChatImageAttachment, isVideoAttachment } from "../../types";
-import type {
-  AssetCreateUrlResult,
-  AssetResource,
-  EnvironmentId,
-  ScopedThreadRef,
-} from "@linecamp/contracts";
 import { imageMimeType } from "@linecamp/shared/image";
 import { videoMimeType } from "@linecamp/shared/video";
 import { getMessages, msg } from "gt-react";

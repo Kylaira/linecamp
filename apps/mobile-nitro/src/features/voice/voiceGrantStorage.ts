@@ -1,4 +1,4 @@
-import { VoiceTranscriptionDestination } from "@linecamp/contracts";
+import { VoiceTranscriptionDestination } from "@linecamp/contracts/settings";
 import * as Schema from "effect/Schema";
 
 import { lcPlatform } from "../../platform/native.ts";

@@ -1,4 +1,4 @@
-import type { PullRequestInvolvement, PullRequestListState } from "@linecamp/contracts";
+import type { PullRequestInvolvement, PullRequestListState } from "@linecamp/contracts/pullRequest";
 import {
   CalendarArrowDownIcon,
   CalendarArrowUpIcon,

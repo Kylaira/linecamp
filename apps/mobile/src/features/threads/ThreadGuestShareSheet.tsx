@@ -6,7 +6,8 @@ import {
   squashAtomCommandFailure,
 } from "@linecamp/client-runtime/state/runtime";
 import { threadErrorText } from "@linecamp/client-runtime/state/threads";
-import type { EnvironmentId, ThreadGuestShare, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ThreadGuestShare } from "@linecamp/contracts/guestShare";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
 import { useMemo, useState } from "react";

@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@linecamp/contracts";
+import type { UsageProviderKind } from "@linecamp/contracts/usage";
 import type { DailyTotals } from "@linecamp/shared/usageMerge";
 import { describe, expect, it } from "vite-plus/test";
 

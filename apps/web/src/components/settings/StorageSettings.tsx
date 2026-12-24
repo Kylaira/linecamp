@@ -2,7 +2,7 @@ import type {
   StorageCleanupReport,
   StorageCleanupSettings,
   WorktreeCleanupRules,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settings";
 import { resolvePastedPath } from "@linecamp/shared/path";
 import { resolveWorktreeCleanup } from "@linecamp/shared/projectSettings";
 import { useRef, useState } from "react";
@@ -92,6 +92,7 @@ export function WorktreesDirectoryRow() {
           autoCapitalize="none"
           spellCheck={false}
           placeholder={mixed ? gt`Mixed` : gt`Default`}
+          dir="ltr"
           defaultValue={mixed ? "" : settings.worktreesDirectory}
           onFocus={(event) => {
             draft.current = event.target.value;

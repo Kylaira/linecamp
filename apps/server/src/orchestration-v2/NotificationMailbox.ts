@@ -1,11 +1,11 @@
+import type { MessageId } from "@linecamp/contracts/baseSchemas";
 import {
   latestProviderTurnForAttempt,
-  type MessageId,
+  withMessageSenderNote,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-  withMessageSenderNote,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
 import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
 import type { ProviderAdapterSessionRuntime } from "@linecamp/provider-core/server/ProviderAdapter";
 

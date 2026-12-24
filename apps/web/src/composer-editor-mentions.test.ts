@@ -1,5 +1,6 @@
 import { pastedSecretReference } from "@linecamp/client-runtime/secret-request";
-import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@linecamp/contracts";
+import type { AssistantCitation } from "@linecamp/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@linecamp/shared/assistantCitations";
 import { composerMathRanges } from "@linecamp/shared/composerInlineTokens";
 import { describe, expect, it } from "vite-plus/test";

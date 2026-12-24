@@ -1,11 +1,9 @@
+import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   ComposerContextId,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
   type OrchestrationMessageContext,
-  type ServerProviderSkill,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/composerContext";
+import type { ServerProviderSkill } from "@linecamp/contracts/server";
 import { collectComposerInlineTokens } from "@linecamp/shared/composerInlineTokens";
 import { markdownMathRanges } from "@linecamp/shared/markdownMath";
 import { serializeAssistantCitation } from "@linecamp/shared/assistantCitations";

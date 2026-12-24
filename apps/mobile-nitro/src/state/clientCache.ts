@@ -1,6 +1,6 @@
 import { Persistence } from "@linecamp/client-runtime/platform";
 import { createRuntimeCommand } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";

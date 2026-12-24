@@ -1,11 +1,11 @@
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import type {
-  ProviderInstanceId,
-  ServerSettings,
   UsageProviderKind,
   UsageReadError,
   UsageSource,
   UsageTokenTotals,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/usage";
 import type * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 

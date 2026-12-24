@@ -1,4 +1,5 @@
-import type { EnvironmentId, PullRequestLinkedThreadsResult } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestLinkedThreadsResult } from "@linecamp/contracts/pullRequest";
 
 import type { DraftId } from "./composerDraftStore";
 import {

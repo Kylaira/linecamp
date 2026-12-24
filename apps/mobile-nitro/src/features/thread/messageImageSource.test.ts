@@ -1,4 +1,5 @@
-import { EnvironmentId, SOURCE_CONTROL_MEDIA_ASSET, ThreadId } from "@linecamp/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET } from "@linecamp/contracts/assets";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { decodeDataImageUri, decodeInlineSvgDataUrl } from "../../ui/dataImageUri.ts";

@@ -4,19 +4,18 @@ import { findErrorTraceId } from "@linecamp/client-runtime/errors";
 import { ManagedRelay, relayRequestFailureDetail } from "@linecamp/client-runtime/relay";
 import { executeConnectedEnvironmentHttpRequest } from "@linecamp/client-runtime/state/environmentHttpAuth";
 import { createEnvironmentCommand } from "@linecamp/client-runtime/state/runtime";
+import { AuthRelayConfigureScope, AuthRelayWriteScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
-  AuthRelayConfigureScope,
-  AuthRelayWriteScope,
-  EnvironmentCloudEndpointUnavailableError,
   EnvironmentHttpBadRequestError,
   EnvironmentHttpConflictError,
   EnvironmentHttpForbiddenError,
   EnvironmentHttpInternalServerError,
   EnvironmentHttpUnauthorizedError,
-  type EnvironmentId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/environmentConnectHttp";
+import { EnvironmentCloudEndpointUnavailableError } from "@linecamp/contracts/environmentHttp";
 import { RelayOkResponse, type RelayManagedEndpointProviderKind } from "@linecamp/contracts/relay";
-import type { HttpClientResponse } from "effect/http";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

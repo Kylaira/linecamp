@@ -9,6 +9,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Ref from "effect/Ref";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
+import * as LineCampMigrations from "./LineCampMigrations.ts";
 import {
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
   DATABASE_MIGRATIONS_STARTED_MESSAGE,
@@ -502,19 +503,23 @@ const migrationEntries = [
     () => import("./Migrations/172_PullRequestWatchCandidateIndex.ts"),
   ],
   [173, "RemoteResultIndex", () => import("./Migrations/173_RemoteResultIndex.ts")],
-  [174, "SessionAudience", () => import("./Migrations/174_SessionAudience.ts")],
-  [175, "WorkspaceOwner", () => import("./Migrations/175_WorkspaceOwner.ts")],
-  [176, "AgentProfiles", () => import("./Migrations/176_AgentProfiles.ts")],
-  [177, "CoordinatorPolicy", () => import("./Migrations/177_CoordinatorPolicy.ts")],
-  [178, "HostLocalAdmin", () => import("./Migrations/178_HostLocalAdmin.ts")],
-  [179, "CoordinatorActivation", () => import("./Migrations/179_CoordinatorActivation.ts")],
-  [180, "Rooms", () => import("./Migrations/180_Rooms.ts")],
-  [181, "AgentAssignments", () => import("./Migrations/181_AgentAssignments.ts")],
-  [182, "RoomAssignmentResults", () => import("./Migrations/182_RoomAssignmentResults.ts")],
-  [183, "WorkspaceRoles", () => import("./Migrations/183_WorkspaceRoles.ts")],
-  [184, "RoomConversations", () => import("./Migrations/184_RoomConversations.ts")],
-  [185, "LiveAgents", () => import("./Migrations/185_LiveAgents.ts")],
-  [186, "RoomTasks", () => import("./Migrations/186_RoomTasks.ts")],
+  [174, "DeletedThreadIndex", () => import("./Migrations/174_DeletedThreadIndex.ts")],
+  [175, "RunProviderInstanceIndex", () => import("./Migrations/175_RunProviderInstanceIndex.ts")],
+  [176, "WorkflowStepThreadIndexes", () => import("./Migrations/176_WorkflowStepThreadIndexes.ts")],
+  [
+    177,
+    "ProviderAutoUpdateReleases",
+    () => import("./Migrations/177_ProviderAutoUpdateReleases.ts"),
+  ],
+  [178, "ScheduledTaskCreatedFrom", () => import("./Migrations/178_ScheduledTaskCreatedFrom.ts")],
+  [179, "ContextHandoffWindowIndex", () => import("./Migrations/179_ContextHandoffWindowIndex.ts")],
+  [
+    180,
+    "ScopedMessageSearchThreadTriggers",
+    () => import("./Migrations/180_ScopedMessageSearchThreadTriggers.ts"),
+  ],
+  [181, "RefreshEscapeSearchText", () => import("./Migrations/181_RefreshEscapeSearchText.ts")],
+  [182, "WorkflowStepMessage", () => import("./Migrations/182_WorkflowStepMessage.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -522,7 +527,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // Startup screens warn before steps that scan or rewrite every turn item, event, or message.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   60, 62, 64, 66, 68, 69, 72, 73, 81, 82, 85, 86, 88, 92, 94, 95, 99, 130, 133, 134, 139, 149, 153,
-  161, 163, 165, 168,
+  161, 163, 165, 168, 181,
 ]);
 
 // The newest migration that can outlast the fixed 30-minute deadline of older service launchers on
@@ -601,9 +606,16 @@ type MigrationRow = { readonly id: number; readonly name: string };
 // A track switch is safe only when this build knows the recorded V2 history. Older
 // databases can have site-local migrations before V2, so those remain warnings.
 export function checkMigrationHistory(
-  recorded: ReadonlyArray<MigrationRow>,
+  everyRecorded: ReadonlyArray<MigrationRow>,
   throughId = BUILD_MIGRATION_HEAD,
 ) {
+  const recorded = LineCampMigrations.upstreamHistory(everyRecorded);
+  if (recorded === null) {
+    return {
+      reason:
+        "This database's migration history mixes LineCamp's older numbering with newer migrations. Start the build that wrote it.",
+    };
+  }
   const unknown = recorded.findLast(
     ({ id }) => id >= FIRST_V2_MIGRATION_ID && !manifestNames.has(id),
   );
@@ -641,7 +653,7 @@ export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId
   const tables = yield* sql`
     SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
   `;
-  if (tables.length === 0) return { latest: 0, preview: false };
+  if (tables.length === 0) return { latest: 0, preview: false, lineCampPending: true };
   const recorded = yield* sql<MigrationRow>`
     SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id
   `;
@@ -658,7 +670,11 @@ export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId
       "Database migration history diverges from this build; recorded migration ids are skipped, not reconciled by name.",
     ).pipe(Effect.annotateLogs({ divergent }));
   }
-  return { latest: result.latest, preview: result.preview };
+  return {
+    latest: result.latest,
+    preview: result.preview,
+    lineCampPending: yield* LineCampMigrations.hasPending(),
+  };
 });
 
 export const isDatabaseBusy = (cause: unknown) =>
@@ -694,6 +710,8 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   toMigrationInclusive,
 }: RunMigrationsOptions = {}) {
   const progress = yield* Effect.serviceOption(DatabaseMigrationProgress.DatabaseMigrationProgress);
+  // Effect's migrator skips everything up to the highest recorded id, so LineCamp's old entries move out first.
+  yield* LineCampMigrations.adoptLegacyHistory();
   const { latest: latestRecordedId, preview } = yield* checkMigrations(toMigrationInclusive);
   // The desktop waits past its readiness budget until the finished line follows this one.
   if (preview || latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)) {
@@ -740,6 +758,7 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   yield* migrations.length === 0
     ? Effect.logDebug("Database schema is current")
     : Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE).pipe(Effect.annotateLogs({ migrations }));
+  if (toMigrationInclusive === undefined) yield* LineCampMigrations.run();
 
   return executedMigrations;
 });

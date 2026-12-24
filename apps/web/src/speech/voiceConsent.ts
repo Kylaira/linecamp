@@ -7,7 +7,7 @@ import {
   VOICE_AUDIO_GRANT_STORAGE_KEY as AUDIO_KEY,
   voiceAudioGrantSavedKey as savedKey,
 } from "@linecamp/client-runtime/voice-input";
-import type { VoiceTranscriptionDestination } from "@linecamp/contracts";
+import type { VoiceTranscriptionDestination } from "@linecamp/contracts/settings";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 import { randomUUID } from "../lib/utils";

@@ -1,7 +1,7 @@
 import { safeErrorLogAttributes } from "@linecamp/client-runtime/errors";
 import { Persistence } from "@linecamp/client-runtime/platform";
 import { clearIssueCommentDraftsEnvironment } from "@linecamp/client-runtime/state/issues";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

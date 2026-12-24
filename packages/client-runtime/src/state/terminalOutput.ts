@@ -2,10 +2,10 @@ import {
   retainTerminalSnapshotHistory,
   skipTerminalSnapshotContinuation,
   TERMINAL_SEQUENCE_GROUND,
-  type TerminalSessionSnapshot,
   terminalSequenceEnd,
   terminalSequenceStateAfter,
-} from "@linecamp/contracts";
+  type TerminalSessionSnapshot,
+} from "@linecamp/contracts/terminal";
 
 export interface TerminalOutputChunk {
   readonly startOffset: number;

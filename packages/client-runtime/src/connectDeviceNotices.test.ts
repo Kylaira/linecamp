@@ -1,4 +1,4 @@
-import type { AuthConnectDevice } from "@linecamp/contracts";
+import type { AuthConnectDevice } from "@linecamp/contracts/auth";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

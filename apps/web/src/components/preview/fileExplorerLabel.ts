@@ -1,4 +1,5 @@
-import type { ExecutionEnvironmentPlatformOs, FileManagerRevealKind } from "@linecamp/contracts";
+import type { FileManagerRevealKind } from "@linecamp/contracts/editor";
+import type { ExecutionEnvironmentPlatformOs } from "@linecamp/contracts/environment";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";

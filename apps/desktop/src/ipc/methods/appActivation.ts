@@ -1,4 +1,4 @@
-import { DesktopAppActivationResponse } from "@linecamp/contracts";
+import { DesktopAppActivationResponse } from "@linecamp/contracts/desktopAppActivation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

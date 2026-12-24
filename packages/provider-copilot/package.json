@@ -1,0 +1,24 @@
+{
+  "name": "@linecamp/provider-copilot",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": "./src/client.ts",
+    "./settings": "./src/settings.ts",
+    "./server": "./src/server.ts"
+  },
+  "dependencies": {
+    "@microsoft/copilot-sdk": "2.0.16",
+    "@linecamp/contracts": "workspace:*",
+    "@linecamp/provider-acp": "workspace:*",
+    "@linecamp/provider-core": "workspace:*",
+    "@linecamp/shared": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@linecamp/provider-testing": "workspace:*",
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

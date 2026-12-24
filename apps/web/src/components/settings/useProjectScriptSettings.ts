@@ -1,5 +1,9 @@
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
-import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@linecamp/contracts";
+import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@linecamp/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@linecamp/contracts/keybindings";
+import type { ProjectScript } from "@linecamp/contracts/project";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import { readEnvironmentScope } from "../../state/session";
 import {
   isAtomCommandInterrupted,
@@ -7,17 +11,10 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@linecamp/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type ProjectScript,
-  type ResolvedKeybindingsConfig,
-  type ServerSettings,
-} from "@linecamp/contracts";
 import { resolveProjectScripts } from "@linecamp/shared/projectScripts";
 import { clearProjectSettingsOverrides } from "@linecamp/shared/projectSettings";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type M, useMessages, msg } from "gt-react";
 import { useRef, useState } from "react";
 

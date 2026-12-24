@@ -1,7 +1,7 @@
 import { ThreadGroupingSettings } from "./LabsScreen";
 import { useAtomValue } from "@effect/atom-react";
 import { nativeLanguageName, SYSTEM_LANGUAGE } from "@linecamp/client-runtime/locales";
-import type { SidebarProjectGroupingMode } from "@linecamp/contracts";
+import type { SidebarProjectGroupingMode } from "@linecamp/contracts/settings";
 import { msg, type Msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";

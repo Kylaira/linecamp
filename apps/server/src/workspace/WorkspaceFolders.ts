@@ -1,21 +1,20 @@
 import { graphemePrefix } from "@linecamp/shared/graphemes";
 
+import type { ProjectId } from "@linecamp/contracts/baseSchemas";
+import { PROJECT_TRACKED_FOLDERS_MAX, type ProjectTrackedFolder } from "@linecamp/contracts/project";
+import { LINECAMP_PROJECT_FILE_NAME } from "@linecamp/contracts/lcProjectFile";
 import {
-  PROJECT_TRACKED_FOLDERS_MAX,
-  type ProjectId,
-  type ProjectTrackedFolder,
   type TaskFolder,
   type WorkspaceFolder,
-  WorkspaceFoldersError,
   type WorkspaceListFoldersInput,
   type WorkspaceListFoldersResult,
   type WorkspaceScanFoldersInput,
   type WorkspaceScanFoldersResult,
-} from "@linecamp/contracts";
+  WorkspaceFoldersError,
+} from "@linecamp/contracts/workspaceFolders";
 import { expandHomePath } from "@linecamp/provider-core/server/pathExpansion";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { fromLenientJson } from "@linecamp/shared/schemaJson";
-import { LINECAMP_PROJECT_FILE_NAME } from "@linecamp/contracts";
 import { parseLCProjectFile } from "@linecamp/shared/lcProjectFile";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";

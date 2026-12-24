@@ -1,4 +1,4 @@
-import type { PullRequestChangeBreakdown } from "@linecamp/contracts";
+import type { PullRequestChangeBreakdown } from "@linecamp/contracts/pullRequest";
 import { summarizeChangedFiles } from "@linecamp/shared/changedFileKind";
 import type { ProviderFileStats } from "@linecamp/source-control-core/server/PullRequestProvider";
 

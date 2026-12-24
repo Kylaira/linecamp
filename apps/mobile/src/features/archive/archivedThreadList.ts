@@ -6,7 +6,7 @@ import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
 } from "@linecamp/client-runtime/state/shell";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
   foldSearchQuery,
   projectSearchPathTerm,

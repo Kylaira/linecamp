@@ -1,4 +1,4 @@
-import { TrimmedNonEmptyString } from "@linecamp/contracts";
+import { TrimmedNonEmptyString } from "@linecamp/contracts/baseSchemas";
 import { compareSemverVersions, parseSemver } from "@linecamp/shared/semver";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

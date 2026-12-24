@@ -1,14 +1,13 @@
+import type { ApplicationProjectEvent } from "@linecamp/contracts/applicationEvent";
+import { IsoDateTime, ProjectId } from "@linecamp/contracts/baseSchemas";
+import { ThreadEnvMode } from "@linecamp/contracts/environment";
+import { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { OrchestrationProjectShell } from "@linecamp/contracts/orchestrationProject";
 import {
-  type ApplicationProjectEvent,
-  IsoDateTime,
-  ModelSelection,
-  type OrchestrationProjectShell,
   StoredProjectIcon,
-  ProjectId,
   ProjectScript,
   ProjectTrackedFolders,
-  ThreadEnvMode,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/project";
 import * as Context from "effect/Context";
 import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import { isWindowsAbsolutePath, normalizeProjectPathForComparison } from "@linecamp/shared/path";

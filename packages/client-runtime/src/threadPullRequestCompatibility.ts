@@ -1,8 +1,6 @@
-import type {
-  ExecutionEnvironmentCapabilities,
-  ThreadId,
-  ThreadPullRequestKey,
-} from "@linecamp/contracts";
+import type { ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ExecutionEnvironmentCapabilities } from "@linecamp/contracts/environment";
+import type { ThreadPullRequestKey } from "@linecamp/contracts/threadPullRequest";
 import type { EnvironmentThreadShell } from "./state/models.ts";
 import { normalizeThreadPullRequestKey } from "./threadPullRequests.ts";
 

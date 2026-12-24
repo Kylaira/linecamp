@@ -1,6 +1,7 @@
 import { canCreateProjectInEnvironment } from "@linecamp/client-runtime/operations/projects";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
-import { AuthSourceControlWriteScope, resolveEnvironmentMachineKind } from "@linecamp/contracts";
+import { AuthSourceControlWriteScope } from "@linecamp/contracts/auth";
+import { resolveEnvironmentMachineKind } from "@linecamp/contracts/server";
 
 import type { EnvironmentOption } from "../components/BranchToolbar.logic";
 import { useEnvironments } from "../state/environments";

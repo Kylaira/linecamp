@@ -1,6 +1,6 @@
 import * as NodeDnsPromises from "node:dns/promises";
 import * as NodeNet from "node:net";
-import type { DeviceHostConfig, SshDeviceHostConfig } from "@linecamp/contracts";
+import type { DeviceHostConfig, SshDeviceHostConfig } from "@linecamp/contracts/device";
 import { runSshCommand } from "@linecamp/ssh/command";
 import * as Effect from "effect/Effect";
 import { HostnameLookupError, NetworkInterfaces } from "@linecamp/shared/HostProcess";

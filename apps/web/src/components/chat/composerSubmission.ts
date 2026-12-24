@@ -1,4 +1,4 @@
-import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@linecamp/contracts";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@linecamp/contracts/chatAttachment";
 import { expandAssistantCitationsForProvider } from "@linecamp/shared/assistantCitations";
 import { mSource, getLocale, msg, plural, part } from "gt-react";
 

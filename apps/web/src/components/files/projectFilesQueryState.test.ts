@@ -1,5 +1,5 @@
-import type { ProjectReadFileResult } from "@linecamp/contracts";
-import { EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@linecamp/contracts/project";
 import { fileContentRevision } from "@linecamp/shared/fileContentRevision";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 

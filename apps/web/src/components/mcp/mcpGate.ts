@@ -1,13 +1,13 @@
 import type {
   EnvironmentCloudLinkStateResult,
   EnvironmentConnectReachability,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/environmentHttp";
 import type { Discovery } from "@linecamp/client-runtime/relay";
 import type { RelayManagedEndpoint } from "@linecamp/contracts/relay";
 
 import { mSource, msg } from "gt-react";
 
-import { isManagedTunnelActive, lcConnectMcpUrl } from "~/cloud/lcConnectState";
+import { isManagedTunnelActive, lcConnectMcpUrl } from "@linecamp/client-runtime/lc-connect-state";
 import type { MessageResolver } from "~/i18n/messages";
 
 type Unreachable = Extract<EnvironmentConnectReachability, { readonly status: "unreachable" }>;

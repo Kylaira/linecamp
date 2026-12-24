@@ -1,4 +1,4 @@
-import { ClientSettingsSchema, type ClientSettings } from "@linecamp/contracts";
+import { ClientSettingsSchema, type ClientSettings } from "@linecamp/contracts/settings";
 
 import { getLocalStorageItem, setLocalStorageItem } from "./hooks/useLocalStorage";
 

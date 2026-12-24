@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@linecamp/shared/assistantCitations";
 import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";

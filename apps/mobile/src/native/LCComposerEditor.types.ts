@@ -1,5 +1,6 @@
 import type { SelectableMarkdownModel } from "./SelectableMarkdownText.types";
-import type { OrchestrationMessageContext, ServerProviderSkill } from "@linecamp/contracts";
+import type { OrchestrationMessageContext } from "@linecamp/contracts/composerContext";
+import type { ServerProviderSkill } from "@linecamp/contracts/server";
 import type { Ref } from "react";
 import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 

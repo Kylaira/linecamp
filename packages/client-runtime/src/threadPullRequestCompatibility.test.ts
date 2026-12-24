@@ -1,5 +1,5 @@
-import type { ExecutionEnvironmentCapabilities } from "@linecamp/contracts";
-import { ThreadId } from "@linecamp/contracts";
+import { ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ExecutionEnvironmentCapabilities } from "@linecamp/contracts/environment";
 import { describe, expect, it } from "@effect/vitest";
 import { planThreadPullRequestMutation } from "./threadPullRequestCompatibility.ts";
 

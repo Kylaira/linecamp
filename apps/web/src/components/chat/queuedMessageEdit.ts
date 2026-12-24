@@ -1,15 +1,17 @@
 import { resolveQueuedEditExit } from "@linecamp/client-runtime/queued-run-edit";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type {
   ChatAttachment,
   ChatFileAttachment,
   ChatImageAttachment,
+} from "@linecamp/contracts/chatAttachment";
+import type {
   ComposerContextId,
   ComposerContextRecord,
-  EnvironmentId,
-  ModelSelection,
   OrchestrationMessageContext,
   ResponseContextRecord,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/composerContext";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 import * as Equal from "effect/Equal";
 import {
   composerDraftHasUserContent,

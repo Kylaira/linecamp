@@ -1,4 +1,5 @@
-import type { AssetResource, EnvironmentId } from "@linecamp/contracts";
+import type { AssetResource } from "@linecamp/contracts/assets";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { imageMimeType } from "@linecamp/shared/image";
 import { videoMimeType } from "@linecamp/shared/video";
 import { msg } from "gt-i18n";

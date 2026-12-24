@@ -13,7 +13,7 @@ import {
   ConnectionCatalogDocument as RuntimeConnectionCatalogDocument,
   type ConnectionCatalogDocument as RuntimeConnectionCatalogDocumentType,
 } from "@linecamp/client-runtime/platform";
-import type { PersistedSavedEnvironmentRecord } from "@linecamp/contracts";
+import type { PersistedSavedEnvironmentRecord } from "@linecamp/contracts/ipc";
 import { fromLenientJson } from "@linecamp/shared/schemaJson";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

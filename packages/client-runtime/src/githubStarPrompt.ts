@@ -1,5 +1,6 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { PROJECT_REPOSITORY, PROJECT_URL } from "@linecamp/contracts/homepage";
-import { type EnvironmentId, SourceControlProviderKind } from "@linecamp/contracts";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 
 // The GitHub star prompt's rules, shared by every client: when to ask, what counts as a
 // dismissal, and which servers still need one written.

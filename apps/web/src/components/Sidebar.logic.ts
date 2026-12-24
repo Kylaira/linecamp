@@ -21,16 +21,12 @@ import {
   type AtomCommandResult,
 } from "@linecamp/client-runtime/state/runtime";
 import { defaultAnimateLayoutChanges, type AnimateLayoutChanges } from "@dnd-kit/sortable";
-import {
-  type ContextMenuItem,
-  type EnvironmentId,
-  type ProjectId,
-  type ResolvedKeybindingsConfig,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-} from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { ContextMenuItem } from "@linecamp/contracts/ipc";
+import type { ResolvedKeybindingsConfig } from "@linecamp/contracts/keybindings";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@linecamp/contracts/settings";
-import type { AsyncResult } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   effectiveSnoozed,
   hasUnseenRunFailure,

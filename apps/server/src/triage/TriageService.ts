@@ -1,10 +1,10 @@
+import type { AuthClientPresentationMetadata } from "@linecamp/contracts/auth";
 import { PROJECT_URL } from "@linecamp/contracts/homepage";
 import {
-  type AuthClientPresentationMetadata,
   ServerPrepareTriageError,
   type ServerPrepareTriageInput,
   type ServerPrepareTriageResult,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/server";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

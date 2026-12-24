@@ -16,7 +16,7 @@ import type {
   IssueReaction,
   IssueReactionContent,
   IssueState,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/issue";
 import { decodeJsonResult } from "@linecamp/shared/schemaJson";
 import type { TrackerIssueSummary } from "@linecamp/source-control-core/server/IssueTracker";
 

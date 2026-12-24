@@ -1,4 +1,4 @@
-import { trimUnescapedCliArgEdges } from "@linecamp/contracts";
+import { trimUnescapedCliArgEdges } from "@linecamp/contracts/baseSchemas";
 import { tokenizeCliArgs } from "@linecamp/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

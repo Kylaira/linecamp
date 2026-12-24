@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@linecamp/contracts";
+import type { UsageProviderKind } from "@linecamp/contracts/usage";
 import type { DailyTotals } from "@linecamp/shared/usageMerge";
 
 import { PROVIDER_ORDER } from "./usageProviders";

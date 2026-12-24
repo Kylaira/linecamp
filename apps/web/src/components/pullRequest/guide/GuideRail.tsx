@@ -1,4 +1,4 @@
-import type { PullRequestReviewGuideStop } from "@linecamp/contracts";
+import type { PullRequestReviewGuideStop } from "@linecamp/contracts/pullRequestReviewGuide";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { CheckIcon } from "lucide-react";
 

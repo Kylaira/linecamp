@@ -1,6 +1,6 @@
 import "../../composer-markdown-math";
 import { isProviderSkillUserInvocable } from "@linecamp/client-runtime/providerSkills";
-import type { ServerProviderSkill } from "@linecamp/contracts";
+import type { ServerProviderSkill } from "@linecamp/contracts/server";
 import { assistantCitationLabel } from "@linecamp/shared/assistantCitations";
 import { formatProviderSkillDisplayName } from "@linecamp/shared/inlineSkills";
 import { voiceMessageDuration } from "@linecamp/shared/speech";

@@ -1,13 +1,10 @@
 import { scopedThreadKey } from "@linecamp/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/models";
 import { threadCanChangeProject } from "@linecamp/client-runtime/state/peerLinks";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-  ThreadWorkspaceDestination,
-} from "@linecamp/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { ThreadWorkspaceDestination } from "@linecamp/contracts/rpc";
+import * as Atom from "effect/reactivity/Atom";
 
 import {
   dispatchCommandPalette,

@@ -1,5 +1,5 @@
 import type { ProjectGroupingSettings } from "@linecamp/client-runtime/state/project-grouping";
-import type { SidebarProjectGroupingMode } from "@linecamp/contracts";
+import type { SidebarProjectGroupingMode } from "@linecamp/contracts/settings";
 
 import type { Preferences } from "../persistence/mobile-preferences";
 

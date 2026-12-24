@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
-import { EnvironmentId, ThreadId, type ComposerContextId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ComposerContextId } from "@linecamp/contracts/composerContext";
 import { formatComposerContextReference } from "@linecamp/shared/composerContextReferences";
 import { parseNewThreadLink } from "@linecamp/client-runtime/prompt-links";
 import { describe, expect, it } from "vite-plus/test";

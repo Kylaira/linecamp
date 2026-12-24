@@ -1,4 +1,5 @@
-import type { SecretReference, SecretSourceCheckResult } from "@linecamp/contracts";
+import type { SecretReference } from "@linecamp/contracts/secretReference";
+import type { SecretSourceCheckResult } from "@linecamp/contracts/settingsSecretValue";
 import * as SecretResolver from "@linecamp/secret-provider-core/server/SecretResolver";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

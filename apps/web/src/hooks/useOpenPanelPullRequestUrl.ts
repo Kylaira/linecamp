@@ -1,7 +1,9 @@
 import { pullRequestReferenceHostTarget } from "@linecamp/client-runtime/change-request-links";
 import { scopeProjectRef } from "@linecamp/client-runtime/environment";
-import { EnvironmentId, ProjectId, type ScopedThreadRef } from "@linecamp/contracts";
-import { AsyncResult, type AtomRegistry } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import {
   readPullRequestDetailSnapshot,

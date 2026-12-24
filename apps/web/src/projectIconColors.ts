@@ -1,4 +1,4 @@
-import type { ProjectIconColor, ProjectIconOverride } from "@linecamp/contracts";
+import type { ProjectIconColor, ProjectIconOverride } from "@linecamp/contracts/project";
 import { msg, type Msg } from "gt-react";
 
 export const PROJECT_ICON_COLORS: ReadonlyArray<{

@@ -1,7 +1,7 @@
 import type {
   PullRequestReviewGuideExcerpt,
   PullRequestReviewGuideStop,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequestReviewGuide";
 import type { ReviewGuideGenerationResult } from "@linecamp/provider-core/server/textGeneration";
 import { unquoteGitPatchPath } from "@linecamp/shared/gitPatchPath";
 

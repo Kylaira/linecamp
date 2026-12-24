@@ -11,7 +11,7 @@ import {
   type WorkflowFeedRow,
   type WorkflowRunNode,
 } from "@linecamp/client-runtime/workflows";
-import type { WorkflowQuestion } from "@linecamp/contracts";
+import type { WorkflowQuestion } from "@linecamp/contracts/workflow";
 import { themeColorWithAlpha } from "@linecamp/shared/mobileTheme";
 import { msg, plural, part } from "gt-i18n";
 import type { ReactNode } from "react";

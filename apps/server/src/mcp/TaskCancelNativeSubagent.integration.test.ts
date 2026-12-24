@@ -6,14 +6,13 @@ import {
   MessageId,
   NodeId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2DomainEvent,
-  type ServerProvider,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@linecamp/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
 import { checkpointWorkspace } from "@linecamp/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";

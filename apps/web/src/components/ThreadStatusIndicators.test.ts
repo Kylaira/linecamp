@@ -1,5 +1,6 @@
-import { SourceControlProviderKind } from "@linecamp/contracts";
-import { ProjectId, type VcsStatusResult } from "@linecamp/contracts";
+import { ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { VcsStatusResult } from "@linecamp/contracts/git";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import { describe, expect, it } from "@effect/vitest";
 
 import {

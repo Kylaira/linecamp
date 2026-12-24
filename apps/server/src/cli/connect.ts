@@ -1,13 +1,14 @@
+import { AuthRelayReadScope, AuthRelayWriteScope } from "@linecamp/contracts/auth";
 import { CLI_NAME } from "../distribution.ts";
 import {
-  AuthRelayReadScope,
-  AuthRelayWriteScope,
   type EnvironmentConnectReachability,
   EnvironmentHttpApi,
   formatConnectReachable,
-  type RelayClientInstallProgressEvent,
-  type RelayClientInstallProgressStage,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/environmentHttp";
+import type {
+  RelayClientInstallProgressEvent,
+  RelayClientInstallProgressStage,
+} from "@linecamp/contracts/relayClient";
 import { RelayOkResponse } from "@linecamp/contracts/relay";
 import { isLocalLoopbackHost } from "@linecamp/shared/hostClassification";
 import * as RelayClient from "@linecamp/shared/relayClient";
@@ -26,9 +27,14 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as References from "effect/References";
-import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
+import * as Prompt from "effect/cli/Prompt";
 import * as CliError from "effect/cli/CliError";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import * as HostLocalAdmin from "../auth/HostLocalAdmin.ts";

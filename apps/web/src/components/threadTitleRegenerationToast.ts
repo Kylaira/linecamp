@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
-import type { ThreadTitleRegenerationOutcome } from "@linecamp/contracts";
+import type { ThreadTitleRegenerationOutcome } from "@linecamp/contracts/threadTitle";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,

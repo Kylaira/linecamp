@@ -1,8 +1,6 @@
-import {
-  ProviderInstanceId,
-  settingsSecretLiteral,
-  TextGenerationError,
-} from "@linecamp/contracts";
+import { TextGenerationError } from "@linecamp/contracts/git";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import { settingsSecretLiteral } from "@linecamp/contracts/settingsSecretValue";
 import { OpenCodeSettings } from "../settings.ts";
 import type { OpencodeClient } from "@opencode-ai/sdk/v2";
 import * as NodeServices from "@effect/platform-node/NodeServices";

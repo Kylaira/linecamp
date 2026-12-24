@@ -1,5 +1,6 @@
 import { scopedProjectKey } from "@linecamp/client-runtime/environment";
-import { EnvironmentId, ProjectId, ThreadId, type PullRequestRef } from "@linecamp/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestRef } from "@linecamp/contracts/pullRequest";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";

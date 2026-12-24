@@ -1,4 +1,5 @@
-import type { EnvironmentId, UsageLimitsReport } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@linecamp/contracts/providerUsageLimits";
 import type { TimestampFormat } from "@linecamp/contracts/settings";
 import { limitsNotice } from "@linecamp/shared/usageLimitsCopy";
 import { mSource, msg, T, useGT, useMessages, plural, part } from "gt-react";

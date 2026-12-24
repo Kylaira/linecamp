@@ -1,5 +1,5 @@
 import { PROJECT_ICON_COLORS } from "./projectIconColors";
-import type { ProjectIconColor } from "@linecamp/contracts";
+import type { ProjectIconColor } from "@linecamp/contracts/project";
 import { projectMonogram } from "@linecamp/shared/projectMonogram";
 
 export interface ProjectIdentity {

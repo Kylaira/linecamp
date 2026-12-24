@@ -1,4 +1,5 @@
-import type { ScopedThreadRef } from "@linecamp/contracts";
+import { projectPanelPath } from "@linecamp/client-runtime/project-entry-path";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { joinPath } from "@linecamp/shared/fileLinks";
 import {
   isAbsolutePath,
@@ -130,7 +131,7 @@ export function openDiffFilePrimaryAction({
   if (!workspaceFilePath) return;
 
   if (threadRef) {
-    useRightPanelStore.getState().openFile(threadRef, workspaceFilePath);
+    useRightPanelStore.getState().openFile(threadRef, projectPanelPath(workspaceFilePath));
     return;
   }
 

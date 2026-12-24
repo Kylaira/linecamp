@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@linecamp/contracts";
+import { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 import {
   defineSourceControl,
   isChangeRequestInProjectRepository,

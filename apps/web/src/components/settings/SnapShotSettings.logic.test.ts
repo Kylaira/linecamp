@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
-import { DEFAULT_CLIENT_SETTINGS, type DesktopSnapShotState } from "@linecamp/contracts";
+import type { DesktopSnapShotState } from "@linecamp/contracts/ipc";
+import { DEFAULT_CLIENT_SETTINGS } from "@linecamp/contracts/settings";
 
 import {
   snapShotStatus,

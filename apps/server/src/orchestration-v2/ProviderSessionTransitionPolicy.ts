@@ -1,9 +1,6 @@
-import type {
-  ModelSelection,
-  ProviderDriverKind,
-  ProviderInteractionMode,
-  RuntimeMode,
-} from "@linecamp/contracts";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { ProviderInteractionMode, RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { modelSelectionsEqual } from "@linecamp/shared/model";
 
 import type { ProviderContinuationIdentity } from "@linecamp/provider-core/server/driver";

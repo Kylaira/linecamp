@@ -2,11 +2,11 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   ProjectId,
   EnvironmentId,
-  ProviderInstanceId,
-  type ScheduledTask,
   ScheduledTaskId,
   ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ScheduledTask } from "@linecamp/contracts/scheduledTask";
 import { cannotInheritWebhookSettings } from "@linecamp/client-runtime/scheduled-task-webhook";
 
 import {

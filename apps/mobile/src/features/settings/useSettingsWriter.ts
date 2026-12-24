@@ -1,5 +1,6 @@
 import { useGT } from "gt-react-native";
-import type { EnvironmentId, ServerSettingsPatch } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ServerSettingsPatch } from "@linecamp/contracts/settings";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

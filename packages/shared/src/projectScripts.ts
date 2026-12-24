@@ -1,4 +1,6 @@
-import type { ProjectId, ProjectScript, ServerSettings } from "@linecamp/contracts";
+import type { ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { ProjectScript } from "@linecamp/contracts/project";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 
 type ProjectScriptSettings = Pick<
   ServerSettings,

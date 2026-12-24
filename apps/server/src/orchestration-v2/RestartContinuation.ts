@@ -1,13 +1,10 @@
 import { runRanAfter } from "@linecamp/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
+import { CommandId, MessageId, type RunId, type ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
-  CommandId,
   isOrchestrationV2WorkActive,
-  MessageId,
   type OrchestrationV2Run,
-  type RunId,
-  type ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type {

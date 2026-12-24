@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
-import type { ThreadPullRequestLink } from "@linecamp/contracts";
+import type { ThreadPullRequestLink } from "@linecamp/contracts/threadPullRequest";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import {

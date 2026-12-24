@@ -1,4 +1,4 @@
-import { ThreadId, TurnItemId } from "@linecamp/contracts";
+import { ThreadId, TurnItemId } from "@linecamp/contracts/baseSchemas";
 import { assert, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";

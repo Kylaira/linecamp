@@ -1,7 +1,7 @@
 import {
   GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
   GUEST_MESSAGE_MAX_ATTACHMENTS,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/guestShare";
 import { splitsSurrogatePair } from "@linecamp/shared/assistantCitations";
 import { imageMimeType } from "@linecamp/shared/image";
 import { markdownDestinationHostPath } from "@linecamp/shared/markdownLinks";

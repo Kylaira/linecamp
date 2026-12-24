@@ -1,19 +1,20 @@
-import { SpeechSynthesisError } from "@linecamp/contracts";
-import { hasM4aHeader } from "@linecamp/shared/m4a";
-import { decodeSpeechUpload } from "@linecamp/shared/speech";
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
+} from "@linecamp/contracts/auth";
+import {
   EnvironmentAuthenticatedPrincipal,
   EnvironmentHttpApi,
-  type EnvironmentSpeechModels,
-  type SpeechSynthesisCatalog,
   EnvironmentVoiceBodyLimit,
-  requiredScopesForServerSettingsPatch,
-  TextGenerationError,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/environmentHttp";
+import { TextGenerationError } from "@linecamp/contracts/git";
+import { SpeechSynthesisError, type SpeechSynthesisCatalog } from "@linecamp/contracts/readAloud";
+import { requiredScopesForServerSettingsPatch } from "@linecamp/contracts/settings";
+import type { EnvironmentSpeechModels } from "@linecamp/contracts/speech";
+import { hasM4aHeader } from "@linecamp/shared/m4a";
+import { decodeSpeechUpload } from "@linecamp/shared/speech";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -70,6 +71,7 @@ const mapSpeechError = <A, R>(effect: Effect.Effect<A, SpeechService.SpeechError
       SpeechBusyError: () => failEnvironmentInvalidRequest("speech_busy"),
       SpeechDownloadCancelledError: () => failEnvironmentInvalidRequest("speech_busy"),
       SpeechModelNotFoundError: () => failEnvironmentInvalidRequest("invalid_command"),
+      SpeechModelUnmatchedError: () => failEnvironmentInvalidRequest("speech_model_unmatched"),
       SpeechOperationError: (error) =>
         failEnvironmentInternal(
           "internal_error",

@@ -1,4 +1,8 @@
-import type { IssueAssigneeCandidate, IssueDetail, IssueLabelCandidate } from "@linecamp/contracts";
+import type {
+  IssueAssigneeCandidate,
+  IssueDetail,
+  IssueLabelCandidate,
+} from "@linecamp/contracts/issue";
 import { foldSearchText } from "@linecamp/shared/path";
 import { foldPullRequestCompletionSearch } from "@linecamp/shared/pullRequestComposerTrigger";
 

@@ -1,11 +1,9 @@
-import {
-  RunId,
-  ThreadId,
-  TurnItemId,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2TurnItem,
-} from "@linecamp/contracts";
+import { RunId, ThreadId, TurnItemId } from "@linecamp/contracts/baseSchemas";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2TurnItem,
+} from "@linecamp/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

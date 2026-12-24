@@ -7,23 +7,29 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import type { Scope } from "effect/Scope";
+import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import {
   GitRefName,
   NonNegativeInt,
-  requireSettingsSecretLiteral,
-  SettingsSecretUnresolvedError,
-  SourceControlProviderKind,
   TrimmedNonEmptyString,
   trimAsciiWhitespace,
-  type ServerSettings,
+} from "@linecamp/contracts/baseSchemas";
+import type { ServerSettings } from "@linecamp/contracts/settings";
+import {
+  requireSettingsSecretLiteral,
+  SettingsSecretUnresolvedError,
+} from "@linecamp/contracts/settingsSecretValue";
+import {
+  SourceControlProviderKind,
   type SourceControlProviderAuth,
   type SourceControlProviderInfo,
   type SourceControlRepositoryCloneUrls,
   type SourceControlRepositoryVisibility,
-} from "@linecamp/contracts";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+} from "@linecamp/contracts/sourceControl";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { sanitizeBranchFragment } from "@linecamp/shared/git";
 import { isSshRemoteUrl } from "@linecamp/shared/sourceControl";
 import { recognizeRemoteWith } from "@linecamp/source-control-core/shared/definition";
@@ -1026,7 +1032,7 @@ export const make = Effect.gen(function* () {
       readonly redirects: number;
     },
     credential: BitbucketCredential | null,
-  ): Effect.Effect<HttpClientResponse.HttpClientResponse, BitbucketApiError, Scope> => {
+  ): Effect.Effect<HttpClientResponse.HttpClientResponse, BitbucketApiError, Scope.Scope> => {
     const url = trustedUrl(input.url);
     if (url === null) {
       return Effect.fail(

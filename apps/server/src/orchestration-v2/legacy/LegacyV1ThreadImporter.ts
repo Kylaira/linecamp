@@ -3,24 +3,28 @@ import {
   threadPullRequestsOf,
 } from "../../sourceControl/threadPullRequests.ts";
 import {
-  ChatAttachment,
-  OrchestrationMessageContext,
-  DEFAULT_MODEL,
   EventId,
   MessageId,
-  ModelSelection,
+  ProjectId,
+  ThreadId,
+  TurnItemId,
+} from "@linecamp/contracts/baseSchemas";
+import { ChatAttachment } from "@linecamp/contracts/chatAttachment";
+import { OrchestrationMessageContext } from "@linecamp/contracts/composerContext";
+import { DEFAULT_MODEL } from "@linecamp/contracts/model";
+import { ModelSelection } from "@linecamp/contracts/modelSelection";
+import {
   type OrchestrationV2AppThread,
-  OrchestrationV2AppThreadJson,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2TurnItem,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
+  OrchestrationV2AppThreadJson,
+} from "@linecamp/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import {
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
-  TurnItemId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/threadPullRequest";
 import * as KeyedLock from "@linecamp/shared/KeyedLock";
 import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";
@@ -67,6 +71,7 @@ interface LegacyThreadRow {
 
 interface LegacyRepairRow extends LegacyThreadRow {
   readonly payload_json: string;
+  readonly projection_updated_at: string;
 }
 
 interface LegacyMessageRow {
@@ -472,7 +477,8 @@ const make = Effect.gen(function* () {
         thread.branch_pull_request_json,
         thread.active_order_key,
         thread.deleted_at,
-        projection.payload_json
+        projection.payload_json,
+        projection.updated_at AS projection_updated_at
       -- Read markers in import order to keep V2 lookups near each other. CROSS JOIN
       -- checks only imported shells and reads V1 metadata only for repairs.
       FROM orchestration_v2_legacy_imports AS legacy_import NOT INDEXED
@@ -500,6 +506,10 @@ const make = Effect.gen(function* () {
       const legacyPullRequests = legacy.pullRequests ?? [];
       const repaired: OrchestrationV2AppThread = {
         ...current,
+        updatedAt: Option.getOrElse(
+          DateTime.make(row.projection_updated_at),
+          () => current.updatedAt,
+        ),
         pinnedAt: current.pinnedAt === undefined ? legacy.pinnedAt : current.pinnedAt,
         autoSettleDisabledAt:
           current.autoSettleDisabledAt === undefined

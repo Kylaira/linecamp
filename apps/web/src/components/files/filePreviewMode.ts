@@ -1,4 +1,6 @@
-import type { AssetResource, ProjectReadFileError, ScopedThreadRef } from "@linecamp/contracts";
+import type { AssetResource } from "@linecamp/contracts/assets";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { ProjectReadFileError } from "@linecamp/contracts/project";
 import { mediaFileReference } from "@linecamp/client-runtime/media-reference";
 import { isHostPath, workspaceRelativeFilePath } from "@linecamp/shared/path";
 import { mSource, msg } from "gt-react";
@@ -9,6 +11,9 @@ export function resolveFilePreviewPath(path: string | null, cwd: string): string
   if (path === null) return null;
   return path === "." || workspaceRelativeFilePath(path, cwd) === "." ? null : path;
 }
+
+export const RENDER_MARKDOWN_STORAGE_KEY = "linecamp.renderMarkdown";
+export const RENDER_MARKDOWN_IN_DIALOG_STORAGE_KEY = "linecamp.renderMarkdownInDialog";
 
 export const isMarkdownPreviewFile = (path: string): boolean =>
   /\.(?:md|mdx|markdown|mdown|mkd)$/i.test(path);

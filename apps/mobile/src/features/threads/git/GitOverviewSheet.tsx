@@ -7,7 +7,7 @@ import {
   requiresDefaultBranchConfirmation,
 } from "@linecamp/client-runtime/state/vcs";
 import type { ThreadRepositorySection } from "@linecamp/client-runtime/state/thread-repositories";
-import { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { resolveCheckoutBranch } from "@linecamp/client-runtime/checkout-branch";
 import { changeRequestTermKind } from "../../../lib/changeRequestTerm";

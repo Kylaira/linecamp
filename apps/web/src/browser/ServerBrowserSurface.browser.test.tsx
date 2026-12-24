@@ -1,6 +1,6 @@
 import "~/index.css";
 
-import { EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type {
   PreviewStreamControl,
   PreviewStreamEvents,

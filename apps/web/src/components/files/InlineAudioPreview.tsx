@@ -1,4 +1,5 @@
-import type { AssetResource, EnvironmentId } from "@linecamp/contracts";
+import type { AssetResource } from "@linecamp/contracts/assets";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { use, useEffect, useRef, useState } from "react";
 
 import { useAssetUrlState } from "~/assets/assetUrls";

@@ -2,7 +2,7 @@ import { isPickableProjectMember } from "@linecamp/client-runtime/state/project-
 import { resolveThreadListRowStatus } from "@linecamp/client-runtime/state/thread-list";
 import { filterSearchableThreads } from "@linecamp/client-runtime/state/thread-search";
 import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/models";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 
 /** Matches ios/LCIntents/LCIntentCatalog.swift. */
 export interface IntentCatalog {

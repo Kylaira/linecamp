@@ -8,15 +8,14 @@ import {
   combinePullRequestFilters,
   parsePullRequestQuery,
 } from "@linecamp/client-runtime/pull-request-query";
-import {
-  ProjectId,
-  type EnvironmentId,
-  type PullRequestDiffStat,
-  type PullRequestListEntry,
-  type PullRequestListInput,
-  type PullRequestListResult,
-  type PullRequestListStatsInput,
-} from "@linecamp/contracts";
+import { ProjectId, type EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type {
+  PullRequestDiffStat,
+  PullRequestListEntry,
+  PullRequestListInput,
+  PullRequestListResult,
+  PullRequestListStatsInput,
+} from "@linecamp/contracts/pullRequest";
 
 export { pullRequestListKey };
 

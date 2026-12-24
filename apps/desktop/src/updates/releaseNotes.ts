@@ -1,4 +1,4 @@
-import type { DesktopUpdateChannel, DesktopUpdateReleaseNote } from "@linecamp/contracts";
+import type { DesktopUpdateChannel, DesktopUpdateReleaseNote } from "@linecamp/contracts/ipc";
 
 import { desktopUpdateChannelOf } from "@linecamp/shared/cliRelease";
 

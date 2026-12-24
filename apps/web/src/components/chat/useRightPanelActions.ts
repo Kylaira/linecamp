@@ -7,12 +7,10 @@ import { formatFilePathForClipboard } from "@linecamp/client-runtime/media-actio
 import { resolveWorkspaceFilePath } from "@linecamp/shared/path";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
-import {
-  type DeviceServiceState,
-  type ScopedThreadRef,
-  type PreviewSessionSnapshot,
-  type ServerSettings,
-} from "@linecamp/contracts";
+import type { DeviceServiceState } from "@linecamp/contracts/device";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { PreviewSessionSnapshot } from "@linecamp/contracts/preview";
+import type { ServerSettings } from "@linecamp/contracts/settings";
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import { sideThreadComposer, sideThreadKindOf } from "@linecamp/client-runtime/side-thread";
 import { readThreadShell } from "../../state/entities";
@@ -208,7 +206,16 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   };
   const keepFileSurfaceStable = useStableCallback(keepFileSurface);
   const closePreviewPanel = () => {
-    if (activeThreadRef) closeRightPanel(activeThreadRef, activeRightPanelSurface);
+    if (!activeThreadRef) return;
+    // A desktop page stays mounted and focused after the panel closes, so no focus loss is seen.
+    const focusedTabId = view.document.activeElement?.getAttribute("data-preview-server-tab");
+    if (
+      focusedTabId &&
+      activeRightPanelSurface?.kind === "preview" &&
+      activeRightPanelSurface.resourceId === focusedTabId
+    )
+      requestWorkspaceContentFocus(view.document);
+    closeRightPanel(activeThreadRef, activeRightPanelSurface);
   };
   const closePreviewPanelStable = useStableCallback(closePreviewPanel);
   const togglePreviewPanel = () => {

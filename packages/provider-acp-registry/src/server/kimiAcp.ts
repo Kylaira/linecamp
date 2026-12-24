@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProviderFailure } from "@linecamp/contracts";
+import type { OrchestrationV2ProviderFailure } from "@linecamp/contracts/orchestrationV2";
 import { makeProviderFailure } from "@linecamp/provider-core/server/failure";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { directoryCandidateNames } from "@linecamp/shared/directoryEntries";

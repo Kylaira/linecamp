@@ -1,4 +1,7 @@
-import type { ThreadLinkedPullRequest, ThreadPullRequestLink } from "@linecamp/contracts";
+import type {
+  ThreadLinkedPullRequest,
+  ThreadPullRequestLink,
+} from "@linecamp/contracts/threadPullRequest";
 
 import { parseUrl } from "./url.ts";
 

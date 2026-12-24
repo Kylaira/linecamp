@@ -1,5 +1,5 @@
 import { formatDiffCount } from "@linecamp/client-runtime/diff-count";
-import type { PullRequestChangeBreakdown } from "@linecamp/contracts";
+import type { PullRequestChangeBreakdown } from "@linecamp/contracts/pullRequest";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 
 const KIND_LABELS = {

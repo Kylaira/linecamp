@@ -1,13 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
-import {
-  AuthPreviewOperateScope,
-  AuthTerminalOperateScope,
-  type DiscoveredLocalServer,
-  type EnvironmentId,
-  type ThreadId,
-} from "@linecamp/contracts";
+import { AuthPreviewOperateScope, AuthTerminalOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { DiscoveredLocalServer } from "@linecamp/contracts/preview";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

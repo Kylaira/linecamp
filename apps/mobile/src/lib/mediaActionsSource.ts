@@ -1,5 +1,6 @@
 import type { MediaReference } from "@linecamp/client-runtime/media-reference";
-import type { AssetResource, EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { AssetResource } from "@linecamp/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import type { FileBackedComposerAttachment } from "./composerImages";
 
 export type AttachPreviewFile = (

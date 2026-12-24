@@ -1,4 +1,4 @@
-import { ProjectId } from "@linecamp/contracts";
+import { ProjectId } from "@linecamp/contracts/baseSchemas";
 import { expect, it } from "@effect/vitest";
 
 import {

@@ -9,18 +9,17 @@ import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shel
 import { resolveSubagentMetadata } from "@linecamp/client-runtime/state/subagent-display";
 import { isActiveSubagentStatus } from "@linecamp/client-runtime/state/subagentRuntime";
 import { formatSubagentEffort } from "@linecamp/client-runtime/state/thread-execution";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@linecamp/contracts/orchestrationProject";
 import type {
-  EnvironmentId,
-  OrchestrationProjectShell,
   OrchestrationV2Subagent,
   OrchestrationV2ThreadShell,
-  ProjectId,
-  ProviderInstanceId,
-  ServerConfig,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import { deriveSubagentElapsedMs } from "@linecamp/shared/orchestrationTiming";
 import { formatDuration, formatLiveDuration } from "@linecamp/shared/orchestrationTimingCopy";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { type ComponentProps, useMemo } from "react";
 import { Text, View } from "nitro-ui-renderer";

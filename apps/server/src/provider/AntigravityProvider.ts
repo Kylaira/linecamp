@@ -1,16 +1,16 @@
 import { ANTIGRAVITY_BUILTIN_SKILL_SCOPE } from "./Drivers/AntigravitySkills.ts";
 import { resolveProviderProbeTimeoutMs } from "@linecamp/provider-core/server/snapshotProbe";
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  ProviderDriverKind,
-  type AntigravitySettings,
-  type ProviderSetupError,
-  type RuntimeMode,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerProviderSlashCommand,
-  type ServerProviderUsageLimits,
-} from "@linecamp/contracts";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@linecamp/contracts/model";
+import { ProviderDriverKind } from "@linecamp/contracts/providerInstance";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
+import type { ProviderSetupError } from "@linecamp/contracts/providerSetup";
+import type { ServerProviderUsageLimits } from "@linecamp/contracts/providerUsageLimits";
+import type {
+  ServerProvider,
+  ServerProviderModel,
+  ServerProviderSlashCommand,
+} from "@linecamp/contracts/server";
+import type { AntigravitySettings } from "@linecamp/contracts/settings";
 import { createModelCapabilities } from "@linecamp/shared/model";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

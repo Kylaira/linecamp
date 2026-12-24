@@ -8,17 +8,19 @@ import {
   EnvironmentId,
   MessageId,
   NodeId,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
   RunAttemptId,
   RunId,
   ThreadId,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2ProviderTurn,
-  type ProviderOptionSelection,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/baseSchemas";
+import type { ProviderOptionSelection } from "@linecamp/contracts/model";
+import type {
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurn,
+} from "@linecamp/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
 import {
@@ -3119,6 +3121,62 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
         assert.equal(minted.nativeThreadRef?.nativeId, "ses_native_2");
         for (const input of createInputs) assert.notProperty(input, "title");
       }),
+  );
+
+  it.effect("rewinding a native fork to its start keeps the inherited conversation", () =>
+    Effect.gen(function* () {
+      const history = [
+        nUser("parent", "remember this"),
+        nAsst("reply", [{ type: "text", text: "remembered" }]),
+        nUser("child", "edit this"),
+      ];
+      let retained = history;
+      const { session, thread } = yield* openHarness({
+        session: {
+          messages: async ({ sessionID }: { sessionID: string }) =>
+            ok(sessionID === "rewound" ? retained : history),
+          fork: async ({ messageID }: { messageID?: string }) => {
+            if (messageID === undefined) return ok(sess("fork"));
+            retained = history.slice(
+              0,
+              history.findIndex(({ info }) => info.id === messageID),
+            );
+            return ok(sess("rewound"));
+          },
+        },
+      });
+      const providerThread = yield* session.forkThread({
+        sourceProviderThread: thread.currentProviderThread(),
+        targetThreadId: ThreadId.make("child-thread"),
+      });
+      const dropped = { ...pTurn("dropped-turn", 1, "never-sent"), promptDropped: true as const };
+      const rewind = (...turns: ReadonlyArray<OrchestrationV2ProviderTurn>) =>
+        session.rollbackThread({
+          providerThread,
+          target: {
+            type: "thread_start",
+            checkpointId: CheckpointId.make("child-start"),
+            appRunOrdinal: 0,
+          },
+          providerThreadTurns: turns.map((turn) => ({
+            ...turn,
+            providerThreadId: providerThread.id,
+          })),
+        });
+      const result = yield* rewind(dropped, pTurn("child-turn", 2, "child"));
+      assert.deepEqual(
+        result.messages.map((message) => message.text),
+        ["remember this", "remembered"],
+      );
+      assert.equal(
+        (yield* rewind(pTurn("child-turn", 1, null)).pipe(Effect.flip))._tag,
+        "ProviderAdapterRollbackThreadError",
+      );
+      assert.equal(
+        (yield* rewind(dropped)).providerThread.nativeThreadRef?.nativeId,
+        providerThread.nativeThreadRef?.nativeId,
+      );
+    }),
   );
 
   it.effect.each([false, true])(

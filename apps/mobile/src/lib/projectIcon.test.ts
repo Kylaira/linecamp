@@ -1,4 +1,4 @@
-import type { ProjectIconOverride } from "@linecamp/contracts";
+import type { ProjectIconOverride } from "@linecamp/contracts/project";
 import { describe, expect, it } from "vite-plus/test";
 
 import { resolveProjectChipIcon } from "./projectIcon";

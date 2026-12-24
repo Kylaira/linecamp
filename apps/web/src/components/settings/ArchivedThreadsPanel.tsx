@@ -1,6 +1,6 @@
 import { foldSearchText } from "@linecamp/shared/path";
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
-import type { ContextMenuSource } from "@linecamp/contracts";
+import type { ContextMenuSource } from "@linecamp/contracts/ipc";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";

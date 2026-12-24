@@ -1,4 +1,5 @@
-import { ProjectId, ThreadId, WS_METHODS } from "@linecamp/contracts";
+import { ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
 import { describe, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";

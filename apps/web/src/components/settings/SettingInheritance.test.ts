@@ -1,4 +1,5 @@
-import { DEFAULT_SERVER_SETTINGS, EnvironmentId, ProjectId } from "@linecamp/contracts";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@linecamp/contracts/settings";
 import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
 import { describe, expect, it } from "vite-plus/test";
 

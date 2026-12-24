@@ -1,9 +1,9 @@
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
   ExecutionEnvironmentDescriptor,
-  WS_METHODS,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/environment";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

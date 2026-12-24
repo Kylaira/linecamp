@@ -1,7 +1,5 @@
-import {
-  ASSISTANT_CITATION_MAX_TEXT_LENGTH,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-} from "@linecamp/contracts";
+import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@linecamp/contracts/assistantCitations";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@linecamp/contracts/chatAttachment";
 import {
   expandAssistantCitationsForProvider,
   splitsSurrogatePair,

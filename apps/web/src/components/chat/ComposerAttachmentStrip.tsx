@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type {
   ChatAttachment,
   ChatFileAttachment,
-  EnvironmentId,
-  ScopedThreadRef,
   SnapShotSource,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { formatAttachmentSize } from "@linecamp/client-runtime/state/attachments";
 import { voiceMessageDuration } from "@linecamp/shared/speech";
 import { useFormattingLocale } from "~/i18n/I18nProvider";

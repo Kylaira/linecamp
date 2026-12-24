@@ -16,12 +16,9 @@ import {
 } from "@linecamp/client-runtime/relative-time";
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import { resolveLinkedThreadOpen } from "@linecamp/client-runtime/linked-thread";
-import {
-  EnvironmentId,
-  ThreadId,
-  type ScopedThreadRef,
-  type WorkflowRunDetail,
-} from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { WorkflowRunDetail } from "@linecamp/contracts/workflow";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,

@@ -1,4 +1,4 @@
-import type { ProviderAuthState, ProviderInstallState } from "@linecamp/contracts";
+import type { ProviderAuthState, ProviderInstallState } from "@linecamp/contracts/providerSetup";
 import { describe, expect, it } from "vite-plus/test";
 
 import { settleAuthorizationPage, settleProviderInstall } from "./CodexSetupSection.logic";

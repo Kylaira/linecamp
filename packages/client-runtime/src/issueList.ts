@@ -1,5 +1,5 @@
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   IssueListCursors,
   IssueListEntry,
   IssueListProjectError,
@@ -7,9 +7,8 @@ import type {
   IssueListSort,
   IssueScopeRef,
   IssueTrackerSummary,
-  ProjectId,
-  SourceControlProviderKind,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/issue";
+import type { SourceControlProviderKind } from "@linecamp/contracts/sourceControl";
 
 import { splitsSurrogatePair } from "@linecamp/shared/assistantCitations";
 import { pullRequestFilterProjects } from "./pullRequestProjectFilter.ts";

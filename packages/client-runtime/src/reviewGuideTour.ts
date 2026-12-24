@@ -3,7 +3,7 @@ import type {
   PullRequestReviewGuideExcerpt,
   PullRequestReviewGuideResult,
   PullRequestReviewGuideStop,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequestReviewGuide";
 import { quoteGitPatchPath } from "@linecamp/shared/gitPatchPath";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";

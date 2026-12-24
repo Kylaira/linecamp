@@ -1,7 +1,7 @@
 import {
   requireSettingsSecretLiteral,
   type SettingsSecretUnresolvedError,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/settingsSecretValue";
 import { normalizeHost } from "@linecamp/source-control-core/server/pullRequestUtils";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";

@@ -1,4 +1,4 @@
-import type { ResolvedKeybindingsConfig } from "@linecamp/contracts";
+import type { ResolvedKeybindingsConfig } from "@linecamp/contracts/keybindings";
 import {
   parseScopedThreadKey,
   scopedThreadKey,

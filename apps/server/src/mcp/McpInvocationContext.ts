@@ -1,16 +1,17 @@
+import type { AuthMcpClientAccess } from "@linecamp/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type {
+  OrchestrationV2LinkedSender,
+  OrchestrationV2ThreadReference,
+} from "@linecamp/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@linecamp/contracts/orchestratorMcp";
 import {
-  type AgentFeedbackMode,
-  type AuthMcpClientAccess,
-  type EnvironmentId,
   McpCapabilityUnavailableError,
-  OrchestratorMcpFailure,
   PreviewAutomationUnavailableError,
-  type ProviderInstanceId,
-  type ProviderInteractionMode,
-  type OrchestrationV2LinkedSender,
-  type RuntimeMode,
-  type ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/previewAutomation";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ProviderInteractionMode, RuntimeMode } from "@linecamp/contracts/providerPolicy";
+import type { AgentFeedbackMode } from "@linecamp/contracts/settings";
 import * as Context from "effect/Context";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -185,6 +186,12 @@ export interface McpInvocationScope {
   /** Set from `lc-tool-exposure` when an ACP client defers optional LineCamp MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
+
+/** The thread whose agent is calling: one here, or a linked environment's calling through its link. */
+export const callerThread = (
+  scope: Pick<McpInvocationScope, "thread" | "client">,
+): OrchestrationV2ThreadReference | undefined =>
+  scope.thread === undefined ? scope.client?.senderThread : { threadId: scope.thread.threadId };
 
 /**
  * LineCamp renders `lc-thread://` links as thread chips. Other MCP clients cannot open them, so

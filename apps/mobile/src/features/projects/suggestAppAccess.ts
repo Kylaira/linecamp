@@ -1,8 +1,8 @@
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   SourceControlAppAccess,
   SourceControlAppAccessInput,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/sourceControl";
 import { appSignInTargetForRemote } from "@linecamp/client-runtime/source-control-clients";
 import type { AtomCommandResult } from "@linecamp/client-runtime/state/runtime";
 import { getMessages, msg } from "gt-react-native";

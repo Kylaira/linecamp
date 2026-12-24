@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import type { OrchestrationV2DomainEvent } from "@linecamp/contracts";
+import type { OrchestrationV2DomainEvent } from "@linecamp/contracts/orchestrationV2";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 
@@ -232,6 +232,9 @@ export const hasProviderWork = Effect.gen(function* () {
       EXISTS (
         SELECT 1 FROM orchestration_v2_projection_runs
         WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+          -- A held message waits until the queue resumes.
+          AND NOT (status = 'queued' AND json_valid(payload_json)
+            AND json_extract(payload_json, '$.queueHeld') IS 1)
       )
       OR ${pendingBackgroundWork(sql)}
     ) AS active

@@ -4,12 +4,10 @@ import * as CoordinatorAuthorization from "../auth/CoordinatorAuthorization.ts";
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  EnvironmentHttpApi,
-  EnvironmentId,
-  type AuthMcpClientAccess,
-  type ExecutionEnvironmentDescriptor,
-} from "@linecamp/contracts";
+import type { AuthMcpClientAccess } from "@linecamp/contracts/auth";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@linecamp/contracts/environment";
+import { EnvironmentHttpApi } from "@linecamp/contracts/environmentHttp";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

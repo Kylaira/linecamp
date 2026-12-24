@@ -1,4 +1,4 @@
-import type { AuthClientPresentationMetadata } from "@linecamp/contracts";
+import type { AuthClientPresentationMetadata } from "@linecamp/contracts/auth";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
 

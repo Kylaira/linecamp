@@ -1,4 +1,4 @@
-import type { ServerProviderSkill } from "@linecamp/contracts";
+import type { ServerProviderSkill } from "@linecamp/contracts/server";
 import { SKILL_MENTION_PATTERN } from "@linecamp/shared/composerInlineTokens";
 
 /**

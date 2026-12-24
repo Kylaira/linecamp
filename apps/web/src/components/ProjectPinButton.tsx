@@ -1,4 +1,4 @@
-import type { ResolvedKeybindingsConfig } from "@linecamp/contracts";
+import type { ResolvedKeybindingsConfig } from "@linecamp/contracts/keybindings";
 import { useGT } from "gt-react";
 import { PinIcon, PinOffIcon } from "lucide-react";
 import type { KeyboardEvent } from "react";

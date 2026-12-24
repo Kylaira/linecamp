@@ -1,4 +1,5 @@
-import { DesktopSshEnvironmentTargetSchema, EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { DesktopSshEnvironmentTargetSchema } from "@linecamp/contracts/ipc";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

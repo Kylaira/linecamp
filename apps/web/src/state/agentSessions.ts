@@ -1,4 +1,4 @@
-import { WS_METHODS } from "@linecamp/contracts";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,

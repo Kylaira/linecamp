@@ -1,4 +1,5 @@
-import { trimAsciiWhitespace, type VcsRef } from "@linecamp/contracts";
+import { trimAsciiWhitespace } from "@linecamp/contracts/baseSchemas";
+import type { VcsRef } from "@linecamp/contracts/git";
 import { refSearchMatcher, sanitizeNewRefName } from "@linecamp/shared/git";
 
 /** An empty base is automatic: the project's default branch, else `main` or `master`. */

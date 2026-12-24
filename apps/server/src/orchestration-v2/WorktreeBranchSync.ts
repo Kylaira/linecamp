@@ -1,4 +1,4 @@
-import { CommandId } from "@linecamp/contracts";
+import { CommandId } from "@linecamp/contracts/baseSchemas";
 import { randomUuidV4 } from "@linecamp/provider-core/server/randomUuid";
 import * as KeyedLock from "@linecamp/shared/KeyedLock";
 import * as DateTime from "effect/DateTime";

@@ -1,4 +1,5 @@
-import { CommandId, OrchestrationV2ThreadLaunchError, ProjectId } from "@linecamp/contracts";
+import { CommandId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import { OrchestrationV2ThreadLaunchError } from "@linecamp/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

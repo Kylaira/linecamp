@@ -1,10 +1,10 @@
 import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
+import type { VcsStatusResult } from "@linecamp/contracts/git";
+import type { PullRequestSummary } from "@linecamp/contracts/pullRequest";
 import type {
-  PullRequestSummary,
   ThreadPullRequestKey,
   ThreadPullRequestLink,
-  VcsStatusResult,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/threadPullRequest";
 import {
   sourceControlClients,
   type ChangeRequestTerminology,

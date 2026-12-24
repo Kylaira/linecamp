@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@linecamp/client-runtime/environment";
-import type { AssistantCitation, ResponseContextRecord } from "@linecamp/contracts";
+import type { AssistantCitation } from "@linecamp/contracts/assistantCitations";
+import type { ResponseContextRecord } from "@linecamp/contracts/composerContext";
 import {
   assistantCitationLabel,
   serializeAssistantCitation,

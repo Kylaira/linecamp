@@ -1,4 +1,4 @@
-import type { TurnItemId } from "@linecamp/contracts";
+import type { TurnItemId } from "@linecamp/contracts/baseSchemas";
 import {
   appendTerminalOutput,
   EMPTY_TERMINAL_OUTPUT,

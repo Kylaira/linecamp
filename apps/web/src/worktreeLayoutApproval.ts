@@ -1,12 +1,8 @@
 import { managedCapabilityDenial } from "@linecamp/client-runtime/contract-labels";
 import { runAtomCommand, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import {
-  AuthFilesystemReadScope,
-  AuthTerminalOperateScope,
-  type EnvironmentId,
-  type ProjectId,
-  type WorktreeLayoutCommand,
-} from "@linecamp/contracts";
+import { AuthFilesystemReadScope, AuthTerminalOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { WorktreeLayoutCommand } from "@linecamp/contracts/workspaceFolders";
 import { getMessages, msg } from "gt-react";
 
 import { appAtomRegistry } from "./rpc/atomRegistry";

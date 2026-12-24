@@ -14,8 +14,8 @@ import { REASONING_EFFORT_OPTION_IDS } from "@linecamp/client-runtime/state/thre
 import {
   orchestrationV2SubagentDisplayStatus,
   type OrchestrationV2Subagent,
-  type ServerProvider,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import { copySorted } from "@linecamp/shared/Array";
 import { resolveSelectableModel } from "@linecamp/shared/model";
 import { msg } from "gt-i18n";

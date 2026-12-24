@@ -3,7 +3,7 @@ import {
   IssueOperationError,
   threadIssueKeysEqual,
   type ThreadIssueKey,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/issue";
 import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

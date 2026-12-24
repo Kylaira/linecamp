@@ -1,7 +1,7 @@
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 import { useRouter } from "@tanstack/react-router";
 import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import type { ScopedProjectRef } from "@linecamp/contracts";
+import type { ScopedProjectRef } from "@linecamp/contracts/environment";
 import { useMessages, msg } from "gt-react";
 
 import { useComposerDraftStore } from "../composerDraftStore";

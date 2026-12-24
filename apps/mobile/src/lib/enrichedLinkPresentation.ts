@@ -1,4 +1,5 @@
-import type { ComposerContextRecord, EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@linecamp/contracts/composerContext";
 import {
   composerChipSizeSuffix,
   contextChipIcon,

@@ -1,4 +1,4 @@
-import { parseGoalCommand } from "@linecamp/contracts";
+import { parseGoalCommand } from "@linecamp/contracts/orchestrationV2";
 import { splitsSurrogatePair } from "@linecamp/shared/assistantCitations";
 import * as Effect from "effect/Effect";
 import * as JsonSchema from "effect/JsonSchema";

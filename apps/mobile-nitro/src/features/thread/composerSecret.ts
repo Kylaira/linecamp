@@ -5,7 +5,7 @@ import {
   uniquePastedSecretName,
 } from "@linecamp/client-runtime/secret-request";
 import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 
 import { m as mNow } from "../../i18n/messages.ts";

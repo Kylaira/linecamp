@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { themeColorContrastRatio } from "@linecamp/shared/mobileTheme";
 import { describe, expect, it } from "vite-plus/test";
 import {

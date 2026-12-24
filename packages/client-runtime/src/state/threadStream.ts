@@ -2,7 +2,7 @@ import type {
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadProjection,
   OrchestrationV2ThreadStreamItem,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
 import { boundedSnapshotProjection } from "@linecamp/shared/orchestrationV2BoundedSnapshot";
 
 import {

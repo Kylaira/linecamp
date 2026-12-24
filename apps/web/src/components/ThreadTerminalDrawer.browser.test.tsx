@@ -2,21 +2,15 @@ import {
   applyTerminalAttachStreamEvent,
   EMPTY_TERMINAL_SESSION_STATE,
 } from "@linecamp/client-runtime/state/terminal";
-import {
-  EnvironmentId,
-  ThreadId,
-  TerminalProcessChangedError,
-  type ScopedThreadRef,
-  type FilesystemEntryMetadata,
-  type ResolvedKeybindingsConfig,
-  type TerminalSummary,
-} from "@linecamp/contracts";
-import { Cause } from "effect";
-import {
-  compileResolvedKeybindingsConfig,
-  DEFAULT_KEYBINDINGS,
-} from "@linecamp/shared/keybindings";
-import { Atom, AsyncResult } from "effect/reactivity";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { FilesystemEntryMetadata } from "@linecamp/contracts/filesystem";
+import type { ResolvedKeybindingsConfig } from "@linecamp/contracts/keybindings";
+import { TerminalProcessChangedError, type TerminalSummary } from "@linecamp/contracts/terminal";
+import * as Cause from "effect/Cause";
+import { compileResolvedKeybindingsConfig, DEFAULT_KEYBINDINGS } from "@linecamp/shared/keybindings";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { GhosttyTerminalSurfaceOptions } from "@linecamp/terminal-ghostty/surface";
 import { AppAtomRegistryProvider, appAtomRegistry } from "../rpc/atomRegistry";
 import { useRightPanelStore } from "../rightPanelStore";

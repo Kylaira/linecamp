@@ -1,4 +1,4 @@
-import type { EnvironmentId, RunId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, RunId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { msg } from "gt-react-native";
 import { assistantCitationsToPlainText } from "@linecamp/shared/assistantCitations";
 import {

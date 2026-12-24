@@ -1,10 +1,6 @@
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type McpStartupFailure,
-  type ProviderThreadId,
-  type ThreadId,
-} from "@linecamp/contracts";
+import { AuthSettingsWriteScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId, ProviderThreadId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { McpStartupFailure } from "@linecamp/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { writeAgentMcpServerOff } from "@linecamp/client-runtime/state/server";
 import { isAgentMcpServerOff, isLCMcpServer } from "@linecamp/shared/agentTools";

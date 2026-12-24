@@ -1,5 +1,6 @@
 import { orderPinnedEnvironmentsFirst } from "@linecamp/client-runtime/state/presentation";
-import type { EnvironmentId, EnvironmentMachineKind } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@linecamp/contracts/environment";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 

@@ -1,6 +1,6 @@
 import { graphemePrefix } from "@linecamp/shared/graphemes";
 
-import { TextGenerationError } from "@linecamp/contracts";
+import { TextGenerationError } from "@linecamp/contracts/git";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

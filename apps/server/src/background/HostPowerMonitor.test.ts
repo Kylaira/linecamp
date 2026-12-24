@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { DesktopHostTelemetrySnapshot } from "@linecamp/contracts";
+import type { DesktopHostTelemetrySnapshot } from "@linecamp/contracts/resourceTelemetry";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

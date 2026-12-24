@@ -1,6 +1,6 @@
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
-import type { ChatAttachment } from "@linecamp/contracts";
+import type { ChatAttachment } from "@linecamp/contracts/chatAttachment";
 import { assistantCitationsToPlainText } from "@linecamp/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@linecamp/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@linecamp/shared/composerInlineTokens";

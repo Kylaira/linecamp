@@ -1,4 +1,5 @@
-import type { DesktopUpdateRemoteOutcome, DesktopUpdateState } from "@linecamp/contracts";
+import type { DesktopUpdateState } from "@linecamp/contracts/ipc";
+import type { DesktopUpdateRemoteOutcome } from "@linecamp/contracts/resourceTelemetry";
 
 export type RemoteDesktopUpdateStep =
   | { readonly action: "check" }

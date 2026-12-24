@@ -6,7 +6,7 @@ import {
   WORKTREE_SETUP_STAGE_ORDER,
   type WorktreeSetupSnapshot,
   type WorktreeSetupStage,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/worktreeSetup";
 import { worktreeSetupAgentStarted } from "@linecamp/client-runtime/worktree-setup";
 import { formatDuration, formatLiveDuration } from "@linecamp/shared/orchestrationTimingCopy";
 import { Platform, Pressable, ScrollView, View } from "react-native";

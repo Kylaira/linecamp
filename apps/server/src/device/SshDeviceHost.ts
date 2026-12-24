@@ -1,10 +1,10 @@
 import {
   type DeviceHostSummary,
+  type SshDeviceHostConfig,
   DevicePlatformAvailability,
   DeviceToolVersions,
   deviceToolInstallMessage,
-  type SshDeviceHostConfig,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/device";
 import { runSshCommand, baseSshArgs, resolveSshCommand } from "@linecamp/ssh/command";
 import { SshCommandError } from "@linecamp/ssh/errors";
 import * as NetService from "@linecamp/shared/Net";

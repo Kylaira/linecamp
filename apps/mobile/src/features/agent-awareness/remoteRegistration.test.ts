@@ -10,10 +10,10 @@ import * as Deferred from "effect/Deferred";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { ManagedRelay } from "@linecamp/client-runtime/relay";
 
-import type { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import type { RelayAgentActivityAggregateState } from "@linecamp/contracts/relay";
 import { verifyDpopProof } from "@linecamp/shared/dpop";
 import * as Dpop from "../cloud/dpop";

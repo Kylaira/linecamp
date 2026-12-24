@@ -2,14 +2,8 @@ import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as SqlClient from "effect/sql/SqlClient";
 import { assert, it } from "@effect/vitest";
 import type * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
-import {
-  CommandId,
-  MessageId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-} from "@linecamp/contracts";
+import { CommandId, MessageId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

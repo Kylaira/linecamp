@@ -6,8 +6,8 @@ import {
   offersLinkedEnvironments,
 } from "@linecamp/client-runtime/link-request";
 import { createPeerLinkEnvironmentAtoms } from "@linecamp/client-runtime/state/peerLinks";
-import type { EnvironmentId } from "@linecamp/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { useContext, useEffect, useEffectEvent, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";

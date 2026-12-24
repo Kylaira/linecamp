@@ -1,12 +1,8 @@
 import { withoutVoiceReferences } from "@linecamp/client-runtime/user-message";
-import type {
-  ChatAttachment,
-  MessageId,
-  ModelSelection,
-  OrchestrationMessageContext,
-  RunId,
-  UploadChatAttachment,
-} from "@linecamp/contracts";
+import type { MessageId, RunId } from "@linecamp/contracts/baseSchemas";
+import type { ChatAttachment, UploadChatAttachment } from "@linecamp/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@linecamp/contracts/composerContext";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 import * as Equal from "effect/Equal";
 import { useAtomValue } from "@effect/atom-react";
 import { msg } from "gt-react-native";

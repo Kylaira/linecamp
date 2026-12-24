@@ -4,7 +4,7 @@ import {
   type PullRequestComment,
   type PullRequestCommit,
   type PullRequestConversationThread,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/pullRequest";
 import { orderByTime } from "@linecamp/client-runtime/time-order";
 
 export type ActivityEvent =

@@ -4,7 +4,8 @@ import {
   mediaUrlReference,
 } from "@linecamp/client-runtime/media-reference";
 import { resolveMediaSource } from "@linecamp/client-runtime/media-source";
-import type { AssetResource, EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { AssetResource } from "@linecamp/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   normalizeMarkdownLinkDestination,
   parseMarkdownFileLink,

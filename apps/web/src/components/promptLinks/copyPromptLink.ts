@@ -6,11 +6,9 @@ import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
 } from "@linecamp/shared/composerContextReferences";
-import {
-  type ModelSelection,
-  repositoryGroupingKeyOf,
-  type ServerProvider,
-} from "@linecamp/contracts";
+import { repositoryGroupingKeyOf } from "@linecamp/contracts/environment";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import { trimMessageText } from "@linecamp/shared/model";
 import {
   buildNewThreadLink,

@@ -1,4 +1,4 @@
-import type { HostPressureAgent } from "@linecamp/contracts";
+import type { HostPressureAgent } from "@linecamp/contracts/resourceTelemetry";
 import { formatBytes } from "@linecamp/shared/formatBytes";
 import { msg, part, plural } from "gt-i18n";
 

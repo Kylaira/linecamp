@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { CHATGPT_USAGE_URL } from "@linecamp/shared/usageLimits";
 import { collectExternalUsageLinks } from "@linecamp/shared/usageLimitsCopy";
 import { T, useMessages, Var } from "gt-react-native";

@@ -1,4 +1,5 @@
-import type { EnvironmentId, PullRequestRef } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { PullRequestRef } from "@linecamp/contracts/pullRequest";
 import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import { useMessages, msg } from "gt-react";

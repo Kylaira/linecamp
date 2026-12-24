@@ -17,21 +17,24 @@ import {
   unloadEnvironmentSpeechModel,
   VoiceTranscriptionError,
 } from "@linecamp/client-runtime/voice-input";
+import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { VoiceTranscriptionDestination } from "@linecamp/contracts/settings";
+import type { SettingsSecretValue } from "@linecamp/contracts/settingsSecretValue";
 import {
-  AuthOrchestrationOperateScope,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
   type CloudSpeechModelId,
   type CloudSpeechProvider,
-  type EnvironmentId,
-  type SettingsSecretValue,
-  type VoiceTranscriptionDestination,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/speech";
 import { voiceM4aMode, effectiveSpeechLanguage } from "@linecamp/shared/speech";
 import { LCVoice } from "app-lcvoice";
 import * as Effect from "effect/Effect";
-import { FetchHttpClient, type HttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import type * as HttpClient from "effect/http/HttpClient";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { msg } from "gt-i18n";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";

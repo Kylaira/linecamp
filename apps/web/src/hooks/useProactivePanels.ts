@@ -1,4 +1,6 @@
-import type { RunId, ScopedThreadRef, ThreadLinkedPullRequest } from "@linecamp/contracts";
+import type { RunId } from "@linecamp/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
+import type { ThreadLinkedPullRequest } from "@linecamp/contracts/threadPullRequest";
 import { scopedThreadKey, scopeThreadRef } from "@linecamp/client-runtime/environment";
 import { sideThreadComposer, sideThreadKindOf } from "@linecamp/client-runtime/side-thread";
 import { useEffect, useRef } from "react";

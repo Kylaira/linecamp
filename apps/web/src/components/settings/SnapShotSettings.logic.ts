@@ -1,4 +1,5 @@
-import type { ClientSettingsPatch, DesktopSnapShotState, SnapShotSound } from "@linecamp/contracts";
+import type { DesktopSnapShotState } from "@linecamp/contracts/ipc";
+import type { ClientSettingsPatch, SnapShotSound } from "@linecamp/contracts/settings";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";

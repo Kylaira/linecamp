@@ -2,9 +2,9 @@ import * as Dialog from "../../components/ui/Dialog";
 import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import { resolveAssetUrl } from "@linecamp/client-runtime/state/assets";
 import { settlePromise, squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@linecamp/contracts";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Haptics from "expo-haptics";
 import { useMessages, msg, useGT } from "gt-react-native";
 

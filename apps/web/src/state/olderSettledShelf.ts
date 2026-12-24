@@ -9,7 +9,7 @@ import {
   wantedOlderSettledPages,
   type OlderSettledScope,
 } from "@linecamp/client-runtime/state/threads";
-import type { EnvironmentId, ProjectId } from "@linecamp/contracts";
+import type { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import { useEffect, useState } from "react";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";

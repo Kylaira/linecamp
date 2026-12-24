@@ -1,4 +1,4 @@
-import type { ServerProviderSkill } from "@linecamp/contracts";
+import type { ServerProviderSkill } from "@linecamp/contracts/server";
 import { providerSkillSearchText } from "@linecamp/client-runtime/providerSkills";
 import { scoreQueryMatch } from "@linecamp/shared/searchRanking";
 

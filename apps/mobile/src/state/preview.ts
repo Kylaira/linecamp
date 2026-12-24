@@ -3,16 +3,16 @@ import { parseScopedThreadKey, scopedThreadKey } from "@linecamp/client-runtime/
 import { PREVIEW_STREAM_BASE_PATH } from "@linecamp/client-runtime/preview/server-browser-stream";
 import { createPreviewEnvironmentAtoms } from "@linecamp/client-runtime/state/preview";
 import { resolveDeviceHubAccess } from "@linecamp/client-runtime/state/deviceHubAccess";
+import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PreviewEvent,
   PreviewListResult,
   PreviewSessionSnapshot,
-  ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/preview";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";

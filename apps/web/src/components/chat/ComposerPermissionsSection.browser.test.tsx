@@ -1,4 +1,4 @@
-import { type RuntimeMode } from "@linecamp/contracts";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { expect, it, vi } from "vite-plus/test";

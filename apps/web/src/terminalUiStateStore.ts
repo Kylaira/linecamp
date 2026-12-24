@@ -1,5 +1,5 @@
 import { parseScopedThreadKey, scopedThreadKey } from "@linecamp/client-runtime/environment";
-import { type ScopedThreadRef } from "@linecamp/contracts";
+import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { resolveStorage } from "./lib/storage";

@@ -1,4 +1,4 @@
-import { PreviewCaptureFailure } from "@linecamp/contracts";
+import { PreviewCaptureFailure } from "@linecamp/contracts/previewCapture";
 import * as Cause from "effect/Cause";
 import type { PreviewManagerError } from "./Manager.ts";
 

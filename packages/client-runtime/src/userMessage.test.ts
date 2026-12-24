@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ComposerContextId, GuestMessageId } from "@linecamp/contracts";
+import { GuestMessageId } from "@linecamp/contracts/baseSchemas";
+import { ComposerContextId } from "@linecamp/contracts/composerContext";
 
 import { resolveUserMessageFileCards, resolveUserMessagePresentation } from "./userMessage.ts";
 

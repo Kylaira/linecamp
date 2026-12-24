@@ -1,8 +1,6 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type ScopedProjectRef,
-  type LCProjectFile,
-} from "@linecamp/contracts";
+import type { ScopedProjectRef } from "@linecamp/contracts/environment";
+import { DEFAULT_SERVER_SETTINGS } from "@linecamp/contracts/settings";
+import type { LCProjectFile } from "@linecamp/contracts/lcProjectFile";
 import { resolveNewThreadEnvMode, resolveProjectSettings } from "@linecamp/shared/projectSettings";
 
 import type { DraftSessionState } from "../composerDraftStore";

@@ -1,4 +1,4 @@
-import type { DesktopPreviewPointerEvent } from "@linecamp/contracts";
+import type { DesktopPreviewPointerEvent } from "@linecamp/contracts/ipc";
 import { create } from "zustand";
 
 interface BrowserPointerStoreState {

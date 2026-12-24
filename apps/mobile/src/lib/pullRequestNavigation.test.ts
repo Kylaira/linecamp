@@ -1,4 +1,4 @@
-import { ProjectId } from "@linecamp/contracts";
+import { ProjectId } from "@linecamp/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { pullRequestCandidateForIssueLink } from "./pullRequestNavigation";

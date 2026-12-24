@@ -1,4 +1,4 @@
-import { isLocalEditorFileUrl } from "@linecamp/contracts";
+import { isLocalEditorFileUrl } from "@linecamp/contracts/editor";
 import { fileBasename, isAbsolutePath, workspaceRelativeFilePath } from "@linecamp/shared/path";
 import {
   inlineCodeFilePathCandidate,

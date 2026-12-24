@@ -1,4 +1,4 @@
-import type { ServerProvider } from "@linecamp/contracts";
+import type { ServerProvider } from "@linecamp/contracts/server";
 
 const CHECKED_AT_ONLY_KEYS = new Set(["usageLimits", "versionAdvisory"]);
 

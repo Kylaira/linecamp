@@ -1,6 +1,6 @@
 import { formatFilePathForClipboard } from "@linecamp/client-runtime/media-actions";
 import { fileBasename } from "@linecamp/shared/path";
-import type { ThreadId } from "@linecamp/contracts";
+import type { ThreadId } from "@linecamp/contracts/baseSchemas";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import type { MarkdownFileContextMenu } from "../../native/SelectableMarkdownText.types";
 import { hostPreviewMimeTypeFromExtension } from "@linecamp/shared/filePreview";

@@ -1,12 +1,12 @@
+import { AuthMcpClientAccess } from "@linecamp/contracts/auth";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { ENVIRONMENT_NAME_MAX_LENGTH } from "@linecamp/contracts/environment";
 import { CLI_NAME } from "../distribution.ts";
 import {
-  AuthMcpClientAccess,
-  ENVIRONMENT_NAME_MAX_LENGTH,
-  EnvironmentId,
   PeerLinkError,
   peerLinkFailureKind,
   type PeerLinkSummary,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/peerLink";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

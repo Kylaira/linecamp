@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { ServerProviderModel } from "@linecamp/contracts";
+import type { ServerProviderModel } from "@linecamp/contracts/server";
 import type * as ModelCatalog from "@linecamp/provider-core/server/ModelCatalog";
 
 import { applyCodexModelCatalog } from "./codexModelCatalog.ts";

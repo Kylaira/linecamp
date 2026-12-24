@@ -1,4 +1,5 @@
-import type { ThreadId, WorktreeSetupSnapshot } from "@linecamp/contracts";
+import type { ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { WorktreeSetupSnapshot } from "@linecamp/contracts/worktreeSetup";
 import {
   holdWorktreeSetupSnapshot,
   worktreeSetupSettledTurn,

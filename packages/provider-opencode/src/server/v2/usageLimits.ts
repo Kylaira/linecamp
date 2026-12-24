@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@linecamp/contracts";
+import type { ServerProviderUsageWindow } from "@linecamp/contracts/providerUsageLimits";
 import {
   clampPercent,
   makeUnavailableUsageLimits,

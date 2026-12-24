@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import type { IssueDetail, IssueRef } from "@linecamp/contracts";
+import type { IssueDetail, IssueRef } from "@linecamp/contracts/issue";
 import { expect } from "e2e";
 
 import { test, WEB } from "./lc.ts";

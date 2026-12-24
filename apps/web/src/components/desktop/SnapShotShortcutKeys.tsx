@@ -1,4 +1,4 @@
-import type { SnapShotShortcut } from "@linecamp/contracts";
+import type { SnapShotShortcut } from "@linecamp/contracts/settings";
 import { snapShotShortcutKeyLabels } from "../../lib/snapShotShortcut";
 import { Kbd, KbdGroup } from "../ui/kbd";
 

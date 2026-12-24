@@ -1,4 +1,5 @@
-import type { ModelSelection, ServerConfig } from "@linecamp/contracts";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildModelOptions, groupByProvider } from "./modelOptions.ts";

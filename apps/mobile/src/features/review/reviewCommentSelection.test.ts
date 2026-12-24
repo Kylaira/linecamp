@@ -1,7 +1,7 @@
 import {
   COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/composerContext";
 import { describe, expect, it } from "vite-plus/test";
 import { upgradeLegacyContextMessage } from "@linecamp/shared/composerContextLegacy";
 import { isUserAuthoredReviewComment } from "@linecamp/shared/reviewCommentFormat";

@@ -1,4 +1,4 @@
-import type { ProjectIconColor } from "@linecamp/contracts";
+import type { ProjectIconColor } from "@linecamp/contracts/project";
 import { projectIconColorClassName } from "../projectIconColors";
 import { cn } from "~/lib/utils";
 

@@ -1,10 +1,7 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@linecamp/contracts";
+import { ProjectId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { ServerProvider } from "@linecamp/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@linecamp/contracts/settings";
 import { isAgentMcpServerOff } from "@linecamp/shared/agentTools";
 import { describe, expect, it } from "vite-plus/test";
 

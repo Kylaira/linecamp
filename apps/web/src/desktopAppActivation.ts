@@ -1,13 +1,13 @@
+import type { EnvironmentId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import type {
   DesktopAppActivationFailure,
   DesktopAppActivationRequest,
   DesktopAppActivationResponse,
-  EnvironmentId,
+} from "@linecamp/contracts/desktopAppActivation";
+import type {
   ExecutionEnvironmentPlatformOs,
-  ProjectId,
   ScopedProjectRef,
-  ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/environment";
 
 export interface DesktopAppActivationProject {
   readonly id: ProjectId;
