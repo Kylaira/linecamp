@@ -202,7 +202,11 @@ export const authenticateMediaRequest =
       return yield* failEnvironmentScopeRequired(requiredScope);
     }
     const media = yield* mediaAdmission(session, [requiredScope]);
-    return { ...session, media };
+    // Routes read these to decide what else the caller may do, so they carry the role's limit.
+    const scopes = yield* (yield* CoordinatorAuthorization.CoordinatorAuthorization)
+      .effectiveScopes(session)
+      .pipe(Effect.catch(coordinatorHttpError));
+    return { ...session, scopes, media };
   });
 
 // Capture once: rechecking must never adopt a replacement owner binding.

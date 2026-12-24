@@ -10,7 +10,23 @@ import * as TestClock from "effect/testing/TestClock";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SpeechStreamEvent, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@linecamp/contracts";
 import type { SpeechService, SpeechStream } from "./SpeechService.ts";
-import { runSpeechSocket } from "./stream.ts";
+import { runSpeechSocket, speechStreamRouteLayer } from "./stream.ts";
+import * as SpeechServiceModule from "./SpeechService.ts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Context from "effect/Context";
+import * as Redacted from "effect/Redacted";
+import { AuthAdministrativeClientScopes, SPEECH_STREAM_PATH } from "@linecamp/contracts";
+import * as CoordinatorAuthorization from "../auth/CoordinatorAuthorization.ts";
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as SessionStore from "../auth/SessionStore.ts";
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
+import * as ServerConfig from "../config.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import type * as NetAddress from "effect/net/NetAddress";
 
 const decodeEvent = Schema.decodeUnknownSync(Schema.fromJsonString(SpeechStreamEvent));
@@ -259,4 +275,65 @@ it.effect("releases the stream when the engine never answers a frame", () =>
     yield* TestClock.adjust("2 minutes");
     expect(yield* Deferred.isDone(released)).toBe(true);
   }),
+);
+
+it.live("refuses a device whose role may not operate", () =>
+  Effect.gen(function* () {
+    const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
+    const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "lc-speech-auth-" }).pipe(
+      Layer.provide(layerNode),
+    );
+    const layerAuth = CoordinatorAuthorization.layer.pipe(
+      Layer.provideMerge(CoordinatorPolicy.layer),
+      Layer.provideMerge(WorkspaceOwner.layer),
+      Layer.provideMerge(EnvironmentAuth.layer),
+      Layer.provide(ManagedPolicy.layerTest()),
+      Layer.provide(ServerSecretStore.layer.pipe(Layer.provide(layerConfig))),
+      Layer.provide(ServerEnvironment.layerIdentity),
+      Layer.provide(layerConfig),
+      Layer.provideMerge(SqlitePersistence.layerMemory),
+      Layer.provide(layerNode),
+    );
+    const stream: SpeechStream = { feed: () => Effect.never, finish: Effect.never };
+    const services = yield* Layer.build(
+      HttpRouter.serve(speechStreamRouteLayer, {
+        disableLogger: true,
+        disableListenLog: true,
+      }).pipe(
+        Layer.provide(
+          Layer.succeed(SpeechServiceModule.SpeechService, {
+            startStream: () => Effect.succeed(stream),
+          } as unknown as SpeechService["Service"]),
+        ),
+        Layer.provideMerge(NodeHttpServer.layerTest),
+        Layer.provideMerge(layerAuth),
+      ),
+    );
+    const sessions = Context.get(services, SessionStore.SessionStore);
+    const workspace = Context.get(services, WorkspaceOwner.WorkspaceOwner);
+    const auth = Context.get(services, EnvironmentAuth.EnvironmentAuth);
+    const pair = sessions.issue({ audience: "client", scopes: AuthAdministrativeClientScopes });
+    const owner = yield* pair;
+    const viewer = yield* pair;
+    yield* workspace.claim(owner);
+    yield* workspace.bindSession(owner, viewer.sessionId, "viewer");
+    const address = Context.get(services, HttpServer.HttpServer).address as NetAddress.InetAddress;
+    const host = address._tag === "InetAddressV6" ? "[::1]" : "127.0.0.1";
+    const opens = (device: typeof owner) =>
+      Effect.gen(function* () {
+        const { ticket } = yield* auth.issueWebSocketTicket(device, { use: "media" });
+        const url = `ws://${host}:${address.port}${SPEECH_STREAM_PATH}?wsTicket=${Redacted.value(ticket)}`;
+        return yield* Effect.promise(
+          () =>
+            new Promise<boolean>((resolve) => {
+              const socket = new WebSocket(url);
+              socket.addEventListener("open", () => (socket.close(), resolve(true)));
+              socket.addEventListener("error", () => resolve(false));
+            }),
+        );
+      });
+
+    expect(yield* opens(owner)).toBe(true);
+    expect(yield* opens(viewer)).toBe(false);
+  }).pipe(Effect.scoped),
 );

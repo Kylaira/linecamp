@@ -133,6 +133,21 @@ const makeWebHandler = (
     return { auth, handler, authContext };
   });
 
+// A viewer keeps the permissions it paired with; only its role says it may not operate.
+const viewerDevice = (
+  services: Context.Context<SessionStore.SessionStore | WorkspaceOwner.WorkspaceOwner>,
+) =>
+  Effect.gen(function* () {
+    const sessions = yield* SessionStore.SessionStore;
+    const workspace = yield* WorkspaceOwner.WorkspaceOwner;
+    const scopes = AuthAdministrativeClientScopes;
+    const owner = yield* sessions.issue({ audience: "client", scopes });
+    const device = yield* sessions.issue({ audience: "client", scopes });
+    yield* workspace.claim(owner);
+    yield* workspace.bindSession(owner, device.sessionId, "viewer");
+    return device;
+  }).pipe(Effect.provideContext(services));
+
 const mutations = [
   { type: "resize", width: 390, height: 844 },
   { type: "mouse", action: "down", x: 10, y: 10, button: "left", buttons: 1 },
@@ -155,11 +170,12 @@ it.effect.each([
   { hasOperateScope: true, interactive: true, privateMode: false },
   { hasOperateScope: true, interactive: true, privateMode: true },
   { hasOperateScope: true, interactive: false, privateMode: false },
+  { hasOperateScope: true, interactive: true, privateMode: false, viewer: true },
 ])(
   "streams frames and acks while gating page mutations (%s)",
-  ({ hasOperateScope, interactive, privateMode }) =>
+  ({ hasOperateScope, interactive, privateMode, viewer }) =>
     Effect.gen(function* () {
-      const canOperate = hasOperateScope && interactive;
+      const canOperate = hasOperateScope && interactive && !viewer;
       const scopes = hasOperateScope
         ? [AuthOrchestrationReadScope, AuthPreviewOperateScope]
         : [AuthOrchestrationReadScope];
@@ -210,10 +226,9 @@ it.effect.each([
       const clients = privateMode
         ? yield* privateClients.pipe(Effect.provideContext(services))
         : undefined;
-      const ticket = clients
-        ? Redacted.value(
-            (yield* auth.issueWebSocketTicket(clients.client, { use: "media" })).ticket,
-          )
+      const paired = clients?.client ?? (viewer ? yield* viewerDevice(services) : undefined);
+      const ticket = paired
+        ? Redacted.value((yield* auth.issueWebSocketTicket(paired, { use: "media" })).ticket)
         : (yield* issueMediaTicket(auth, scopes)).ticket;
       const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
       const resource = `/api/preview-stream/ws?threadId=thread&tabId=tab&wsTicket=${ticket}${interactive ? "" : "&interactive=false"}`;

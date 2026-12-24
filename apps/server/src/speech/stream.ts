@@ -14,6 +14,7 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as Socket from "effect/socket/Socket";
+import * as CoordinatorAuthorization from "../auth/CoordinatorAuthorization.ts";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as SpeechService from "./SpeechService.ts";
 
@@ -120,6 +121,7 @@ export const runSpeechSocket = Effect.fn("speech.runSocket")(function* (
 export const speechStreamRouteLayer = Layer.unwrap(
   Effect.gen(function* () {
     const auth = yield* EnvironmentAuth.EnvironmentAuth;
+    const coordinator = yield* CoordinatorAuthorization.CoordinatorAuthorization;
     const speech = yield* SpeechService.SpeechService;
     return HttpRouter.add(
       "GET",
@@ -132,6 +134,11 @@ export const speechStreamRouteLayer = Layer.unwrap(
         if (session._tag === "Failure") return HttpServerResponse.empty({ status: 401 });
         if (!session.success.scopes.includes(AuthOrchestrationOperateScope))
           return HttpServerResponse.empty({ status: 403 });
+        // The permissions a device paired with outlive its role, so the role is asked as well.
+        const allowed = yield* coordinator
+          .requireSession(session.success, [AuthOrchestrationOperateScope])
+          .pipe(Effect.result);
+        if (allowed._tag === "Failure") return HttpServerResponse.empty({ status: 403 });
         const socket = yield* request.upgrade;
         yield* runSpeechSocket(socket, speech).pipe(Effect.scoped);
         return HttpServerResponse.empty();

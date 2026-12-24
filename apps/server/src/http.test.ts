@@ -37,7 +37,11 @@ import {
   injectMcpAppThemeBootstrap,
   MCP_APP_MAX_HTML_BYTES,
 } from "@linecamp/shared/mcpApp";
-import { AuthOrchestrationOperateScope, ORCHESTRATION_PROTOCOL_HEADER } from "@linecamp/contracts";
+import {
+  AuthAdministrativeClientScopes,
+  AuthOrchestrationOperateScope,
+  ORCHESTRATION_PROTOCOL_HEADER,
+} from "@linecamp/contracts";
 import { layerOtlpSerialization } from "@linecamp/shared/observability";
 import {
   DESKTOP_READINESS_PROOF_PATH,
@@ -46,7 +50,11 @@ import {
 import { FILE_PREVIEW_SCROLL_SCRIPT } from "@linecamp/shared/htmlRender";
 
 import { openMediaFile } from "./assets/MediaFile.ts";
+import * as CoordinatorAuthorization from "./auth/CoordinatorAuthorization.ts";
+import * as CoordinatorPolicy from "./auth/CoordinatorPolicy.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import * as SessionStore from "./auth/SessionStore.ts";
+import * as WorkspaceOwner from "./auth/WorkspaceOwner.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ServerConfig from "./config.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
@@ -274,9 +282,12 @@ describe("browser API CORS", () => {
   });
 });
 
-const layerBrowserTraceAuth = EnvironmentAuth.layer.pipe(
+const layerBrowserTraceAuth = CoordinatorAuthorization.layer.pipe(
+  Layer.provideMerge(CoordinatorPolicy.layer),
+  Layer.provideMerge(WorkspaceOwner.layer),
+  Layer.provideMerge(EnvironmentAuth.layer),
   Layer.provide(ManagedPolicy.layerTest()),
-  Layer.provide(SqlitePersistence.layerMemory),
+  Layer.provideMerge(SqlitePersistence.layerMemory),
   Layer.provide(ServerSecretStore.layer),
   Layer.provide(ServerEnvironment.layerIdentity),
   Layer.provideMerge(
@@ -287,6 +298,54 @@ const layerBrowserTraceAuth = EnvironmentAuth.layer.pipe(
 );
 
 it.layer(layerBrowserTraceAuth)("browser trace export", (it) => {
+  it.effect("refuses a device whose role may not operate", () =>
+    Effect.gen(function* () {
+      const sessions = yield* SessionStore.SessionStore;
+      const workspace = yield* WorkspaceOwner.WorkspaceOwner;
+      const pair = sessions.issue({ audience: "client", scopes: AuthAdministrativeClientScopes });
+      const owner = yield* pair;
+      const viewer = yield* pair;
+      yield* workspace.claim(owner);
+      yield* workspace.bindSession(owner, viewer.sessionId, "viewer");
+      const services = yield* Layer.build(
+        HttpRouter.serve(ServerHttp.layerOtlpTracesProxyRoute, {
+          disableListenLog: true,
+          disableLogger: true,
+        }).pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              Layer.succeedContext(
+                yield* Effect.context<Layer.Success<typeof layerBrowserTraceAuth>>(),
+              ),
+              Layer.succeed(
+                BrowserTraceCollector.BrowserTraceCollector,
+                BrowserTraceCollector.BrowserTraceCollector.of({ record: () => Effect.void }),
+              ),
+              Layer.succeed(
+                HttpClient.HttpClient,
+                HttpClient.make(() => Effect.die("unexpected export")),
+              ),
+              layerOtlpSerialization("http/json"),
+            ),
+          ),
+          Layer.provideMerge(NodeHttpServer.layerTest),
+        ),
+      );
+      const post = (token: string) =>
+        Context.get(services, HttpClient.HttpClient)
+          .execute(
+            HttpClientRequest.post("/api/observability/v1/traces", {
+              headers: { authorization: `Bearer ${token}` },
+              body: HttpBody.text(JSON.stringify({ resourceSpans: [] }), "application/json"),
+            }),
+          )
+          .pipe(Effect.map((response) => response.status));
+
+      expect(yield* post(owner.token)).toBe(204);
+      expect(yield* post(viewer.token)).toBe(403);
+    }),
+  );
+
   it.effect("collects plain and gzip OTLP and caps the decoded size", () =>
     Effect.gen(function* () {
       const auth = yield* EnvironmentAuth.EnvironmentAuth;
