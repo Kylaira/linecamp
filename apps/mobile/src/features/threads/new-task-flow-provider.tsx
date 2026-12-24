@@ -10,7 +10,12 @@ import type { MessageResolver } from "../../i18n/messages";
 import * as Dialog from "../../components/ui/Dialog";
 import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { type EnvironmentId, CommandId, MessageId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import {
+  type EnvironmentId,
+  CommandId,
+  MessageId,
+  ThreadId,
+} from "@linecamp/contracts/baseSchemas";
 import { repositoryGroupingKeyOf } from "@linecamp/contracts/environment";
 import type { ProviderOptionSelection } from "@linecamp/contracts/model";
 import type { ModelSelection } from "@linecamp/contracts/modelSelection";

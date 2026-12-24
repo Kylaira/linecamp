@@ -1,4 +1,5 @@
-import { AgentProfile, ROOM_CONVERSATION_WORKFLOW } from "@linecamp/contracts";
+import { AgentProfile } from "@linecamp/contracts/agentProfile";
+import { ROOM_CONVERSATION_WORKFLOW } from "@linecamp/contracts/room";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";

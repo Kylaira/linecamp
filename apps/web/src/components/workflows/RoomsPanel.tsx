@@ -13,7 +13,7 @@ import { Link } from "@tanstack/react-router";
 import { AgentAssignmentsPanel, AssignmentRow } from "./AgentAssignmentsPanel";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { liveDeliveryLabel } from "@linecamp/client-runtime/live-agents";
 import { roomReplyPreview } from "@linecamp/client-runtime/rooms";
 import { msg, useMessages } from "gt-react";

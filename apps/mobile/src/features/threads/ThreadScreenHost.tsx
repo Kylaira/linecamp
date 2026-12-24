@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { CoordinatorAccessGate } from "../connection/CoordinatorAccessGate";
 import {
   createContext,

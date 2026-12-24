@@ -1,6 +1,7 @@
 import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
-import { ProviderInstanceId, type WorkflowRunDetail } from "@linecamp/contracts";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { WorkflowRunDetail } from "@linecamp/contracts/workflow";
 import {
   newVerifiedTaskDraft,
   parseVerifiedTaskDraft,

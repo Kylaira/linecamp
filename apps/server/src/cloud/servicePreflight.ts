@@ -218,7 +218,8 @@ export const runningLauncherVersion = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   const fs = yield* FileSystem.FileSystem;
   const versionOf = (program: string | undefined) =>
-    program?.match(/[\\/]versions[\\/]([^\\/]+)[\\/]linecamp(?:\.exe)?(?: \(deleted\))?$/i)?.[1] ?? null;
+    program?.match(/[\\/]versions[\\/]([^\\/]+)[\\/]linecamp(?:\.exe)?(?: \(deleted\))?$/i)?.[1] ??
+    null;
   const parentPid = process.ppid;
   if (platform === "linux") {
     // Linux servers can spawn preflight through their long-lived process launcher.

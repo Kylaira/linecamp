@@ -8,7 +8,10 @@ import {
 } from "@linecamp/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
 import { AuthFilesystemReadScope, AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
-import { PROJECT_TRACKED_FOLDERS_MAX, type ProjectTrackedFolder } from "@linecamp/contracts/project";
+import {
+  PROJECT_TRACKED_FOLDERS_MAX,
+  type ProjectTrackedFolder,
+} from "@linecamp/contracts/project";
 import type { WorkspaceFolderState } from "@linecamp/contracts/workspaceFolders";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import { useState } from "react";

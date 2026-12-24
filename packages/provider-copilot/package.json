@@ -8,11 +8,11 @@
     "./server": "./src/server.ts"
   },
   "dependencies": {
-    "@microsoft/copilot-sdk": "2.0.16",
     "@linecamp/contracts": "workspace:*",
     "@linecamp/provider-acp": "workspace:*",
     "@linecamp/provider-core": "workspace:*",
     "@linecamp/shared": "workspace:*",
+    "@microsoft/copilot-sdk": "2.0.16",
     "effect": "catalog:"
   },
   "devDependencies": {

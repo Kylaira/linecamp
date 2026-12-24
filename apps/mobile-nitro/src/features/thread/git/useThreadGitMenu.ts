@@ -1,5 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { compactBranchLabel, resolveCheckoutBranch } from "@linecamp/client-runtime/checkout-branch";
+import {
+  compactBranchLabel,
+  resolveCheckoutBranch,
+} from "@linecamp/client-runtime/checkout-branch";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import type { ThreadOutline } from "@linecamp/client-runtime/state/models";
 import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";

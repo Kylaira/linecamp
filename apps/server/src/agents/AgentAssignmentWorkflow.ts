@@ -1,4 +1,4 @@
-import { AGENT_ASSIGNMENT_WORKFLOW } from "@linecamp/contracts";
+import { AGENT_ASSIGNMENT_WORKFLOW } from "@linecamp/contracts/agentAssignment";
 import * as Effect from "effect/Effect";
 import * as VerifiedTask from "../verifiedTasks/VerifiedTask.ts";
 import type * as TaskVerifier from "../verifiedTasks/TaskVerifier.ts";

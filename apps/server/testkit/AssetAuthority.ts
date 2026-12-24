@@ -1,7 +1,7 @@
 import * as AuthSessions from "../src/persistence/AuthSessions.ts";
 import * as Deferred from "effect/Deferred";
 import * as Context from "effect/Context";
-import { EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";

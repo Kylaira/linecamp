@@ -1,4 +1,3 @@
-import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -12,9 +11,10 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import { expect, it } from "@effect/vitest";
 import {
+  AuthAdministrativeClientScopes,
+  type AuthEnvironmentScope,
   AuthOrchestrationReadScope,
   AuthTerminalOperateScope,
-  type AuthEnvironmentScope,
 } from "@linecamp/contracts/auth";
 import type { ManagedPolicySummary } from "@linecamp/contracts/managedPolicy";
 import * as NodeNet from "node:net";

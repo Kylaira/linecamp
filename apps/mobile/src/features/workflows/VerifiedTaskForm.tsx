@@ -1,4 +1,5 @@
-import { Atom, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   newVerifiedTaskDraft,
@@ -9,7 +10,9 @@ import {
   verifiedTaskRuntimeModes,
   verifiedTaskUnavailable,
 } from "@linecamp/client-runtime/verified-tasks";
-import { type AgentProfile, type EnvironmentId, type RuntimeMode } from "@linecamp/contracts";
+import type { AgentProfile } from "@linecamp/contracts/agentProfile";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { useState, useRef, useContext } from "react";
 import { serverEnvironment } from "../../state/server";
 import { msg, useMessages } from "gt-react-native";

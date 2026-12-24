@@ -1,4 +1,8 @@
-import { type ProjectId, type ThreadId, trimAsciiWhitespace } from "@linecamp/contracts/baseSchemas";
+import {
+  type ProjectId,
+  type ThreadId,
+  trimAsciiWhitespace,
+} from "@linecamp/contracts/baseSchemas";
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import {
   GitCommandError,

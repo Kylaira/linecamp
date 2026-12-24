@@ -2,7 +2,12 @@ import type {
   ProjectionRecordField,
   ProjectionRecordFilter,
 } from "../orchestration-v2/ProjectionStore.ts";
-import { CommandId, EnvironmentId, ThreadId, type ProjectId } from "@linecamp/contracts/baseSchemas";
+import {
+  CommandId,
+  EnvironmentId,
+  ThreadId,
+  type ProjectId,
+} from "@linecamp/contracts/baseSchemas";
 import {
   isProviderNativeSubagentThread,
   type OrchestrationV2ThreadShell,

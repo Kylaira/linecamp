@@ -1,7 +1,6 @@
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { connectAgentHost } from "@linecamp/client-runtime/state/agent-profile-editor";
-import type { EnvironmentId } from "@linecamp/contracts";
-import { RegistryContext } from "@effect/atom-react";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useContext, useRef, useState } from "react";
 import { View } from "react-native";

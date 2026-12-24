@@ -1,4 +1,5 @@
-import { AuthSessionId, EnvironmentId, ProviderInstanceId, ThreadId } from "@linecamp/contracts";
+import { AuthSessionId, EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -173,7 +174,8 @@ export const awaitInvalidation = Effect.fn("GrantAuthority.awaitInvalidation")(f
       const remaining = expiresAt - (yield* Clock.currentTimeMillis);
       const authorityEnd: Effect.Effect<
         void,
-        import("@linecamp/contracts").WorkspaceOwnerError | McpSessionRegistry.McpAdmissionDenied,
+        | import("@linecamp/contracts/workspaceOwner").WorkspaceOwnerError
+        | McpSessionRegistry.McpAdmissionDenied,
         WorkspaceOwner.WorkspaceOwner | McpSessionRegistry.McpSessionRegistry
       > =
         authority?.kind === "owner"

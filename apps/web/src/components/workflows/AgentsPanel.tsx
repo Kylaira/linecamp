@@ -2,7 +2,7 @@ import { currentWorkspaceRole } from "@linecamp/client-runtime/state/owner-acces
 import { AgentAssignmentsPanel } from "./AgentAssignmentsPanel";
 import { RoomsPanel } from "./RoomsPanel";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { serverEnvironment } from "../../state/server";
 import { AgentProfilesPanel } from "./AgentProfilesPanel";
 import { OwnerAccessPanel } from "./OwnerAccessPanel";

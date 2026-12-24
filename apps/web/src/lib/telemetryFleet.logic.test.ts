@@ -1,5 +1,8 @@
 import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
-import type { ServerSetTelemetryTierInput, ServerTelemetryStatus } from "@linecamp/contracts/server";
+import type {
+  ServerSetTelemetryTierInput,
+  ServerTelemetryStatus,
+} from "@linecamp/contracts/server";
 import type { TelemetryTier } from "@linecamp/contracts/settings";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";

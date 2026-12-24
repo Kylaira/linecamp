@@ -4,9 +4,9 @@ import * as CoordinatorActivation from "../auth/CoordinatorActivation.ts";
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as HostLocalAdmin from "../auth/HostLocalAdmin.ts";
 import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
+import { CoordinatorSetupStatus } from "@linecamp/contracts/coordinatorSetup";
+import { WorkspaceRole } from "@linecamp/contracts/workspaceOwner";
 import {
-  CoordinatorSetupStatus,
-  WorkspaceRole,
   AuthAccessWriteScope,
   AuthRevokePairingLinkInput,
   AuthStandardClientScopes,

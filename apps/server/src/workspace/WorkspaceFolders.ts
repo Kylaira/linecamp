@@ -1,7 +1,10 @@
 import { graphemePrefix } from "@linecamp/shared/graphemes";
 
 import type { ProjectId } from "@linecamp/contracts/baseSchemas";
-import { PROJECT_TRACKED_FOLDERS_MAX, type ProjectTrackedFolder } from "@linecamp/contracts/project";
+import {
+  PROJECT_TRACKED_FOLDERS_MAX,
+  type ProjectTrackedFolder,
+} from "@linecamp/contracts/project";
 import { LINECAMP_PROJECT_FILE_NAME } from "@linecamp/contracts/lcProjectFile";
 import {
   type TaskFolder,

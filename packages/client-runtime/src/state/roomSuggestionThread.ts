@@ -3,7 +3,7 @@ import type {
   OrchestrationV2PromptSuggestion,
   OrchestrationV2Run,
   OrchestrationV2ThreadStreamItem,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { offeredPromptSuggestion } from "./threadActivityAnnouncement.ts";
 

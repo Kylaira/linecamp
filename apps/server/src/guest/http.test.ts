@@ -4,7 +4,7 @@ import * as Exit from "effect/Exit";
 import * as Stream from "effect/Stream";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
-import { HttpServerResponse } from "effect/http";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { protectedResponse } from "../auth/http.ts";
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";

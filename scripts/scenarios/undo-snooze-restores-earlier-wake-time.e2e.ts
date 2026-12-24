@@ -17,7 +17,10 @@ test(
 
     const withClient = <A, E>(
       use: (client: Effect.Success<ReturnType<typeof rpcClient>>) => Effect.Effect<A, E>,
-    ) => runPromise(rpcClient(LINECAMP_HOME, app.baseUrl ?? "").pipe(Effect.flatMap(use), Effect.scoped));
+    ) =>
+      runPromise(
+        rpcClient(LINECAMP_HOME, app.baseUrl ?? "").pipe(Effect.flatMap(use), Effect.scoped),
+      );
     const nextWeek = await withClient((client) =>
       Effect.gen(function* () {
         const snoozedUntil = DateTime.formatIso(DateTime.add(yield* DateTime.now, { days: 7 }));

@@ -2,7 +2,10 @@ import { useAtomValue } from "@effect/atom-react";
 import { useAuth } from "@clerk/react";
 import { findErrorTraceId, thrownErrorMessage } from "@linecamp/client-runtime/errors";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
-import { type CloudLinkDesiredState, reconcileCloudLink } from "@linecamp/client-runtime/cloud-link";
+import {
+  type CloudLinkDesiredState,
+  reconcileCloudLink,
+} from "@linecamp/client-runtime/cloud-link";
 import { useState } from "react";
 import { useMessages, msg } from "gt-react";
 

@@ -1,4 +1,5 @@
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { DEFAULT_CLIENT_SETTINGS } from "@linecamp/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 import { previewThreads } from "../threadRowPreviewThreads.ts";

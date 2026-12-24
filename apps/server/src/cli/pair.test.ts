@@ -6,7 +6,7 @@ import * as NodePath from "node:path";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AuthStandardClientScopes } from "@linecamp/contracts/auth";
+import { AuthAdministrativeClientScopes, AuthStandardClientScopes } from "@linecamp/contracts/auth";
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@linecamp/contracts/environment";
 import * as NetService from "@linecamp/shared/Net";
 import * as HostProcess from "@linecamp/shared/HostProcess";
@@ -26,12 +26,11 @@ import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 
 import * as Option from "effect/Option";
-import { AuthSessionId } from "@linecamp/contracts";
+import { AuthSessionId } from "@linecamp/contracts/baseSchemas";
 import * as ServerConfig from "../config.ts";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
-import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
 import { resolveCliAuthConfig } from "./config.ts";
 
 import { runCliWith } from "../binCli.ts";

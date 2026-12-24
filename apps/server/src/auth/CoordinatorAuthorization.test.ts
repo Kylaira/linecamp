@@ -1,9 +1,10 @@
-import { CoordinatorTransportError, WS_METHODS, WsRpcGroup } from "@linecamp/contracts";
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts/auth";
+import { CoordinatorTransportError } from "@linecamp/contracts/coordinatorAuthorization";
+import { WS_METHODS, WsRpcGroup } from "@linecamp/contracts/rpc";
 import * as RpcTest from "effect/rpc/RpcTest";
 import * as RpcAuthorization from "./RpcAuthorization.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

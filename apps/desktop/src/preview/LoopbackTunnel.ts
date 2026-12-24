@@ -6,7 +6,10 @@ import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
-import type { DesktopPortForward, DesktopPreviewTunnelAccessRequest } from "@linecamp/contracts/ipc";
+import type {
+  DesktopPortForward,
+  DesktopPreviewTunnelAccessRequest,
+} from "@linecamp/contracts/ipc";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as NetService from "@linecamp/shared/Net";
 import type * as Arr from "effect/Array";

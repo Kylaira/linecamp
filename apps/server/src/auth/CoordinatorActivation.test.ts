@@ -1,13 +1,13 @@
 import { coordinatorSetupRpcHandlers } from "./coordinatorSetupRpc.ts";
 import * as RpcAuthorization from "./RpcAuthorization.ts";
 import * as RpcTest from "effect/rpc/RpcTest";
-import { WsRpcGroup, WS_METHODS } from "@linecamp/contracts";
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts/auth";
+import { WS_METHODS, WsRpcGroup } from "@linecamp/contracts/rpc";
 import * as CoordinatorSetup from "./CoordinatorSetup.ts";
 import * as DatabaseStorage from "../persistence/DatabaseStorage.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

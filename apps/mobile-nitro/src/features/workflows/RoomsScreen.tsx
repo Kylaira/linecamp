@@ -2,7 +2,7 @@ import { msg } from "gt-i18n";
 import { useState } from "react";
 import { useRoute } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type { DetailRoutes } from "../../routes";
 import { useMessages } from "../../i18n/messages";
 import { NavigationBar } from "../../ui/NavigationBar";

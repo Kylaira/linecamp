@@ -32,7 +32,10 @@ import {
 import { ProjectMutation } from "@linecamp/contracts/project";
 import { ProviderInstanceMutation } from "@linecamp/contracts/providerInstance";
 import { RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@linecamp/contracts/rpc";
-import { SecretRequestAnswerInput, SecretStorePastedInput } from "@linecamp/contracts/secretRequest";
+import {
+  SecretRequestAnswerInput,
+  SecretStorePastedInput,
+} from "@linecamp/contracts/secretRequest";
 import {
   ServerSettingsPatch,
   requiredScopesForServerSettingsPatch,

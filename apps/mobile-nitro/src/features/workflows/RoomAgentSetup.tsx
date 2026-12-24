@@ -2,7 +2,7 @@ import { useState, useRef, useSyncExternalStore } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import type { RoomController } from "@linecamp/client-runtime/room-controller";
 import { connectAgentHost } from "@linecamp/client-runtime/state/agent-profile-editor";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 import { useMessages } from "../../i18n/messages";
 import { View, Text, TextInput } from "nitro-ui-renderer";

@@ -1,9 +1,7 @@
-import {
-  WS_METHODS,
-  type AuthSessionId,
-  type AuthEnvironmentScope,
-  type CoordinatorSetupChange,
-} from "@linecamp/contracts";
+import type { AuthEnvironmentScope } from "@linecamp/contracts/auth";
+import type { AuthSessionId } from "@linecamp/contracts/baseSchemas";
+import type { CoordinatorSetupChange } from "@linecamp/contracts/coordinatorSetup";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as CoordinatorSetup from "./CoordinatorSetup.ts";
 export const coordinatorSetupRpcHandlers = Effect.fn("coordinatorSetupRpc.handlers")(

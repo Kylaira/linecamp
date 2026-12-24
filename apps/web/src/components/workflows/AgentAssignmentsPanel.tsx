@@ -1,8 +1,9 @@
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { randomUUID } from "../../lib/utils";
 import { assignmentStatusLabel, assignmentProgress } from "@linecamp/client-runtime/verified-tasks";
 import { RegistryContext, useAtomValue, useAtomRefresh } from "@effect/atom-react";
-import { ThreadId, type AgentAssignmentReceipt, type EnvironmentId } from "@linecamp/contracts";
+import type { AgentAssignmentReceipt } from "@linecamp/contracts/agentAssignment";
+import { type EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { useContext, useState, useSyncExternalStore } from "react";
 import { serverEnvironment } from "../../state/server";
 import { VerifiedTaskForm } from "./VerifiedTaskForm";

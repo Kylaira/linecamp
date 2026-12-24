@@ -1,12 +1,17 @@
 import * as RemoteAssignment from "./RemoteAssignment.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
-import { VERIFIED_TASK_WORKFLOW, OrchestratorMcpFailure } from "@linecamp/contracts";
+import { AGENT_ASSIGNMENT_WORKFLOW } from "@linecamp/contracts/agentAssignment";
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts/auth";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@linecamp/contracts/orchestratorMcp";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import { ROOM_CONVERSATION_WORKFLOW, type RoomHistory } from "@linecamp/contracts/room";
+import { VERIFIED_TASK_WORKFLOW, VerifiedTaskInput } from "@linecamp/contracts/verifiedTasks";
 import { roomConversationDispatch } from "../rooms/RoomConversationPolicy.ts";
-import { ROOM_CONVERSATION_WORKFLOW } from "@linecamp/contracts";
 import * as RoomConversationWorkflow from "../rooms/RoomConversationWorkflow.ts";
 import * as RoomConversationAdmission from "../rooms/RoomConversationAdmission.ts";
-import RoomAssignmentResultsMigration from "../persistence/Migrations/182_RoomAssignmentResults.ts";
+import RoomAssignmentResultsMigration from "../persistence/LineCampMigrations/009_RoomAssignmentResults.ts";
 import * as TestClock from "effect/testing/TestClock";
 import * as Deferred from "effect/Deferred";
 import * as AgentAssignmentWorkflow from "./AgentAssignmentWorkflow.ts";
@@ -14,15 +19,6 @@ import * as TaskVerifier from "../verifiedTasks/TaskVerifier.ts";
 import * as Rooms from "../rooms/Rooms.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  AuthAdministrativeClientScopes,
-  ProviderInstanceId,
-  EnvironmentId,
-  ProjectId,
-  AGENT_ASSIGNMENT_WORKFLOW,
-  VerifiedTaskInput,
-  type RoomHistory,
-} from "@linecamp/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -1135,7 +1131,9 @@ it.effect.each(["launch-lost", "observe-lost", "cancel-pending"] as const)(
           modelSelection: { instanceId: ProviderInstanceId.make("fixture"), model: "fixture" },
           runtimeModeCeiling: "approval-required",
         });
-        let accepted: import("@linecamp/contracts").AgentAssignmentReceipt | undefined;
+        let accepted:
+          | import("@linecamp/contracts/agentAssignment").AgentAssignmentReceipt
+          | undefined;
         yield* Effect.gen(function* () {
           const assignments = yield* AgentAssignments.AgentAssignments;
           accepted = yield* assignments.accept(caller, {

@@ -7,7 +7,12 @@
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import type { IssueComment, IssueEvent, IssueState, IssueTemplate } from "@linecamp/contracts/issue";
+import type {
+  IssueComment,
+  IssueEvent,
+  IssueState,
+  IssueTemplate,
+} from "@linecamp/contracts/issue";
 import type { TrackerIssueSummary } from "@linecamp/source-control-core/server/IssueTracker";
 
 import {

@@ -7,7 +7,7 @@ export interface RoomTaskRequest {
 }
 
 /**
- * Reads the `TASK:` line an agent answers with when a room message asks for work. Migration 186
+ * Reads the `TASK:` line an agent answers with when a room message asks for work. LineCamp migration 13
  * makes the same decision in SQL, so change both together.
  */
 export function parseRoomTask(answer: string): RoomTaskRequest | null {

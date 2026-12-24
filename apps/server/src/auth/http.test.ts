@@ -12,8 +12,10 @@ import {
   EnvironmentSupervisor,
   type PreparedConnection,
 } from "../../../../packages/client-runtime/src/connection/index.ts";
-import { EnvironmentId } from "@linecamp/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { CoordinatorSetupStatus } from "@linecamp/contracts/coordinatorSetup";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
@@ -25,15 +27,15 @@ import * as CoordinatorAuthorization from "./CoordinatorAuthorization.ts";
 import * as CoordinatorPolicy from "./CoordinatorPolicy.ts";
 import * as HostLocalAdmin from "./HostLocalAdmin.ts";
 import * as SessionStore from "./SessionStore.ts";
-import { CoordinatorSetupStatus, AuthAdministrativeClientScopes } from "@linecamp/contracts";
 import * as WorkspaceOwner from "./WorkspaceOwner.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
-  AuthTokenExchangeGrantType,
-  AuthEnvironmentBootstrapTokenType,
   AuthAccessTokenType,
+  AuthAdministrativeClientScopes,
+  AuthEnvironmentBootstrapTokenType,
+  AuthTokenExchangeGrantType,
 } from "@linecamp/contracts/auth";
 import { EnvironmentHttpApi } from "@linecamp/contracts/environmentHttp";
 import { expect, it } from "@effect/vitest";

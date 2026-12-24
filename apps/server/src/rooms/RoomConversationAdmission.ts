@@ -1,7 +1,7 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { RoomError, ROOM_CONVERSATION_WORKFLOW } from "@linecamp/contracts";
+import { ROOM_CONVERSATION_WORKFLOW, RoomError } from "@linecamp/contracts/room";
 import * as Workflows from "../workflows/Workflows.ts";
 
 type Commit = (

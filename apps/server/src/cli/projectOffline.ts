@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { layerProjectService } from "../orchestration-v2/runtimeLayer.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -29,6 +30,7 @@ export const layerProjectOffline = layerProjectService.pipe(
       Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layer)),
     ),
   ),
+  Layer.provideMerge(CoordinatorPolicy.layer),
   // Built after acquireServerOwnership; layerCliConfig would contend with this process's own lock.
   Layer.provideMerge(SqlitePersistence.layerConfig),
 );

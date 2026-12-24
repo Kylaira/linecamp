@@ -12,7 +12,7 @@ import { useOpenWorkflowThread } from "./WorkflowSubject";
 import { AgentAssignmentsPanel, AssignmentRow } from "./AgentAssignmentsPanel";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { ThreadId, EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { roomReplyPreview, roomTextEdit } from "@linecamp/client-runtime/rooms";
 import { msg } from "gt-i18n";
 import { useMessages } from "../../i18n/messages";
@@ -629,6 +629,7 @@ function RoomConversation({
                 />
                 <RoundButton
                   icon="arrow.up"
+                  title={m(msg("Send"))}
                   filled
                   enabled={
                     !busy && permitted && detail.value.room.archivedAt === null && !!text.trim()

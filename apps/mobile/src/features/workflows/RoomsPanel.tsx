@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, Room } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { Room } from "@linecamp/contracts/room";
 import { useNavigation } from "@react-navigation/native";
 import { msg, useMessages } from "gt-react-native";
 import { useState } from "react";

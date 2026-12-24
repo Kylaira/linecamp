@@ -4,7 +4,7 @@ import * as AgentAssignments from "./agents/AgentAssignments.ts";
 import * as Rooms from "./rooms/Rooms.ts";
 import * as LiveAgents from "./liveAgents/LiveAgents.ts";
 import * as CoordinatorAuthorization from "./auth/CoordinatorAuthorization.ts";
-import { CoordinatorTransportError } from "@linecamp/contracts";
+import { CoordinatorTransportError } from "@linecamp/contracts/coordinatorAuthorization";
 import * as AgentProfiles from "./agents/AgentProfiles.ts";
 import * as WorkspaceOwner from "./auth/WorkspaceOwner.ts";
 import {
@@ -61,7 +61,10 @@ import {
   SETTINGS_SECRET_REFERENCES_CAPABILITY,
   ORCHESTRATION_PROTOCOL_VERSION,
 } from "@linecamp/contracts/environment";
-import { type FilesystemBrowseFailure, FilesystemBrowseError } from "@linecamp/contracts/filesystem";
+import {
+  type FilesystemBrowseFailure,
+  FilesystemBrowseError,
+} from "@linecamp/contracts/filesystem";
 import {
   GitCommandError,
   type GitActionProgressEvent,

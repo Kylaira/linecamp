@@ -1802,54 +1802,56 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  it.effect("moves session on worktree change and forgets thread when deleted outside LineCamp", () =>
-    Effect.gen(function* () {
-      const target = "/work/opencode2-feature";
-      const h = yield* openHarness(
-        withInstructions([
-          ...opening,
-          ...dirModels(target),
-          ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
-          ...openRequests(),
-          ...activeSeq(),
-          ...req("session.move", { sessionID: SESSION, directory: target }),
-          ...launchedAndRunning,
-          ev("form.created", { form: { ...colorForm, sessionID: CHILD } }),
-          execOk(),
-          ...req("session.update", { sessionID: CHILD, permissions: "<any>" }),
-          ...req(
-            "session.prompt",
-            { sessionID: SESSION, text: "<any>" },
-            {
-              status: 404,
-              body: {
-                _tag: "SessionNotFoundError",
-                sessionID: SESSION,
-                message: `Session not found: ${SESSION}`,
+  it.effect(
+    "moves session on worktree change and forgets thread when deleted outside LineCamp",
+    () =>
+      Effect.gen(function* () {
+        const target = "/work/opencode2-feature";
+        const h = yield* openHarness(
+          withInstructions([
+            ...opening,
+            ...dirModels(target),
+            ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
+            ...openRequests(),
+            ...activeSeq(),
+            ...req("session.move", { sessionID: SESSION, directory: target }),
+            ...launchedAndRunning,
+            ev("form.created", { form: { ...colorForm, sessionID: CHILD } }),
+            execOk(),
+            ...req("session.update", { sessionID: CHILD, permissions: "<any>" }),
+            ...req(
+              "session.prompt",
+              { sessionID: SESSION, text: "<any>" },
+              {
+                status: 404,
+                body: {
+                  _tag: "SessionNotFoundError",
+                  sessionID: SESSION,
+                  message: `Session not found: ${SESSION}`,
+                },
               },
-            },
-          ),
-        ]),
-      );
-      const thread = yield* h.ensureThread({
-        existingProviderThread: baseProviderThread(yield* DateTime.now),
-        runtimePolicy: policy("full-access", target),
-      });
-      assert.equal((yield* thread.turn("hi")).terminal.status, "completed");
-      assert.equal(h.subagents()[0]?.status, "running");
-      yield* thread.startTurn("hi").pipe(Effect.ignore);
-      assert.deepInclude(yield* h.awaitEventOf("turn.terminal", (e) => e.status === "failed"), {
-        threadDisposition: "broken",
-      });
-      assert.equal(h.subagents()[0]?.status, "failed");
-      assert.deepEqual(
-        h.requests().map((request) => request.status),
-        ["cancelled"],
-      );
-      const again = yield* thread.startTurn("hi").pipe(Effect.flip);
-      assert.equal(again._tag, "ProviderAdapterProtocolError");
-      assert.include(again.message, "not registered");
-    }),
+            ),
+          ]),
+        );
+        const thread = yield* h.ensureThread({
+          existingProviderThread: baseProviderThread(yield* DateTime.now),
+          runtimePolicy: policy("full-access", target),
+        });
+        assert.equal((yield* thread.turn("hi")).terminal.status, "completed");
+        assert.equal(h.subagents()[0]?.status, "running");
+        yield* thread.startTurn("hi").pipe(Effect.ignore);
+        assert.deepInclude(yield* h.awaitEventOf("turn.terminal", (e) => e.status === "failed"), {
+          threadDisposition: "broken",
+        });
+        assert.equal(h.subagents()[0]?.status, "failed");
+        assert.deepEqual(
+          h.requests().map((request) => request.status),
+          ["cancelled"],
+        );
+        const again = yield* thread.startTurn("hi").pipe(Effect.flip);
+        assert.equal(again._tag, "ProviderAdapterProtocolError");
+        assert.include(again.message, "not registered");
+      }),
   );
 
   it.effect.each(["LineCamp", "native"] as const)(

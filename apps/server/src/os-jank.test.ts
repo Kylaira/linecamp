@@ -132,7 +132,9 @@ it.effect("waits longer for a login shell that times out at startup", () =>
         // This profile takes 8 seconds while the machine is under load.
         Duration.toSeconds(timeout) < 8
           ? Effect.fail(new PosixProbeTimeoutError({ file }))
-          : Effect.succeed("__LINECAMP_ENV_PATH_START__\n/opt/tools/bin\n__LINECAMP_ENV_PATH_END__\n"),
+          : Effect.succeed(
+              "__LINECAMP_ENV_PATH_START__\n/opt/tools/bin\n__LINECAMP_ENV_PATH_END__\n",
+            ),
       ),
       Effect.provide(NodeServices.layer),
     );

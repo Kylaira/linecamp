@@ -1,7 +1,8 @@
 import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { assignmentProgress, assignmentStatusLabel } from "@linecamp/client-runtime/verified-tasks";
-import type { AgentAssignmentReceipt, EnvironmentId } from "@linecamp/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { AgentAssignmentReceipt } from "@linecamp/contracts/agentAssignment";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, useMessages } from "gt-react-native";
 import { useContext, useState, useSyncExternalStore } from "react";
 import { Pressable, View } from "react-native";

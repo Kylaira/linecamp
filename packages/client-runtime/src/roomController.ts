@@ -1,20 +1,17 @@
+import type { AgentProfile } from "@linecamp/contracts/agentProfile";
+import { type EnvironmentId, type ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { LiveAgentCode, LiveAgentCreate } from "@linecamp/contracts/liveAgent";
+import type { OrchestrationV2PromptSuggestion } from "@linecamp/contracts/orchestrationV2";
 import type {
-  ProjectId,
-  AgentProfile,
-  LiveAgentCode,
-  LiveAgentCreate,
-  EnvironmentId,
   Room,
   RoomCreate,
-  RoomPost,
-  RoomMessage,
-  RoomList,
   RoomDetail,
   RoomHistory,
-  WorkspaceOwnerAccess,
-  OrchestrationV2PromptSuggestion,
-} from "@linecamp/contracts";
-import { ThreadId } from "@linecamp/contracts";
+  RoomList,
+  RoomMessage,
+  RoomPost,
+} from "@linecamp/contracts/room";
+import type { WorkspaceOwnerAccess } from "@linecamp/contracts/workspaceOwner";
 import {
   roomRequest,
   roomCreateInput,

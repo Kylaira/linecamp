@@ -6,7 +6,7 @@ import {
   currentWorkspaceRole,
   workspaceDeviceRows,
 } from "@linecamp/client-runtime/state/owner-access";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { useState } from "react";
 import { msg } from "gt-i18n";
 import { useMessages } from "../../i18n/messages";

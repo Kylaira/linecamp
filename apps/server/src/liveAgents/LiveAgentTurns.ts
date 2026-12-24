@@ -1,10 +1,5 @@
-import type {
-  LiveAgentActivityItem,
-  LiveAgentDeliveryStatus,
-  RunAttemptId,
-  RunId,
-  ThreadId,
-} from "@linecamp/contracts";
+import type { RunAttemptId, RunId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { LiveAgentActivityItem, LiveAgentDeliveryStatus } from "@linecamp/contracts/liveAgent";
 import type { ProviderAdapterTurnMessage } from "@linecamp/provider-core/server/ProviderAdapter";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";

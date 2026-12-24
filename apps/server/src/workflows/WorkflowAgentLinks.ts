@@ -1,5 +1,5 @@
 import { DispatchModeLimit } from "../orchestration-v2/DispatchModeLimit.ts";
-import { isRuntimeModeAbove, type RuntimeMode } from "@linecamp/contracts";
+import { isRuntimeModeAbove, type RuntimeMode } from "@linecamp/contracts/providerPolicy";
 // Agent steps in a linked environment: the same three operations, as that environment's LineCamp tools.
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {

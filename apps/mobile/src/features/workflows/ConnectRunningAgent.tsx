@@ -5,7 +5,7 @@ import {
   liveAgentCommands,
   liveAgentToolNames,
 } from "@linecamp/client-runtime/live-agents";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import * as Option from "effect/Option";
 import { useState } from "react";

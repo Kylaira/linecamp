@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { roomReplyPreview } from "@linecamp/client-runtime/rooms";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { msg, useMessages } from "gt-react-native";
 import type { RefObject } from "react";
 import { Pressable, ScrollView, TextInput, View, type TextInputInstance } from "react-native";

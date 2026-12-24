@@ -2,19 +2,19 @@ import * as WorkflowPoolChanges from "../workflows/WorkflowPoolChanges.ts";
 import * as PubSub from "effect/PubSub";
 import {
   AgentProfile,
-  ModelSelection,
   AgentProfileCreate,
-  AgentProfileUpdate,
-  AgentProfileSetArchived,
   AgentProfileError,
-  type AgentProfileReadinessInput,
   type AgentProfileReadiness,
+  type AgentProfileReadinessInput,
   type AgentProfileRemoteCatalogInput,
-  type AgentProfileRemoteProjectsInput,
   type AgentProfileRemoteProjects,
-  type OrchestratorMcpCapabilitiesResult,
-  type WorkspaceOwnerError,
-} from "@linecamp/contracts";
+  type AgentProfileRemoteProjectsInput,
+  AgentProfileSetArchived,
+  AgentProfileUpdate,
+} from "@linecamp/contracts/agentProfile";
+import { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { OrchestratorMcpCapabilitiesResult } from "@linecamp/contracts/orchestratorMcp";
+import type { WorkspaceOwnerError } from "@linecamp/contracts/workspaceOwner";
 import { stableStringify } from "@linecamp/shared/relaySigning";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

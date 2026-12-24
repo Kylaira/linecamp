@@ -10,7 +10,10 @@ import {
   environmentThemeFileHasColors,
   THEME_CSS_MAX_LENGTH,
 } from "@linecamp/contracts/server";
-import type { DefaultAppearancePreference, ServerSettingsError } from "@linecamp/contracts/settings";
+import type {
+  DefaultAppearancePreference,
+  ServerSettingsError,
+} from "@linecamp/contracts/settings";
 import { fromJsonStringPretty } from "@linecamp/shared/schemaJson";
 import type { StoredSidebarRowLayout } from "@linecamp/shared/sidebarRowLayout";
 import { themeCssLoadsRemoteFiles } from "@linecamp/shared/themeCss";

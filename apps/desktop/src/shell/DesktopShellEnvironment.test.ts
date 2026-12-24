@@ -187,7 +187,8 @@ describe("DesktopShellEnvironment", () => {
       const fs = yield* FileSystem.FileSystem;
       const stateDir = yield* fs.makeTempDirectoryScoped();
       const cachePath = `${stateDir}/shell-environment-cache.json`;
-      const inheritedPath = "/tmp/.mount_LineCamp-Codold123/usr/bin:/launcher/bin:/opt/lc.AppDir/usr/bin";
+      const inheritedPath =
+        "/tmp/.mount_LineCamp-Codold123/usr/bin:/launcher/bin:/opt/lc.AppDir/usr/bin";
       const cachedPath = "/cached/bin:/tmp/.mount_LineCamp-Codcache1/usr/bin";
       const discoveredPath = "/fresh/bin:/tmp/.mount_LineCamp-Codprobe1/usr/bin";
       const retainedPath = "/tmp/tools:/tmp/.mount_Other123/usr/bin:/opt/lc.AppDir-backup/bin";

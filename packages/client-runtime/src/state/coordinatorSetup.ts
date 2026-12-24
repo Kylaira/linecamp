@@ -1,12 +1,12 @@
 import { createCoordinatorRecoveryRuntime } from "./coordinatorRecovery.ts";
 import * as Cause from "effect/Cause";
-import {
-  WS_METHODS,
-  clientRpcRequiredScopes,
-  type AuthSessionState,
-  type EnvironmentId,
-} from "@linecamp/contracts";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import type { AuthSessionState } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { clientRpcRequiredScopes } from "@linecamp/contracts/clientRpcPermissions";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as EnvironmentRegistry from "../connection/registry.ts";
 import { CoordinatorSetupController } from "../coordinatorSetupController.ts";
 import {

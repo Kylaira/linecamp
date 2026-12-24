@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { liveAgentPlace, liveAgentStatusLabel } from "@linecamp/client-runtime/live-agents";
 import type { RoomController } from "@linecamp/client-runtime/room-controller";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react";
 import { useSyncExternalStore } from "react";
 

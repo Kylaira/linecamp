@@ -1557,7 +1557,6 @@ export const layerApplication = Layer.unwrap(
       Layer.provideMerge(AgentMcpServers.layer.pipe(Layer.provide(layerServerSettings))),
       Layer.provideMerge(McpServerIcons.layer),
       Layer.provideMerge(McpSessionRegistry.layer.pipe(Layer.provide(layerServerEnvironment))),
-      Layer.provideMerge(CoordinatorPolicy.layer.pipe(Layer.provide(layerPersistence))),
       Layer.provide(layerActivation),
       Layer.provide(Layer.succeed(ServerOwnership.ServerOwnershipLease, ownership.lease)),
       Layer.provideMerge(
@@ -1566,6 +1565,8 @@ export const layerApplication = Layer.unwrap(
           Layer.provide(layerServerSettings),
         ),
       ),
+      // Below every layer that reads server settings, which need it.
+      Layer.provideMerge(CoordinatorPolicy.layer.pipe(Layer.provide(layerPersistence))),
       Layer.provideMerge(
         Layer.merge(layerHttpServer, ServiceLauncherClient.layerReportTrialMigrations),
       ),

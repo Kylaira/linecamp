@@ -1,5 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { msg, useMessages } from "gt-react";
 import { useContext, useId, useSyncExternalStore } from "react";
 import { serverEnvironment } from "../../state/server";

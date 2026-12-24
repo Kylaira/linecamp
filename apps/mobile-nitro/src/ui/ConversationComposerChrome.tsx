@@ -9,6 +9,7 @@ import { ActivityIndicator } from "./ActivityIndicator";
 const BUTTON = 44;
 export function RoundButton(props: {
   readonly icon: string;
+  readonly title: string;
   readonly onPress: () => void;
   readonly filled: boolean;
   readonly large?: boolean;
@@ -28,6 +29,8 @@ export function RoundButton(props: {
   const iconSize = props.large ? 20 : 18;
   return (
     <Pressable
+      // The menu over the button brings its own title.
+      accessibilityTitle={props.menu ? undefined : props.title}
       onPress={() => {
         if (enabled) props.onPress();
       }}

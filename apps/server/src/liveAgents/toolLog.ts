@@ -2,7 +2,7 @@ import {
   LIVE_AGENT_ACTIVITY_MAX_ITEMS,
   LIVE_AGENT_REPLY_MAX_LENGTH,
   type LiveAgentActivityItem,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/liveAgent";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

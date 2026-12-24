@@ -2,18 +2,21 @@ import {
   RemoteEnvironmentAuthFetchError,
   RemoteEnvironmentAuthUndeclaredStatusError,
 } from "./rpc/http.ts";
+import { AuthSessionState, EnvironmentAuthorizationError } from "@linecamp/contracts/auth";
+import { CoordinatorTransportError } from "@linecamp/contracts/coordinatorAuthorization";
 import {
-  AuthSessionState,
-  EnvironmentAuthInvalidError,
+  CoordinatorSetupError,
+  type CoordinatorSetupStatus,
+} from "@linecamp/contracts/coordinatorSetup";
+import {
   EnvironmentHttpForbiddenError,
   EnvironmentScopeRequiredError,
+} from "@linecamp/contracts/environmentConnectHttp";
+import {
+  EnvironmentAuthInvalidError,
   EnvironmentOperationForbiddenError,
-  CoordinatorSetupError,
-  CoordinatorTransportError,
-  EnvironmentAuthorizationError,
-  type CoordinatorSetupStatus,
-  type WorkspaceOwnerAccess,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/environmentHttp";
+import type { WorkspaceOwnerAccess } from "@linecamp/contracts/workspaceOwner";
 import * as Schema from "effect/Schema";
 const isSetupError = Schema.is(CoordinatorSetupError);
 const isTransportError = Schema.is(CoordinatorTransportError);

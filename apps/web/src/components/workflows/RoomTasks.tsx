@@ -1,13 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { RoomController } from "@linecamp/client-runtime/room-controller";
 import { roomTaskStatusLabel } from "@linecamp/client-runtime/rooms";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type Room,
-  type RoomTask,
-  ThreadId,
-} from "@linecamp/contracts";
+import { type EnvironmentId, type ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import type { Room, RoomTask } from "@linecamp/contracts/room";
 import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import {

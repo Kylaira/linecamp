@@ -1,5 +1,7 @@
-import { WS_METHODS, type EnvironmentId } from "@linecamp/contracts";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { AssignmentController } from "../assignmentController.ts";
 import type { RoomController } from "../roomController.ts";
 import type * as EnvironmentRegistry from "../connection/registry.ts";

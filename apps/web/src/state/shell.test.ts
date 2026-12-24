@@ -5,7 +5,10 @@ import {
   type SupervisorConnectionState,
 } from "@linecamp/client-runtime/connection";
 import type { EnvironmentCatalogState } from "@linecamp/client-runtime/state/connections";
-import { EMPTY_SHELL_STATE, type EnvironmentShellState } from "@linecamp/client-runtime/state/shell";
+import {
+  EMPTY_SHELL_STATE,
+  type EnvironmentShellState,
+} from "@linecamp/client-runtime/state/shell";
 import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";

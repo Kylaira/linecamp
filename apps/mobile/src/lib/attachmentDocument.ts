@@ -160,10 +160,8 @@ export function useAttachmentDocument(input: {
   const remote = useFreshAssetUrl(environmentId, attachment ? null : resource, revision);
   const needsText = kind === "text" || kind === "markdown" || (kind === "html" && !rendered);
   // The first URL stays until Retry: a dropped connection clears `remote`, but not the file's own
-  // download. A text of unknown size is read again from the URL minted after a reconnect, as
-  // nothing shows that a read of it was cut.
-  // LineCamp: a refused grant is not a dropped connection. It ends the kept URL and the text read
-  // from it; counting refusals in the key drops both, and a grant given again starts over.
+  // download. A text of unknown size is read again from the URL minted after a reconnect.
+  // A refused grant is different: counting refusals in the key drops the kept URL and its text.
   const accessLost =
     AsyncResult.isFailure(remote) &&
     isAssetGrantDenied(Option.getOrNull(AsyncResult.error(remote)));

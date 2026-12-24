@@ -8,7 +8,10 @@ import type { FilesystemEntryMetadata } from "@linecamp/contracts/filesystem";
 import type { ResolvedKeybindingsConfig } from "@linecamp/contracts/keybindings";
 import { TerminalProcessChangedError, type TerminalSummary } from "@linecamp/contracts/terminal";
 import * as Cause from "effect/Cause";
-import { compileResolvedKeybindingsConfig, DEFAULT_KEYBINDINGS } from "@linecamp/shared/keybindings";
+import {
+  compileResolvedKeybindingsConfig,
+  DEFAULT_KEYBINDINGS,
+} from "@linecamp/shared/keybindings";
 import * as Atom from "effect/reactivity/Atom";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { GhosttyTerminalSurfaceOptions } from "@linecamp/terminal-ghostty/surface";

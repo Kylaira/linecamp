@@ -1,8 +1,8 @@
 import {
+  VerificationReceipt,
   VERIFIED_TASK_WORKFLOW,
   VerifiedTaskInput,
-  VerificationReceipt,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/verifiedTasks";
 import * as Effect from "effect/Effect";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";

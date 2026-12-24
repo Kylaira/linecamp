@@ -1,7 +1,11 @@
 import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import type { EnvironmentMachineKind, ScopedThreadRef } from "@linecamp/contracts/environment";
 import { isListedThreadLineage } from "@linecamp/contracts/orchestrationV2";
-import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@linecamp/shared/paletteSearch";
+import {
+  foldSearchQuery,
+  rankSearchItems,
+  scoreThreadSearch,
+} from "@linecamp/shared/paletteSearch";
 import { fileBasename } from "@linecamp/shared/path";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";

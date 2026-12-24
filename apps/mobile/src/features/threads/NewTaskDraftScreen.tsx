@@ -617,7 +617,9 @@ export function NewTaskDraftScreen(props: {
     locked: isComposerInteractionLocked,
   });
 
-  async function handleStart(): Promise<import("@linecamp/contracts/baseSchemas").MessageId | null> {
+  async function handleStart(): Promise<
+    import("@linecamp/contracts/baseSchemas").MessageId | null
+  > {
     const selectedProject = flow.selectedProject;
     const draftKey = flow.draftKey;
     if (

@@ -1,7 +1,10 @@
 import type { ProviderOptionDescriptor } from "@linecamp/contracts/model";
 import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 import type { ServerProviderModel } from "@linecamp/contracts/server";
-import { createModelCapabilities, getModelSelectionStringOptionValue } from "@linecamp/shared/model";
+import {
+  createModelCapabilities,
+  getModelSelectionStringOptionValue,
+} from "@linecamp/shared/model";
 
 import type { CopilotAgent, CopilotAutoTier, CopilotModel } from "./sdk.ts";
 

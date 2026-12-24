@@ -2,7 +2,10 @@ import { HOSTED_APP_CHANNEL } from "~/branding";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
-import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@linecamp/contracts/keybindings";
+import {
+  STATIC_KEYBINDING_COMMANDS,
+  type KeybindingCommand,
+} from "@linecamp/contracts/keybindings";
 import { languageSearchTerms } from "@linecamp/client-runtime/locales";
 import type { EnvironmentConnectionPhase } from "@linecamp/client-runtime/connection";
 import {

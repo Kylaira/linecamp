@@ -1,7 +1,8 @@
 import { liveDeliveryLabel } from "@linecamp/client-runtime/live-agents";
 import { roomReplyPreview } from "@linecamp/client-runtime/rooms";
 import { assignmentStatusLabel } from "@linecamp/client-runtime/verified-tasks";
-import type { EnvironmentId, RoomMessage } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { RoomMessage } from "@linecamp/contracts/room";
 import { msg, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";
 

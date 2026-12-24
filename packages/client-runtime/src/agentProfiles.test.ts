@@ -1,11 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  ProviderDriverKind,
-  type AgentProfile,
-  type OrchestratorMcpCapabilitiesResult,
-} from "@linecamp/contracts";
+import type { AgentProfile } from "@linecamp/contracts/agentProfile";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestratorMcpCapabilitiesResult } from "@linecamp/contracts/orchestratorMcp";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import {
   agentProfileDraft,
   agentProfileEditorState,

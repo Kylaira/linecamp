@@ -1,12 +1,11 @@
+import type { AuthSessionId, EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type {
-  AuthSessionId,
-  EnvironmentId,
-  WorkspaceRole,
   WorkspaceOwnerClient,
   WorkspaceOwnerStatus,
-} from "@linecamp/contracts";
+  WorkspaceRole,
+} from "@linecamp/contracts/workspaceOwner";
 import { msg } from "gt-i18n";
-import type { AtomRegistry } from "effect/reactivity";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { createServerEnvironmentAtoms } from "./server.ts";
 import { runAtomCommand } from "./runtime.ts";
 

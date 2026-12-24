@@ -2,7 +2,10 @@ import { useAtomValue } from "@effect/atom-react";
 import { AuthRelayReadScope } from "@linecamp/contracts/auth";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type { EnvironmentCloudLinkStateResult } from "@linecamp/contracts/environmentHttp";
-import { type CloudLinkTarget, createCloudLinkStateAtom } from "@linecamp/client-runtime/cloud-link";
+import {
+  type CloudLinkTarget,
+  createCloudLinkStateAtom,
+} from "@linecamp/client-runtime/cloud-link";
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 import * as Cause from "effect/Cause";
 import { useGT, useMessages } from "gt-react";

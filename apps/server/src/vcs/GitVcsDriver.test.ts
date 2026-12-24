@@ -19,7 +19,11 @@ import { assert, it } from "@effect/vitest";
 
 import { CheckpointRef } from "@linecamp/contracts/baseSchemas";
 import { GitCommandError } from "@linecamp/contracts/git";
-import { type VcsError, VcsProcessExitError, VcsProcessTimeoutError } from "@linecamp/contracts/vcs";
+import {
+  type VcsError,
+  VcsProcessExitError,
+  VcsProcessTimeoutError,
+} from "@linecamp/contracts/vcs";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as ServerConfig from "../config.ts";
 import { gitCommandDuration, gitCommandsTotal } from "../observability/Metrics.ts";

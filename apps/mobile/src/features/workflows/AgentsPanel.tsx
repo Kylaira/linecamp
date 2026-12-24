@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { currentWorkspaceRole } from "@linecamp/client-runtime/state/owner-access";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { useNavigation } from "@react-navigation/native";
 import { msg, useMessages } from "gt-react-native";
 import { View } from "react-native";

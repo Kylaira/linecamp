@@ -1,5 +1,6 @@
 import { roomTaskStatusLabel } from "@linecamp/client-runtime/rooms";
-import type { EnvironmentId, RoomTask } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { RoomTask } from "@linecamp/contracts/room";
 import { useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";
 

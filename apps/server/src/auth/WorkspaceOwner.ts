@@ -1,14 +1,14 @@
+import type { AuthEnvironmentScope } from "@linecamp/contracts/auth";
+import type { AuthSessionId } from "@linecamp/contracts/baseSchemas";
 import {
-  type AuthSessionId,
-  type AuthEnvironmentScope,
-  type WorkspaceOwnerStatus,
   type WorkspaceOwnerAccess,
   type WorkspaceOwnerBinding,
   type WorkspaceOwnerClient,
   WorkspaceOwnerError,
+  type WorkspaceOwnerStatus,
   type WorkspaceRole,
   workspaceRoleAllowsScope,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/workspaceOwner";
 import * as Stream from "effect/Stream";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

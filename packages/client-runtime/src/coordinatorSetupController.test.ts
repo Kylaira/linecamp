@@ -7,15 +7,14 @@ import {
   PrimaryConnectionTarget,
   type PreparedConnection,
 } from "./connection/model.ts";
-import { EnvironmentId } from "@linecamp/contracts";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import type { AuthSessionState } from "@linecamp/contracts/auth";
+import { AuthSessionId, EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { CoordinatorSetupStatus } from "@linecamp/contracts/coordinatorSetup";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { bindRoomController, type RoomConnectionGate } from "./state/roomControllerBinding.ts";
 import { expect, it } from "@effect/vitest";
-import {
-  AuthSessionId,
-  type AuthSessionState,
-  type CoordinatorSetupStatus,
-} from "@linecamp/contracts";
 import { CoordinatorSetupController } from "./coordinatorSetupController.ts";
 import { coordinatorSetupConnectionAtom } from "./state/coordinatorSetup.ts";
 const initial: CoordinatorSetupStatus = {

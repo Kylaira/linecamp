@@ -2,7 +2,7 @@ import * as Context from "effect/Context";
 import * as Stream from "effect/Stream";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
-import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts/auth";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";

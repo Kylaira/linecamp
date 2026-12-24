@@ -3,7 +3,7 @@ import {
   type LiveAgent,
   type LiveAgentDeliveryStatus,
   type LiveAgentTool,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/liveAgent";
 import { msg, type M } from "gt-i18n";
 
 export const CONNECTABLE_TOOLS = ["claude", "codex", "opencode", "pi"] as const;

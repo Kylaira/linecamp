@@ -17,7 +17,11 @@ import {
 } from "@linecamp/shared/markdownNativeAutolinks";
 import { isWindowsAbsolutePath, isWindowsDrivePath } from "@linecamp/shared/path";
 import { mathKind, mayContainMath, parseMarkdownWithMath } from "@linecamp/shared/markdownMath";
-import { DIRECTION_MARK, hasRightToLeftLetter, textDirection } from "@linecamp/shared/textDirection";
+import {
+  DIRECTION_MARK,
+  hasRightToLeftLetter,
+  textDirection,
+} from "@linecamp/shared/textDirection";
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkKeepWindowsProsePaths);
 export type MarkdownNode = Root | RootContent;

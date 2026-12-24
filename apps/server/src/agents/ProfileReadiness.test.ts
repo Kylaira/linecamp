@@ -1,17 +1,15 @@
 import { expect, it } from "@effect/vitest";
+import { AgentProfile } from "@linecamp/contracts/agentProfile";
+import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import {
-  AgentProfile,
-  OrchestratorMcpCapabilitiesResult,
   OrchestratorMcpCapabilitiesInput,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  PeerLinkError,
-  ProjectId,
-  type RuntimeMode,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@linecamp/contracts";
+  OrchestratorMcpCapabilitiesResult,
+} from "@linecamp/contracts/orchestratorMcp";
+import { PeerLinkError } from "@linecamp/contracts/peerLink";
+import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
+import type { ServerProvider } from "@linecamp/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@linecamp/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

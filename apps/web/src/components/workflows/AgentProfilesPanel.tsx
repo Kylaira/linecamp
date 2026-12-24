@@ -18,7 +18,8 @@ import {
   type AgentProfileDraft,
 } from "@linecamp/client-runtime/agent-profiles";
 import { verifiedTaskRuntimeModes } from "@linecamp/client-runtime/verified-tasks";
-import type { AgentProfile, EnvironmentId } from "@linecamp/contracts";
+import type { AgentProfile } from "@linecamp/contracts/agentProfile";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { useContext, useState, useEffect, useRef } from "react";
 import { useGT, useMessages } from "gt-react";
 import { serverEnvironment } from "../../state/server";

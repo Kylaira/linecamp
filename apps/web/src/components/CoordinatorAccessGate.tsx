@@ -1,7 +1,7 @@
 import { CoordinatorSetupPanel } from "./workflows/CoordinatorSetupPanel";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { T, useMessages } from "gt-react";
 import { connectionErrorText } from "@linecamp/client-runtime/connection";
 import { useEnvironmentConnection } from "../state/presentation";

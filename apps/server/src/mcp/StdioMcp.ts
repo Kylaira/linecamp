@@ -703,6 +703,7 @@ export const makeSharedStdioRoute = Effect.fn("McpGateway.makeSharedStdioRoute")
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
   const expired = HttpServerResponse.empty({ status: 404 });
   const clients = new Map<string, { readonly route: StdioRoute; uses: number }>();
+  const ended = yield* Deferred.make<void>();
   let disposed = false;
   let newest: string | undefined;
   // Without a saved list the first request starts the server, before its client has a session.
@@ -779,6 +780,8 @@ export const makeSharedStdioRoute = Effect.fn("McpGateway.makeSharedStdioRoute")
   });
   return {
     ...server,
+    ended: Deferred.await(ended),
+    active: Effect.sync(() => !disposed),
     shared: true,
     handle,
     failed: () => Array.from(clients.values()).some(({ route }) => route.failed()),
@@ -786,6 +789,7 @@ export const makeSharedStdioRoute = Effect.fn("McpGateway.makeSharedStdioRoute")
     reconnect: rest,
     close: () => {
       disposed = true;
+      Deferred.doneUnsafe(ended, Effect.void);
       stopOpening();
       for (const { route } of clients.values()) route.close();
       clients.clear();

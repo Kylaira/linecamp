@@ -1,15 +1,14 @@
-import {
-  type LiveAgentActivityItem,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2ProviderCapabilities,
-  type OrchestrationV2ProviderSession,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2ProviderTurn,
-  type OrchestrationV2TurnItem,
-  type OrchestrationV2TurnItemStatus,
-  ProviderDriverKind,
-  type ProviderInstanceId,
-} from "@linecamp/contracts";
+import type { LiveAgentActivityItem } from "@linecamp/contracts/liveAgent";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2ProviderCapabilities,
+  OrchestrationV2ProviderSession,
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurn,
+  OrchestrationV2TurnItem,
+  OrchestrationV2TurnItemStatus,
+} from "@linecamp/contracts/orchestrationV2";
+import { ProviderDriverKind, type ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { makeProviderFailure } from "@linecamp/provider-core/server/failure";
 import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";

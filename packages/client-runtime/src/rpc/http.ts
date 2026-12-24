@@ -1,9 +1,9 @@
 import { MarkedText, markedTextEnglish, translatableMessage } from "../errors/translatable.ts";
 import { msg, type Msg } from "gt-i18n";
 import type { EnvironmentScopeRequiredError } from "@linecamp/contracts/environmentConnectHttp";
+import { CoordinatorSetupError } from "@linecamp/contracts/coordinatorSetup";
+import { EnvironmentHttpForbiddenError } from "@linecamp/contracts/environmentConnectHttp";
 import {
-  CoordinatorSetupError,
-  EnvironmentHttpForbiddenError,
   EnvironmentHttpApi,
   EnvironmentHttpCommonError,
   type EnvironmentAuthInvalidError,

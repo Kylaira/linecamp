@@ -1,4 +1,5 @@
-import type { LiveAgentActivityItem, OrchestrationV2TurnItem } from "@linecamp/contracts";
+import type { LiveAgentActivityItem } from "@linecamp/contracts/liveAgent";
+import type { OrchestrationV2TurnItem } from "@linecamp/contracts/orchestrationV2";
 import { commandDescription } from "@linecamp/shared/toolActivity";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

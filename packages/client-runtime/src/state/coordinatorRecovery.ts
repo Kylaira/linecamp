@@ -1,15 +1,14 @@
 import type { PreparedConnection, SupervisorConnectionState } from "../connection/model.ts";
-import {
-  CoordinatorSetupError,
-  sessionGrantsScope,
-  type AuthSessionState,
-  type EnvironmentId,
-} from "@linecamp/contracts";
+import { type AuthSessionState, sessionGrantsScope } from "@linecamp/contracts/auth";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { CoordinatorSetupError } from "@linecamp/contracts/coordinatorSetup";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { HttpClient } from "effect/http";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import * as HttpClient from "effect/http/HttpClient";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as EnvironmentRegistry from "../connection/registry.ts";
 import { CoordinatorSetupController } from "../coordinatorSetupController.ts";
 import { executeConnectedEnvironmentHttpRequest } from "./environmentHttpAuth.ts";

@@ -1,4 +1,8 @@
-import { IsoDateTime, NonNegativeInt, TrimmedNonEmptyString } from "@linecamp/contracts/baseSchemas";
+import {
+  IsoDateTime,
+  NonNegativeInt,
+  TrimmedNonEmptyString,
+} from "@linecamp/contracts/baseSchemas";
 import {
   resolvePullRequestAuthorFilter,
   type PullRequestCapabilities,

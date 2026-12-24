@@ -1,4 +1,7 @@
-import type { HostDiskSnapshot, HostResourcesSnapshot } from "@linecamp/contracts/resourceTelemetry";
+import type {
+  HostDiskSnapshot,
+  HostResourcesSnapshot,
+} from "@linecamp/contracts/resourceTelemetry";
 
 export const percentOf = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
 

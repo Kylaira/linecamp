@@ -1,12 +1,10 @@
 import * as HostLocalAdmin from "../auth/HostLocalAdmin.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  AuthAdministrativeClientScopes,
-  EnvironmentId,
-  ProviderInstanceId,
-  type OrchestratorMcpCapabilitiesResult,
-} from "@linecamp/contracts";
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts/auth";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { OrchestratorMcpCapabilitiesResult } from "@linecamp/contracts/orchestratorMcp";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

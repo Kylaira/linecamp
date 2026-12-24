@@ -2,7 +2,10 @@ import * as NetAddress from "effect/net/NetAddress";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import type { ThreadToolOverrides, McpServerProjectOverrides } from "@linecamp/contracts/agentTools";
+import type {
+  ThreadToolOverrides,
+  McpServerProjectOverrides,
+} from "@linecamp/contracts/agentTools";
 import {
   EnvironmentId,
   EventId,

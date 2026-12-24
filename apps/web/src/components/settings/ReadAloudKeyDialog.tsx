@@ -5,7 +5,10 @@ import {
 import { hasFeatureFlag } from "@linecamp/client-runtime/state/server";
 import { getCloudSpeechKeys, setCloudSpeechKey } from "@linecamp/client-runtime/voice-input";
 import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@linecamp/contracts/auth";
-import { READ_ALOUD_LABELS, type CloudSpeechSynthesisProvider } from "@linecamp/contracts/readAloud";
+import {
+  READ_ALOUD_LABELS,
+  type CloudSpeechSynthesisProvider,
+} from "@linecamp/contracts/readAloud";
 import type { SecretProviderId } from "@linecamp/contracts/secretReference";
 import {
   isSecretReference,

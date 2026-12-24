@@ -1,4 +1,5 @@
-import type { AuthSessionId, AuthEnvironmentScope } from "@linecamp/contracts";
+import type { AuthEnvironmentScope } from "@linecamp/contracts/auth";
+import type { AuthSessionId } from "@linecamp/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

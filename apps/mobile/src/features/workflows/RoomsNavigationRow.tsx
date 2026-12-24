@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { useFocusEffect } from "@react-navigation/native";
 import { msg, useMessages } from "gt-react-native";
 import { useCallback } from "react";

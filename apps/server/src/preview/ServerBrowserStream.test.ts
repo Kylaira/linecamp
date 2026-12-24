@@ -2,13 +2,13 @@ import * as PlatformNodeStream from "@effect/platform-node/NodeStream";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Inspect and consume the actual Node HttpPlatform body in the regression test.
 import * as NodeStream from "node:stream";
 import * as Stream from "effect/Stream";
-import { HttpPlatform, HttpServerRequest } from "effect/http";
+import * as HttpPlatform from "effect/http/HttpPlatform";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as HostLocalAdmin from "../auth/HostLocalAdmin.ts";
-import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
 import * as CoordinatorAuthorization from "../auth/CoordinatorAuthorization.ts";
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
@@ -18,10 +18,11 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
+  AuthAdministrativeClientScopes,
+  type AuthEnvironmentScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthPreviewOperateScope,
-  type AuthEnvironmentScope,
 } from "@linecamp/contracts/auth";
 import {
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,

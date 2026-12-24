@@ -1,6 +1,15 @@
 import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@linecamp/contracts/desktopBootstrap";
 import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
-import { ensurePinnedRuntimeInstalled, launcherOwnsVersionsDir, type LocalRuntimeArtifact, type PinnedRuntimePaths, pinnedRuntimePaths, type PinnedRuntimePreflightBlockedError, type PinnedRuntimeProgress, pinnedRuntimeVersionsDir } from "./pinnedRuntime.ts";
+import {
+  ensurePinnedRuntimeInstalled,
+  launcherOwnsVersionsDir,
+  type LocalRuntimeArtifact,
+  type PinnedRuntimePaths,
+  pinnedRuntimePaths,
+  type PinnedRuntimePreflightBlockedError,
+  type PinnedRuntimeProgress,
+  pinnedRuntimeVersionsDir,
+} from "./pinnedRuntime.ts";
 import { CLI_NAME, distribution } from "../distribution.ts";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";

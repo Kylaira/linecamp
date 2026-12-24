@@ -1,10 +1,5 @@
-import {
-  CommandId,
-  LIVE_AGENT_INSTANCE_ID,
-  MessageId,
-  ProjectId,
-  ThreadId,
-} from "@linecamp/contracts";
+import { CommandId, MessageId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { LIVE_AGENT_INSTANCE_ID } from "@linecamp/contracts/liveAgent";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";

@@ -5720,7 +5720,10 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           reference: "88",
           mode: "worktree",
         });
-        const unmountedPath = NodePath.join(yield* makeTempDir("linecamp-git-manager-"), "unmounted");
+        const unmountedPath = NodePath.join(
+          yield* makeTempDir("linecamp-git-manager-"),
+          "unmounted",
+        );
         if (localBranch === "deleted-worktree") {
           const deleted = yield* prepare;
           NodeFS.rmSync(deleted.worktreePath as string, { recursive: true });

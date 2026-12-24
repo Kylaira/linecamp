@@ -1,5 +1,5 @@
 import { type StaticScreenProps } from "@react-navigation/native";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { useState } from "react";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";

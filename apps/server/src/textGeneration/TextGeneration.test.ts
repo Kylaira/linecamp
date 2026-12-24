@@ -410,7 +410,15 @@ it.effect("a provider update does not hold a branch name past its timeout", () =
           ),
           layerEmptySourceControlRegistry,
           Layer.succeed(ProviderInstallationGate.ProviderInstallationGate, gate),
-        ).pipe(Layer.provideMerge(ServerSettings.layerTest({}))),
+        ).pipe(
+          Layer.provideMerge(ServerSettings.layerTest({})),
+          Layer.provideMerge(
+            CoordinatorPolicy.layer.pipe(
+              Layer.provide(Sqlite.layerMemory),
+              Layer.provide(NodeServices.layer),
+            ),
+          ),
+        ),
       ),
     );
     const installing = yield* Deferred.make<void>();

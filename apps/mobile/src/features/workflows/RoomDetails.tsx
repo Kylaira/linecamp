@@ -1,6 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { liveAgentPlace, liveAgentStatusLabel } from "@linecamp/client-runtime/live-agents";
-import type { AgentProfile, EnvironmentId, Room } from "@linecamp/contracts";
+import type { AgentProfile } from "@linecamp/contracts/agentProfile";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { Room } from "@linecamp/contracts/room";
 import type { MenuAction } from "@react-native-menu/menu";
 import { msg, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";

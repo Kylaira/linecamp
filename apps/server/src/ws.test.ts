@@ -1,5 +1,4 @@
 import * as HostLocalAdmin from "./auth/HostLocalAdmin.ts";
-import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
 import * as WorkspaceOwner from "./auth/WorkspaceOwner.ts";
 import * as CoordinatorAuthorization from "./auth/CoordinatorAuthorization.ts";
 import * as CoordinatorPolicy from "./auth/CoordinatorPolicy.ts";
@@ -18,10 +17,11 @@ import * as FeatureFlags from "@linecamp/shared/FeatureFlags";
 import { assert, it } from "@effect/vitest";
 import {
   AuthAccessReadScope,
+  type AuthAccessStreamEvent,
+  AuthAdministrativeClientScopes,
   AuthEnvironmentScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
-  type AuthAccessStreamEvent,
 } from "@linecamp/contracts/auth";
 import {
   AuthSessionId,
@@ -4957,7 +4957,7 @@ it.live(
       const services = CoordinatorAuthorization.layer.pipe(
         Layer.provideMerge(CoordinatorPolicy.layer),
         Layer.provideMerge(WorkspaceOwner.layer),
-        Layer.provideMerge(AnalyticsService.layer.pipe(Layer.provide(FetchHttpClient.layer))),
+        Layer.provideMerge(layerTestAnalytics),
         Layer.provideMerge(Layer.fresh(layerConfigSources)),
       );
       const serviceContext = yield* Layer.build(services);

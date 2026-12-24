@@ -1,6 +1,6 @@
 import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
-import PolicyMigration from "../persistence/Migrations/177_CoordinatorPolicy.ts";
-import ActivationMigration from "../persistence/Migrations/179_CoordinatorActivation.ts";
+import PolicyMigration from "../persistence/LineCampMigrations/004_CoordinatorPolicy.ts";
+import ActivationMigration from "../persistence/LineCampMigrations/006_CoordinatorActivation.ts";
 import { expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Context from "effect/Context";

@@ -1,11 +1,11 @@
+import type { AuthEnvironmentScope } from "@linecamp/contracts/auth";
+import type { AuthSessionId } from "@linecamp/contracts/baseSchemas";
+import type { CoordinatorBootstrap } from "@linecamp/contracts/coordinatorAuthorization";
 import {
-  workspaceRoleAllowsScope,
-  type WorkspaceRole,
-  type AuthEnvironmentScope,
-  type AuthSessionId,
-  type CoordinatorBootstrap,
   type WorkspaceOwnerError,
-} from "@linecamp/contracts";
+  type WorkspaceRole,
+  workspaceRoleAllowsScope,
+} from "@linecamp/contracts/workspaceOwner";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

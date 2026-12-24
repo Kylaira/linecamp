@@ -6,23 +6,25 @@ import * as Schema from "effect/Schema";
 import * as DateTime from "effect/DateTime";
 import { roomSuggestionThreadFrame, offeredRoomThreadSuggestion } from "./roomSuggestionThread.ts";
 import { expect, it } from "@effect/vitest";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { AgentProfile } from "@linecamp/contracts/agentProfile";
 import {
-  AgentProfile,
+  AuthSessionId,
   EnvironmentId,
   EventId,
   MessageId,
-  ProviderInstanceId,
-  ThreadId,
-  type OrchestrationV2Run,
-  AuthSessionId,
   RunId,
-  WorkspaceOwnerError,
-  type OrchestrationV2PromptSuggestion,
-  type RoomMessage,
-  type RoomPost,
-  type WorkspaceOwnerAccess,
-} from "@linecamp/contracts";
+  ThreadId,
+} from "@linecamp/contracts/baseSchemas";
+import type {
+  OrchestrationV2PromptSuggestion,
+  OrchestrationV2Run,
+} from "@linecamp/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type { RoomMessage, RoomPost } from "@linecamp/contracts/room";
+import { type WorkspaceOwnerAccess, WorkspaceOwnerError } from "@linecamp/contracts/workspaceOwner";
 import { RoomController, type RoomPort } from "../roomController.ts";
 import {
   bindRoomController,

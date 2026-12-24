@@ -146,7 +146,9 @@ it("hides retained thread props and header when coordinator access is revoked", 
   using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
   act(() =>
     root.render(
-      <ThreadScreenHost environmentId={"env" as import("@linecamp/contracts").EnvironmentId}>
+      <ThreadScreenHost
+        environmentId={"env" as import("@linecamp/contracts/baseSchemas").EnvironmentId}
+      >
         <Controller title="Protected title" feed={["private"]} onSendMessage={() => "sent"} />
         <aside>Retained inspector header and content</aside>
       </ThreadScreenHost>,
@@ -190,7 +192,9 @@ it("gates a cold direct route and its fallback without loaded thread props", () 
   };
   act(() =>
     root.render(
-      <ThreadScreenHost environmentId={"env" as import("@linecamp/contracts").EnvironmentId}>
+      <ThreadScreenHost
+        environmentId={"env" as import("@linecamp/contracts/baseSchemas").EnvironmentId}
+      >
         <ThreadScreenFallback header={<h1>Private inspector header</h1>}>
           Opening thread
         </ThreadScreenFallback>

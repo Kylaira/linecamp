@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import type { RoomController } from "@linecamp/client-runtime/room-controller";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { msg, useMessages } from "gt-react";
 import { serverEnvironment } from "../../state/server";
 import { peerLinkEnvironment } from "../../state/peerLinks";

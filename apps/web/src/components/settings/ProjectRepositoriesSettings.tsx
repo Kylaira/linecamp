@@ -10,7 +10,10 @@ import {
 } from "@linecamp/client-runtime/state/projects";
 import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
-import { PROJECT_TRACKED_FOLDERS_MAX, type ProjectTrackedFolder } from "@linecamp/contracts/project";
+import {
+  PROJECT_TRACKED_FOLDERS_MAX,
+  type ProjectTrackedFolder,
+} from "@linecamp/contracts/project";
 import type { WorkspaceFolderState } from "@linecamp/contracts/workspaceFolders";
 import { FolderIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";

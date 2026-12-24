@@ -1,8 +1,7 @@
 import * as Stream from "effect/Stream";
-import { HttpServerRequest } from "effect/http";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
-import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
 import * as CoordinatorAuthorization from "../auth/CoordinatorAuthorization.ts";
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
@@ -10,9 +9,10 @@ import { expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  AuthAdministrativeClientScopes,
+  type AuthEnvironmentScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-  type AuthEnvironmentScope,
 } from "@linecamp/contracts/auth";
 import { DeviceHostId, DeviceId, LOCAL_DEVICE_HOST_ID } from "@linecamp/contracts/device";
 import * as Clock from "effect/Clock";

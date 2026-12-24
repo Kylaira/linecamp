@@ -6,7 +6,10 @@
  */
 import * as NodeModule from "node:module";
 
-import { ManagedPolicyDocument, type ManagedPolicySummary } from "@linecamp/contracts/managedPolicy";
+import {
+  ManagedPolicyDocument,
+  type ManagedPolicySummary,
+} from "@linecamp/contracts/managedPolicy";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";

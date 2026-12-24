@@ -1,4 +1,4 @@
-import { RoomCreate, RoomPost, type RoomMessage, type RoomTask } from "@linecamp/contracts";
+import { RoomCreate, type RoomMessage, RoomPost, type RoomTask } from "@linecamp/contracts/room";
 import * as Schema from "effect/Schema";
 import { msg, type M } from "gt-i18n";
 const decodeCreate = Schema.decodeSync(RoomCreate);

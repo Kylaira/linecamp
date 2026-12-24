@@ -32,7 +32,11 @@ import {
 } from "@linecamp/client-runtime/state/runtime";
 import { webhookAddress } from "@linecamp/client-runtime/webhook-address";
 import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
-import { ProjectId, trimAsciiWhitespace, type EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import {
+  ProjectId,
+  trimAsciiWhitespace,
+  type EnvironmentId,
+} from "@linecamp/contracts/baseSchemas";
 import {
   clampManagedRuntimeMode,
   managedRuntimeModeDenial,

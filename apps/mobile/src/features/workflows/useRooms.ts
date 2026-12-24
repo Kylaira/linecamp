@@ -1,5 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { ThreadId, type EnvironmentId } from "@linecamp/contracts";
+import { type EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { useContext, useState, useSyncExternalStore } from "react";
 

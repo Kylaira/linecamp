@@ -1,6 +1,6 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { coordinatorSetupCopy as copy } from "@linecamp/client-runtime/coordinator-setup";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { useMessages } from "gt-react-native";
 import { useContext, useSyncExternalStore } from "react";
 import { View } from "react-native";

@@ -1,4 +1,7 @@
-import { PROJECT_TRACKED_FOLDERS_MAX, type ProjectTrackedFolder } from "@linecamp/contracts/project";
+import {
+  PROJECT_TRACKED_FOLDERS_MAX,
+  type ProjectTrackedFolder,
+} from "@linecamp/contracts/project";
 import type { WorkspaceScannedFolder } from "@linecamp/contracts/workspaceFolders";
 
 /**

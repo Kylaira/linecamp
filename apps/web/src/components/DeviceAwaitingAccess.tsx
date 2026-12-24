@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { T, useGT } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 

@@ -1345,7 +1345,6 @@ it.live("registry and route invalidation stop held gateway work independently", 
           {
             name: "files",
             transport: { type: "stdio", command: "files-mcp", args: [], env: [] },
-            fromClaude: false,
           },
           () => ({
             closed: false,

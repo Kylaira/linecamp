@@ -1,9 +1,9 @@
 import type {
-  AgentAssignmentRequest,
-  AgentAssignmentReceipt,
   AgentAssignmentList,
-  AgentProfile,
-} from "@linecamp/contracts";
+  AgentAssignmentReceipt,
+  AgentAssignmentRequest,
+} from "@linecamp/contracts/agentAssignment";
+import type { AgentProfile } from "@linecamp/contracts/agentProfile";
 import type { RoomController } from "./roomController.ts";
 export interface AssignmentPort {
   list(roomId: string | undefined, after: string | null): Promise<AgentAssignmentList>;

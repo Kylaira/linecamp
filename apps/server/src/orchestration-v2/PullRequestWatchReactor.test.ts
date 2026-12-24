@@ -4,7 +4,13 @@ import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { CommandId, EventId, MessageId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import {
+  CommandId,
+  EventId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+} from "@linecamp/contracts/baseSchemas";
 import { IssueTrackerKind } from "@linecamp/contracts/issue";
 import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";

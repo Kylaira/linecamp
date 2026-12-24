@@ -4,7 +4,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Pure path checks inside the descriptor-based manifest adapter.
 import * as NodePath from "node:path";
-import { VerifiedTaskInput, type VerificationReceipt } from "@linecamp/contracts";
+import { type VerificationReceipt, VerifiedTaskInput } from "@linecamp/contracts/verifiedTasks";
 import * as DateTime from "effect/DateTime";
 import { jsonText } from "../workflows/WorkflowStore.ts";
 import * as Context from "effect/Context";

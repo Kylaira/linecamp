@@ -22,7 +22,11 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as NodeUtil from "node:util";
-import { type ProjectId, type ThreadId, trimAsciiWhitespace } from "@linecamp/contracts/baseSchemas";
+import {
+  type ProjectId,
+  type ThreadId,
+  trimAsciiWhitespace,
+} from "@linecamp/contracts/baseSchemas";
 import {
   GitActionProgressEvent,
   GitActionProgressPhase,

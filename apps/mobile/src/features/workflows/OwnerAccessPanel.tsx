@@ -5,7 +5,7 @@ import {
   workspaceDeviceRows,
   workspaceRoleCopy as copy,
 } from "@linecamp/client-runtime/state/owner-access";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { msg, useMessages } from "gt-react-native";
 import { useContext, useState } from "react";
 import { View } from "react-native";

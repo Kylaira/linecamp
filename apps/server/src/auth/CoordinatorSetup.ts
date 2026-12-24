@@ -1,9 +1,9 @@
+import type { AuthEnvironmentScope } from "@linecamp/contracts/auth";
+import type { AuthSessionId } from "@linecamp/contracts/baseSchemas";
 import {
-  type AuthEnvironmentScope,
-  type AuthSessionId,
   CoordinatorSetupError,
   type CoordinatorSetupStatus,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/coordinatorSetup";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

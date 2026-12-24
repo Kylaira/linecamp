@@ -14,5 +14,6 @@ export const INERT_LINKS_FRAGMENT_KEY = "lc-inert-links";
 
 export const FILE_PREVIEW_SCROLL_METHOD = "linecamp/notifications/file-preview-scroll";
 export const FILE_PREVIEW_RESTORE_SCROLL_METHOD = "linecamp/file-preview/restore-scroll";
-export const FILE_PREVIEW_SCROLL_RESTORED_METHOD = "linecamp/notifications/file-preview-scroll-restored";
+export const FILE_PREVIEW_SCROLL_RESTORED_METHOD =
+  "linecamp/notifications/file-preview-scroll-restored";
 export const SELECTION_METHOD = "linecamp/notifications/selection";

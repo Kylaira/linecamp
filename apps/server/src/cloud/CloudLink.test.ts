@@ -482,7 +482,7 @@ it.effect("keeps a new link retryable when the tunnel config cannot be saved", (
 
 it.effect("wakes held hooks only while automatic roots are allowed", () =>
   Effect.gen(function* () {
-    const base = makeBaseLayer("lc-held-hooks-policy-");
+    const base = makeBaseLayer();
     const dependencies = Layer.mergeAll(
       ServerSecretStore.layer.pipe(Layer.provide(base)),
       CoordinatorPolicy.layer.pipe(Layer.provide(base)),

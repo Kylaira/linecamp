@@ -1,9 +1,11 @@
 import * as Cause from "effect/Cause";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { WorkspaceOwnerAccess } from "@linecamp/contracts/workspaceOwner";
 import type * as EnvironmentRegistry from "../connection/registry.ts";
 import { environmentConnectionAtom } from "./runtime.ts";
-import type { WorkspaceOwnerAccess } from "@linecamp/contracts";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { RoomController } from "../roomController.ts";
 export type RoomConnectionGate = "allowed" | "checking" | "ended";
 /** Gate transport independently of cached access: old success must never undo a disconnect. */

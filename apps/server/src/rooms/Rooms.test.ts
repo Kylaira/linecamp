@@ -6,12 +6,9 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as RpcTest from "effect/rpc/RpcTest";
 import * as RpcAuthorization from "../auth/RpcAuthorization.ts";
-import {
-  type RoomDetail,
-  WS_METHODS,
-  WsRpcGroup,
-  AuthAdministrativeClientScopes,
-} from "@linecamp/contracts";
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts/auth";
+import type { RoomDetail } from "@linecamp/contracts/room";
+import { WS_METHODS, WsRpcGroup } from "@linecamp/contracts/rpc";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -22,7 +19,7 @@ import * as Sqlite from "../persistence/Sqlite.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
-import migration from "../persistence/Migrations/180_Rooms.ts";
+import migration from "../persistence/LineCampMigrations/007_Rooms.ts";
 import * as Rooms from "./Rooms.ts";
 const testLayer = Rooms.layer.pipe(
   Layer.provideMerge(WorkspaceOwner.layer),

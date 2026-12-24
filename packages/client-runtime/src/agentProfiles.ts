@@ -1,13 +1,13 @@
 import {
-  AgentProfileCreate,
   type AgentProfile,
+  AgentProfileCreate,
   type AgentProfileReadiness,
-  type EnvironmentId,
-  type ModelSelection,
-  type OrchestratorMcpCapabilitiesResult,
-  type RuntimeMode,
-  type ServerConfig,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/agentProfile";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { OrchestratorMcpCapabilitiesResult } from "@linecamp/contracts/orchestratorMcp";
+import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 

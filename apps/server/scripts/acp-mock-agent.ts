@@ -22,7 +22,8 @@ const antigravityDefaultWithoutThoughtLevel =
   process.env.LINECAMP_ACP_ANTIGRAVITY_DEFAULT_WITHOUT_THOUGHT_LEVEL === "1";
 const antigravityResumeThoughtLevel = process.env.LINECAMP_ACP_RESUME_THOUGHT_LEVEL;
 const emitForeignSessionUpdates = process.env.LINECAMP_ACP_EMIT_FOREIGN_SESSION_UPDATES === "1";
-const completeFirstPromptOnCancel = process.env.LINECAMP_ACP_COMPLETE_FIRST_PROMPT_ON_CANCEL === "1";
+const completeFirstPromptOnCancel =
+  process.env.LINECAMP_ACP_COMPLETE_FIRST_PROMPT_ON_CANCEL === "1";
 const floodStderr = process.env.LINECAMP_ACP_FLOOD_STDERR === "1";
 const hangPromptForever = process.env.LINECAMP_ACP_HANG_PROMPT_FOREVER === "1";
 const agentVersion = process.env.LINECAMP_ACP_AGENT_VERSION ?? "0.0.0";
@@ -52,7 +53,9 @@ const initializeAuthMethodId =
 const requiresAuthentication = process.env.LINECAMP_ACP_REQUIRE_AUTH === "1";
 const sessionId = "mock-session-1";
 
-let currentModeId = antigravityProfile ? (process.env.LINECAMP_ACP_INITIAL_MODE ?? "default") : "ask";
+let currentModeId = antigravityProfile
+  ? (process.env.LINECAMP_ACP_INITIAL_MODE ?? "default")
+  : "ask";
 let currentModelId = antigravityProfile ? "gemini-test-low" : "default";
 let currentAntigravityThoughtLevel = "high";
 let authenticated = !requiresAuthentication;

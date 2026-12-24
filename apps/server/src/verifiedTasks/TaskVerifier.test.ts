@@ -1,5 +1,7 @@
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
-import { VERIFIED_TASK_WORKFLOW } from "@linecamp/contracts";
+import { ProjectId } from "@linecamp/contracts/baseSchemas";
+import type { Project } from "@linecamp/contracts/project";
+import { VERIFIED_TASK_WORKFLOW, VerifiedTaskInput } from "@linecamp/contracts/verifiedTasks";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
@@ -16,7 +18,6 @@ import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolv
 import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { ProjectId, type Project, VerifiedTaskInput } from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";

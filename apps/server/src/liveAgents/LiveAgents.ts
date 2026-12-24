@@ -1,7 +1,7 @@
 import {
   LIVE_AGENT_MODEL_SELECTION,
-  type LiveAgentActivity,
   type LiveAgent,
+  type LiveAgentActivity,
   type LiveAgentCode,
   LiveAgentCreate,
   LiveAgentError,
@@ -11,10 +11,10 @@ import {
   type LiveAgentReport,
   type LiveAgentsSnapshot,
   LiveAgentTool,
-  ModelSelection,
-  RoomAgentReply,
-  type WorkspaceOwnerError,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/liveAgent";
+import { ModelSelection } from "@linecamp/contracts/modelSelection";
+import { RoomAgentReply } from "@linecamp/contracts/room";
+import type { WorkspaceOwnerError } from "@linecamp/contracts/workspaceOwner";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -27,7 +27,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
-import type { SqlError } from "effect/sql/SqlError";
+import type * as SqlError from "effect/sql/SqlError";
 
 import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
@@ -116,7 +116,7 @@ const make = Effect.gen(function* () {
     );
   const isoNow = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
-  const transaction = <A, E>(body: Effect.Effect<A, E | SqlError>) =>
+  const transaction = <A, E>(body: Effect.Effect<A, E | SqlError.SqlError>) =>
     sql.withTransaction(body).pipe(Effect.catchTags({ SqlError: storage }));
   const online = DateTime.now.pipe(
     Effect.map((now) =>

@@ -1,12 +1,12 @@
 import * as RemoteAssignment from "../agents/RemoteAssignment.ts";
-import { ROOM_CONVERSATION_WORKFLOW } from "@linecamp/contracts";
+import { AGENT_ASSIGNMENT_WORKFLOW } from "@linecamp/contracts/agentAssignment";
+import { ROOM_CONVERSATION_WORKFLOW } from "@linecamp/contracts/room";
+import { VERIFIED_TASK_WORKFLOW, VerifiedTaskInput } from "@linecamp/contracts/verifiedTasks";
 import { RoomConversationAdmission } from "../rooms/RoomConversationAdmission.ts";
 import * as WorkflowPoolChanges from "./WorkflowPoolChanges.ts";
-import { AGENT_ASSIGNMENT_WORKFLOW } from "@linecamp/contracts";
 import { AgentAssignmentAdmission } from "../agents/AgentAssignmentAdmission.ts";
 import { forkParked, ServerActivation } from "../serverActivation.ts";
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
-import { VERIFIED_TASK_WORKFLOW, VerifiedTaskInput } from "@linecamp/contracts";
 // The workflow service on Effect's workflow engine. Loaded only when workflows are enabled: the
 // engine's modules are not worth their load time on a server that registers none.
 import * as Cause from "effect/Cause";

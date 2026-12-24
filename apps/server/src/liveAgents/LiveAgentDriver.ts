@@ -1,4 +1,5 @@
-import { type ServerProvider, TextGenerationError } from "@linecamp/contracts";
+import { TextGenerationError } from "@linecamp/contracts/git";
+import type { ServerProvider } from "@linecamp/contracts/server";
 import {
   defaultProviderContinuationIdentity,
   type ProviderDriver,

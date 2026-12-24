@@ -1,8 +1,15 @@
-import { AuthSessionState } from "@linecamp/contracts";
+import { AuthSessionState } from "@linecamp/contracts/auth";
 import * as Schema from "effect/Schema";
 import { executeAuthenticatedEnvironmentHttpRequest } from "../rpc/httpAuth.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
-import type { CoordinatorAccessState } from "./model.ts";
+import {
+  type ConnectionAttemptError,
+  type ConnectionAttemptStage,
+  ConnectionBlockedError,
+  ConnectionTransientError,
+  type CoordinatorAccessState,
+  type PreparedConnection,
+} from "./model.ts";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 import * as Context from "effect/Context";
@@ -16,12 +23,6 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 
 import type { ConnectionCatalogEntry, ConnectionRoute } from "./catalog.ts";
-import type {
-  ConnectionAttemptError,
-  ConnectionAttemptStage,
-  PreparedConnection,
-} from "./model.ts";
-import { ConnectionBlockedError, ConnectionTransientError } from "./model.ts";
 import { isHostCredentialRefusal, mapRemoteEnvironmentError } from "./errors.ts";
 import * as ConnectionResolver from "./resolver.ts";
 import {

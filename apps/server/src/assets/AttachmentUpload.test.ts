@@ -1,4 +1,6 @@
-import { AuthAdministrativeClientScopes, ProviderInstanceId, ThreadId } from "@linecamp/contracts";
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts/auth";
+import { ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";

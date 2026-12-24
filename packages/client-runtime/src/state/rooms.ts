@@ -2,16 +2,15 @@ import {
   ownerBoundControllerAtoms,
   workspaceOwnerConnectionAtom,
 } from "./roomControllerBinding.ts";
-import {
-  WS_METHODS,
-  ORCHESTRATION_V2_WS_METHODS,
-  ROOM_CONVERSATION_WORKFLOW,
-  type EnvironmentId,
-  type ServerConfig,
-} from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
+import { ORCHESTRATION_V2_WS_METHODS } from "@linecamp/contracts/orchestrationV2";
+import { ROOM_CONVERSATION_WORKFLOW } from "@linecamp/contracts/room";
+import { WS_METHODS } from "@linecamp/contracts/rpc";
+import type { ServerConfig } from "@linecamp/contracts/server";
 import * as Stream from "effect/Stream";
 import { roomSuggestionThreadFrame, offeredRoomThreadSuggestion } from "./roomSuggestionThread.ts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { RoomController } from "../roomController.ts";
 import type * as EnvironmentRegistry from "../connection/registry.ts";
 import {

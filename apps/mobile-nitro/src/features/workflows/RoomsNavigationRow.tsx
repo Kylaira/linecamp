@@ -3,7 +3,7 @@ import type { DetailRoutes } from "../../routes";
 import { selectSplitDetail, useSplitRole } from "../../navigation/splitView";
 import { useAtomValue } from "@effect/atom-react";
 import { View } from "nitro-ui-renderer";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { settingsTargetsAtom } from "../settings/EnvironmentPicker";
 import { RoomsPanel } from "./RoomsPanel";
 

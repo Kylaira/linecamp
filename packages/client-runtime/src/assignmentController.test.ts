@@ -1,11 +1,10 @@
 import { expect, it } from "@effect/vitest";
 import {
-  AuthSessionId,
   AgentAssignmentReceipt,
   type AgentAssignmentRequest,
-  type RoomHistory,
-  type RoomMessage,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/agentAssignment";
+import { AuthSessionId } from "@linecamp/contracts/baseSchemas";
+import type { RoomHistory, RoomMessage } from "@linecamp/contracts/room";
 import * as Schema from "effect/Schema";
 import { AssignmentController } from "./assignmentController.ts";
 import { RoomController, type RoomPort } from "./roomController.ts";

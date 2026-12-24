@@ -1,7 +1,7 @@
 import { CoordinatorSetupPanel } from "../features/workflows/CoordinatorSetupPanel";
 import { openTabDetail } from "../navigation/rootNavigation.ts";
 import type { ReactNode } from "react";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { Text, View } from "nitro-ui-renderer";
 import { msg } from "gt-i18n";

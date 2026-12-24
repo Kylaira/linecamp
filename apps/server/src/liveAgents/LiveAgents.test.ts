@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { AuthAdministrativeClientScopes } from "@linecamp/contracts";
+import { AuthAdministrativeClientScopes } from "@linecamp/contracts/auth";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";

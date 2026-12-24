@@ -1,11 +1,10 @@
 import { expect, it } from "@effect/vitest";
+import { RunId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   LIVE_AGENT_INSTANCE_ID,
   type LiveAgentActivityItem,
   type LiveAgentReport,
-  RunId,
-  ThreadId,
-} from "@linecamp/contracts";
+} from "@linecamp/contracts/liveAgent";
 import * as AdapterContract from "@linecamp/provider-testing/adapterContract";
 import * as AdapterHarness from "@linecamp/provider-testing/adapterHarness";
 import * as Deferred from "effect/Deferred";

@@ -1,6 +1,6 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { Link, useLocation } from "@tanstack/react-router";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { HashIcon, MessagesSquareIcon, PlusIcon } from "lucide-react";
 import { msg, useMessages } from "gt-react";
 import { useContext, useSyncExternalStore } from "react";

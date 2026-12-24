@@ -1,7 +1,7 @@
 import { CoordinatorSetupPanel } from "../workflows/CoordinatorSetupPanel";
 import { useNavigation } from "@react-navigation/native";
 import type { ReactNode } from "react";
-import type { EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { View } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
 import { connectionErrorText } from "@linecamp/client-runtime/connection";

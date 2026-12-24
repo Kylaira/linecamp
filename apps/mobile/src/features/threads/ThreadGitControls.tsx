@@ -19,7 +19,10 @@ import {
   threadPullRequestKeyOf,
 } from "@linecamp/client-runtime/thread-pull-requests";
 import { useNavigation } from "@react-navigation/native";
-import { compactBranchLabel, resolveCheckoutBranch } from "@linecamp/client-runtime/checkout-branch";
+import {
+  compactBranchLabel,
+  resolveCheckoutBranch,
+} from "@linecamp/client-runtime/checkout-branch";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 

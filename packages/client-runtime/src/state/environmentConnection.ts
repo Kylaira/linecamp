@@ -1,7 +1,8 @@
 // Apart from `runtime.ts`, which reaches `session.ts`, so that `session.ts` can use it too.
 // Browser tests that mock either file freeze when the two import each other.
-import type { EnvironmentId as EnvironmentIdType } from "@linecamp/contracts";
-import { type AsyncResult, Atom } from "effect/reactivity";
+import type { EnvironmentId as EnvironmentIdType } from "@linecamp/contracts/baseSchemas";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import type * as EnvironmentRegistry from "../connection/registry.ts";
 import { connectionChanges, type EnvironmentConnection } from "./environmentSessions.ts";
 

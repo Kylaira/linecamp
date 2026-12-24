@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@linecamp/contracts";
+import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import * as NodeModule from "node:module";
 import { describe, expect, it } from "vite-plus/test";
 import {
