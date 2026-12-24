@@ -16,11 +16,13 @@ Everything else stays on the computer that runs the server, in `~/.linecamp`.
 
 ## Usage reports
 
-Code for usage reports is still in the source. It does nothing: it is off and has no address to send to. If you want to collect these events yourself, build from source and see [product analytics](../internals/08_product-analytics.md).
+Code for usage reports is still in the source. It does nothing: it is off and has no address to send to. **Settings → General → Telemetry** shows Off and cannot be changed.
+
+If you want to collect these events yourself, run your own receiver, set `LINECAMP_TELEMETRY_HOST` to its address on the server and see [product analytics](../internals/08_product-analytics.md). The setting then offers Off, Minimal and Full, and `DO_NOT_TRACK=1` or `LINECAMP_TELEMETRY_ENABLED=false` still turns it off.
 
 ## Export diagnostics to your own OpenTelemetry receiver
 
-This sends traces, metrics, and logs to a receiver that you run. It is separate from T3 Code telemetry, and Off does not stop it.
+This sends traces, metrics, and logs to a receiver that you run. It is separate from usage reports, and their Off setting does not stop it.
 
 Open **Settings → Maintenance → Diagnostics** (per environment), enter OTLP HTTP endpoints (for example `http://localhost:4318/v1/traces`), save, and restart the server. Use **Test** to check the connection.
 

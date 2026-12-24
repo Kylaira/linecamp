@@ -1,0 +1,49 @@
+# Bringing in upstream changes
+
+LineCamp is a fork of [T3 Code](https://github.com/pingdotgg/t3code), which changes by several hundred commits a day. A plain `git merge` of it clashes in thousands of files, because LineCamp renamed nearly every one. [`sync.sh`](../../scripts/upstream-sync/sync.sh) merges a copy of upstream that already has LineCamp's names, so the merge only clashes where LineCamp really differs.
+
+## How it works
+
+For the upstream commit LineCamp last merged and for the new one, the script makes a renamed copy: upstream's files with [`rename.py`](../../scripts/upstream-sync/rename.py) applied and without the paths in [`left-out.txt`](../../scripts/upstream-sync/left-out.txt). It then merges with the old copy as the base, LineCamp as one side and the new copy as the other.
+
+The merge commit's second parent is the real upstream commit. That is how the next sync finds where this one stopped, so never squash or rebase a sync.
+
+The first sync, 842 commits, clashed in 4,496 files as a plain merge and in 209 with this script.
+
+## Do a sync
+
+Use the Node.js and pnpm versions named in `package.json`. The script itself needs only git and python3.
+
+```sh
+git remote add upstream https://github.com/pingdotgg/t3code.git   # once
+git fetch upstream --no-tags
+git switch -c sync/<date> main
+scripts/upstream-sync/sync.sh <upstream commit>
+```
+
+`--no-tags` matters: upstream has tags with the same names as ours (see [Release](./03_release.md)). Pick one commit and stay on it. Upstream moves while you work.
+
+The script stops with the merge in your working tree and prints where its reports are. `git merge --abort` undoes it.
+
+## After the merge
+
+1. **Settle the clashes** (`git diff --name-only --diff-filter=U`). `merge.log` says why each file clashed.
+   - In code, take upstream's version of the lines and put LineCamp's change back on top. LineCamp's changes are small on purpose.
+   - In `docs/user`, `README.md` and `AGENTS.md`, keep LineCamp's wording and add upstream's new facts by hand.
+   - Never edit `LICENSE`. Keep `LICENSE-T3CODE`.
+   - A file LineCamp deleted that upstream changed (`deleted-here-changed-upstream.txt`): add it to `left-out.txt`, run `git merge --abort` and start again. The list then covers it for good.
+2. **Read the reports.**
+   - `new-name-clashes.txt`: places where the rename may have guessed wrong. Fix the rule in `rename.py`, not the file, or the next sync undoes your fix.
+   - `added-files.txt`: anything that belongs to upstream's website, hosted docs, relay, build cache or release jobs goes in `left-out.txt`.
+   - `new-addresses.txt`: web addresses new in upstream's code. For each one, find out what is sent and whether it is on by default. LineCamp sends nothing to upstream's servers or ours, so turn it off or point it at an address in [`homepage.ts`](../../packages/contracts/src/homepage.ts), and keep [What leaves your computer](../user/telemetry.md) true.
+3. **Database migrations.** Upstream's list in `Migrations.ts` stays exactly upstream's. LineCamp's own migrations are numbered separately in [`LineCampMigrations.ts`](../../apps/server/src/persistence/LineCampMigrations.ts), so the two never compete for a number. A new database runs upstream's first and then LineCamp's. An existing one already has LineCamp's and gets upstream's new ones after them. The result must not depend on that order: the test "upgrades a 0.4.0 database" in `Migrations.test.ts` compares both schemas, and fails when a new upstream migration touches something a LineCamp migration also changed.
+4. **Make it build.** `vp install`, then `vp run check`. Upstream's renames and moved modules show up here as errors in LineCamp's own files.
+5. `vp run i18n:generate`, then `vp fmt`.
+6. If `pnpm-lock.yaml` changed, `vp run licenses:sync`.
+7. Run the server and web tests, then try rooms, tasks and a connected agent in a browser against a throwaway data folder (see [Development](./00_development.md)).
+8. Add what users gain to **Unreleased** in `CHANGELOG.md`, in plain words.
+9. `git commit`. The script already wrote the message and recorded the upstream commit as the second parent.
+
+## When a rule changes
+
+A new rule in `rename.py` changes both renamed copies the same way, so the merge does not bring that change to LineCamp's existing files. Make it there by hand in the same commit.

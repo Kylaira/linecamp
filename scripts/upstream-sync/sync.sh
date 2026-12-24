@@ -104,6 +104,9 @@ if git ls-files -u -- pnpm-lock.yaml | grep -q .; then
   git add pnpm-lock.yaml
 fi
 
+# Translation files clash on almost every sync and are settled one string at a time.
+python3 -I "$here/merge-translations.py"
+
 echo
 echo "Merged into the working tree. Files that clash: $(git diff --name-only --diff-filter=U | wc -l | tr -d ' ')"
 echo "Reports in $report:"

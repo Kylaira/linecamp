@@ -27,3 +27,4 @@
 - [Dev container](./operations/01_devcontainer.md)
 - [Release](./operations/03_release.md)
 - [Observability](./operations/04_observability.md)
+- [Bringing in upstream changes](./operations/05_upstream-sync.md)
