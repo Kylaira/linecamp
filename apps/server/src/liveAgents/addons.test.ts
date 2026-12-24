@@ -367,10 +367,16 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     const { code } = yield* live.invite(caller, { roomId: "room" });
     const saved = NodePath.join(folder, "linecamp", "live");
     const invited = NodePath.join(saved, "opencode-123");
-    const taken = Effect.promise(async () => {
-      for await (const _ of NodeFSP.watch(saved)) if (!NodeFS.existsSync(invited)) return;
-    }).pipe(Effect.timeout("10 seconds"));
-    const ask = Effect.promise(async () => {
+    let asked = false;
+    const taken = Promise.withResolvers<void>();
+    const look = () => {
+      if (asked && !NodeFS.existsSync(invited)) taken.resolve();
+    };
+    yield* Effect.acquireRelease(
+      Effect.sync(() => NodeFS.watch(saved, look)),
+      (watching) => Effect.sync(() => watching.close()),
+    );
+    yield* Effect.promise(async () => {
       await NodeFSP.mkdir(`${invited}.new`);
       for (const [name, value] of Object.entries({
         address: base,
@@ -380,8 +386,10 @@ it.live("runs the OpenCode add-on inside an open session", () =>
       }))
         await NodeFSP.writeFile(NodePath.join(`${invited}.new`, name), value);
       await NodeFSP.rename(`${invited}.new`, invited);
+      asked = true;
+      look();
     });
-    yield* Effect.all([taken, ask], { concurrency: "unbounded" });
+    yield* Effect.promise(() => taken.promise).pipe(Effect.timeout("10 seconds"));
     const shell = { command: `! curl -fsSL ${base}/api/live-agents/invite.sh | sh -s -- ${code}` };
     const ended = { type: "session.shell.ended", data: { sessionID: "ses_2", shell } };
     // OpenCode also reports what happens in other folders.
