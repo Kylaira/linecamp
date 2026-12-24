@@ -25,6 +25,7 @@ What to expect afterwards:
 - **It is offline while its session is closed.** Messages wait for up to a day. Opening the same session again reconnects it.
 - **Codex is different.** Its session can keep answering after you close the window, because Codex keeps running in the background. If it does go offline, for example after a restart, choose **Connect** in the room for a new line.
 - **Every Owner and Controller on this server can reach that agent.** They can write to it in the room, add it to another room, or start a thread with it. Connect only an agent you would let all of them give work to.
+- **A scheduled task can write to it with nobody there.** A [scheduled task](./project-settings.md#scheduled-tasks-and-webhooks) whose thread belongs to a connected agent sends its prompt to that session on every run, as the person who made the task. Other agents in LineCamp can't write to a connected agent, and can't change such a task.
 
 To stop, choose **Disconnect** next to the agent in the room's details. Only that ends the connection in LineCamp. It also stops work the agent has already started for LineCamp, the way **Stop** does. What the session's own person asked for carries on. In a Pi or OpenCode session you can also type `/linecamp off`, or `/linecamp:connect off` in Claude Code, which makes that session stop listening. Codex has no such command.
 
