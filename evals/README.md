@@ -11,6 +11,7 @@ Write or run an eval when a change affects what a model sees or does: agent inst
 | [pr-content](pr-content/)                 | Whether PR generation describes the diff when project instructions try to redirect it.                     |
 | [prompt-suggestions](prompt-suggestions/) | Whether Tab predicts a human follow-up and stays quiet during routine PR updates.                          |
 | [voice-cleanup](voice-cleanup/)           | Whether optional dictation cleanup edits only the spoken text and preserves its meaning.                   |
+| [room-tasks](room-tasks/)                 | Whether an agent in a room tells work, which opens a thread, from a question.                              |
 | [workflow-authoring](workflow-authoring/) | Whether a model writes a working workflow file from the `lc-workflows` skill alone.                        |
 
 ## Run an eval

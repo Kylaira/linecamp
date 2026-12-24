@@ -8,11 +8,12 @@ import { composerSubmissionIntentForKey } from "../../composer-logic";
 import { OwnerClaimPrompt } from "./OwnerAccessPanel";
 import { LiveAgentControls, LiveAgentLine } from "./LiveAgentLine";
 import { RoomAgentSetup } from "./RoomAgentSetup";
+import { RoomTaskCard, RoomTaskProject, RoomThreadLink } from "./RoomTasks";
 import { Link } from "@tanstack/react-router";
 import { AgentAssignmentsPanel, AssignmentRow } from "./AgentAssignmentsPanel";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ThreadId, type EnvironmentId } from "@linecamp/contracts";
+import type { EnvironmentId } from "@linecamp/contracts";
 import { liveDeliveryLabel } from "@linecamp/client-runtime/live-agents";
 import { roomReplyPreview } from "@linecamp/client-runtime/rooms";
 import { msg, useMessages } from "gt-react";
@@ -307,6 +308,11 @@ function RoomConversation({
                 environmentId={environmentId}
                 roomId={roomId}
               />
+              <RoomTaskProject
+                controller={controller}
+                environmentId={environmentId}
+                room={detail.value.room}
+              />
               <AgentAssignmentsPanel
                 environmentId={environmentId}
                 roomId={roomId}
@@ -406,6 +412,19 @@ function RoomConversation({
                             {message.agentReply || message.assignment ? (
                               <p className="text-xs text-muted-foreground">
                                 {message.agentReply?.profileName ?? message.assignment?.profileName}
+                                {message.agentReply?.taskTitle && message.agentReply.threadId ? (
+                                  <>
+                                    {" · "}
+                                    <RoomThreadLink
+                                      environmentId={environmentId}
+                                      linkedEnvironmentId={message.agentReply.environmentId}
+                                      threadId={message.agentReply.threadId}
+                                      className="text-primary underline-offset-4 hover:underline"
+                                    >
+                                      {message.agentReply.taskTitle}
+                                    </RoomThreadLink>
+                                  </>
+                                ) : null}
                               </p>
                             ) : null}
                             {message.parentId ? (
@@ -450,53 +469,57 @@ function RoomConversation({
                               />
                             )}
                           </div>
-                          {message.agentRequest?.recipients.map((recipient) => (
-                            <details
-                              key={recipient.profileId}
-                              className="w-full min-w-0 text-sm text-muted-foreground"
-                            >
-                              <summary className="cursor-pointer py-1">
-                                {recipient.profileName} ·{" "}
-                                {assignmentStatusLabel(message.agentRequest!.status, m)}
-                              </summary>
-                              <div className="space-y-2 py-2">
-                                <AssignmentRow
-                                  environmentId={environmentId}
-                                  receipt={{
-                                    workflowRunId: message.agentRequest!.workflowRunId,
-                                    profile: { name: recipient.profileName },
-                                    task: { outcome: m(msg("Agent conversation")) },
-                                  }}
-                                  status={message.agentRequest!.status}
-                                />
-                                {recipient.threadId ? (
-                                  recipient.environmentId ? (
-                                    <Link
-                                      to="/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId"
-                                      params={{
-                                        viaEnvironmentId: environmentId,
-                                        linkedEnvironmentId: recipient.environmentId,
-                                        linkedThreadId: ThreadId.make(recipient.threadId),
-                                      }}
+                          {message.agentRequest?.recipients.map((recipient) =>
+                            recipient.task ? (
+                              <RoomTaskCard
+                                key={recipient.profileId}
+                                environmentId={environmentId}
+                                agentName={recipient.profileName}
+                                task={recipient.task}
+                              />
+                            ) : (
+                              <details
+                                key={recipient.profileId}
+                                className="w-full min-w-0 text-sm text-muted-foreground"
+                              >
+                                <summary className="cursor-pointer py-1">
+                                  {recipient.profileName} ·{" "}
+                                  {assignmentStatusLabel(message.agentRequest!.status, m)}
+                                </summary>
+                                <div className="space-y-2 py-2">
+                                  <AssignmentRow
+                                    environmentId={environmentId}
+                                    receipt={{
+                                      workflowRunId: message.agentRequest!.workflowRunId,
+                                      profile: { name: recipient.profileName },
+                                      task: { outcome: m(msg("Agent conversation")) },
+                                    }}
+                                    status={message.agentRequest!.status}
+                                  />
+                                  {recipient.threadId ? (
+                                    <RoomThreadLink
+                                      environmentId={environmentId}
+                                      linkedEnvironmentId={recipient.environmentId}
+                                      threadId={recipient.threadId}
                                     >
                                       {m(msg("Open agent thread"))}
-                                    </Link>
-                                  ) : (
-                                    <Link
-                                      to="/$environmentId/$threadId"
-                                      params={{
-                                        environmentId,
-                                        threadId: ThreadId.make(recipient.threadId),
-                                      }}
-                                    >
-                                      {m(msg("Open agent thread"))}
-                                    </Link>
-                                  )
-                                ) : null}
-                              </div>
-                            </details>
-                          ))}
+                                    </RoomThreadLink>
+                                  ) : null}
+                                </div>
+                              </details>
+                            ),
+                          )}
                           {message.liveRequests?.map((request) => {
+                            if (request.task)
+                              return (
+                                <RoomTaskCard
+                                  key={request.profileId}
+                                  environmentId={environmentId}
+                                  agentName={request.profileName}
+                                  liveProfileId={request.profileId}
+                                  task={request.task}
+                                />
+                              );
                             const label = liveDeliveryLabel(request.status, m);
                             return label === null ? null : (
                               <p

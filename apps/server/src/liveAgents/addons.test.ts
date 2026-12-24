@@ -9,7 +9,8 @@ import * as NodeUtil from "node:util";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
-import { address, layerHttp, replyTo, setup, until } from "./LiveAgents.testkit.ts";
+import { address, layerHttp, replyTo, setup, until, workOn } from "./LiveAgents.testkit.ts";
+import * as LiveAgentTurns from "./LiveAgentTurns.ts";
 
 /** Loads an add-on the way an agent tool does, from the file the server hands out. */
 const loadAddon = (tool: "pi" | "opencode") =>
@@ -41,17 +42,24 @@ it.live("runs the Pi add-on inside an open session", () =>
     const room = yield* setup;
     const { live, caller, add, post, messages } = room;
     const { base, folder, addon } = yield* loadAddon("pi");
+    let busy = false;
     const pi = (sessionId: string, file: string) => {
       const handlers: Record<string, (event: unknown, ctx: unknown) => unknown> = {};
       const entries: { type: string; message: unknown }[] = [];
       const notices: string[] = [];
+      let idle = true;
       const disconnected = Promise.withResolvers<void>();
       let command: (args: string, ctx: unknown) => Promise<void> = async () => {};
       const ctx = {
         mode: "tui",
         cwd: "/work",
-        isIdle: () => true,
+        isIdle: () => idle,
         hasPendingMessages: () => false,
+        abort: () => {
+          idle = true;
+          say("assistant", [], "aborted");
+          handlers.agent_settled?.({}, ctx);
+        },
         ui: {
           notify: (text: string) => {
             notices.push(text);
@@ -65,15 +73,48 @@ it.live("runs the Pi add-on inside an open session", () =>
           getBranch: () => entries,
         },
       };
+      const say = (role: string, content: unknown, stopReason?: string) =>
+        entries.push({
+          type: "message",
+          message: { role, content, stopReason, timestamp: entries.length },
+        });
       addon({
         on: (event: string, handler: (typeof handlers)[string]) => (handlers[event] = handler),
         registerCommand: (_name: string, options: { handler: typeof command }) =>
           (command = options.handler),
         getSessionName: () => "Fix the build",
         sendUserMessage: (text: string) => {
-          const say = (role: string, content: unknown, stopReason?: string) =>
-            entries.push({ type: "message", message: { role, content, stopReason } });
           say("user", text);
+          if (busy) {
+            idle = false;
+            const call = {
+              type: "toolCall",
+              id: "1",
+              name: "bash",
+              arguments: { command: "make" },
+            };
+            say(
+              "assistant",
+              [{ type: "thinking", thinking: "Hm" }, { type: "text", text: "TASK: Fix it" }, call],
+              "toolUse",
+            );
+            entries.push({
+              type: "message",
+              message: {
+                role: "toolResult",
+                toolCallId: "1",
+                isError: true,
+                content: [{ type: "text", text: "x".repeat(9_000) }],
+              },
+            });
+            const message = {
+              role: "assistant",
+              timestamp: -1,
+              content: [{ type: "text", text: "Nea" }],
+            };
+            handlers.message_update?.({ message }, ctx);
+            return;
+          }
           say("assistant", [{ type: "text", text: "Looking" }], "toolUse");
           say("assistant", [{ type: "text", text: `Answer from ${sessionId}` }], "stop");
           setTimeout(() => handlers.agent_settled?.({}, ctx), 10);
@@ -105,6 +146,27 @@ it.live("runs the Pi add-on inside an open session", () =>
     const history = yield* until(room, messages, replyTo("a"));
     expect(history.at(-1)?.text).toBe("Answer from one");
 
+    busy = true;
+    yield* post("task", "Fix the build");
+    const work = yield* workOn("task:ava", (turn) => turn.items.length === 4);
+    expect(work).toEqual([
+      { kind: "reasoning", status: "completed", text: "Hm" },
+      { kind: "text", status: "completed", text: "TASK: Fix it" },
+      {
+        kind: "tool",
+        status: "failed",
+        title: "bash",
+        input: '{"command":"make"}',
+        text: `${"x".repeat(8_000)}\n\n[The rest did not fit.]`,
+      },
+      { kind: "text", status: "running", text: "Nea" },
+    ]);
+    // Stopping the task ends the run, so the agent can take the next message.
+    busy = false;
+    yield* (yield* LiveAgentTurns.LiveAgentTurns).stop("task:ava");
+    yield* post("after", "And now?");
+    yield* until(room, messages, replyTo("after"));
+
     // The agent stays reachable when its person starts over with /new.
     yield* session.emit("session_shutdown", { reason: "new" });
     const fresh = pi("two", "/two.jsonl");
@@ -126,6 +188,8 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     const log: unknown[] = [];
     let fail = false;
     let typing = false;
+    let busy = false;
+    const interrupted = Promise.withResolvers<void>();
     type Command = { execute: (input: unknown) => Promise<void> };
     let command: Command | undefined;
     const ctx = {
@@ -138,6 +202,23 @@ it.live("runs the OpenCode add-on inside an open session", () =>
         prompt: async ({ text }: { text: string }) => {
           const id = `msg_${log.length}`;
           log.push({ id, type: "user", text });
+          if (busy) {
+            const content = [
+              { type: "text", text: "TASK: Fix it" },
+              {
+                type: "tool",
+                name: "shell",
+                state: {
+                  status: "completed",
+                  input: { command: "make" },
+                  content: [{ type: "text", text: "built" }],
+                },
+              },
+              { type: "reasoning", text: "So" },
+            ];
+            log.push({ id: `${id}a`, type: "assistant", content });
+            return { id };
+          }
           if (typing) log.push({ id: `${id}p`, type: "user", text: "my own work" });
           if (!fail)
             log.push({
@@ -149,7 +230,13 @@ it.live("runs the OpenCode add-on inside an open session", () =>
           log.push({ id: `${id}i`, type: "idle", outcome: fail ? "failed" : "succeeded" });
           return { id };
         },
-        wait: async () => {},
+        wait: async () => {
+          if ((log.at(-1) as { type: string }).type !== "idle") await interrupted.promise;
+        },
+        interrupt: async () => {
+          log.push({ id: `msg_${log.length}i`, type: "idle", outcome: "interrupted" });
+          interrupted.resolve();
+        },
         context: async () => log,
       },
     };
@@ -159,6 +246,23 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     yield* run(`${base} ${yield* add("ava", "Ava")}`);
     yield* post("a", "First");
     expect((yield* until(room, messages, replyTo("a"))).at(-1)?.text).toBe("Done in OpenCode");
+
+    busy = true;
+    yield* post("task", "Fix the build");
+    expect(yield* workOn("task:ava", (turn) => turn.items.length === 3)).toEqual([
+      { kind: "text", status: "completed", text: "TASK: Fix it" },
+      {
+        kind: "tool",
+        status: "completed",
+        title: "shell",
+        input: '{"command":"make"}',
+        text: "built",
+      },
+      { kind: "reasoning", status: "running", text: "So" },
+    ]);
+    busy = false;
+    yield* (yield* LiveAgentTurns.LiveAgentTurns).stop("task:ava");
+    yield* Effect.promise(() => interrupted.promise).pipe(Effect.timeout("10 seconds"));
 
     // What the session's own person typed into the same turn must not reach the room.
     typing = true;

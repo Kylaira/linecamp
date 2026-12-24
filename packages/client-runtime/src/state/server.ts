@@ -2226,6 +2226,10 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:rooms:setarchived",
       tag: WS_METHODS.roomsSetArchived,
     }),
+    roomsSetTaskProject: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:rooms:settaskproject",
+      tag: WS_METHODS.roomsSetTaskProject,
+    }),
     roomsSetMember: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:rooms:setmember",
       tag: WS_METHODS.roomsSetMember,

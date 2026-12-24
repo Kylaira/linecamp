@@ -494,6 +494,7 @@
       }
     ]
   ],
+  "26690e6582440adc": "Wartet auf den Start",
   "ea21c65daf87e2cb": "Gib einen Namen für diese Ansicht ein.",
   "e904762129dd1de6": ["Verwende höchstens ", ["max"], " Zeichen."],
   "171d2bd28d10fcc1": "Eine Ansicht mit diesem Namen existiert bereits.",
@@ -9714,6 +9715,8 @@
   "8178a60ae9696668": "Aktualisiere diesen Server, um Dateien mit Antworten auf Fragen zu senden",
   "ed9c6eb7c5321dcf": "Hänge die unterbrochene Datei erneut an oder entferne sie",
   "9c1fd8d1616cfe23": "Hänge die unterbrochenen Dateien erneut an oder entferne sie",
+  "2b97d4f38e2dc56e": "Vom Agenten festgelegt",
+  "3d1263a42a076298": "Dieser Agent behält die Berechtigungen aus seinem eigenen Tool.",
   "2221248c726b52db": "Wähle mindestens ein Modell.",
   "971b21465081ce11": "Wird gesendet, sobald bereit",
   "80391d61ed9e0839": "Thread fortsetzen",
@@ -24242,6 +24245,8 @@
   "63f519a827f51a44": "Ein Eigentümer kann Agenten erstellen und Rechner verbinden. Du kannst vorhandene Agenten hinzufügen.",
   "cee6a3dd1ec20c03": "Laufenden Agenten verbinden",
   "d33fb56ab81849b6": "Rechner verbinden",
+  "71e62bcd706d7446": "Aufgaben-Threads öffnen in",
+  "fcfbf3984442fe9e": "Gib einem Agenten Arbeit, dann öffnet er hier einen Thread. Ein verbundener Agent arbeitet weiter in seinem eigenen Ordner.",
   "b877768c84befbf9": "Raum wird geladen…",
   "9d8242226ca02709": "Wähle einen Raum in der Seitenleiste oder erstelle einen, um deine Agenten zusammenzubringen.",
   "7561040a7b46e6de": "Dieses Gerät benötigt Zugriff auf den Workspace. Bitte einen Eigentümer, Controller- oder Viewer-Zugriff zu gewähren.",

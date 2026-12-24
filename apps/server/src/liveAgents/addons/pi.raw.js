@@ -8,26 +8,56 @@ const textOf = (content) =>
         .join("\n");
 
 /**
- * The first finished answer after our message, or undefined while there is none. Once the session's
- * own person has written too, an answer can be about their work, so it stays in the session.
+ * What the agent did after our message. Once the session's own person has written too, the rest
+ * can be about their work, so it stays in the session.
  */
-function findPiAnswer(entries, prompt) {
+function findPiTurn(entries, prompt) {
   const start = entries.findLastIndex(
     (entry) =>
       entry.type === "message" &&
       entry.message.role === "user" &&
       textOf(entry.message.content) === prompt,
   );
-  if (start < 0) return { started: false };
-  for (const entry of entries.slice(start + 1)) {
-    if (entry.type !== "message") continue;
-    if (entry.message.role === "user") break;
-    if (entry.message.role !== "assistant") continue;
-    const text = textOf(entry.message.content).trim();
-    if (["stop", "length"].includes(entry.message.stopReason) && text)
-      return { started: true, text };
-  }
-  return { started: true };
+  if (start < 0) return { started: false, messages: [] };
+  const messages = entries
+    .slice(start + 1)
+    .filter((entry) => entry.type === "message")
+    .map((entry) => entry.message);
+  const next = messages.findIndex((message) => message.role === "user");
+  const ours = next < 0 ? messages : messages.slice(0, next);
+  const text = ours
+    .filter(
+      (message) => message.role === "assistant" && ["stop", "length"].includes(message.stopReason),
+    )
+    .map((message) => textOf(message.content).trim())
+    .find(Boolean);
+  return { started: true, shared: next >= 0, messages: ours, text };
+}
+function listPiSteps({ messages, shared }, writing) {
+  const results = new Map(
+    messages
+      .filter((message) => message.role === "toolResult")
+      .map((message) => [message.toolCallId, message]),
+  );
+  const written = messages.filter((message) => message.role === "assistant");
+  // Pi saves a message once it is complete, so the one being written comes from its events.
+  if (writing && !shared && written.at(-1)?.timestamp !== writing.timestamp) written.push(writing);
+  return written.flatMap((message, index) =>
+    message.content.flatMap((part, at) => {
+      const key = `${index}.${at}`;
+      const done = message !== writing || at < message.content.length - 1;
+      if (part.type === "text" && part.text.trim())
+        return [linecampTextStep(key, "text", part.text, done)];
+      if (part.type === "thinking" && !part.redacted && part.thinking.trim())
+        return [linecampTextStep(key, "reasoning", part.thinking, done)];
+      if (part.type !== "toolCall" || message === writing) return [];
+      const result = results.get(part.id);
+      const status = !result ? "running" : result.isError ? "failed" : "completed";
+      return [
+        linecampToolStep(key, part.name, status, part.arguments, result && textOf(result.content)),
+      ];
+    }),
+  );
 }
 
 export default function linecampLiveAgent(pi) {
@@ -35,13 +65,17 @@ export default function linecampLiveAgent(pi) {
   let connection;
   let context;
   let settled = () => {};
+  let writing;
 
-  const ask = async (prompt, { signal, accepted }) => {
+  const ask = async (prompt, { signal, halted, accepted, show }) => {
+    const turn = () => findPiTurn(context.sessionManager.getBranch(), prompt);
     const answer = new Promise((resolve, reject) => {
       const sentAt = Date.now();
       const check = (runEnded) => {
-        const found = findPiAnswer(context.sessionManager.getBranch(), prompt);
+        const found = turn();
         const idle = runEnded || (context.isIdle() && !context.hasPendingMessages());
+        // Before our message starts, the run belongs to the session's own person.
+        if (!idle && halted.aborted && found.started && !found.shared) context.abort();
         if (!idle) return;
         if (found.text) finish(() => resolve(found.text));
         // A run that ended without our message was already ending when the message came in.
@@ -50,19 +84,23 @@ export default function linecampLiveAgent(pi) {
       };
       const timer = setInterval(() => check(false), 5_000);
       const aborted = () => finish(() => reject(new Error("Disconnected.")));
+      const halt = () => check(false);
       const finish = (settle) => {
         clearInterval(timer);
         signal.removeEventListener("abort", aborted);
+        halted.removeEventListener("abort", halt);
         settled = () => {};
         settle();
       };
       signal.addEventListener("abort", aborted);
+      halted.addEventListener("abort", halt);
       settled = () => check(true);
     });
     // Reported below, after the message is confirmed.
     answer.catch(() => {});
     pi.sendUserMessage(prompt, { deliverAs: "followUp" });
     await accepted();
+    show(() => listPiSteps(turn(), writing));
     return await answer;
   };
   const showStatus = () =>
@@ -148,8 +186,15 @@ export default function linecampLiveAgent(pi) {
     await forgetLinecampConnection(linecampTool, saved.session);
     start(next);
   });
+  pi.on("message_update", (event) => {
+    if (event.message.role === "assistant") writing = event.message;
+  });
+  pi.on("message_end", () => {
+    writing = undefined;
+  });
   pi.on("agent_settled", (_event, ctx) => {
     context = ctx;
+    writing = undefined;
     settled();
   });
   pi.on("session_shutdown", () => {

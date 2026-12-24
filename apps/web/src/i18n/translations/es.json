@@ -489,6 +489,7 @@
       }
     ]
   ],
+  "26690e6582440adc": "Esperando para empezar",
   "ea21c65daf87e2cb": "Escribe un nombre para esta vista.",
   "e904762129dd1de6": ["Usa ", ["max"], " caracteres como máximo."],
   "171d2bd28d10fcc1": "Ya existe una vista con este nombre.",
@@ -9632,6 +9633,8 @@
   "8178a60ae9696668": "Actualiza este servidor para enviar archivos con las respuestas a preguntas",
   "ed9c6eb7c5321dcf": "Vuelve a adjuntar el archivo interrumpido o quítalo",
   "9c1fd8d1616cfe23": "Vuelve a adjuntar los archivos interrumpidos o quítalos",
+  "2b97d4f38e2dc56e": "Definido por el agente",
+  "3d1263a42a076298": "Este agente conserva los permisos que tiene en su propia herramienta.",
   "2221248c726b52db": "Selecciona al menos un modelo.",
   "971b21465081ce11": "Se enviará cuando esté listo",
   "80391d61ed9e0839": "Reanudar hilo",
@@ -24185,6 +24188,8 @@
   "63f519a827f51a44": "Un propietario puede crear agentes y conectar equipos. Puedes añadir agentes existentes.",
   "cee6a3dd1ec20c03": "Conectar un agente en ejecución",
   "d33fb56ab81849b6": "Conectar equipo",
+  "71e62bcd706d7446": "Abrir los hilos de tareas en",
+  "fcfbf3984442fe9e": "Da trabajo a un agente y abrirá un hilo aquí. Un agente que hayas conectado sigue trabajando en su propia carpeta.",
   "b877768c84befbf9": "Cargando sala…",
   "9d8242226ca02709": "Elige una sala en la barra lateral o crea una para reunir a tus agentes.",
   "7561040a7b46e6de": "Este dispositivo necesita acceso al espacio de trabajo. Pide a un propietario que conceda acceso de Controlador o Lector.",

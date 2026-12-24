@@ -1,6 +1,6 @@
 import { WorkflowRunStatus } from "./workflow.ts";
 import * as Schema from "effect/Schema";
-import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { AgentProfileId } from "./agentProfile.ts";
 import { LiveAgentDeliveryStatus } from "./liveAgent.ts";
 export const RoomId = TrimmedNonEmptyString.check(Schema.isMaxLength(128));
@@ -11,6 +11,8 @@ export const Room = Schema.Struct({
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
   archivedAt: Schema.NullOr(Schema.String),
   createdAt: Schema.String,
+  /** The project that tasks from this room run in. Null or absent means no project. */
+  taskProjectId: Schema.optionalKey(Schema.NullOr(ProjectId)),
 });
 export type Room = typeof Room.Type;
 export const RoomCreate = Schema.Struct({ id: RoomId, title: Room.fields.title });
@@ -24,6 +26,14 @@ export const RoomAssignmentResult = Schema.Struct({
 });
 export type RoomAssignmentResult = typeof RoomAssignmentResult.Type;
 export const ROOM_CONVERSATION_WORKFLOW = "room-conversation";
+/** Work an agent took from a room message, which runs in a thread of its own. */
+export const RoomTask = Schema.Struct({
+  title: Schema.String,
+  status: Schema.Literals(["queued", "working", "done", "failed", "cancelled"]),
+  environmentId: Schema.optional(Schema.NullOr(Schema.String)),
+  threadId: Schema.NullOr(Schema.String),
+});
+export type RoomTask = typeof RoomTask.Type;
 export const RoomAgentReply = Schema.Struct({
   profileId: AgentProfileId,
   profileName: Schema.String,
@@ -32,6 +42,8 @@ export const RoomAgentReply = Schema.Struct({
   threadId: Schema.NullOr(Schema.String),
   runId: Schema.NullOr(Schema.String),
   status: Schema.Literals(["completed", "failed", "stopped", "cancelled", "skipped"]),
+  /** The title of the task this is the result of. */
+  taskTitle: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export const RoomAgentRequest = Schema.Struct({
   workflowRunId: Schema.String,
@@ -43,6 +55,7 @@ export const RoomAgentRequest = Schema.Struct({
       environmentId: Schema.optional(Schema.NullOr(Schema.String)),
       threadId: Schema.NullOr(Schema.String),
       runId: Schema.NullOr(Schema.String),
+      task: Schema.optional(Schema.NullOr(RoomTask)),
     }),
   ),
 });
@@ -56,6 +69,7 @@ export const RoomMessage = Schema.Struct({
         profileId: AgentProfileId,
         profileName: Schema.String,
         status: LiveAgentDeliveryStatus,
+        task: Schema.optional(Schema.NullOr(RoomTask)),
       }),
     ),
   ),
@@ -98,6 +112,11 @@ export const RoomList = Schema.Struct({ rooms: Schema.Array(Room), next: Schema.
 export type RoomList = typeof RoomList.Type;
 export const RoomSetArchived = Schema.Struct({ roomId: RoomId, archived: Schema.Boolean });
 export type RoomSetArchived = typeof RoomSetArchived.Type;
+export const RoomSetTaskProject = Schema.Struct({
+  roomId: RoomId,
+  projectId: Schema.NullOr(ProjectId),
+});
+export type RoomSetTaskProject = typeof RoomSetTaskProject.Type;
 export const RoomSetMember = Schema.Struct({
   roomId: RoomId,
   profileId: AgentProfileId,
@@ -114,6 +133,7 @@ export class RoomError extends Schema.TaggedError<RoomError>()("RoomError", {
     "archived",
     "invalid_parent",
     "invalid_member",
+    "invalid_project",
     "member_limit",
     "storage_failed",
     "execution_unavailable",

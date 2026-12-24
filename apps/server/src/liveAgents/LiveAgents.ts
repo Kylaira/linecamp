@@ -1,5 +1,6 @@
 import {
   LIVE_AGENT_MODEL_SELECTION,
+  type LiveAgentActivity,
   type LiveAgent,
   type LiveAgentCode,
   LiveAgentCreate,
@@ -30,8 +31,10 @@ import type { SqlError } from "effect/sql/SqlError";
 
 import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { parseRoomTask, withoutRoomTask } from "../rooms/roomTask.ts";
 import * as LiveAgentChanges from "./LiveAgentChanges.ts";
-import { liveAgentPrompt } from "./liveAgentPrompt.ts";
+import { liveAgentPrompt, liveAgentThreadPrompt } from "./liveAgentPrompt.ts";
+import * as LiveAgentTurns from "./LiveAgentTurns.ts";
 
 type Caller = Parameters<WorkspaceOwner.WorkspaceOwner["Service"]["requireOwner"]>[0];
 type Failure = LiveAgentError | WorkspaceOwnerError;
@@ -43,7 +46,6 @@ const CLAIM_LEASE = Duration.minutes(2);
 const DELIVERY_TTL = Duration.hours(24);
 const EXPIRY_CHECK = Duration.minutes(10);
 const POLL_WAIT = Duration.seconds(25);
-const ONLINE_WINDOW = Duration.seconds(60);
 const STATUS_REFRESH = Duration.seconds(20);
 const CONTEXT_MESSAGES = 20;
 /** Longer than any message ID a client may choose, so no client can take a reply's ID first. */
@@ -70,7 +72,14 @@ export class LiveAgents extends Context.Service<
     readonly poll: (
       token: string,
       busy: boolean,
+      /** With `busy`, the message whose stop the agent waits for. */
+      working?: string,
     ) => Effect.Effect<LiveAgentPollResult, LiveAgentError>;
+    /** What the agent did so far on its message. Answers whether someone stopped it. */
+    readonly activity: (
+      token: string,
+      input: LiveAgentActivity,
+    ) => Effect.Effect<{ readonly stop: boolean }, LiveAgentError>;
     readonly report: (token: string, input: LiveAgentReport) => Effect.Effect<void, LiveAgentError>;
   }
 >()("linecamp/liveAgents/LiveAgents") {}
@@ -85,6 +94,7 @@ const make = Effect.gen(function* () {
   const owner = yield* WorkspaceOwner.WorkspaceOwner;
   const identity = yield* ServerEnvironment.ServerEnvironmentIdentity;
   const changes = yield* LiveAgentChanges.LiveAgentChanges;
+  const turns = yield* LiveAgentTurns.LiveAgentTurns;
   const random = yield* SecureRandom.SecureRandom;
   const digest = yield* Digest.Digest;
 
@@ -108,6 +118,11 @@ const make = Effect.gen(function* () {
 
   const transaction = <A, E>(body: Effect.Effect<A, E | SqlError>) =>
     sql.withTransaction(body).pipe(Effect.catchTags({ SqlError: storage }));
+  const online = DateTime.now.pipe(
+    Effect.map((now) =>
+      DateTime.formatIso(DateTime.subtractDuration(now, LiveAgentTurns.ONLINE_WINDOW)),
+    ),
+  );
 
   const issueCode = Effect.fn("LiveAgents.issueCode")(function* (profileId: string) {
     const code = yield* secret;
@@ -185,7 +200,7 @@ const make = Effect.gen(function* () {
 
   const snapshot = Effect.fn("LiveAgents.snapshot")(function* (caller: Caller) {
     const authority = yield* owner.requireWorkspaceAccess(caller, ["orchestration:read"]);
-    const onlineSince = yield* isoAgo(ONLINE_WINDOW);
+    const onlineSince = yield* online;
     const rows = yield* sql<{
       profileId: string;
       name: string;
@@ -270,8 +285,12 @@ const make = Effect.gen(function* () {
   });
 
   const expireOld = Effect.gen(function* () {
+    const cutoff = yield* isoAgo(DELIVERY_TTL);
+    // Work can take longer than a day, as long as the agent keeps in touch.
     return yield* sql`UPDATE live_agent_deliveries SET status = 'expired', updated_at = ${yield* isoNow}
-      WHERE status IN ('queued','sent','delivered') AND created_at < ${yield* isoAgo(DELIVERY_TTL)} RETURNING id`;
+      WHERE created_at < ${cutoff} AND (status IN ('queued','sent') OR (status = 'delivered'
+        AND profile_id IN (SELECT profile_id FROM live_agents WHERE COALESCE(last_seen_at,'') < ${cutoff})))
+      RETURNING id`;
   });
   // An agent that never comes back would otherwise leave its messages waiting forever.
   yield* expireOld.pipe(
@@ -288,7 +307,7 @@ const make = Effect.gen(function* () {
         const now = yield* isoNow;
         const seen = yield* sql<{ lastSeenAt: string | null }>`
           SELECT last_seen_at AS "lastSeenAt" FROM live_agents WHERE profile_id = ${agent.profileId}`;
-        const wasOnline = (seen[0]?.lastSeenAt ?? "") >= (yield* isoAgo(ONLINE_WINDOW));
+        const wasOnline = (seen[0]?.lastSeenAt ?? "") >= (yield* online);
         yield* sql`UPDATE live_agents SET last_seen_at = ${now} WHERE profile_id = ${agent.profileId}`;
         const expired = yield* expireOld;
         const moved = !wasOnline || expired.length > 0;
@@ -300,22 +319,31 @@ const make = Effect.gen(function* () {
         const changed = moved || lost.length > 0;
         const rows = yield* sql<{
           id: string;
-          messageId: string;
-          roomId: string;
-          roomTitle: string;
+          roomId: string | null;
+          title: string;
           text: string;
           sequence: number;
           parentText: string | null;
-        }>`SELECT d.id, d.message_id AS "messageId", d.room_id AS "roomId", r.title AS "roomTitle", m.text, m.sequence,
-            parent.text AS "parentText"
-          FROM live_agent_deliveries d JOIN room_messages m ON m.id = d.message_id JOIN rooms r ON r.id = d.room_id
+        }>`SELECT d.id, d.room_id AS "roomId", COALESCE(r.title, d.task_title) AS title,
+            COALESCE(m.text, d.prompt) AS text, m.sequence, parent.text AS "parentText"
+          FROM live_agent_deliveries d LEFT JOIN room_messages m ON m.id = d.message_id
+          LEFT JOIN rooms r ON r.id = d.room_id
           LEFT JOIN room_messages parent ON parent.id = m.parent_id
           WHERE d.profile_id = ${agent.profileId}
             AND (d.status = 'queued' OR (d.status = 'sent' AND d.claimed_at < ${yield* isoAgo(CLAIM_LEASE)}))
-          ORDER BY m.sequence LIMIT 1`;
+          ORDER BY d.created_at, m.sequence LIMIT 1`;
         const next = rows[0];
         if (!next) return { delivery: null, changed };
         yield* sql`UPDATE live_agent_deliveries SET status = 'sent', claimed_at = ${now}, updated_at = ${now} WHERE id = ${next.id}`;
+        const reference = (yield* hash(next.id)).slice(0, 8);
+        const delivery = (prompt: string) => ({
+          delivery: { id: next.id, roomTitle: next.title, prompt },
+          changed: true,
+        });
+        if (next.roomId === null)
+          return delivery(
+            liveAgentThreadPrompt({ reference, threadTitle: next.title, text: next.text }),
+          );
         // The session remembers its own turns, so it only needs what the room said since then.
         const recent = yield* sql<{ author: string | null; text: string }>`
           SELECT json_extract(m.agent_reply, '$.profileName') AS author, m.text FROM room_messages m
@@ -326,29 +354,46 @@ const make = Effect.gen(function* () {
                 AND d.status IN ('delivered','replied','failed') AND d.id <> ${next.id}), 0)
             AND COALESCE(json_extract(m.agent_reply, '$.profileId'), '') <> ${agent.profileId}
           ORDER BY m.sequence DESC LIMIT ${CONTEXT_MESSAGES}`;
-        return {
-          delivery: {
-            id: next.id,
-            roomTitle: next.roomTitle,
-            prompt: liveAgentPrompt({
-              reference: (yield* hash(next.id)).slice(0, 8),
-              roomTitle: next.roomTitle,
-              text: next.text,
-              replyingTo: next.parentText,
-              recent: recent.toReversed(),
-            }),
-          },
-          changed: true,
-        };
+        return delivery(
+          liveAgentPrompt({
+            reference,
+            roomTitle: next.title,
+            text: next.text,
+            replyingTo: next.parentText,
+            recent: recent.toReversed(),
+          }),
+        );
       }),
     ).pipe(Effect.tap((result) => (result.changed ? changes.notify : Effect.void)));
   });
 
-  const poll = Effect.fn("LiveAgents.poll")(function* (token: string, busy: boolean) {
+  const stopped = Effect.fn("LiveAgents.stopped")(function* (id: string) {
+    const rows = yield* sql<{ status: string }>`
+      SELECT status FROM live_agent_deliveries WHERE id = ${id}`.pipe(Effect.mapError(storage));
+    return rows[0]?.status === "cancelled";
+  });
+
+  const poll = Effect.fn("LiveAgents.poll")(function* (
+    token: string,
+    busy: boolean,
+    working?: string,
+  ) {
     return yield* Effect.scoped(
       Effect.gen(function* () {
         const subscription = yield* PubSub.subscribe(changes.hub);
         const first = yield* claim(token, busy);
+        if (busy && working !== undefined) {
+          const waitForStop = Effect.gen(function* () {
+            while (!(yield* stopped(working))) yield* PubSub.take(subscription);
+            return { delivery: null, stop: true };
+          });
+          return yield* waitForStop.pipe(
+            Effect.timeoutOrElse({
+              duration: POLL_WAIT,
+              orElse: () => Effect.succeed({ delivery: null }),
+            }),
+          );
+        }
         if (first.delivery || busy) return { delivery: first.delivery };
         const waiting = Effect.gen(function* () {
           while (true) {
@@ -368,14 +413,45 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const activity = Effect.fn("LiveAgents.activity")(function* (
+    token: string,
+    input: LiveAgentActivity,
+  ) {
+    const agent = yield* authenticate(token);
+    const rows = yield* sql<{ status: string; threadId: string | null }>`
+      SELECT status, thread_id AS "threadId" FROM live_agent_deliveries
+      WHERE id = ${input.id} AND profile_id = ${agent.profileId}`.pipe(Effect.mapError(storage));
+    const delivery = rows[0];
+    if (!delivery) return yield* new LiveAgentError({ reason: "not_found" });
+    if (delivery.status !== "delivered") return { stop: delivery.status === "cancelled" };
+    yield* turns.record(input.id, input.items);
+    if (delivery.threadId === null)
+      for (const item of input.items) {
+        const task =
+          item.kind === "text" && item.status === "completed"
+            ? parseRoomTask(item.text ?? "")
+            : null;
+        if (task === null) continue;
+        yield* turns.asTask(input.id, task.title).pipe(Effect.mapError(storage));
+        yield* changes.notify;
+        break;
+      }
+    return { stop: false };
+  });
+
   const report = Effect.fn("LiveAgents.report")(function* (token: string, input: LiveAgentReport) {
     yield* transaction(
       Effect.gen(function* () {
         const agent = yield* authenticate(token);
-        const rows = yield* sql<{ status: string; roomId: string; messageId: string }>`
-          SELECT status, room_id AS "roomId", message_id AS "messageId" FROM live_agent_deliveries
-          WHERE id = ${input.id} AND profile_id = ${agent.profileId}`;
-        const delivery = rows[0];
+        const read = sql<{
+          status: string;
+          messageId: string | null;
+          threadId: string | null;
+          runId: string | null;
+          taskTitle: string | null;
+        }>`SELECT status, message_id AS "messageId", thread_id AS "threadId", run_id AS "runId", task_title AS "taskTitle"
+          FROM live_agent_deliveries WHERE id = ${input.id} AND profile_id = ${agent.profileId}`;
+        let delivery = (yield* read)[0];
         if (!delivery) return yield* new LiveAgentError({ reason: "not_found" });
         // A repeated report, or one for a message an owner already cancelled, changes nothing.
         if (["replied", "cancelled"].includes(delivery.status)) return;
@@ -387,25 +463,37 @@ const make = Effect.gen(function* () {
         }
         const text = input.text?.trim() ?? "";
         const status = input.status === "replied" && text !== "" ? "replied" : "failed";
-        yield* sql`UPDATE live_agent_deliveries SET status = ${status}, updated_at = ${now} WHERE id = ${input.id}`;
-        if (text === "") return;
+        const task = parseRoomTask(text);
+        if (task !== null && delivery.threadId === null) {
+          yield* turns.asTask(input.id, task.title).pipe(Effect.mapError(storage));
+          delivery = (yield* read)[0]!;
+        }
+        const answer = withoutRoomTask(text) || text;
+        if (delivery.threadId === null) yield* turns.forget(input.id);
+        yield* sql`UPDATE live_agent_deliveries SET status = ${status}, updated_at = ${now},
+          answer = ${delivery.threadId === null ? null : answer} WHERE id = ${input.id}`;
+        if (text === "" || delivery.messageId === null) return;
         const reply = yield* encodeReply({
           profileId: agent.profileId,
           profileName: agent.name,
           workflowRunId: `live:${input.id}`,
-          threadId: null,
-          runId: null,
+          threadId: delivery.threadId,
+          runId: delivery.runId,
+          ...(delivery.taskTitle === null ? {} : { taskTitle: delivery.taskTitle }),
           status: status === "replied" ? "completed" : "failed",
         }).pipe(Effect.mapError(storage));
         yield* sql`INSERT OR IGNORE INTO room_messages(id, room_id, author_principal_id, text, parent_id, created_at, request, agent_reply)
-          SELECT ${REPLY_ID_PREFIX + input.id}, m.room_id, m.author_principal_id, ${text}, m.id, ${now}, '', ${reply}
+          SELECT ${REPLY_ID_PREFIX + input.id}, m.room_id, m.author_principal_id, ${answer}, m.id, ${now}, '', ${reply}
           FROM room_messages m WHERE m.id = ${delivery.messageId}`;
       }),
     );
     yield* changes.notify;
   });
 
-  return LiveAgents.of({ create, renewCode, disconnect, subscribe, join, poll, report });
+  return LiveAgents.of({ create, renewCode, disconnect, subscribe, join, poll, activity, report });
 });
 
-export const layer = Layer.effect(LiveAgents, make).pipe(Layer.provide(LiveAgentChanges.layer));
+export const layer = Layer.effect(LiveAgents, make).pipe(
+  Layer.provide(LiveAgentTurns.layer),
+  Layer.provide(LiveAgentChanges.layer),
+);

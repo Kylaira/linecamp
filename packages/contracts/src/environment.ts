@@ -98,6 +98,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   workspaceOwner: Schema.optionalKey(Schema.Boolean),
   rooms: Schema.optionalKey(Schema.Boolean),
   roomMentions: Schema.optionalKey(Schema.Boolean),
+  roomTasks: Schema.optionalKey(Schema.Boolean),
   agentProfiles: Schema.optionalKey(Schema.Boolean),
   liveAgents: Schema.optionalKey(Schema.Boolean),
   agentAssignments: Schema.optionalKey(Schema.Boolean),

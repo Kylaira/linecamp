@@ -1157,6 +1157,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
     : formatModelSlugName(thread.modelSelection.model);
 
+  // A connected agent works on its own computer, so its name says more than this server's.
+  const isLiveAgent = providerEntry?.driverKind === "live" && selectedModel !== undefined;
+  const machineLabel = isLiveAgent ? modelLabel : props.environmentLabel;
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
   const detailsTooltip = (
     <SidebarThreadTooltip
@@ -1571,17 +1574,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     />
   ) : null;
   const compactEnvironment =
-    props.environmentLabel === null ? null : (
+    machineLabel === null ? null : (
       <SharedTooltipTrigger
         render={
           <span
             role="img"
-            aria-label={props.environmentLabel}
+            aria-label={machineLabel}
             className="inline-flex shrink-0 items-center"
           />
         }
         side="top"
-        label={props.environmentLabel}
+        label={machineLabel}
       >
         {environmentIcon}
       </SharedTooltipTrigger>
@@ -1663,7 +1666,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           </span>
         ) : null;
       case "environment":
-        if (props.environmentLabel === null) return null;
+        if (machineLabel === null) return null;
         return token.form === "compact" ? (
           compactEnvironment
         ) : (
@@ -1674,8 +1677,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
           >
             {environmentIcon}
-            <span className="min-w-0 truncate" dir={textDirection(props.environmentLabel)}>
-              {props.environmentLabel}
+            <span className="min-w-0 truncate" dir={textDirection(machineLabel)}>
+              {machineLabel}
             </span>
           </span>
         );

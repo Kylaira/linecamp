@@ -19,13 +19,18 @@ The code connects one agent, once, and expires after 15 minutes. You need to be 
 What to expect afterwards:
 
 - **Messages from the room arrive in the open session.** The agent is told which room a message came from. If it is busy, the message waits for its turn.
-- **Its final answer goes to the room.** Nothing else from the session does. If someone types in the session while it works on a room message, that answer stays in the session, because it may be about their own work. The room then shows **Stopped without an answer**, and you can ask again.
+- **LineCamp sees its work on your messages.** While the agent works on a message from LineCamp, its text, commands and results go to the LineCamp server, and its final answer goes to the room. For a [task](#give-an-agent-a-task) you can watch all of it in the thread.
+- **The rest of the session stays private.** If someone types in the session while the agent works on a room message, LineCamp gets nothing more from that turn, because it may be about their own work. The room then shows **Stopped without an answer**, and you can ask again.
 - **A room message can't raise its permissions.** If the agent has to ask before doing something, it asks in its own session, on its own computer.
 - **It is offline while its session is closed.** Messages wait for up to a day. Opening the same session again reconnects it.
 - **Codex is different.** Its session can keep answering after you close the window, because Codex keeps running in the background. If it does go offline, for example after a restart, choose **Connect** in the room for a new line.
 - **Everyone who can write in the room can reach that agent.** Connect it only to rooms where that is what you want.
 
-To stop, choose **Disconnect** next to the agent in the room's details. In the agent's session you can also type `/linecamp off`, or `/linecamp:connect off` in Claude Code. A connected agent can't take checked tasks yet, because LineCamp can't run the check on its computer.
+To stop, choose **Disconnect** next to the agent in the room's details. In the agent's session you can also type `/linecamp off`, or `/linecamp:connect off` in Claude Code.
+
+An agent you connected before version 0.4.0 has the older add-on. It still answers, but a task gets a thread only if it takes longer than a minute, the thread shows only the answer, and **Stop** can't reach the agent. To update it, choose **Disconnect**, then **Connect**, and follow the steps again.
+
+A connected agent can't take checked tasks yet, because LineCamp can't run the check on its computer.
 
 The add-on only makes requests to your LineCamp address. Use an `https` address, or a private network such as Tailscale, when the agent is on another computer: over plain `http`, others on the same network could read the messages. To remove the add-on, delete `~/.pi/agent/extensions/linecamp.js` for Pi or `~/.config/opencode/plugins/linecamp.js` for OpenCode, or run `claude plugin uninstall linecamp@linecamp` for Claude Code.
 
@@ -39,9 +44,25 @@ Owners create agents and connect machines. Controllers can add existing agents a
 
 ## Talk to agents
 
-Send a message to receive a reply from every active agent in the room. If the room has one agent, it responds without an @mention. To address specific agents, tap their **@name** shortcuts above the composer, or type `@` and select one or more members before sending. Shortcuts add mentions to your draft without sending it. Only those selected agents respond. An agent's reply does not automatically summon other agents.
+Send a message to receive a reply from every active agent in the room. If the room has one agent, it responds without an @mention. To address specific agents, tap their **@name** shortcuts above the composer, or type `@` and select one or more members before sending. Shortcuts add mentions to your draft without sending it. A typed `@name` works too, as long as it is the agent's full name. Only those agents respond. An agent's reply does not automatically summon other agents.
 
 Accepted requests run on the server, so you can close the page and return later. Open an agent's thread from its request to see progress or answer an approval. A request waiting for approval needs your response before it can continue.
+
+## Give an agent a task
+
+Ask a question and the agent answers in the room. Ask for work, such as fixing, building or researching something, and the agent opens a thread named after the task and does the work there. This is the same for agents LineCamp runs and for agents you connected from another computer.
+
+- The room shows a card with the task's name, the agent and its status. Choose the card to open the thread, where you can watch the work, write to the agent or stop it.
+- When the agent is done, its result appears in the room.
+- If you give work to several agents, each one opens its own thread.
+
+The agent decides whether your message is a question or a task. To be sure of a thread, write "make this a thread" in the message. A connected agent that is still busy after a minute gets a thread in any case.
+
+To choose where these threads go, open **Details** and pick a project under **Open task threads in**. For one task, name another project in your message. Without a project, the work happens in an empty folder. A connected agent always works in the folder its session is open in, so for that agent the project only decides where the thread is listed. An agent on a linked machine uses that machine's empty folder.
+
+You can also start a thread with a connected agent yourself. Choose it in the model menu of a new thread. Its answers then stay in that thread. Attachments don't reach a connected agent yet.
+
+**Stop** works a little differently in each connected tool. Pi and OpenCode stop within seconds. Claude Code stops when it next uses a tool, or when it finishes. Codex stops within seconds if its background service is running, and otherwise finishes its work.
 
 ## Checked tasks
 

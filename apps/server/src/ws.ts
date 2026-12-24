@@ -3994,6 +3994,7 @@ const layerWsRpc = (
           [WS_METHODS.roomsPost]: (input) => rooms.post(currentSession, input),
           [WS_METHODS.roomsHistory]: (input) => rooms.history(currentSession, input),
           [WS_METHODS.roomsSetArchived]: (input) => rooms.setArchived(currentSession, input),
+          [WS_METHODS.roomsSetTaskProject]: (input) => rooms.setTaskProject(currentSession, input),
           [WS_METHODS.roomsSetMember]: (input) => rooms.setMember(currentSession, input),
           [WS_METHODS.agentAssignmentsAccept]: (input) => assignments.accept(currentSession, input),
           [WS_METHODS.agentAssignmentsGet]: (input) => assignments.get(currentSession, input.id),

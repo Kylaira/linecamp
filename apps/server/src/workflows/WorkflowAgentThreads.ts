@@ -55,6 +55,11 @@ const RoomHumanTurn = Context.Reference<boolean>("linecamp/rooms/RoomHumanTurn",
   defaultValue: () => false,
 });
 
+/** A room task belongs to the person who asked for it, so it is an ordinary thread in their list. */
+const RoomTaskThread = Context.Reference<boolean>("linecamp/rooms/RoomTaskThread", {
+  defaultValue: () => false,
+});
+
 // A message refused before it was stored says why (such as its length), so the script can fix it.
 const isRejected = Schema.is(OrchestratorCommandRejectedError);
 const isLaunchError = Schema.is(ThreadLaunch.ThreadLaunchError);
@@ -265,7 +270,9 @@ const make = Effect.gen(function* () {
           initialMessage: { messageId, text: input.prompt, attachments: [], ...outputSchema },
           createdBy: roomHumanTurn ? "user" : "system",
           creationSource: roomHumanTurn ? "web" : "server",
-          workflowRun: { environmentId: here, ...input.origin },
+          ...((yield* RoomTaskThread)
+            ? {}
+            : { workflowRun: { environmentId: here, ...input.origin } }),
         })
         .pipe(Effect.mapError(failed("Could not start the thread")));
       const run = launched.projection.runs.find(
@@ -430,6 +437,7 @@ const make = Effect.gen(function* () {
           }),
         ).pipe(
           Effect.provideService(RoomHumanTurn, !room.remote),
+          Effect.provideService(RoomTaskThread, room.task),
           Effect.provideService(DispatchModeLimit, {
             runtimeMode: room.runtimeMode,
             interactionMode: "default",

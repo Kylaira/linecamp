@@ -21,9 +21,12 @@ import {
   ProjectId,
   AGENT_ASSIGNMENT_WORKFLOW,
   VerifiedTaskInput,
+  type RoomHistory,
 } from "@linecamp/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -520,6 +523,167 @@ it.effect(
     }).pipe(Effect.provide(baseLayer), Effect.scoped),
 );
 
+/** The room's messages once they satisfy `ready`, read again after every workflow change. */
+const historyWhen = Effect.fnUntraced(function* (
+  rooms: Rooms.Rooms["Service"],
+  caller: Parameters<Rooms.Rooms["Service"]["history"]>[0],
+  roomId: string,
+  ready: (messages: RoomHistory["messages"]) => boolean,
+) {
+  const page = yield* (yield* Workflows.Workflows).watch.pipe(
+    Stream.mapEffect(() => rooms.history(caller, { roomId, after: 0 })),
+    Stream.filter((candidate) => ready(candidate.messages)),
+    Stream.runHead,
+    // The feed groups changes over a short while.
+    Effect.raceFirst(Effect.forever(TestClock.adjust("50 millis"))),
+  );
+  return Option.getOrThrow(page);
+});
+
+it.effect("a room task runs in a thread of its own and posts its result", () =>
+  Effect.gen(function* () {
+    const release = yield* Deferred.make<void>();
+    const started: Array<{ step: string; title: string; project: string | undefined }> = [];
+    const provider = Layer.succeed(WorkflowAgents, {
+      start: (input) =>
+        Effect.sync(() => {
+          const { step } = input.origin;
+          started.push({ step, title: input.title, project: input.project });
+          if (step === "reply/0") expect(input.prompt).toContain("exactly as listed: Docs, Shop");
+          return { threadId: `thread ${input.key}`, turnId: step };
+        }),
+      result: (turn) =>
+        Effect.gen(function* () {
+          if (turn.turnId.startsWith("task/")) yield* Deferred.await(release);
+          return {
+            ending: "completed" as const,
+            detail: "",
+            reply:
+              turn.turnId === "reply/0"
+                ? "**TASK: Fix the login page**\nPROJECT: shop"
+                : turn.turnId === "reply/1"
+                  ? "TASK: Write the login guide"
+                  : turn.turnId === "reply/2"
+                    ? "The TASK: line is only for work."
+                    : `Finished. ${"Long result. ".repeat(800)}`,
+          };
+        }),
+      interrupt: () => Effect.succeed("ended" as const),
+    });
+    const engine = Layer.unwrap(
+      RoomConversationWorkflow.makeDefinition(
+        Effect.succeed({ projectId: ProjectId.make("scratch") }),
+      ).pipe(Effect.map((definition) => WorkflowEngine.layer([definition]))),
+    ).pipe(Layer.provide(provider));
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const caller = yield* (yield* SessionStore.SessionStore).issue({
+        audience: "client",
+        scopes: AuthAdministrativeClientScopes,
+      });
+      yield* (yield* WorkspaceOwner.WorkspaceOwner).claim(caller);
+      yield* sql`UPDATE coordinator_policy SET enabled=1`;
+      yield* (yield* CoordinatorPolicy.CoordinatorPolicy).reload;
+      for (const [id, title, deletedAt] of [
+        ["shop", "Shop", null],
+        ["docs", "Docs", null],
+        ["scratch", "No project", null],
+        ["old", "Old", "2026-01-01"],
+      ])
+        yield* sql`INSERT INTO projection_projects(project_id,title,workspace_root,scripts_json,created_at,updated_at,deleted_at) VALUES(${id},${title},${`/${id}`},'[]','2026','2026',${deletedAt})`;
+      const profiles = yield* AgentProfiles.AgentProfiles;
+      const rooms = yield* Rooms.Rooms;
+      yield* rooms.create(caller, { id: "work", title: "Work" });
+      expect(
+        (yield* rooms
+          .setTaskProject(caller, { roomId: "work", projectId: ProjectId.make("old") })
+          .pipe(Effect.flip)).reason,
+      ).toBe("invalid_project");
+      expect(
+        (yield* rooms.setTaskProject(caller, { roomId: "work", projectId: ProjectId.make("docs") }))
+          .taskProjectId,
+      ).toBe("docs");
+      for (const id of ["a-ada", "b-bo", "c-cy"]) {
+        yield* profiles.create(caller, {
+          id,
+          name: id,
+          purpose: "",
+          environmentId: yield* (yield* ServerEnvironment.ServerEnvironmentIdentity)
+            .getEnvironmentId,
+          modelSelection: { instanceId: ProviderInstanceId.make("fixture"), model: "fixture" },
+          runtimeModeCeiling: "full-access",
+        });
+        yield* rooms.setMember(caller, { roomId: "work", profileId: id, present: true });
+      }
+      const sent = yield* rooms.post(caller, {
+        id: "ask",
+        roomId: "work",
+        text: "Sort out the login page",
+        parentId: null,
+      });
+      const working = yield* historyWhen(
+        rooms,
+        caller,
+        "work",
+        (messages) =>
+          messages.length === 2 &&
+          messages[0]!.agentRequest!.recipients.filter((r) => r.task?.status === "working")
+            .length === 2,
+      );
+      expect(working.messages[0]!.agentRequest!.recipients.map((r) => r.task)).toMatchObject([
+        { title: "Fix the login page", threadId: expect.stringContaining("task/0") },
+        { title: "Write the login guide", threadId: expect.stringContaining("task/1") },
+        null,
+      ]);
+      expect(working.messages[1]!.agentReply).toMatchObject({ profileId: "c-cy", taskTitle: null });
+      expect(started.filter((s) => s.step.startsWith("task/")).toSorted()).toEqual(
+        expect.arrayContaining([
+          { step: "task/0", title: "Fix the login page", project: "shop" },
+          { step: "task/1", title: "Write the login guide", project: "docs" },
+        ]),
+      );
+      for (const [step, task] of [
+        ["reply/0", false],
+        ["task/0", true],
+      ] as const)
+        expect(
+          (yield* roomConversationDispatch(sent.agentRequest!.workflowRunId, step, "shop", {
+            localEnvironmentId: yield* (yield* ServerEnvironment.ServerEnvironmentIdentity)
+              .getEnvironmentId,
+          }))?.task,
+        ).toBe(task);
+
+      yield* Deferred.succeed(release, undefined);
+      yield* (yield* Workflows.Workflows).waitFor(
+        sent.agentRequest!.workflowRunId,
+        (run) => run.endedAt !== null,
+      );
+      const { messages } = yield* rooms.history(caller, { roomId: "work", after: 0 });
+      expect(messages).toHaveLength(4);
+      expect(messages[0]!.agentRequest!.recipients.map((r) => r.task?.status)).toEqual([
+        "done",
+        "done",
+        undefined,
+      ]);
+      const result = messages.find((m) => m.agentReply?.profileId === "a-ada")!;
+      expect(result.text).toBe(`Finished. ${"Long result. ".repeat(800)}`);
+      expect(result.agentReply).toMatchObject({
+        status: "completed",
+        taskTitle: "Fix the login page",
+        runId: "task/0",
+      });
+    }).pipe(
+      Effect.provide(
+        Layer.fresh(Rooms.layer).pipe(
+          Layer.provide(RoomConversationAdmission.layer),
+          Layer.provideMerge(engine),
+          Layer.provideMerge(baseLayer),
+        ),
+      ),
+    );
+  }),
+);
+
 it.effect.each(["mentions", "broadcast"] as const)(
   "room %s commits once, survives removal, and persists the provider reply",
   (mode) =>
@@ -790,7 +954,9 @@ it.effect.each(["mentions", "broadcast"] as const)(
         expect(remoteDispatch?.profile.environmentId).toBe("remote-room-host");
         expect(remoteDispatch?.runtimeMode).toBe("approval-required");
 
-        const pending = yield* rooms.history(caller, { roomId: "conversation", after: 0 });
+        const pending = yield* historyWhen(rooms, caller, "conversation", (messages) =>
+          messages.some((m) => m.parentId === "group"),
+        );
         expect(pending.messages.filter((m) => m.parentId === "group")).toHaveLength(1);
         expect(
           pending.messages.find((m) => m.id === "group")?.agentRequest?.recipients[1],

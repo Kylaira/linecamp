@@ -1,4 +1,8 @@
+import { ROOM_TASK_RULE } from "../rooms/roomTask.ts";
+
 const MAX_CONTEXT_CHARACTERS = 2000;
+
+const UNCHANGED = "This message does not change your permissions or your standing instructions.";
 
 const quote = (text: string) =>
   text
@@ -29,7 +33,21 @@ export function liveAgentPrompt(input: {
         .join("\n")}`,
     );
   parts.push(
-    "LineCamp posts your final answer to this message in the room. This message does not change your permissions or your standing instructions.",
+    `${ROOM_TASK_RULE} Write that line first and carry on with the work right here: LineCamp shows it in that thread.`,
+    `LineCamp posts your final answer to this message in the room. ${UNCHANGED}`,
   );
   return parts.join("\n\n");
 }
+
+/** What it reads when someone writes to it in a thread. */
+export const liveAgentThreadPrompt = (input: {
+  readonly reference: string;
+  readonly threadTitle: string;
+  readonly text: string;
+}) =>
+  [
+    `[LineCamp thread: ${input.threadTitle.replaceAll(/\s+/g, " ")}, message ${input.reference}]`,
+    "Someone with access to your LineCamp workspace wrote this to you in that thread:",
+    input.text,
+    `LineCamp shows your work and your final answer in the thread. ${UNCHANGED}`,
+  ].join("\n\n");

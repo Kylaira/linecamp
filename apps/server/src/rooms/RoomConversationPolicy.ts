@@ -23,8 +23,8 @@ export const roomConversationDispatch = Effect.fn("RoomConversationPolicy.dispat
   ) {
     const receipt = yield* roomConversationForRun(runId);
     if (!receipt) return undefined;
-    const match = /^reply\/(0|[1-9]\d*)$/.exec(step);
-    const profile = match === null ? undefined : receipt.profiles[Number(match[1])];
+    const match = /^(reply|task)\/(0|[1-9]\d*)$/.exec(step);
+    const profile = match === null ? undefined : receipt.profiles[Number(match[2])];
     if (!profile)
       return yield* new WorkflowAgentError({ reason: "Room reply association is invalid." });
     const remote = profile.environmentId !== target.localEnvironmentId;
@@ -71,7 +71,7 @@ export const roomConversationDispatch = Effect.fn("RoomConversationPolicy.dispat
             ? "The remote host denied access. Check its sharing and private-mode policy."
             : "Room agent provider or policy is unavailable.",
       });
-    return { profile, runtimeMode, remote };
+    return { profile, runtimeMode, remote, task: match![1] === "task" };
   },
   Effect.mapError((error) =>
     isAgentError(error)

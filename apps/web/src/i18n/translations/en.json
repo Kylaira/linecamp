@@ -463,6 +463,7 @@
       }
     ]
   ],
+  "26690e6582440adc": "Waiting to start",
   "ea21c65daf87e2cb": "Enter a name for this view.",
   "e904762129dd1de6": ["Use ", ["max"], " characters or fewer."],
   "171d2bd28d10fcc1": "A view with this name already exists.",
@@ -9491,6 +9492,8 @@
   "8178a60ae9696668": "Update this server to send files with question answers",
   "ed9c6eb7c5321dcf": "Attach the interrupted file again or remove it",
   "9c1fd8d1616cfe23": "Attach the interrupted files again or remove them",
+  "2b97d4f38e2dc56e": "Set by the agent",
+  "3d1263a42a076298": "This agent keeps the permissions it has in its own tool.",
   "2221248c726b52db": "Select at least one model.",
   "971b21465081ce11": "Sending when ready",
   "80391d61ed9e0839": "Resume thread",
@@ -23882,6 +23885,8 @@
   "63f519a827f51a44": "An Owner can create agents and connect machines. You can add existing agents.",
   "cee6a3dd1ec20c03": "Connect a running agent",
   "d33fb56ab81849b6": "Connect machine",
+  "71e62bcd706d7446": "Open task threads in",
+  "fcfbf3984442fe9e": "Give an agent work and it opens a thread here. An agent you connected keeps working in its own folder.",
   "b877768c84befbf9": "Loading room…",
   "9d8242226ca02709": "Choose a room from the sidebar, or create one to bring your agents together.",
   "7561040a7b46e6de": "This device needs workspace access. Ask an owner to grant Controller or Viewer access.",

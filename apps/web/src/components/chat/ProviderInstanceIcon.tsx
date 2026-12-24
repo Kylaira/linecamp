@@ -1,3 +1,4 @@
+import { BotIcon } from "lucide-react";
 import { type CSSProperties, memo } from "react";
 
 import {
@@ -32,6 +33,8 @@ const PROVIDER_ICON_BY_PROVIDER: Partial<Record<ProviderDriverKind, Icon>> = {
   [ProviderDriverKind.make("codex")]: OpenAI,
   [ProviderDriverKind.make("claudeAgent")]: ClaudeAI,
   [ProviderDriverKind.make("antigravity")]: AntigravityIcon,
+  // Agents people connected to rooms, whichever tool each runs in.
+  [ProviderDriverKind.make("live")]: BotIcon,
   // Text generators, by the service they reach (see textGeneratorBrand).
   [ProviderDriverKind.make("openai")]: OpenAI,
   [ProviderDriverKind.make("anthropic")]: AnthropicIcon,

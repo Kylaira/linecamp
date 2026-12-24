@@ -28,6 +28,12 @@ connect() {
     block "$message"
   fi
 }
+# show_steps: the log's name and size were saved when Claude took our message in.
+show_steps() {
+  [ -f "$folder/answering" ] && [ -s "$folder/log" ] || return 0
+  show "$(cat "$folder/log")" "$(cat "$folder/start")" '"type":"(assistant|tool_result)"' \
+    '"type":"queued_command".*"commandMode":"prompt"'
+}
 # Runs in the background while the session is open. Exit code 2 wakes Claude with the message.
 listen() {
   if [ "${1:-}" = fresh ]; then
@@ -45,6 +51,7 @@ listen() {
   while kill -0 "$PPID" 2>/dev/null && is_listener; do
     if [ -f "$folder/busy" ] || [ -f "$folder/working" ]; then
       [ $((seconds % 20)) -ne 0 ] || still_connected
+      [ $((seconds % 3)) -ne 0 ] || show_steps || touch "$folder/stop"
       sleep 1
       seconds=$((seconds + 1))
       # Claude never took the message in, so stop waiting for its answer.
@@ -66,6 +73,9 @@ listen() {
     exit 2
   done
 }
+transcript() {
+  sed -n 's/.*"transcript_path" *: *"\([^"]*\)".*/\1/p'
+}
 # Where our message ended up: still waiting, answered in a turn of its own, or in one turn with
 # something the session's own person typed.
 find_message() {
@@ -74,7 +84,7 @@ find_message() {
     index($0, marker) { found = 1; if (/"type":"queued_command"/) mixed = 1 }
     found && /"type":"queued_command"/ && /"commandMode":"prompt"/ { mixed = 1 }
     END { print mixed ? "mixed" : found ? "answered" : "waiting" }
-  ' "$(sed -n 's/.*"transcript_path" *: *"\([^"]*\)".*/\1/p' "$folder/finished")" 2>/dev/null
+  ' "$(transcript <"$folder/finished")" 2>/dev/null
 }
 finish() {
   rm -f "$folder/busy"
@@ -90,8 +100,18 @@ finish() {
       ;;
   esac
   address=$(cat "$folder/address")
+  show_steps || :
   report "$@"
-  rm -f "$folder/working" "$folder/answering" "$folder/finished"
+  rm -f "$folder/working" "$folder/answering" "$folder/finished" "$folder/stop"
+}
+# Claude Code asks before and after every tool, which is where it can be stopped.
+step() {
+  [ -f "$folder/stop" ] || return 0
+  rm "$folder/stop"
+  cat >"$folder/finished"
+  [ -f "$folder/working" ] && [ "$(find_message)" = answered ] || return 0
+  rm -f "$folder/busy" "$folder/working" "$folder/answering" "$folder/finished"
+  printf '{"continue":false,"stopReason":"Someone stopped this in LineCamp."}\n'
 }
 
 case ${1:-} in
@@ -102,10 +122,17 @@ case ${1:-} in
     touch "$folder/busy"
     # A message must not land in the middle of this turn. LineCamp keeps it when a request breaks off.
     kill "$(cat "$folder/request" 2>/dev/null)" 2>/dev/null
-    if [ -f "$folder/working" ] && grep -q "message $(cat "$folder/marker")\]"; then
+    input=$(cat)
+    if [ -f "$folder/working" ] && printf %s "$input" | grep -q "message $(cat "$folder/marker")\]"; then
+      printf %s "$input" | transcript >"$folder/log"
+      # Claude Code can write the message down shortly before it runs this.
+      size=$(wc -c <"$(cat "$folder/log")" 2>/dev/null | tr -d ' ')
+      [ "${size:-0}" -gt 200000 ] || size=200000
+      echo $((size - 199999)) >"$folder/start"
       touch "$folder/answering"
     fi
     ;;
+  step) step ;;
   answered) finish replied ;;
   stopped) finish failed ;;
   start)
@@ -115,7 +142,7 @@ case ${1:-} in
       rm -f "$moved"
       [ "$from" = "$folder" ] || [ ! -f "$from/token" ] || mv "$from" "$folder"
     fi
-    rm -f "$folder/busy" "$folder/working" "$folder/answering"
+    rm -f "$folder/busy" "$folder/working" "$folder/answering" "$folder/stop"
     ;;
   end)
     [ -f "$folder/token" ] || exit 0

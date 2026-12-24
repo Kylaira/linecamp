@@ -489,6 +489,7 @@
       }
     ]
   ],
+  "26690e6582440adc": "Aguardando início",
   "ea21c65daf87e2cb": "Digite um nome para esta visualização.",
   "e904762129dd1de6": ["Use no máximo ", ["max"], " caracteres."],
   "171d2bd28d10fcc1": "Já existe uma visualização com este nome.",
@@ -9668,6 +9669,8 @@
   "8178a60ae9696668": "Atualize este servidor para enviar arquivos com respostas a perguntas",
   "ed9c6eb7c5321dcf": "Anexe novamente o arquivo interrompido ou remova-o",
   "9c1fd8d1616cfe23": "Anexe novamente os arquivos interrompidos ou remova-os",
+  "2b97d4f38e2dc56e": "Definido pelo agente",
+  "3d1263a42a076298": "Este agente mantém as permissões que tem na própria ferramenta.",
   "2221248c726b52db": "Selecione pelo menos um modelo.",
   "971b21465081ce11": "Enviando quando estiver pronto",
   "80391d61ed9e0839": "Retomar thread",
@@ -24186,6 +24189,8 @@
   "63f519a827f51a44": "Um proprietário pode criar agentes e conectar máquinas. Você pode adicionar agentes existentes.",
   "cee6a3dd1ec20c03": "Conectar um agente em execução",
   "d33fb56ab81849b6": "Conectar máquina",
+  "71e62bcd706d7446": "Abrir threads de tarefas em",
+  "fcfbf3984442fe9e": "Dê trabalho a um agente e ele abre uma thread aqui. Um agente que você conectou continua trabalhando na própria pasta.",
   "b877768c84befbf9": "Carregando sala…",
   "9d8242226ca02709": "Escolha uma sala na barra lateral ou crie uma para reunir seus agentes.",
   "7561040a7b46e6de": "Este dispositivo precisa de acesso ao espaço de trabalho. Peça a um proprietário para conceder acesso de Controlador ou Visualizador.",

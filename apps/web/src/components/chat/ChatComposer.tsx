@@ -1356,12 +1356,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     );
   // Modes above an administrator's ceiling, or that the provider cannot run in this folder,
   // stay listed, disabled with the reason.
-  const compatibleRuntimeModeOptions = resolveRuntimeModeOptions(
+  const listedRuntimeModeOptions = resolveRuntimeModeOptions(
     compatibleRuntimeModes,
     managedPolicy,
     m,
     runtimeModeLimits,
   );
+  // LineCamp only passes messages to a connected agent, so none of its own modes describe it.
+  const compatibleRuntimeModeOptions =
+    selectedProviderEntry?.driverKind === "live" && multipleModelSelections === null
+      ? listedRuntimeModeOptions.map((option) => ({
+          ...option,
+          label: gt`Set by the agent`,
+          description: gt`This agent keeps the permissions it has in its own tool.`,
+        }))
+      : listedRuntimeModeOptions;
   // A thread or draft already above the ceiling would be refused; offer the broadest mode left.
   const runtimeModeCeilingDenial = runtimeModeDenial(managedPolicy, compatibleRuntimeMode, m);
   const runtimeModeCeilingFallback =

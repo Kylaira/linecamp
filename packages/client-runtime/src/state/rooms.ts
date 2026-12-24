@@ -109,6 +109,10 @@ export function createRoomRuntime<R, E>(
     label: "rooms:member",
     tag: WS_METHODS.roomsSetMember,
   });
+  const taskProject = createEnvironmentRpcCommand(runtime, {
+    label: "rooms:task-project",
+    tag: WS_METHODS.roomsSetTaskProject,
+  });
   const factories = new Map<EnvironmentId, () => string>();
   const controllers = ownerBoundControllerAtoms(
     (environmentId: EnvironmentId, registry) => {
@@ -223,6 +227,8 @@ export function createRoomRuntime<R, E>(
             run(archive, { environmentId, input: { roomId, archived } }),
           member: (roomId, profileId, present) =>
             run(member, { environmentId, input: { roomId, profileId, present } }),
+          taskProject: (roomId, projectId) =>
+            run(taskProject, { environmentId, input: { roomId, projectId } }),
           createLive: (input) => run(createLive, { environmentId, input }),
           renewLiveCode: (profileId) => run(renewLiveCode, { environmentId, input: { profileId } }),
           disconnectLive: (profileId) =>

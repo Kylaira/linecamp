@@ -5,6 +5,7 @@ import * as CoordinatorAuthorization from "./auth/CoordinatorAuthorization.ts";
 import * as CoordinatorPolicy from "./auth/CoordinatorPolicy.ts";
 import * as WorkspaceOwner from "./auth/WorkspaceOwner.ts";
 import * as Rooms from "./rooms/Rooms.ts";
+import * as LiveAgentThreads from "./liveAgents/LiveAgentThreads.ts";
 import * as LiveAgents from "./liveAgents/LiveAgents.ts";
 import * as LiveAgentsHttp from "./liveAgents/http.ts";
 import * as ProviderEventLoggers from "@linecamp/provider-core/server/ProviderEventLoggers";
@@ -882,7 +883,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ),
 )
-  .pipe(Layer.provideMerge(RuntimeLayer.layerAgentAssignments))
+  .pipe(Layer.provideMerge(Layer.merge(RuntimeLayer.layerAgentAssignments, LiveAgentThreads.layer)))
   .pipe(
     Layer.provideMerge(
       Layer.mergeAll(

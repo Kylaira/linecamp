@@ -318,6 +318,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.roomsPost]: "rooms",
   [WS_METHODS.roomsHistory]: "rooms",
   [WS_METHODS.roomsSetArchived]: "rooms",
+  [WS_METHODS.roomsSetTaskProject]: "rooms",
   [WS_METHODS.roomsSetMember]: "rooms",
   [WS_METHODS.workspaceOwnerSubscribeAccess]: "workspaceOwner",
   [WS_METHODS.workspaceOwnerStatus]: "workspaceOwner",

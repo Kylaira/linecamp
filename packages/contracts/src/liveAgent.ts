@@ -5,12 +5,13 @@ import { ProviderInstanceId } from "./providerInstance.ts";
 
 /** Where an agent's computer downloads its add-on, which then fetches room messages and answers. */
 export const LIVE_AGENT_API_PREFIX = "/api/live-agents";
+export const LIVE_AGENT_INSTANCE_ID = ProviderInstanceId.make("live");
 /**
- * A live agent answers from a session LineCamp did not start. No provider has this instance ID, so
- * a profile that carries it can never start a session of its own.
+ * A live agent answers from a session LineCamp did not start. Its threads select the agent's
+ * profile ID as the model. No agent has this one, so the profile itself can never start a session.
  */
 export const LIVE_AGENT_MODEL_SELECTION = {
-  instanceId: ProviderInstanceId.make("live"),
+  instanceId: LIVE_AGENT_INSTANCE_ID,
   model: "live",
 };
 export const LIVE_AGENT_REPLY_MAX_LENGTH = 100_000;
@@ -78,8 +79,13 @@ export const LiveAgentJoinResult = Schema.Struct({
   token: Schema.String,
 });
 export type LiveAgentJoinResult = typeof LiveAgentJoinResult.Type;
-/** `busy` reports that the agent is still connected without taking another message. */
-export const LiveAgentPollRequest = Schema.Struct({ busy: Schema.optionalKey(Schema.Boolean) });
+const DeliveryId = Schema.String.check(Schema.isMaxLength(300));
+export const LiveAgentPollRequest = Schema.Struct({
+  /** Reports that the agent is still connected without taking another message. */
+  busy: Schema.optionalKey(Schema.Boolean),
+  /** The message being worked on. The server then holds a busy request until someone stops it. */
+  id: Schema.optionalKey(DeliveryId),
+});
 export type LiveAgentPollRequest = typeof LiveAgentPollRequest.Type;
 export const LiveAgentPollResult = Schema.Struct({
   delivery: Schema.NullOr(
@@ -90,10 +96,34 @@ export const LiveAgentPollResult = Schema.Struct({
       prompt: Schema.String,
     }),
   ),
+  /** Someone stopped the message named in a busy request. */
+  stop: Schema.optionalKey(Schema.Boolean),
 });
 export type LiveAgentPollResult = typeof LiveAgentPollResult.Type;
+export const LIVE_AGENT_ACTIVITY_MAX_ITEMS = 50;
+const ActivityText = Schema.String.check(Schema.isMaxLength(LIVE_AGENT_REPLY_MAX_LENGTH));
+/** One step of an agent's work. Sending the same key again replaces it. */
+export const LiveAgentActivityItem = Schema.Struct({
+  key: Label,
+  kind: Schema.Literals(["text", "reasoning", "tool"]),
+  status: Schema.Literals(["running", "completed", "failed"]),
+  /** What the agent wrote, or what a tool returned. */
+  text: Schema.optionalKey(ActivityText),
+  /** A tool's name. */
+  title: Schema.optionalKey(Label),
+  /** A tool's arguments, as JSON. */
+  input: Schema.optionalKey(ActivityText),
+});
+export type LiveAgentActivityItem = typeof LiveAgentActivityItem.Type;
+export const LiveAgentActivity = Schema.Struct({
+  id: DeliveryId,
+  items: Schema.Array(LiveAgentActivityItem).check(
+    Schema.isMaxLength(LIVE_AGENT_ACTIVITY_MAX_ITEMS),
+  ),
+});
+export type LiveAgentActivity = typeof LiveAgentActivity.Type;
 export const LiveAgentReport = Schema.Struct({
-  id: Schema.String.check(Schema.isMaxLength(300)),
+  id: DeliveryId,
   status: Schema.Literals(["delivered", "replied", "failed"]),
   text: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(LIVE_AGENT_REPLY_MAX_LENGTH))),
 });

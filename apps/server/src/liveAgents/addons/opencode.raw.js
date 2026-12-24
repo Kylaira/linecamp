@@ -1,25 +1,43 @@
 const linecampTool = "opencode";
 
+const textOf = (content) =>
+  (content ?? [])
+    .filter((part) => part.type === "text")
+    .map((part) => part.text)
+    .join("\n");
+
 /**
- * The first finished answer after our message, or how the run ended without one. Once the session's
- * own person has written too, an answer can be about their work, so it stays in the session.
+ * What the agent did after our message, and whether that run ended. Once the session's own person
+ * has written too, the rest can be about their work, so it stays in the session.
  */
-function findOpenCodeAnswer(messages, id) {
+function findOpenCodeTurn(messages, id) {
   const start = messages.findIndex((message) => message.id === id);
-  if (start < 0) return { started: false };
-  for (const message of messages.slice(start + 1)) {
-    if (message.type === "assistant") {
-      const text = message.content
-        .filter((part) => part.type === "text")
-        .map((part) => part.text)
-        .join("\n")
-        .trim();
-      if (["stop", "length"].includes(message.finish) && text) return { started: true, text };
-    }
-    if (message.type === "idle" || message.type === "user") return { started: true, ended: true };
-  }
-  return { started: true };
+  if (start < 0) return { started: false, messages: [] };
+  const later = messages.slice(start + 1);
+  const end = later.findIndex((message) => message.type === "idle" || message.type === "user");
+  const ours = (end < 0 ? later : later.slice(0, end)).filter(
+    (message) => message.type === "assistant",
+  );
+  const text = ours
+    .filter((message) => ["stop", "length"].includes(message.finish))
+    .map((message) => textOf(message.content).trim())
+    .find(Boolean);
+  return { started: true, ended: end >= 0, messages: ours, text };
 }
+const listOpenCodeSteps = ({ messages, ended }) =>
+  messages.flatMap((message) =>
+    message.content.flatMap((part, at) => {
+      const key = `${message.id}.${at}`;
+      const done = ended || Boolean(message.finish) || at < message.content.length - 1;
+      if (part.type === "text" || part.type === "reasoning")
+        return part.text.trim() ? [linecampTextStep(key, part.type, part.text, done)] : [];
+      const { state } = part;
+      if (part.type !== "tool" || state.status === "streaming") return [];
+      const status = state.status === "error" ? "failed" : state.status;
+      const output = textOf(state.content) || state.error?.message;
+      return [linecampToolStep(key, part.name, status, state.input, output)];
+    }),
+  );
 
 export default {
   id: "linecamp-live-agent",
@@ -29,23 +47,40 @@ export default {
     const mine = new Set();
     const directory = ctx.location.directory;
 
-    const ask = async (session, prompt, { signal, accepted }) => {
+    const ask = async (session, prompt, { signal, halted, accepted, show }) => {
       const sent = await ctx.session.prompt({ sessionID: session, text: prompt });
+      const turn = async () =>
+        findOpenCodeTurn(await ctx.session.context({ sessionID: session }), sent.id);
       await accepted();
-      let missing = 0;
-      while (!signal.aborted) {
-        await ctx.session.wait({ sessionID: session });
-        const answer = findOpenCodeAnswer(
-          await ctx.session.context({ sessionID: session }),
-          sent.id,
-        );
-        if (answer.text) return answer.text;
-        if (answer.ended) break;
-        // The queue can still hold our message, or a summary can have replaced it.
-        if (!answer.started && ++missing > 30) break;
-        await linecampPause(1_000, signal);
+      show(async () => listOpenCodeSteps(await turn()));
+      let over = false;
+      const halt = async () => {
+        while (!over && !signal.aborted) {
+          const found = await turn();
+          if (found.ended) return;
+          // Before our message starts, the run belongs to the session's own person.
+          if (found.started) return void (await ctx.session.interrupt({ sessionID: session }));
+          await linecampPause(1_000, signal);
+        }
+      };
+      const halting = () => void halt().catch(() => {});
+      halted.addEventListener("abort", halting);
+      try {
+        let missing = 0;
+        while (!signal.aborted) {
+          await ctx.session.wait({ sessionID: session });
+          const found = await turn();
+          if (found.text) return found.text;
+          if (found.ended) break;
+          // The queue can still hold our message, or a summary can have replaced it.
+          if (!found.started && ++missing > 30) break;
+          await linecampPause(1_000, signal);
+        }
+        throw new Error("The agent stopped without an answer.");
+      } finally {
+        over = true;
+        halted.removeEventListener("abort", halting);
       }
-      throw new Error("The agent stopped without an answer.");
     };
     const stop = (session) => {
       running.get(session)?.();

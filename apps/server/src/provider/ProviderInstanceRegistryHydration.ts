@@ -19,6 +19,8 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 
+import * as LiveAgentChanges from "../liveAgents/LiveAgentChanges.ts";
+import * as LiveAgentTurns from "../liveAgents/LiveAgentTurns.ts";
 import * as ManagedProviders from "../policy/managedProviders.ts";
 import * as Settings from "../serverSettings.ts";
 import * as SecretResolver from "../secrets/SecretResolver.ts";
@@ -39,6 +41,8 @@ type ProviderInstanceRegistryHydrationEnv =
       | ProviderOrchestrationAdapterInfrastructure.ProviderOrchestrationAdapterInfrastructure
       | AcpRegistrySupport.AcpRegistryCatalog
       | ProviderHost.ProviderHost
+      | LiveAgentChanges.LiveAgentChanges
+      | LiveAgentTurns.LiveAgentTurns
     >
   | Settings.ServerSettingsService
   | BackgroundPolicy.BackgroundPolicy
@@ -210,6 +214,7 @@ export const layer: Layer.Layer<
       Layer.provide(providerHostLayer),
       Layer.provide(Layer.succeed(HostProcess.Environment, hostEnvironment)),
       Layer.provide(SecretResolver.layer),
+      Layer.provide(Layer.merge(LiveAgentChanges.layer, LiveAgentTurns.layer)),
     );
 
     return layerSettingsWatcher(settingsChanges, initialSettings).pipe(

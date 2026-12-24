@@ -494,6 +494,7 @@
       }
     ]
   ],
+  "26690e6582440adc": "En attente de démarrage",
   "ea21c65daf87e2cb": "Saisissez un nom pour cette vue.",
   "e904762129dd1de6": ["Utilisez ", ["max"], " caractères au maximum."],
   "171d2bd28d10fcc1": "Une vue portant ce nom existe déjà.",
@@ -9690,6 +9691,8 @@
   "8178a60ae9696668": "Mettez à jour ce serveur pour envoyer des fichiers avec les réponses aux questions",
   "ed9c6eb7c5321dcf": "Joignez à nouveau le fichier interrompu ou retirez-le",
   "9c1fd8d1616cfe23": "Joignez à nouveau les fichiers interrompus ou retirez-les",
+  "2b97d4f38e2dc56e": "Défini par l'agent",
+  "3d1263a42a076298": "Cet agent garde les autorisations qu'il a dans son propre outil.",
   "2221248c726b52db": "Sélectionnez au moins un modèle.",
   "971b21465081ce11": "Envoi dès que prêt",
   "80391d61ed9e0839": "Reprendre le fil",
@@ -24282,6 +24285,8 @@
   "63f519a827f51a44": "Un propriétaire peut créer des agents et connecter des machines. Vous pouvez ajouter des agents existants.",
   "cee6a3dd1ec20c03": "Connecter un agent en cours d'exécution",
   "d33fb56ab81849b6": "Connecter une machine",
+  "71e62bcd706d7446": "Ouvrir les fils de tâches dans",
+  "fcfbf3984442fe9e": "Donnez du travail à un agent et il ouvre un fil ici. Un agent que vous avez connecté continue de travailler dans son propre dossier.",
   "b877768c84befbf9": "Chargement du salon…",
   "9d8242226ca02709": "Choisissez un salon dans la barre latérale ou créez-en un pour réunir vos agents.",
   "7561040a7b46e6de": "Cet appareil nécessite un accès à l’espace de travail. Demandez à un propriétaire d’accorder un accès Contrôleur ou Lecteur.",

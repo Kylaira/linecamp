@@ -10,6 +10,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as AgentProfiles from "../agents/AgentProfiles.ts";
 import * as ProfileReadiness from "../agents/ProfileReadiness.ts";
 import { layerServices, setup } from "./LiveAgents.testkit.ts";
+import * as LiveAgentTurns from "./LiveAgentTurns.ts";
 
 const join = { tool: "pi", host: "laptop", session: "work" } as const;
 
@@ -128,6 +129,90 @@ it.effect("retries lost messages, gives up on old ones and shows who is connecte
     yield* TestClock.adjust("30 seconds");
     expect((yield* Fiber.join(late)).delivery).toBeNull();
     expect((yield* statuses)["old"]).toEqual(["expired"]);
+  }).pipe(Effect.provide(layerServices)),
+);
+
+it.effect("turns work into a task that has a thread, and leaves an answer in the room", () =>
+  Effect.gen(function* () {
+    const { caller, live, add, post, messages, taskThread } = yield* setup;
+    const { token } = yield* live.join({ ...join, code: yield* add("ava", "Ava") });
+    const take = Effect.fn(function* (id: string, text: string) {
+      yield* post(id, text);
+      const delivery = (yield* live.poll(token, false)).delivery!;
+      yield* live.report(token, { id: delivery.id, status: "delivered" });
+      return delivery;
+    });
+    const task = (id: string) =>
+      messages.pipe(
+        Effect.map(
+          (list) => list.find((message) => message.id === id)?.liveRequests?.[0]?.task ?? null,
+        ),
+      );
+    const reply = (id: string) =>
+      messages.pipe(Effect.map((list) => list.find((message) => message.parentId === id)));
+    const text = (value: string, status: "running" | "completed" = "completed") => ({
+      items: [{ key: "1", kind: "text" as const, status, text: value }],
+    });
+
+    const question = yield* take("question", "How many are open?");
+    expect(question.prompt).toContain('"TASK: "');
+    yield* live.activity(token, { id: question.id, ...text("Let me look.") });
+    expect(yield* task("question")).toBeNull();
+    yield* live.report(token, { id: question.id, status: "replied", text: "Two." });
+    expect(yield* reply("question")).toMatchObject({
+      text: "Two.",
+      agentReply: { threadId: null },
+    });
+
+    // Half a line is not a name yet.
+    const work = yield* take("work", "Fix the login page");
+    yield* live.activity(token, { id: work.id, ...text("TASK: Fix the lo", "running") });
+    expect(yield* task("work")).toBeNull();
+    const named = text("**TASK: Fix the login page**\nLooking at the form first.");
+    expect(yield* live.activity(token, { id: work.id, ...named })).toEqual({ stop: false });
+    expect(yield* task("work")).toEqual({
+      title: "Fix the login page",
+      status: "working",
+      // Until the thread opened, a link to it would lead nowhere.
+      threadId: null,
+    });
+    yield* live.report(token, { id: work.id, status: "replied", text: "The form works again." });
+    expect(yield* task("work")).toMatchObject({ status: "done" });
+    expect(yield* reply("work")).toMatchObject({
+      text: "The form works again.",
+      agentReply: { threadId: yield* taskThread("work"), taskTitle: "Fix the login page" },
+    });
+
+    // An add-on from before 0.4 sends only the final answer.
+    const older = yield* take("older", "Write the notes");
+    yield* live.report(token, {
+      id: older.id,
+      status: "replied",
+      text: "TASK: Write the notes\n\nThey are in notes.md.",
+    });
+    expect(yield* task("older")).toMatchObject({ title: "Write the notes", status: "done" });
+    expect(yield* reply("older")).toMatchObject({ text: "They are in notes.md." });
+
+    const stopped = yield* take("stopped", "Rename everything");
+    const waiting = yield* live.poll(token, true, stopped.id).pipe(Effect.forkChild);
+    yield* Effect.yieldNow;
+    yield* (yield* LiveAgentTurns.LiveAgentTurns).stop(stopped.id);
+    expect(yield* Fiber.join(waiting)).toEqual({ delivery: null, stop: true });
+    expect(yield* live.activity(token, { id: stopped.id, ...text("Still going") })).toEqual({
+      stop: true,
+    });
+    yield* live.report(token, { id: stopped.id, status: "replied", text: "Renamed." });
+    expect(yield* reply("stopped")).toBeUndefined();
+
+    // Work that takes longer than a day goes on while the agent keeps in touch.
+    const long = yield* take("long", "Migrate it all");
+    for (let hour = 0; hour < 30; hour += 1) {
+      yield* TestClock.adjust("1 hour");
+      yield* live.poll(token, true);
+    }
+    yield* live.report(token, { id: long.id, status: "replied", text: "Migrated." });
+    expect(yield* reply("long")).toMatchObject({ text: "Migrated." });
+    yield* live.disconnect(caller, "ava");
   }).pipe(Effect.provide(layerServices)),
 );
 

@@ -7,7 +7,8 @@ import * as NodePath from "node:path";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
-import { address, layerHttp, replyTo, setup, until } from "./LiveAgents.testkit.ts";
+import { address, layerHttp, replyTo, setup, until, workOn } from "./LiveAgents.testkit.ts";
+import * as LiveAgentTurns from "./LiveAgentTurns.ts";
 
 const prepare = (tool: "codex" | "claude") =>
   Effect.gen(function* () {
@@ -46,13 +47,44 @@ const start = (
     return { child, ended: Effect.promise(() => ended).pipe(Effect.timeout("20 seconds")) };
   });
 
-/** Stands in for `codex queue`: records the turn the way Codex does. */
+/**
+ * Stands in for Codex: records turns the way it does, works on "fix" until it is told to stop, and
+ * then holds the next message until it is told to start it.
+ */
 const FAKE_CODEX = `#!/bin/sh
 [ "$2" != --help ] || exit 0
+item() { printf '{"type":"event_msg","payload":{"type":"item_completed","turn_id":"turn-1","item":%s}}\\n' "$1" >>"$file"; }
+held="$CODEX_HOME/held"
+if [ "$1" = app-server ]; then
+  tr -d '\\000' >>"$CODEX_HOME/sent"
+  if [ -f "$held" ]; then
+    set -- queue --thread thread-1 --message "$(cat "$held")"
+    rm "$held"
+  else
+  file="$CODEX_HOME/sessions/rollout-thread-1.jsonl"
+  item '{"type":"AgentMessage","id":"m2","content":[{"type":"Text","text":"Wrapping up."}]}'
+  printf '{"type":"event_msg","payload":{"type":"turn_aborted"}}\\n' >>"$file"
+  exit
+  fi
+elif [ -f "$CODEX_HOME/sent" ]; then
+  printf %s "$5" >"$held"
+  echo "Queued message 0a-1 for thread thread-1."
+  exit
+fi
 file="$CODEX_HOME/sessions/rollout-$3.jsonl"
 first=$(printf '%s' "$5" | head -n 1)
+printf '{"type":"response_item","payload":{"type":"message","role":"user","content":"%s"}}\\n' "$first" >>"$file"
 printf '{"payload":{"item":{"type":"UserMessage","text":"%s"}}}\\n' "$first" >>"$file"
 case $5 in
+  # Later messages quote the earlier ones.
+  *Fourth*) ;;
+  *"fix it"*)
+    item '{"type":"AgentMessage","id":"m1","content":[{"type":"Text","text":"TASK: Fix it\\n\\nLooking."}]}'
+    item '{"type":"CommandExecution","id":"c1","command":["/bin/zsh","-lc","ls"],"status":"failed","aggregated_output":"no \\"files\\""}'
+    item '{"type":"FileChange","id":"f1","status":"completed","changes":{"/a b.txt":{"type":"update","unified_diff":"-1\\n+2"}}}'
+    printf '{"type":"event_msg","payload":{"type":"item_comp' >>"$file"
+    (sleep 3; printf 'leted","item":{"type":"Reasoning","id":"r1","summary_text":["Thinking"]}}}\\n' >>"$file") >/dev/null 2>&1 &
+    exit ;;
   *private*) printf '{"payload":{"item":{"type":"UserMessage","text":"my own work"}}}\\n' >>"$file" ;;
 esac
 printf '{"type":"event_msg","payload":{"type":"task_complete","last_agent_message":"Done in \\\\"Codex\\\\""}}\\n' >>"$file"
@@ -61,7 +93,7 @@ printf '{"type":"event_msg","payload":{"type":"task_complete","last_agent_messag
 it.live("answers from an open Codex session", () =>
   Effect.gen(function* () {
     const room = yield* setup;
-    const { live, caller, add, post, messages, statuses } = room;
+    const { live, caller, add, post, messages, statuses, taskThread } = room;
     const { base, folder, script, saved } = yield* prepare("codex");
     const bin = NodePath.join(folder, "bin");
     const session = NodePath.join(folder, "codex");
@@ -90,6 +122,39 @@ it.live("answers from an open Codex session", () =>
     yield* post("b", "Second, with private work");
     yield* until(room, statuses, (all) => all["b"]?.[0] === "failed");
     expect((yield* messages).some((message) => message.parentId === "b")).toBe(false);
+
+    yield* post("c", "Please fix it");
+    const steps = [
+      { kind: "text", status: "completed", text: "TASK: Fix it\n\nLooking." },
+      {
+        kind: "tool",
+        status: "failed",
+        title: "shell",
+        input: '{"command":"ls"}',
+        text: 'no "files"',
+      },
+      {
+        kind: "tool",
+        status: "completed",
+        title: "edit",
+        input: '{"path":"/a b.txt","diff":"-1\\n+2"}',
+        text: "",
+      },
+      { kind: "reasoning", status: "completed", text: "Thinking" },
+    ];
+    expect(yield* workOn("c:ava", (turn) => turn.items.length === 4)).toEqual(steps);
+    expect(yield* taskThread("c")).not.toBeNull();
+    yield* (yield* LiveAgentTurns.LiveAgentTurns).stop("c:ava");
+    // It takes the next message only once the stopped turn has ended, and Codex then holds it.
+    yield* post("d", "Fourth");
+    yield* until(room, messages, replyTo("d"));
+    const sent = NodePath.join(folder, ".codex/sent");
+    const requests = yield* Effect.promise(() => NodeFSP.readFile(sent, "utf8"));
+    for (const request of [
+      '{"id":2,"method":"turn/interrupt","params":{"threadId":"thread-1","turnId":"turn-1"}}',
+      '{"id":2,"method":"thread/queue/start","params":{"threadId":"thread-1","queuedSubmissionId":"0a-1"}}',
+    ])
+      expect(requests).toContain(request);
 
     const [connection] = yield* Effect.promise(() => NodeFSP.readdir(saved));
     const mode = (path: string) =>
@@ -167,8 +232,60 @@ it.live("answers from an open Claude Code session", () =>
     yield* run("one", ["submit"], { prompt: "my own work" });
     yield* post("c", "Third");
     yield* run("one", ["answered"], { last_assistant_message: "Also private" });
-    expect((yield* listening.ended).stderr).toContain("Third");
+    const third = yield* listening.ended;
+    expect(third.stderr).toContain("Third");
     expect((yield* messages).some((message) => message.text === "Also private")).toBe(false);
+
+    const says = (...content: ReadonlyArray<unknown>) =>
+      record({ type: "assistant", uuid: "said", message: { content } });
+    yield* submit(third.stderr);
+    const working = yield* hook("one", ["listen"]);
+    yield* says(
+      { type: "text", text: "TASK: Tidy up\n\nLooking." },
+      { type: "tool_use", id: "tool-1", name: "Bash", input: { command: "ls" } },
+    );
+    const said = { kind: "text", status: "completed", text: "TASK: Tidy up\n\nLooking." };
+    const used = { kind: "tool", title: "Bash", input: '{"command":"ls"}' };
+    expect(yield* workOn("c:ava", (turn) => turn.items.length === 2)).toEqual([
+      said,
+      { ...used, status: "running", text: "" },
+    ]);
+    yield* record({
+      type: "user",
+      uuid: "result",
+      message: {
+        content: [
+          {
+            type: "tool_result",
+            tool_use_id: "tool-1",
+            content: [{ type: "text", text: "a.txt" }],
+          },
+        ],
+      },
+    });
+    expect(
+      yield* workOn("c:ava", (turn) => turn.items.every((item) => item.status === "completed")),
+    ).toEqual([said, { ...used, status: "completed", text: "a.txt" }]);
+    // Claude Code can only be stopped around a tool.
+    expect((yield* run("one", ["step"])).stdout).toBe("");
+    yield* (yield* LiveAgentTurns.LiveAgentTurns).stop("c:ava");
+    const halted = yield* run("one", ["step"]).pipe(
+      Effect.repeat({ until: (end) => end.stdout !== "" }),
+      Effect.timeout("10 seconds"),
+    );
+    expect(JSON.parse(halted.stdout)).toMatchObject({ continue: false });
+
+    // Once its person has written, the rest of the turn stays in the session.
+    yield* post("d", "Fourth");
+    const fourth = yield* working.ended;
+    yield* submit(fourth.stderr);
+    yield* says({ type: "text", text: "TASK: Fourth" });
+    yield* record({ attachment: { type: "queued_command", commandMode: "prompt" } });
+    yield* says({ type: "text", text: "My own secret" });
+    yield* run("one", ["answered"], { last_assistant_message: "My own secret" });
+    expect(yield* workOn("d:ava", (turn) => turn.ended)).toEqual([
+      { kind: "text", status: "completed", text: "TASK: Fourth" },
+    ]);
 
     // /clear starts a new session in the same window, and the agent moves along.
     yield* run("one", ["end"], { reason: "clear" });

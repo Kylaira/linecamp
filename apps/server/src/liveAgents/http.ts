@@ -1,6 +1,7 @@
 import {
   LIVE_AGENT_API_PREFIX,
   LIVE_AGENT_REPLY_MAX_LENGTH,
+  LiveAgentActivity,
   LiveAgentError,
   LiveAgentJoinRequest,
   LiveAgentPollRequest,
@@ -16,6 +17,7 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 
 import { rawAsset } from "../rawAsset.ts";
 import { LiveAgents } from "./LiveAgents.ts";
+import { stepsInToolLog } from "./toolLog.ts";
 
 const NO_STORE = { "cache-control": "no-store" };
 /** The longest reply, with room for characters that a form writes as several bytes. */
@@ -23,6 +25,7 @@ const MAX_BODY_BYTES = 1024 * 1024;
 
 const decodeJoin = Schema.decodeUnknownEffect(LiveAgentJoinRequest);
 const decodePoll = Schema.decodeUnknownEffect(LiveAgentPollRequest);
+const decodeActivity = Schema.decodeUnknownEffect(LiveAgentActivity);
 const decodeReport = Schema.decodeUnknownEffect(LiveAgentReport);
 
 const STATUS = {
@@ -75,11 +78,12 @@ const readInput = Effect.gen(function* () {
   if (!request.headers["content-type"].startsWith("application/x-www-form-urlencoded"))
     return yield* request.json.pipe(limit, Effect.mapError(invalid));
   const form = new URLSearchParams(yield* request.text.pipe(limit, Effect.mapError(invalid)));
-  const { event, busy, ...fields } = Object.fromEntries(form);
+  const { event, busy, log, ...fields } = Object.fromEntries(form);
   return {
     ...fields,
     ...(busy === undefined ? {} : { busy: busy === "1" }),
     ...(event === undefined ? {} : { text: answerIn(event) }),
+    ...(log === undefined ? {} : { items: stepsInToolLog(log) }),
   };
 });
 const bearer = Effect.gen(function* () {
@@ -119,9 +123,18 @@ const pollRoute = api(
   Effect.gen(function* () {
     const token = yield* bearer;
     const input = yield* readInput.pipe(Effect.flatMap(decodePoll), Effect.mapError(invalid));
-    return yield* (yield* LiveAgents).poll(token, input.busy === true);
+    return yield* (yield* LiveAgents).poll(token, input.busy === true, input.id);
   }),
   ({ delivery }) => (delivery ? [delivery.id, delivery.prompt, ""] : []),
+);
+const activityRoute = api(
+  "activity",
+  Effect.gen(function* () {
+    const token = yield* bearer;
+    const input = yield* readInput.pipe(Effect.flatMap(decodeActivity), Effect.mapError(invalid));
+    return yield* (yield* LiveAgents).activity(token, input);
+  }),
+  ({ stop }) => (stop ? ["stop", ""] : []),
 );
 const reportRoute = api(
   "report",
@@ -167,6 +180,7 @@ const SHELL = "text/x-shellscript; charset=utf-8";
 export const layer = Layer.mergeAll(
   joinRoute,
   pollRoute,
+  activityRoute,
   reportRoute,
   download("install.sh", SHELL, () => rawAsset("liveAgents/addons/install.raw.sh")),
   download("pi.js", JAVASCRIPT, script("pi")),

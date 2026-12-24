@@ -38,9 +38,16 @@ A live agent is an agent profile whose answers come from a session someone alrea
 
 - One message at a time per session, and one listener per connection. Claude Code can start the same background hook twice.
 - The answer is matched by the message number in the first line of the prompt, never by "the last thing the agent said".
-- If the session's own person wrote in the same turn, report `failed` without text. Their work must not reach the room.
+- If the session's own person wrote in the same turn, report `failed` without text and send no more steps. Their work must not reach the room or a thread.
+- Steps go to `activity`, whose answer says whether someone pressed Stop. The shell add-ons send new lines of the tool's own session file, and `toolLog.ts` reads the steps from them.
+
+The provider driver `live` makes these agents ordinary threads. `LiveAgentThreads` opens a thread once a delivery is a task, and `LiveAgentAdapter` replays the steps `LiveAgentTurns` holds for it. A thread's run and the room's delivery are the same row, so an answer is never asked for twice. Only people can start a turn on this driver.
 
 `shellAddons.test.ts` and `addons.test.ts` run the downloaded files. They stand in for the tools, so a change here also needs a pass with the real ones. The phone apps show live agents as members and get their answers; connecting one is on web and desktop only until the phone apps are released.
+
+## Room tasks
+
+`rooms/roomTask.ts` has the one rule every agent gets: start with `TASK: name` when a message asks for work. The agent's first words decide, so a room message costs no extra model call. For an agent this server runs, the reply step ends with that line and a second step starts the named thread with no time limit. Migration 186 and `isRoomTaskSql` repeat the parser in SQL, so the three change together. A connected agent keeps working on the same message, and one that is still busy after a minute becomes a task named after the message. Run the [room-tasks eval](../../evals/room-tasks/) after changing the rule or either prompt.
 
 ## Room conversations
 

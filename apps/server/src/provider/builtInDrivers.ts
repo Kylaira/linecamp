@@ -15,6 +15,7 @@ import type {
   ProviderUsageReaderEnv,
 } from "@linecamp/provider-core/server/driver";
 import { KiroDriver, type KiroDriverEnv } from "@linecamp/provider-kiro/server";
+import { LiveAgentDriver, type LiveAgentDriverEnv } from "../liveAgents/LiveAgentDriver.ts";
 
 export type BuiltInDriversEnv =
   | AcpRegistryDriverEnv
@@ -24,6 +25,7 @@ export type BuiltInDriversEnv =
   | CursorDriverEnv
   | FxDriverEnv
   | KiroDriverEnv
+  | LiveAgentDriverEnv
   | OpenCodeDriverEnv
   | PiDriverEnv
   | MuseDriverEnv;
@@ -39,6 +41,7 @@ export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv
   PiDriver,
   MuseDriver,
   AcpRegistryDriver,
+  LiveAgentDriver,
 ];
 
 export type BuiltInUsageReadersEnv =

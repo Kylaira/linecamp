@@ -8,7 +8,7 @@ import { useSyncExternalStore } from "react";
 import { serverEnvironment } from "../../state/server";
 import { Button } from "../ui/button";
 
-function useLiveAgent(environmentId: EnvironmentId, profileId: string) {
+export function useLiveAgent(environmentId: EnvironmentId, profileId: string | undefined) {
   return useAtomValue(serverEnvironment.liveAgentsAtom(environmentId))?.agents.find(
     (candidate) => candidate.profileId === profileId,
   );

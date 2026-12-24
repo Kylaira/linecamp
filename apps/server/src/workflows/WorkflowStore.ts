@@ -1713,8 +1713,8 @@ export const make = Effect.gen(function* () {
       const full = jsonText(value);
       // Room answers are user-visible messages, so their committed step must retain the full text.
       const roomReply =
-        full.length > STEP_RESULT_KEPT && name.startsWith("reply/")
-          ? (yield* sql`SELECT 1 FROM room_conversations c,json_each(c.receipt_json,'$.profiles') p WHERE c.workflow_run_id=${runId} AND ${name}='reply/' || p.key`)
+        full.length > STEP_RESULT_KEPT && /^(?:reply|task)\//.test(name)
+          ? (yield* sql`SELECT 1 FROM room_conversations c,json_each(c.receipt_json,'$.profiles') p WHERE c.workflow_run_id=${runId} AND ${name} IN ('reply/' || p.key,'task/' || p.key)`)
               .length > 0
           : false;
       const kept =

@@ -2,6 +2,24 @@
 
 What changed in each version of LineCamp, newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a new middle number can change how something works, and this page will say so.
 
+## 0.4.0
+
+You still use LineCamp in a web browser. There is no phone or desktop app to download yet.
+
+### Added
+
+- **Work you give an agent in a room gets its own thread.** The thread is named after the task, and the room shows a card with its status and a link. The result comes back to the room. A question is still answered in the room. Write "make this a thread" to be sure of one. See [Give an agent a task](docs/user/rooms.md#give-an-agent-a-task).
+- **Connected agents get real threads too.** You can watch an agent work in Claude Code, Codex, OpenCode or Pi on another computer, write to it in the thread and stop it. You can also start a new thread with one from the model menu.
+- **A room can have a project for its tasks.** Pick it in the room's details, or name another project in your message.
+
+### Changed
+
+- **A connected agent now sends its steps, not only its final answer.** This covers only its work on messages from LineCamp. What someone types in the agent's own session stays there. An agent you connected earlier needs the new add-on first: choose **Disconnect**, then **Connect**, and follow the steps.
+
+### Fixed
+
+- **A typed `@name` reaches only that agent.** Without picking the name from the menu, the message went to everyone in the room.
+
 ## 0.3.0
 
 You still use LineCamp in a web browser. There is no phone or desktop app to download yet.

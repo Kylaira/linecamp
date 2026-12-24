@@ -73,6 +73,7 @@ const KNOWN_DRIVERS: ReadonlyMap<ProviderDriverKind, KnownDriver> = new Map([
   ...PACKAGED_CLIENTS.map((client) =>
     known(client.driverKind, client.label, client.settingsSchema, client.hasDefaultInstance),
   ),
+  known("live", "Connected agents", { fields: {} }),
 ]);
 
 /** Each driver a policy may name, with the label users see. */

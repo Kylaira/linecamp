@@ -86,6 +86,8 @@ MARKDOWN
         ]
       }
     ],
+    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" step" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" step" }] }],
     "Stop": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" answered" }] }],
     "StopFailure": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" stopped" }] }],
     "Interrupt": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" stopped" }] }],

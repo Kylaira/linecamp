@@ -24,6 +24,7 @@ import {
   RoomHistoryInput,
   RoomHistory,
   RoomSetArchived,
+  RoomSetTaskProject,
   RoomSetMember,
   RoomError,
 } from "./room.ts";
@@ -728,6 +729,7 @@ export const WS_METHODS = {
   roomsPost: "rooms.post",
   roomsHistory: "rooms.history",
   roomsSetArchived: "rooms.setArchived",
+  roomsSetTaskProject: "rooms.setTaskProject",
   roomsSetMember: "rooms.setMember",
   agentAssignmentsAccept: "agentAssignments.accept",
   agentAssignmentsGet: "agentAssignments.get",
@@ -1241,6 +1243,11 @@ const WsRoomsHistoryRpc = Rpc.make(WS_METHODS.roomsHistory, {
 });
 const WsRoomsSetArchivedRpc = Rpc.make(WS_METHODS.roomsSetArchived, {
   payload: RoomSetArchived,
+  success: Room,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsRoomsSetTaskProjectRpc = Rpc.make(WS_METHODS.roomsSetTaskProject, {
+  payload: RoomSetTaskProject,
   success: Room,
   error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
 });
@@ -3127,6 +3134,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsRoomsPostRpc,
   WsRoomsHistoryRpc,
   WsRoomsSetArchivedRpc,
+  WsRoomsSetTaskProjectRpc,
   WsRoomsSetMemberRpc,
   WsAgentAssignmentsAcceptRpc,
   WsAgentAssignmentsGetRpc,

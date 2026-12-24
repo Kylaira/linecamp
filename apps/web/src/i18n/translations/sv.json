@@ -484,6 +484,7 @@
       }
     ]
   ],
+  "26690e6582440adc": "Väntar på att starta",
   "ea21c65daf87e2cb": "Ange ett namn för den här vyn.",
   "e904762129dd1de6": ["Använd högst ", ["max"], " tecken."],
   "171d2bd28d10fcc1": "Det finns redan en vy med det här namnet.",
@@ -9584,6 +9585,8 @@
   "8178a60ae9696668": "Uppdatera servern för att skicka filer med svar på frågor",
   "ed9c6eb7c5321dcf": "Bifoga den avbrutna filen igen eller ta bort den",
   "9c1fd8d1616cfe23": "Bifoga de avbrutna filerna igen eller ta bort dem",
+  "2b97d4f38e2dc56e": "Bestäms av agenten",
+  "3d1263a42a076298": "Den här agenten behåller de behörigheter den har i sitt eget verktyg.",
   "2221248c726b52db": "Välj minst en modell.",
   "971b21465081ce11": "Skickar när det är klart",
   "80391d61ed9e0839": "Återuppta tråd",
@@ -24019,6 +24022,8 @@
   "63f519a827f51a44": "En ägare kan skapa agenter och ansluta datorer. Du kan lägga till befintliga agenter.",
   "cee6a3dd1ec20c03": "Anslut en agent som redan körs",
   "d33fb56ab81849b6": "Anslut dator",
+  "71e62bcd706d7446": "Öppna uppgiftstrådar i",
+  "fcfbf3984442fe9e": "Ge en agent arbete så öppnar den en tråd här. En agent som du har anslutit fortsätter att arbeta i sin egen mapp.",
   "b877768c84befbf9": "Läser in rum…",
   "9d8242226ca02709": "Välj ett rum i sidofältet eller skapa ett för att samla dina agenter.",
   "7561040a7b46e6de": "Den här enheten behöver åtkomst till arbetsytan. Be en ägare att ge åtkomst som Controller eller Viewer.",

@@ -118,10 +118,61 @@ report() {
     sleep "$wait_time"
   done
 }
+# show LOG START LINES PERSON: sends the agent's new steps, copied from the tool's own session file.
+# START is a byte before our message, and LINES matches the lines with steps. Once the session's own
+# person has written, which PERSON matches, nothing after that leaves the session.
+# Fails when someone stopped this work in LineCamp.
+show() {
+  steps=$folder/steps.$$
+  while :; do
+    # The tool may still be writing the last line.
+    complete=$(tail -c "+$2" "$1" 2>/dev/null | wc -l)
+    # The first line stays empty, because curl leaves out an empty file.
+    # A form writes one character as up to three, and LineCamp takes up to a megabyte.
+    progress=$(tail -c "+$2" "$1" 2>/dev/null | LC_ALL=C awk -v marker="message $(cat "$folder/marker")]" \
+      -v complete="$complete" -v shown="$(cat "$folder/shown" 2>/dev/null)" -v lines="$3" -v person="$4" \
+      -v steps="$steps" '
+      BEGIN { print "" >steps }
+      NR > complete + 0 { exit }
+      /"type":"queue-operation"/ { next }
+      index($0, marker) {
+        found = 1
+        if (/"type":"queued_command"/) { mixed = 1; exit }
+        next
+      }
+      !found { next }
+      $0 ~ person { mixed = 1; exit }
+      NR <= shown + 0 || $0 !~ lines || length($0) > 300000 { next }
+      { size += length($0); if (size > 300000 || ++count > 25) exit; print >steps; last = NR }
+      END { print last + 0, mixed + 0 }
+    ')
+    if [ "${progress#* }" = 1 ] && [ "${progress% *}" = 0 ]; then
+      rm -f "$steps"
+      return 0
+    fi
+    status=$(send_as_agent activity "$steps.answer" --data-urlencode "id@$folder/working" \
+      --data-urlencode "log@$steps")
+    read -r answer <"$steps.answer" || answer=
+    rm -f "$steps" "$steps.answer"
+    case $status in
+      200) ;;
+      4*) answer= ;;
+      *)
+        # LineCamp may have restarted and forgotten the earlier steps.
+        rm -f "$folder/shown"
+        return 0
+        ;;
+    esac
+    [ "$answer" != stop ] || [ "${progress#* }" = 1 ] || return 1
+    [ "${progress% *}" != 0 ] || return 0
+    echo "${progress% *}" >"$folder/shown"
+  done
+}
 # take: keeps the message just received as the one being worked on.
 take() {
   head -n 1 "$folder/message" | tr -d '\n' >"$folder/working"
   tail -n +2 "$folder/message" >"$folder/prompt"
   # Every message names itself, so its answer is not mixed up with other work in the session.
+  rm -f "$folder/shown"
   sed -n '1s/.*, message \([0-9a-f]*\)\]$/\1/p' "$folder/prompt" >"$folder/marker"
 }

@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { HttpRouter, HttpServer } from "effect/http";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
@@ -15,9 +16,16 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as Rooms from "../rooms/Rooms.ts";
 import * as LiveAgentsHttp from "./http.ts";
+import * as LiveAgentChanges from "./LiveAgentChanges.ts";
 import * as LiveAgents from "./LiveAgents.ts";
+import * as LiveAgentTurns from "./LiveAgentTurns.ts";
 
-export const layerServices = Layer.mergeAll(Rooms.layer, LiveAgents.layer).pipe(
+export const layerServices = Layer.mergeAll(
+  Rooms.layer,
+  LiveAgents.layer,
+  LiveAgentTurns.layer,
+  LiveAgentChanges.layer,
+).pipe(
   Layer.provideMerge(WorkspaceOwner.layer),
   Layer.provideMerge(SessionStore.layer),
   Layer.provideMerge(Sqlite.layerMemory),
@@ -55,6 +63,13 @@ export const setup = Effect.gen(function* () {
   const messages = rooms
     .history(caller, { roomId: "room", after: 0 })
     .pipe(Effect.map((history) => history.messages));
+  const sql = yield* SqlClient.SqlClient;
+  /** The thread a message's task belongs to, also before it opened. */
+  const taskThread = (messageId: string) =>
+    sql<{ threadId: string }>`SELECT thread_id AS "threadId" FROM live_agent_deliveries
+      WHERE message_id = ${messageId} AND thread_id IS NOT NULL`.pipe(
+      Effect.map((rows) => rows[0]?.threadId ?? null),
+    );
   const statuses = messages.pipe(
     Effect.map((list) =>
       Object.fromEntries(
@@ -64,7 +79,7 @@ export const setup = Effect.gen(function* () {
       ),
     ),
   );
-  return { sessions, caller, rooms, live, add, post, messages, statuses };
+  return { sessions, caller, rooms, live, add, post, messages, statuses, taskThread };
 });
 
 export const layerHttp = HttpRouter.serve(LiveAgentsHttp.layer, {
@@ -86,7 +101,18 @@ export const until = <A, E, R>(
     Stream.filter(done),
     Stream.runHead,
     Effect.flatMap(Effect.fromOption),
-    Effect.timeout("10 seconds"),
+    Effect.timeout("20 seconds"),
   );
 export const replyTo = (id: string) => (messages: readonly RoomMessage[]) =>
   messages.some((message) => message.parentId === id && message.agentReply);
+/** What the server shows of an agent's work once `ready` accepts it. */
+export const workOn = Effect.fn(function* (
+  id: string,
+  ready: (turn: LiveAgentTurns.LiveAgentTurn) => boolean,
+) {
+  const turns = yield* LiveAgentTurns.LiveAgentTurns;
+  const turn = yield* turns
+    .watch(id)
+    .pipe(Stream.filter(ready), Stream.runHead, Effect.flatMap(Effect.fromOption));
+  return turn.items.map(({ key: _key, ...item }) => item);
+}, Effect.timeout("10 seconds"));

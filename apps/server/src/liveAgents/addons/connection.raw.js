@@ -14,6 +14,8 @@ const linecampFolder = NodePath.join(
 );
 const linecampBusyInterval = 20_000;
 const linecampReplyLimit = 90_000;
+const linecampStepInterval = 1_500;
+const linecampStepLimit = 8_000;
 
 const linecampFile = (tool, session) =>
   NodePath.join(
@@ -113,15 +115,40 @@ const linecampPause = (milliseconds, signal) =>
     if (signal.aborted) done();
   });
 
+const linecampCut = (text, limit) =>
+  text.length > limit ? `${text.slice(0, limit)}\n\n[The rest did not fit.]` : text;
+/** One step of the agent's work: something it wrote, or a tool it used. */
+const linecampTextStep = (key, kind, text, done) => ({
+  key,
+  kind,
+  status: done ? "completed" : "running",
+  text: linecampCut(text, linecampReplyLimit),
+});
+function linecampToolStep(key, title, status, input, output) {
+  const json = JSON.stringify(input ?? {}, (_name, value) =>
+    typeof value === "string" ? linecampCut(value, linecampStepLimit) : value,
+  );
+  return {
+    key,
+    kind: "tool",
+    status,
+    title: title.slice(0, 200),
+    ...(json.length > linecampReplyLimit ? {} : { input: json }),
+    ...(output ? { text: linecampCut(output, linecampStepLimit) } : {}),
+  };
+}
+
 /**
  * Takes one message at a time. `ask` puts the text in the session, calls `accepted` once the
- * session has it, and returns the agent's final answer. Returns a function that stops the loop.
+ * session has it, and returns the agent's final answer. It gives `show` a function that lists the
+ * steps so far, and ends the agent's run when `halted` aborts. Returns a function that stops the
+ * loop.
  */
 function runLinecampConnection(connection, { ask, disconnected }) {
   const stopped = new AbortController();
   const { signal } = stopped;
-  const send = (path, body) =>
-    linecampRequest(connection.address, path, connection.token, body, signal);
+  const send = (path, body, until = signal) =>
+    linecampRequest(connection.address, path, connection.token, body, until);
   const refused = (error) => error.status === 401;
   const report = async (body) => {
     for (let wait = 1_000; !signal.aborted; wait = Math.min(wait * 2, 60_000)) {
@@ -135,30 +162,72 @@ function runLinecampConnection(connection, { ask, disconnected }) {
       }
     }
   };
-  const answer = async (delivery) => {
-    const busy = setInterval(
-      () => void send("poll", { busy: true }).catch(() => {}),
-      linecampBusyInterval,
-    );
-    busy.unref?.();
+  const answer = async ({ id, prompt }) => {
+    const finished = new AbortController();
+    const halted = new AbortController();
+    const until = AbortSignal.any([signal, finished.signal]);
+    // LineCamp holds this request until someone stops the work.
+    const stayBusy = async () => {
+      while (!until.aborted) {
+        const asked = Date.now();
+        try {
+          const body = halted.signal.aborted ? { busy: true } : { busy: true, id };
+          if ((await send("poll", body, until)).stop) halted.abort();
+        } catch {
+          // The next request tells the server the same.
+        }
+        // An older server answers at once.
+        if (halted.signal.aborted || Date.now() - asked < 1_000)
+          await linecampPause(linecampBusyInterval, until);
+      }
+    };
+    let steps;
+    const sent = new Map();
+    const showSteps = async (end) => {
+      const changed = (await steps?.())?.filter(
+        (step) => sent.get(step.key) !== JSON.stringify(step),
+      );
+      while (changed?.length) {
+        const items = [];
+        let size = 0;
+        while (changed.length && items.length < 50 && size < 200_000) {
+          const step = changed.shift();
+          items.push(step);
+          size += JSON.stringify(step).length;
+        }
+        if ((await send("activity", { id, items }, end)).stop) halted.abort();
+        for (const step of items) sent.set(step.key, JSON.stringify(step));
+      }
+    };
+    const followSteps = async () => {
+      while (!until.aborted) {
+        await linecampPause(linecampStepInterval, until);
+        try {
+          if (!until.aborted) await showSteps(until);
+        } catch (error) {
+          // An older server has no place for steps.
+          if (error.status >= 400 && error.status < 500) return void (steps = undefined);
+        }
+      }
+    };
+    const background = [stayBusy(), followSteps()];
     let result;
     try {
-      const text = await ask(delivery.prompt, {
+      const text = await ask(prompt, {
         signal,
-        accepted: () => report({ id: delivery.id, status: "delivered" }),
+        halted: halted.signal,
+        accepted: () => report({ id, status: "delivered" }),
+        show: (list) => (steps = list),
       });
-      const cut = text.length > linecampReplyLimit;
-      result = {
-        id: delivery.id,
-        status: "replied",
-        text: cut ? `${text.slice(0, linecampReplyLimit)}\n\n[The rest did not fit.]` : text,
-      };
+      result = { id, status: "replied", text: linecampCut(text, linecampReplyLimit) };
     } catch (error) {
       if (signal.aborted || refused(error)) throw error;
-      result = { id: delivery.id, status: "failed" };
+      result = { id, status: "failed" };
     } finally {
-      clearInterval(busy);
+      finished.abort();
+      await Promise.all(background);
     }
+    await showSteps(signal).catch(() => {});
     await report(result);
   };
   void (async () => {

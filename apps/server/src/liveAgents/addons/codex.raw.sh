@@ -20,6 +20,54 @@ finished_turn() {
     found && /"type":"(task_complete|turn_aborted)"/ { print mixed ? "{}" : $0; exit }
   '
 }
+show_steps() {
+  show "$history" "$((start + 1))" '"type":"item_completed"' '"type":"(UserMessage|user_message)"'
+}
+# A WebSocket message. Its mask is zero, which leaves the text readable here.
+frame() {
+  if [ "${#1}" -lt 126 ]; then
+    # shellcheck disable=SC2059 -- The number has to be part of the format.
+    printf "\\201\\$(printf %o $((${#1} + 128)))"
+  else
+    # shellcheck disable=SC2059
+    printf "\\201\\376\\$(printf %o $((${#1} / 256)))\\$(printf %o $((${#1} % 256)))"
+  fi
+  printf '\000\000\000\000%s' "$1"
+}
+# tell_service METHOD PARAMS: Codex runs its sessions in a service that takes requests. An older Codex
+# has none, and then this changes nothing.
+tell_service() {
+  {
+    printf 'GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+    printf 'Sec-WebSocket-Key: bGluZWNhbXBsaW5lY2FtcA==\r\nSec-WebSocket-Version: 13\r\n\r\n'
+    # The service drops what arrives before it has answered this.
+    sleep 1
+    client='"clientInfo":{"name":"linecamp","version":"1"},"capabilities":{"experimentalApi":true}'
+    frame "{\"id\":1,\"method\":\"initialize\",\"params\":{$client}}"
+    frame '{"method":"initialized"}'
+    frame "{\"id\":2,\"method\":\"$1\",\"params\":{\"threadId\":\"$thread\",$2}}"
+    sleep 1
+  } | codex app-server proxy >/dev/null 2>&1
+}
+interrupt() {
+  turn=$(tail -c "+$((start + 1))" "$history" | awk -v marker="message $(cat "$folder/marker")]" '
+    index($0, marker) { found = 1 }
+    found && match($0, /"turn_id":"[^"]*"/) { print substr($0, RSTART + 11, RLENGTH - 12); exit }
+  ')
+  tell_service turn/interrupt "\"turnId\":\"$turn\""
+}
+# After an interrupted turn, Codex keeps queued messages until someone starts them. This starts ours
+# and leaves those of the session's own person.
+start_queued() {
+  [ -n "$queued" ] || return 0
+  if tail -c "+$((start + 1))" "$history" | grep -q "message $(cat "$folder/marker")\]"; then
+    queued=
+    return
+  fi
+  case $(tail -c 200000 "$history" | grep -Eo '"type":"(task_started|task_complete|turn_aborted)"' | tail -n 1) in
+    *turn_aborted*) tell_service thread/queue/start "\"queuedSubmissionId\":\"$queued\"" ;;
+  esac
+}
 answer() {
   take
   history=$(find "${CODEX_HOME:-$HOME/.codex}/sessions" -name "*$thread*.jsonl" 2>/dev/null | head -n 1)
@@ -32,18 +80,26 @@ answer() {
   resume=
   ! codex queue --help 2>/dev/null | grep -q -e --resume || resume=--resume
   # shellcheck disable=SC2086 -- Empty, or one option.
-  if ! codex queue --thread "$thread" --message "$(cat "$folder/prompt")" $resume >/dev/null 2>&1; then
+  if ! queued=$(codex queue --thread "$thread" --message "$(cat "$folder/prompt")" $resume 2>/dev/null); then
     report failed
     return
   fi
+  queued=$(printf '%s\n' "$queued" | sed -n 's/^Queued message \([0-9a-f-]*\) .*/\1/p')
   report delivered
   seconds=0
+  interrupted=
   while kill -0 "$codex" 2>/dev/null; do
     sleep 2
     finished_turn >"$folder/finished"
     if [ -s "$folder/finished" ]; then
+      show_steps || :
       report replied "$folder/finished"
       return
+    fi
+    start_queued
+    if ! show_steps && [ -z "$interrupted" ]; then
+      interrupted=1
+      interrupt
     fi
     seconds=$((seconds + 2))
     [ $((seconds % 20)) -ne 0 ] || still_connected

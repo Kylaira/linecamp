@@ -1,4 +1,5 @@
 import type {
+  ProjectId,
   AgentProfile,
   LiveAgentCode,
   LiveAgentCreate,
@@ -20,6 +21,7 @@ import {
   roomPostInput,
   editRoomMentions,
   roomMentionTrigger,
+  roomRecipients,
   roomComposerKeyAllowed,
   type RoomMention,
   type RoomComposerKey,
@@ -43,6 +45,7 @@ export interface RoomPort {
   post(input: RoomPost): Promise<RoomMessage>;
   archive(roomId: string, archived: boolean): Promise<Room>;
   member(roomId: string, profileId: string, present: boolean): Promise<RoomDetail>;
+  taskProject?(roomId: string, projectId: ProjectId | null): Promise<Room>;
   createLive?(input: LiveAgentCreate): Promise<LiveAgentCode>;
   renewLiveCode?(profileId: string): Promise<LiveAgentCode>;
   disconnectLive?(profileId: string): Promise<void>;
@@ -586,7 +589,7 @@ export class RoomController {
   post() {
     const { selected, text, parentId, mentions } = this.value;
     const mentionProfileIds = this.value.mentionsEnabled
-      ? [...new Set(mentions.map((mention) => mention.profileId))].sort()
+      ? roomRecipients(text, mentions, this.mentionShortcuts())
       : [];
     if (!selected) return Promise.resolve();
     this.postAttempt = roomRequest(
@@ -627,6 +630,16 @@ export class RoomController {
     if (!selected || detail._tag !== "Success") return Promise.resolve();
     return this.mutate(
       () => this.port.archive(selected, detail.value.room.archivedAt === null),
+      (room) => this.patch({ detail: { _tag: "Success", value: { ...detail.value, room } } }),
+    );
+  }
+  /** Picks the project that threads for this room's tasks open in. */
+  setTaskProject(projectId: ProjectId | null) {
+    const { detail, selected } = this.value;
+    const taskProject = this.port.taskProject;
+    if (!selected || !taskProject || detail._tag !== "Success") return Promise.resolve();
+    return this.mutate(
+      () => taskProject(selected, projectId),
       (room) => this.patch({ detail: { _tag: "Success", value: { ...detail.value, room } } }),
     );
   }

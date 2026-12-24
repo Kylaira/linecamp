@@ -510,6 +510,7 @@
       }
     ]
   ],
+  "26690e6582440adc": "Oczekuje na rozpoczęcie",
   "ea21c65daf87e2cb": "Podaj nazwę dla tego widoku.",
   "e904762129dd1de6": ["Użyj maksymalnie ", ["max"], " znaków."],
   "171d2bd28d10fcc1": "Widok o tej nazwie już istnieje.",
@@ -10622,6 +10623,8 @@
   "8178a60ae9696668": "Zaktualizuj ten serwer, aby wysyłać pliki z odpowiedziami na pytania",
   "ed9c6eb7c5321dcf": "Załącz ponownie przerwany plik albo usuń go",
   "9c1fd8d1616cfe23": "Załącz ponownie przerwane pliki albo usuń je",
+  "2b97d4f38e2dc56e": "Ustawione przez agenta",
+  "3d1263a42a076298": "Ten agent zachowuje uprawnienia, które ma we własnym narzędziu.",
   "2221248c726b52db": "Wybierz co najmniej jeden model.",
   "971b21465081ce11": "Wysyłanie, gdy gotowe",
   "80391d61ed9e0839": "Wznów wątek",
@@ -25883,6 +25886,8 @@
   "63f519a827f51a44": "Właściciel może tworzyć agentów i łączyć komputery. Możesz dodawać istniejących agentów.",
   "cee6a3dd1ec20c03": "Połącz działającego agenta",
   "d33fb56ab81849b6": "Połącz komputer",
+  "71e62bcd706d7446": "Otwieraj wątki zadań w",
+  "fcfbf3984442fe9e": "Zleć agentowi pracę, a otworzy tutaj wątek. Podłączony agent nadal pracuje we własnym folderze.",
   "b877768c84befbf9": "Ładowanie pokoju…",
   "9d8242226ca02709": "Wybierz pokój na pasku bocznym lub utwórz nowy, aby zebrać w nim agentów.",
   "7561040a7b46e6de": "To urządzenie wymaga dostępu do obszaru roboczego. Poproś właściciela o przyznanie dostępu kontrolera lub przeglądającego.",

@@ -24,6 +24,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.roomsCreate]: AuthOrchestrationOperateScope,
   [WS_METHODS.roomsPost]: AuthOrchestrationOperateScope,
   [WS_METHODS.roomsSetArchived]: AuthOrchestrationOperateScope,
+  [WS_METHODS.roomsSetTaskProject]: AuthOrchestrationOperateScope,
   [WS_METHODS.roomsSetMember]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentAssignmentsAccept]: AuthTerminalOperateScope,
   [WS_METHODS.agentAssignmentsCancel]: AuthOrchestrationOperateScope,
