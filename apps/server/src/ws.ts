@@ -25,6 +25,7 @@ import {
   AuthAccessStreamError,
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
+  AuthFilesystemWriteScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   EnvironmentAuthorizationError,
@@ -312,6 +313,7 @@ import * as WorkspaceFolders from "./workspace/WorkspaceFolders.ts";
 import * as LayoutCommandApprovalWrites from "./workspace/LayoutCommandApprovalWrites.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import * as KnownWorkspaces from "./workspace/KnownWorkspaces.ts";
+import { ReadConfinement } from "./workspace/ReadConfinement.ts";
 import * as WorkspaceFileSystem from "./workspace/WorkspaceFileSystem.ts";
 import { readWorkflowScript } from "./orchestration-v2/workflowScriptQuery.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
@@ -5253,6 +5255,26 @@ export interface WsConnectionContext {
   readonly middleware: Layer.Layer<RpcScopeAuthorization | RpcInstrumentation.RpcInstrumentation>;
 }
 
+/**
+ * Writing files or opening a terminal already reaches the whole OS account. A connection that
+ * can do neither, such as a viewer's, reads only inside known workspaces.
+ */
+export const confinedMiddleware = (
+  { middleware, session }: Pick<WsConnectionContext, "middleware" | "session">,
+  contains: KnownWorkspaces.KnownWorkspaces["Service"]["contains"],
+) =>
+  middleware.pipe(
+    Layer.provide(
+      Layer.succeed(ReadConfinement, {
+        confine:
+          session.scopes.includes(AuthFilesystemWriteScope) ||
+          session.scopes.includes(AuthTerminalOperateScope)
+            ? null
+            : contains,
+      }),
+    ),
+  );
+
 export const makeWsRoute = <E, R>(
   startRpcServer: (
     connection: WsConnectionContext,
@@ -5424,11 +5446,12 @@ export const layer = Layer.unwrap(
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const sql = yield* SqlClient.SqlClient;
+    const knownWorkspaces = yield* KnownWorkspaces.KnownWorkspaces;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
         Effect.provide(
           Layer.merge(
-            connection.middleware,
+            confinedMiddleware(connection, knownWorkspaces.contains),
             Layer.unwrap(
               Effect.map(serverBrowser.profileReporter, (reportProfiles) =>
                 layerWsRpc(
