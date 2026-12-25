@@ -359,9 +359,24 @@ it.live("answers from an open Claude Code session", () =>
             : idle.child.once("exit", () => resolve()),
         ),
     );
+    const requestFile = NodePath.join(saved, "claude-one/request");
+    const leftBehind = NodeFS.readFileSync(requestFile, "utf8");
+    const asking = Promise.withResolvers<void>();
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        NodeFS.watch(NodePath.join(saved, "claude-one"), () => {
+          if (!NodeFS.existsSync(requestFile)) return;
+          const request = NodeFS.readFileSync(requestFile, "utf8");
+          if (request !== "" && request !== leftBehind) asking.resolve();
+        }),
+      ),
+      (watching) => Effect.sync(() => watching.close()),
+    );
     const reopened = yield* hook("one", ["listen"]);
     // The session that came back ends the listener that was left behind.
     yield* idle.ended;
+    // Until LineCamp sees that the old request is gone, it could still hand it the message.
+    yield* Effect.promise(() => asking.promise).pipe(Effect.timeout("15 seconds"));
     yield* post("e", "Fifth");
     const fifth = yield* reopened.ended;
     expect(fifth.stderr).toContain("Fifth");
