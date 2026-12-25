@@ -18,6 +18,7 @@ import {
   collectLimitAccounts,
   remainingPercent,
 } from "@linecamp/shared/usageLimits";
+import { loadEnglishCopy } from "@linecamp/shared/englishCopy";
 import { collectLimitNotices } from "@linecamp/shared/usageLimitsCopy";
 import { CacheSavings } from "@linecamp/shared/usageMerge";
 import * as Console from "effect/Console";
@@ -233,6 +234,7 @@ const runUsage = Effect.fn("cli.usage")(
             return yield* new UsageCommandError({
               message: "The server did not return a limits snapshot.",
             });
+          yield* Effect.promise(loadEnglishCopy);
           return limitsReport(snapshot, DateTime.formatIso(yield* DateTime.now));
         }
         const summary = yield* client[WS_METHODS.serverGetUsageSummary]({

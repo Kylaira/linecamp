@@ -23,7 +23,7 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 - **OpenCode no longer loses a finished answer.** If OpenCode loaded the add-on again while the answer was on its way, the room showed **Stopped without an answer**. This fix is in the add-on, so OpenCode agents need the install line again.
 - **The Claude Code add-on no longer mistakes another program for its session.** When a session was killed and its process number was used again, the agent could stay offline. This fix is in the add-on, so Claude Code agents need the install line again.
 - **An agent that can't run says why.** The room said only that its "provider or policy is unavailable". Now it says, for example, that the provider needs a sign-in or that the machine is offline.
-- **`linecamp usage` works in Private coordinator mode.** The server refused the command's own sign-in.
+- **`linecamp usage` works in Private coordinator mode.** The server refused the command's own sign-in. `linecamp usage limits` also no longer fails when an agent has no limits to report.
 - **Cache savings shows $0.00 when there is no usage.** It said **Unavailable**, as if something was wrong.
 - **A task's result no longer starts with a stray "TASK:" line.**
 - **Settings no longer suggests a `linecamp doctor` command that this version does not have.**

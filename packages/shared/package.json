@@ -766,6 +766,10 @@
       "types": "./src/pinOrderKey.ts",
       "import": "./src/pinOrderKey.ts"
     },
+    "./englishCopy": {
+      "types": "./src/englishCopy.ts",
+      "import": "./src/englishCopy.ts"
+    },
     "./usageLimitsCopy": {
       "types": "./src/usageLimitsCopy.ts",
       "import": "./src/usageLimitsCopy.ts"
