@@ -6532,7 +6532,6 @@
   "7a9aecbb0df4bf6b": ["Déplacer ", ["item"], " vers ", ["line"]],
   "2c1b72057929c0eb": ["Retirer ", ["item"]],
   "5d4bc25be26e6736": "Supprimer les anciens appels d’outils",
-  "770555c758a61386": "Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.",
   "b32fc1de431873be": "Supprime définitivement la trace de ce que les agents ont fait : commandes, modifications de fichiers, recherches, autres appels d’outils et raisonnement. Cela se produit après 2 jours d’inactivité d’un sous-agent ou 30 jours pour un autre fil. Les longues entrées et sorties d’outils antérieures à un compactage sont supprimées après 2 jours. Les messages et les réponses restent, et les fichiers de vos projets ne sont pas touchés. Pour un agent connecté, cette trace est la seule copie de ses étapes dont dispose LineCamp. S’exécute seulement quand la base de données dépasse 1 Gio.",
   "c8c52fccfab3ed12": "Jours d’inactivité",
   "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",

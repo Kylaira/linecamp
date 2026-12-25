@@ -6568,7 +6568,6 @@
   "7a9aecbb0df4bf6b": [["item"], "を", ["line"], "へ移動"],
   "2c1b72057929c0eb": [["item"], "を削除"],
   "5d4bc25be26e6736": "古いツール呼び出しを削除",
-  "770555c758a61386": "Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.",
   "b32fc1de431873be": "エージェントが行ったことの記録（コマンド、ファイル編集、検索、その他のツール呼び出し、推論）を完全に削除します。サブエージェントは2日間、その他のスレッドは30日間操作がないと削除されます。圧縮より前の長いツール入力と出力は、圧縮の2日後に削除します。メッセージと回答は残り、プロジェクト内のファイルには触れません。接続したエージェントの場合、この記録は LineCamp が持つそのステップの唯一のコピーです。データベースが 1 GiB を超えている場合にのみ実行されます。",
   "c8c52fccfab3ed12": "非アクティブ日数",
   "bd1801b4c1402c9f": "自動で対応済みにするデフォルトが異なります",

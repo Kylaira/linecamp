@@ -6543,7 +6543,6 @@
   "7a9aecbb0df4bf6b": ["Mover ", ["item"], " a ", ["line"]],
   "2c1b72057929c0eb": ["Quitar ", ["item"]],
   "5d4bc25be26e6736": "Eliminar llamadas a herramientas antiguas",
-  "770555c758a61386": "Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.",
   "b32fc1de431873be": "Elimina de forma permanente el registro de lo que hicieron los agentes: comandos, ediciones de archivos, búsquedas, otras llamadas a herramientas y razonamiento. Ocurre cuando un subagente lleva 2 días inactivo u otro hilo lleva 30 días. Las entradas y salidas largas de herramientas anteriores a una compactación se eliminan después de 2 días. Los mensajes y las respuestas se conservan, y los archivos de tus proyectos no se tocan. En un agente conectado, este registro es la única copia de sus pasos que tiene LineCamp. Solo se ejecuta cuando la base de datos supera 1 GiB.",
   "c8c52fccfab3ed12": "Días de inactividad",
   "bd1801b4c1402c9f": "Los valores predeterminados de resolución automática difieren",

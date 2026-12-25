@@ -6706,7 +6706,6 @@
   "7a9aecbb0df4bf6b": [["item"], " nach ", ["line"], " verschieben"],
   "2c1b72057929c0eb": [["item"], " entfernen"],
   "5d4bc25be26e6736": "Alte Tool-Aufrufe löschen",
-  "770555c758a61386": "Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.",
   "b32fc1de431873be": "Löscht dauerhaft die Aufzeichnung dessen, was Agenten getan haben: Befehle, Dateiänderungen, Suchen, andere Tool-Aufrufe und Denkschritte. Das geschieht, wenn ein Subagent 2 Tage oder ein anderer Thread 30 Tage inaktiv war. Lange Tool-Eingaben und -Ausgaben von vor einer Komprimierung werden nach 2 Tagen gelöscht. Nachrichten und Antworten bleiben, und die Dateien in deinen Projekten werden nicht angerührt. Bei einem verbundenen Agenten ist diese Aufzeichnung LineCamps einzige Kopie seiner Schritte. Läuft nur, wenn die Datenbank größer als 1 GiB ist.",
   "c8c52fccfab3ed12": "Inaktive Tage",
   "bd1801b4c1402c9f": "Standards für automatisches Erledigen unterscheiden sich",
