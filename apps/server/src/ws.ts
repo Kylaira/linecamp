@@ -4124,6 +4124,7 @@ const layerWsRpc = (
           [WS_METHODS.liveAgentsCreate]: (input) => liveAgents.create(currentSession, input),
           [WS_METHODS.liveAgentsRenewCode]: (input) =>
             liveAgents.renewCode(currentSession, input.profileId),
+          [WS_METHODS.liveAgentsInvite]: (input) => liveAgents.invite(currentSession, input),
           [WS_METHODS.liveAgentsDisconnect]: (input) =>
             liveAgents.disconnect(currentSession, input.profileId),
           [WS_METHODS.liveAgentsSubscribe]: () => liveAgents.subscribe(currentSession),

@@ -7,6 +7,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 const MAX_STEP_LENGTH = 8_000;
+/** An add-on sends 25 lines at a time. Anyone can send a log before LineCamp knows who they are. */
+const MAX_LOG_LINES = 100;
 const optional = Schema.optionalKey;
 const Values = Schema.Record(Schema.String, Schema.Unknown);
 const Texts = Schema.Union([
@@ -190,7 +192,7 @@ function codexSteps(line: string): ReadonlyArray<LiveAgentActivityItem> {
 /** The steps in lines that a shell add-on copied from Claude Code's or Codex's own session file. */
 export const stepsInToolLog = (log: string): ReadonlyArray<LiveAgentActivityItem> =>
   log
-    .split("\n")
+    .split("\n", MAX_LOG_LINES)
     .flatMap((line) => [...claudeSteps(line), ...codexSteps(line)])
     .map((item) => ({ ...item, key: item.key.slice(0, 200) }))
     .slice(0, LIVE_AGENT_ACTIVITY_MAX_ITEMS);

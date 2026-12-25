@@ -5,6 +5,8 @@ import {
   type LiveAgentCode,
   LiveAgentCreate,
   LiveAgentError,
+  type LiveAgentInvite,
+  type LiveAgentInviteCreate,
   type LiveAgentJoinRequest,
   type LiveAgentJoinResult,
   type LiveAgentPollResult,
@@ -33,6 +35,7 @@ import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { parseRoomTask, withoutRoomTask } from "../rooms/roomTask.ts";
 import * as LiveAgentChanges from "./LiveAgentChanges.ts";
+import { freeName, invitedName, makeLiveAgentInvites } from "./liveAgentInvites.ts";
 import { liveAgentPrompt, liveAgentThreadPrompt } from "./liveAgentPrompt.ts";
 import * as LiveAgentTurns from "./LiveAgentTurns.ts";
 
@@ -40,6 +43,8 @@ type Caller = Parameters<WorkspaceOwner.WorkspaceOwner["Service"]["requireOwner"
 type Failure = LiveAgentError | WorkspaceOwnerError;
 
 const CODE_TTL = Duration.minutes(15);
+const INVITE_TTL = Duration.hours(1);
+const MAX_ROOM_MEMBERS = 100;
 /** A claimed message goes out again when its add-on never confirmed it, such as after a crash. */
 const CLAIM_LEASE = Duration.minutes(2);
 /** A question from yesterday should not start work when an agent comes back. */
@@ -63,10 +68,19 @@ export class LiveAgents extends Context.Service<
       caller: Caller,
       profileId: string,
     ) => Effect.Effect<LiveAgentCode, Failure>;
+    /** A code that lets agents join a room by themselves, each under its own name. */
+    readonly invite: (
+      caller: Caller,
+      input: LiveAgentInviteCreate,
+    ) => Effect.Effect<LiveAgentInvite, Failure>;
+    /** Fails when nobody can join with this code anymore. */
+    readonly checkInvite: (code: string) => Effect.Effect<void, LiveAgentError>;
     readonly disconnect: (caller: Caller, profileId: string) => Effect.Effect<void, Failure>;
     readonly subscribe: (caller: Caller) => Stream.Stream<LiveAgentsSnapshot, Failure>;
     readonly join: (
       input: LiveAgentJoinRequest,
+      /** What the session already connects with, if it is connected. An invite keeps it. */
+      connected?: string,
     ) => Effect.Effect<LiveAgentJoinResult, LiveAgentError>;
     /** The next message for this agent, waiting a while for one to arrive. */
     readonly poll: (
@@ -97,6 +111,7 @@ const make = Effect.gen(function* () {
   const turns = yield* LiveAgentTurns.LiveAgentTurns;
   const random = yield* SecureRandom.SecureRandom;
   const digest = yield* Digest.Digest;
+  const invites = makeLiveAgentInvites();
 
   const storage = (cause: unknown) => new LiveAgentError({ reason: "storage_failed", cause });
   const secret = random.randomBytes(24).pipe(
@@ -140,12 +155,26 @@ const make = Effect.gen(function* () {
     if (!rows.length) return yield* new LiveAgentError({ reason: "not_found" });
   });
 
+  const insertAgent = Effect.fn("LiveAgents.insertAgent")(function* (
+    principalId: string,
+    id: string,
+    name: string,
+  ) {
+    const environmentId = yield* identity.getEnvironmentId;
+    const model = yield* encodeModel(LIVE_AGENT_MODEL_SELECTION).pipe(Effect.mapError(storage));
+    const now = yield* isoNow;
+    yield* sql`INSERT INTO agent_profiles (id, owner_principal_id, revision, name, purpose, environment_id,
+      model_selection_json, runtime_mode_ceiling, concurrency, archived_at, created_at, updated_at,
+      create_request_json, create_result_json)
+      VALUES (${id}, ${principalId}, 1, ${name}, '', ${environmentId}, ${model},
+        'approval-required', 1, NULL, ${now}, ${now}, '', '')`;
+    yield* sql`INSERT INTO live_agents (profile_id) VALUES (${id})`;
+  });
+
   const create = Effect.fn("LiveAgents.create")(function* (caller: Caller, input: LiveAgentCreate) {
     const value = yield* decodeCreate(input).pipe(
       Effect.mapError((cause) => new LiveAgentError({ reason: "invalid_input", cause })),
     );
-    const environmentId = yield* identity.getEnvironmentId;
-    const model = yield* encodeModel(LIVE_AGENT_MODEL_SELECTION).pipe(Effect.mapError(storage));
     const result = yield* transaction(
       Effect.gen(function* () {
         const authority = yield* owner.requireOwner(caller, ["settings:write"]);
@@ -158,13 +187,7 @@ const make = Effect.gen(function* () {
           yield* requireLive(authority.principalId, value.id);
           return yield* issueCode(value.id);
         }
-        const now = yield* isoNow;
-        yield* sql`INSERT INTO agent_profiles (id, owner_principal_id, revision, name, purpose, environment_id,
-          model_selection_json, runtime_mode_ceiling, concurrency, archived_at, created_at, updated_at,
-          create_request_json, create_result_json)
-          VALUES (${value.id}, ${authority.principalId}, 1, ${value.name}, '', ${environmentId}, ${model},
-            'approval-required', 1, NULL, ${now}, ${now}, '', '')`;
-        yield* sql`INSERT INTO live_agents (profile_id) VALUES (${value.id})`;
+        yield* insertAgent(authority.principalId, value.id, value.name);
         return yield* issueCode(value.id);
       }),
     );
@@ -182,6 +205,35 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  const invite = Effect.fn("LiveAgents.invite")(function* (
+    caller: Caller,
+    { roomId }: LiveAgentInviteCreate,
+  ) {
+    const principalId = yield* transaction(
+      Effect.gen(function* () {
+        const authority = yield* owner.requireOwner(caller, ["settings:write"]);
+        yield* requireRoom(authority.principalId, roomId);
+        return authority.principalId;
+      }),
+    );
+    const [id, code, now, expiresAt] = yield* Effect.all([
+      secret,
+      secret,
+      isoNow,
+      isoIn(INVITE_TTL),
+    ]);
+    invites.add(yield* hash(code), { id, principalId, roomId, expiresAt }, now);
+    return { id, code, expiresAt };
+  });
+  const requireRoom = Effect.fn("LiveAgents.requireRoom")(function* (
+    principalId: string,
+    roomId: string,
+  ) {
+    const rows = yield* sql`SELECT id FROM rooms
+      WHERE id = ${roomId} AND owner_principal_id = ${principalId} AND archived_at IS NULL`;
+    if (!rows.length) return yield* new LiveAgentError({ reason: "not_found" });
+  });
+
   const disconnect = Effect.fn("LiveAgents.disconnect")(function* (
     caller: Caller,
     profileId: string,
@@ -195,6 +247,7 @@ const make = Effect.gen(function* () {
           WHERE profile_id = ${profileId} AND status IN ('queued','sent','delivered')`;
       }),
     );
+    invites.end(profileId);
     yield* changes.notify;
   });
 
@@ -217,7 +270,9 @@ const make = Effect.gen(function* () {
       ORDER BY p.created_at, p.id`.pipe(Effect.mapError(storage));
     const agents = rows.map((row): LiveAgent => {
       const tool = decodeTool(row.tool);
+      const inviteId = invites.usedBy(row.profileId);
       return {
+        ...(inviteId === undefined ? {} : { inviteId }),
         profileId: row.profileId,
         name: row.name,
         status:
@@ -249,26 +304,99 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  const join = Effect.fn("LiveAgents.join")(function* (input: LiveAgentJoinRequest) {
+  /**
+   * The agent an invited session becomes: the one it already is, one that comes back, or a new one.
+   * Only the token proves which agent a session is. What it says about itself does not, so without a
+   * token it can only come back as an agent of this one room.
+   */
+  const invitedAgent = Effect.fn("LiveAgents.invitedAgent")(function* (
+    { principalId, roomId }: { readonly principalId: string; readonly roomId: string },
+    input: LiveAgentJoinRequest,
+    connected: string | undefined,
+  ) {
+    if (connected !== undefined) {
+      const current = yield* sql<{ profileId: string; name: string }>`
+        SELECT l.profile_id AS "profileId", p.name FROM live_agents l
+        JOIN agent_profiles p ON p.id = l.profile_id
+        WHERE l.token_hash = ${yield* hash(connected)} AND p.owner_principal_id = ${principalId}
+          AND p.archived_at IS NULL`;
+      if (current[0]) return { ...current[0], token: connected };
+    }
+    const agents = yield* sql<{ profileId: string; name: string; away: number }>`
+      SELECT p.id AS "profileId", p.name, COALESCE(l.last_seen_at < ${yield* online}
+          AND l.tool = ${input.tool} AND l.host = ${input.host}, 0)
+        AND (SELECT group_concat(room_id) FROM room_members WHERE profile_id = p.id) IS ${roomId} AS away
+      FROM agent_profiles p LEFT JOIN live_agents l ON l.profile_id = p.id
+      WHERE p.owner_principal_id = ${principalId} AND p.archived_at IS NULL`;
+    const name = invitedName(input.name, input.host);
+    const same = agents.find(
+      (agent) => agent.away && agent.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (same) return { profileId: same.profileId, name: same.name, token: null };
+    const profileId = yield* secret;
+    const free = freeName(
+      name,
+      agents.map((agent) => agent.name),
+    );
+    yield* insertAgent(principalId, profileId, free);
+    return { profileId, name: free, token: null };
+  });
+  const openInvite = Effect.fn("LiveAgents.openInvite")(function* (codeHash: string) {
+    const invite = invites.find(codeHash, yield* isoNow);
+    if (!invite) return yield* new LiveAgentError({ reason: "invalid_code" });
+    yield* requireRoom(invite.principalId, invite.roomId);
+    return invite;
+  });
+  const checkInvite = Effect.fn("LiveAgents.checkInvite")(function* (code: string) {
+    yield* transaction(Effect.flatMap(hash(code), openInvite));
+  });
+  const joinByInvite = Effect.fn("LiveAgents.joinByInvite")(function* (
+    codeHash: string,
+    input: LiveAgentJoinRequest,
+    connected: string | undefined,
+  ) {
+    const used = yield* openInvite(codeHash);
+    const agent = yield* invitedAgent(used, input, connected);
+    const members = yield* sql<{ profileId: string }>`
+      SELECT profile_id AS "profileId" FROM room_members WHERE room_id = ${used.roomId}`;
+    const full =
+      members.length >= MAX_ROOM_MEMBERS &&
+      !members.some((member) => member.profileId === agent.profileId);
+    if (full || !invites.accepts(used, agent.profileId))
+      return yield* new LiveAgentError({ reason: "room_full" });
+    yield* sql`INSERT OR IGNORE INTO room_members (room_id, profile_id) VALUES (${used.roomId}, ${agent.profileId})`;
+    return { agent, used };
+  });
+
+  const join = Effect.fn("LiveAgents.join")(function* (
+    input: LiveAgentJoinRequest,
+    connected?: string,
+  ) {
     const token = yield* secret;
-    const result = yield* transaction(
+    const { used, ...result } = yield* transaction(
       Effect.gen(function* () {
         const now = yield* isoNow;
+        const codeHash = yield* hash(input.code);
         const rows = yield* sql<{ profileId: string; name: string }>`
           SELECT l.profile_id AS "profileId", p.name FROM live_agents l
           JOIN agent_profiles p ON p.id = l.profile_id
-          WHERE l.code_hash = ${yield* hash(input.code)} AND l.code_expires_at > ${now} AND p.archived_at IS NULL`;
-        const agent = rows[0];
-        if (!agent) return yield* new LiveAgentError({ reason: "invalid_code" });
+          WHERE l.code_hash = ${codeHash} AND l.code_expires_at > ${now} AND p.archived_at IS NULL`;
+        const invited = rows[0] ? undefined : yield* joinByInvite(codeHash, input, connected);
+        if (invited && invited.agent.token !== null)
+          return { ...invited.agent, token: invited.agent.token, used: invited.used };
+        const agent = rows[0] ?? invited!.agent;
+        // An invited session may still have to load the add-on, so it counts as here once it asks.
+        const seen = invited ? null : now;
         yield* sql`UPDATE live_agents SET code_hash = NULL, code_expires_at = NULL, token_hash = ${yield* hash(token)},
-          tool = ${input.tool}, host = ${input.host}, session = ${input.session}, connected_at = ${now}, last_seen_at = ${now}
+          tool = ${input.tool}, host = ${input.host}, session = ${input.session}, connected_at = ${now}, last_seen_at = ${seen}
           WHERE profile_id = ${agent.profileId}`;
         // The new session never saw what the old one was working on.
         yield* sql`UPDATE live_agent_deliveries SET status = 'failed', updated_at = ${now}
           WHERE profile_id = ${agent.profileId} AND status = 'delivered'`;
-        return { ...agent, token };
+        return { ...agent, token, used: invited?.used };
       }),
     );
+    used?.joined.add(result.profileId);
     yield* changes.notify;
     return result;
   });
@@ -311,7 +439,7 @@ const make = Effect.gen(function* () {
         yield* sql`UPDATE live_agents SET last_seen_at = ${now} WHERE profile_id = ${agent.profileId}`;
         const expired = yield* expireOld;
         const moved = !wasOnline || expired.length > 0;
-        if (busy) return { delivery: null, changed: moved };
+        if (busy) return { delivery: null, changed: moved, profileId: agent.profileId };
         // An agent takes one message at a time, so asking for the next means it lost this one.
         const lost =
           yield* sql`UPDATE live_agent_deliveries SET status = 'failed', updated_at = ${now}
@@ -333,12 +461,15 @@ const make = Effect.gen(function* () {
             AND (d.status = 'queued' OR (d.status = 'sent' AND d.claimed_at < ${yield* isoAgo(CLAIM_LEASE)}))
           ORDER BY d.created_at, m.sequence LIMIT 1`;
         const next = rows[0];
-        if (!next) return { delivery: null, changed };
+        if (!next) return { delivery: null, changed, profileId: agent.profileId };
         yield* sql`UPDATE live_agent_deliveries SET status = 'sent', claimed_at = ${now}, updated_at = ${now} WHERE id = ${next.id}`;
-        const reference = (yield* hash(next.id)).slice(0, 8);
+        // Whoever writes in a room picks the message's id. The token keeps them from working out the
+        // reference and planting it in the session ahead of time.
+        const reference = (yield* hash(`${token}:${next.id}`)).slice(0, 8);
         const delivery = (prompt: string) => ({
           delivery: { id: next.id, roomTitle: next.title, prompt },
           changed: true,
+          profileId: agent.profileId,
         });
         if (next.roomId === null)
           return delivery(
@@ -358,6 +489,7 @@ const make = Effect.gen(function* () {
           liveAgentPrompt({
             reference,
             roomTitle: next.title,
+            name: agent.name,
             text: next.text,
             replyingTo: next.parentText,
             recent: recent.toReversed(),
@@ -367,9 +499,11 @@ const make = Effect.gen(function* () {
     ).pipe(Effect.tap((result) => (result.changed ? changes.notify : Effect.void)));
   });
 
-  const stopped = Effect.fn("LiveAgents.stopped")(function* (id: string) {
+  const stopped = Effect.fn("LiveAgents.stopped")(function* (profileId: string, id: string) {
     const rows = yield* sql<{ status: string }>`
-      SELECT status FROM live_agent_deliveries WHERE id = ${id}`.pipe(Effect.mapError(storage));
+      SELECT status FROM live_agent_deliveries WHERE id = ${id} AND profile_id = ${profileId}`.pipe(
+      Effect.mapError(storage),
+    );
     return rows[0]?.status === "cancelled";
   });
 
@@ -384,7 +518,7 @@ const make = Effect.gen(function* () {
         const first = yield* claim(token, busy);
         if (busy && working !== undefined) {
           const waitForStop = Effect.gen(function* () {
-            while (!(yield* stopped(working))) yield* PubSub.take(subscription);
+            while (!(yield* stopped(first.profileId, working))) yield* PubSub.take(subscription);
             return { delivery: null, stop: true };
           });
           return yield* waitForStop.pipe(
@@ -490,7 +624,18 @@ const make = Effect.gen(function* () {
     yield* changes.notify;
   });
 
-  return LiveAgents.of({ create, renewCode, disconnect, subscribe, join, poll, activity, report });
+  return LiveAgents.of({
+    create,
+    renewCode,
+    invite,
+    checkInvite,
+    disconnect,
+    subscribe,
+    join,
+    poll,
+    activity,
+    report,
+  });
 });
 
 export const layer = Layer.effect(LiveAgents, make).pipe(

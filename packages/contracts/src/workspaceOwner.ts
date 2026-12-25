@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import { AuthClientMetadataDeviceType } from "./auth.ts";
 import { AuthSessionId } from "./baseSchemas.ts";
 
 export const WorkspaceRole = Schema.Literals(["owner", "controller", "viewer"]);
@@ -36,6 +37,16 @@ export const WorkspaceOwnerClient = Schema.Struct({
   bound: Schema.Boolean,
   role: Schema.optional(WorkspaceRole),
   expiresAt: Schema.String,
+  /** What tells two devices with the same name apart. Older servers omit it. */
+  device: Schema.optional(
+    Schema.Struct({
+      deviceType: AuthClientMetadataDeviceType,
+      os: Schema.optional(Schema.String),
+      browser: Schema.optional(Schema.String),
+      connected: Schema.Boolean,
+      lastConnectedAt: Schema.NullOr(Schema.String),
+    }),
+  ),
 });
 export type WorkspaceOwnerClient = typeof WorkspaceOwnerClient.Type;
 export class WorkspaceOwnerError extends Schema.TaggedError<WorkspaceOwnerError>()(

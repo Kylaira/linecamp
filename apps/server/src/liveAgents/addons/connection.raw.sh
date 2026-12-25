@@ -3,6 +3,7 @@
 # rooms. It only makes outgoing requests to that server.
 umask 077
 linecamp_home=${XDG_CONFIG_HOME:-$HOME/.config}/linecamp/live
+connected=
 
 # send PATH OUTPUT [curl options]: prints the HTTP status, or 000 when the server is unreachable.
 send() {
@@ -20,8 +21,13 @@ send_as_agent() {
   shift 2
   send "$agent_path" "$agent_output" -H "@$folder/token" "$@"
 }
-# join TOOL CODE SESSION-LABEL: fills $folder, or prints why not and fails.
+# join TOOL CODE SESSION-LABEL [NAME]: fills $folder, or prints why not and fails. $connected is a
+# file with the session's current token. An invite leaves such a connection as it is, and sets $kept.
 join() {
+  kept=
+  if [ -f "$folder/token" ] && [ "$(cat "$folder/address")" = "$address" ]; then
+    connected=$folder/token
+  fi
   case $address in
     http://* | https://*) ;;
     *)
@@ -31,7 +37,10 @@ join() {
   esac
   mkdir -p "$folder.new"
   status=$(send join "$folder.new/answer" --data-urlencode "code=$2" --data-urlencode "tool=$1" \
-    --data-urlencode "host=$(hostname 2>/dev/null || uname -n)" --data-urlencode "session=$3")
+    --data-urlencode "host=$(hostname 2>/dev/null || uname -n)" --data-urlencode "session=$3" \
+    ${4:+--data-urlencode "name=$4"} ${connected:+-H "@$connected"})
+  # Another service at this address, such as a network's sign-in page, also answers 200.
+  [ "$status" != 200 ] || sed -n 1p "$folder.new/answer" | grep -Eq '^[A-Za-z0-9_-]{20,}$' || status=000
   if [ "$status" != 200 ]; then
     if [ "$status" = 000 ]; then
       echo "This computer cannot reach LineCamp at $address."
@@ -44,11 +53,37 @@ join() {
   fi
   printf 'authorization: Bearer %s\n' "$(sed -n 1p "$folder.new/answer")" >"$folder.new/token"
   sed -n 2p "$folder.new/answer" >"$folder.new/name"
+  joined_name=$(cat "$folder.new/name")
+  if [ -n "${connected:-}" ] && cmp -s "$connected" "$folder.new/token"; then
+    kept=1
+    rm -rf "$folder.new"
+    return 0
+  fi
   printf '%s\n' "$address" >"$folder.new/address"
   rm "$folder.new/answer"
   stop_listener
   rm -rf "$folder"
   mv "$folder.new" "$folder"
+}
+# A process number is used again after a restart, so a saved one also holds when its process started.
+# identity NUMBER: prints both. The start stays empty where neither /proc nor ps can tell.
+identity() {
+  if [ -r "/proc/$1/stat" ]; then
+    # The name, which can hold spaces, ends at the last bracket.
+    echo "$1 $(sed 's/.*) //' "/proc/$1/stat" | cut -d ' ' -f 20)"
+  else
+    echo "$1 $(LC_ALL=C TZ=UTC ps -o lstart= -p "$1" 2>/dev/null)"
+  fi
+}
+# same_process SAVED: the process that identity described is still running. Sets $process.
+same_process() {
+  process=${1%% *}
+  kill -0 "$process" 2>/dev/null || return 1
+  case $1 in
+    *' '*) [ "$(identity "$process")" = "$1" ] ;;
+    # An older add-on saved the number alone.
+    *) : ;;
+  esac
 }
 # The listener's process number is a link, because only one process can create a link. Two listeners
 # would take two messages at once and mix up their answers.
@@ -58,33 +93,55 @@ start_listener() {
   sh -c 'echo "$PPID"' >"$folder/process.$1"
   read -r listener <"$folder/process.$1"
   rm "$folder/process.$1"
+  listener=$(identity "$listener")
   until ln -s "$listener" "$folder/listener" 2>/dev/null; do
     [ -d "$folder" ] || return 1
-    ! kill -0 "$(readlink "$folder/listener")" 2>/dev/null || return 1
+    ! same_process "$(readlink "$folder/listener" 2>/dev/null)" || return 1
     rm -f "$folder/listener"
   done
   # A request left behind could still receive a message that nobody would answer.
-  trap 'kill "$request" 2>/dev/null; exit 0' TERM
+  trap '[ -z "$request" ] || kill "$request" 2>/dev/null; exit 0' TERM
 }
 is_listener() {
   [ "$(readlink "$folder/listener" 2>/dev/null)" = "$listener" ]
 }
 stop_listener() {
-  kill "$(readlink "$folder/listener")" 2>/dev/null
+  ! same_process "$(readlink "$folder/listener" 2>/dev/null)" || kill "$process" 2>/dev/null
   rm -f "$folder/listener"
+}
+# A tool whose session can end without this process ending replaces this.
+session_alive() {
+  :
 }
 # next: waits for a message. Fails when LineCamp no longer accepts this agent, or this process is no
 # longer its listener.
 next() {
   wait_time=1
   while is_listener; do
+    if ! session_alive; then
+      : >"$folder/message"
+      return 0
+    fi
     (replace_shell=exec && send_as_agent poll "$folder/message" -X POST) >"$folder/status" &
     request=$!
-    echo "$request" >"$folder/request"
+    identity "$request" >"$folder/request"
     wait "$request"
+    # Its number can belong to another process by the time this listener is stopped.
+    request=
+    rm -f "$folder/request"
     status=$(cat "$folder/status" 2>/dev/null)
     case $status in
-      200) return 0 ;;
+      200)
+        if [ ! -s "$folder/message" ]; then
+          # LineCamp waits before it answers with nothing. Another service here may not.
+          sleep 1
+          return 0
+        fi
+        # Only LineCamp starts a message this way. Anything else is another service at this address.
+        if sed -n 2p "$folder/message" | grep -q '^\[LineCamp .*, message [0-9a-f]*\]$'; then
+          return 0
+        fi
+        ;;
       401) return 1 ;;
     esac
     if [ -f "$folder/busy" ]; then
@@ -156,6 +213,8 @@ show() {
     rm -f "$steps" "$steps.answer"
     case $status in
       200) ;;
+      # Disconnect ends the work too.
+      401) answer=stop ;;
       4*) answer= ;;
       *)
         # LineCamp may have restarted and forgotten the earlier steps.

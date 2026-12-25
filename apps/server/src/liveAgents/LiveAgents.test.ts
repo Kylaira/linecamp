@@ -9,10 +9,19 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as AgentProfiles from "../agents/AgentProfiles.ts";
 import * as ProfileReadiness from "../agents/ProfileReadiness.ts";
-import { layerServices, setup } from "./LiveAgents.testkit.ts";
+import { layerServices, setup, workOn } from "./LiveAgents.testkit.ts";
 import * as LiveAgentTurns from "./LiveAgentTurns.ts";
+import { stepsInToolLog } from "./toolLog.ts";
 
 const join = { tool: "pi", host: "laptop", session: "work" } as const;
+
+it("reads only as much of a tool log as an add-on sends at once", () => {
+  const step = (id: string) =>
+    `{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"AgentMessage","id":"${id}","content":"Done"}}}`;
+  expect(stepsInToolLog(`\n${step("first")}`)).toMatchObject([{ key: "first", text: "Done" }]);
+  // A megabyte of line breaks used to keep the whole server busy for seconds.
+  expect(stepsInToolLog(`${"\n".repeat(1_000_000)}${step("late")}`)).toEqual([]);
+});
 
 it.effect("connects one running agent per code and carries its answer back to the room", () =>
   Effect.gen(function* () {
@@ -45,6 +54,8 @@ it.effect("connects one running agent per code and carries its answer back to th
 
     const delivery = (yield* live.poll(token, false)).delivery;
     expect(delivery?.prompt).toMatch(/^\[LineCamp room: Operations, message [0-9a-f]{8}\]\n/);
+    // Its own session does not know the name it has in LineCamp.
+    expect(delivery?.prompt).toContain("you are called Ava.");
     expect(delivery?.prompt).toContain("What is left?");
     expect(delivery?.prompt).not.toContain("Anything else?");
     expect(
@@ -78,6 +89,16 @@ it.effect("connects one running agent per code and carries its answer back to th
     expect((yield* live.poll(token, false).pipe(Effect.flip)).reason).toBe("unauthorized");
     expect((yield* statuses)["three"]).toEqual(["cancelled"]);
     expect((yield* live.poll(otherToken, true)).delivery).toBeNull();
+    // Whether a message was stopped is only the business of the agent it went to.
+    const curious = yield* live.poll(otherToken, true, "three:ava").pipe(Effect.forkChild);
+    yield* TestClock.adjust("30 seconds");
+    expect((yield* Fiber.join(curious)).stop).toBeUndefined();
+
+    // A shell add-on reads a message's ID as one line, so an ID cannot hold a second one.
+    expect((yield* post("four\nfive", "Hello").pipe(Effect.flip)).reason).toBe("invalid_input");
+    expect(
+      (yield* live.create(caller, { id: "eve\nmallory", name: "Eve" }).pipe(Effect.flip)).reason,
+    ).toBe("invalid_input");
   }).pipe(Effect.provide(layerServices)),
 );
 
@@ -212,6 +233,21 @@ it.effect("turns work into a task that has a thread, and leaves an answer in the
     }
     yield* live.report(token, { id: long.id, status: "replied", text: "Migrated." });
     expect(yield* reply("long")).toMatchObject({ text: "Migrated." });
+
+    // An agent cannot make LineCamp hold as many of the longest steps as it likes.
+    const flood = yield* take("flood", "Show your work");
+    const longest = "x".repeat(100_000);
+    for (let batch = 0; batch < 5; batch += 1)
+      yield* live.activity(token, {
+        id: flood.id,
+        items: Array.from({ length: 50 }, (_, at) => ({
+          key: `${batch}.${at}`,
+          kind: "text" as const,
+          status: "completed" as const,
+          text: longest,
+        })),
+      });
+    expect(yield* workOn(flood.id, () => true)).toHaveLength(200);
     yield* live.disconnect(caller, "ava");
   }).pipe(Effect.provide(layerServices)),
 );
@@ -247,4 +283,95 @@ it.effect("keeps a live agent from starting a session of its own", () =>
       ),
     ),
   ),
+);
+
+it.effect("lets any agent join a room with one invite, under its own name", () =>
+  Effect.gen(function* () {
+    const { sessions, caller, rooms, live, add, post, statuses } = yield* setup;
+    const outsider = yield* sessions.issue({
+      audience: "client",
+      scopes: AuthAdministrativeClientScopes,
+    });
+    const room = { roomId: "room" };
+    expect((yield* live.invite(outsider, room).pipe(Effect.flip)).reason).toBe("owner_required");
+    expect((yield* live.invite(caller, { roomId: "other" }).pipe(Effect.flip)).reason).toBe(
+      "not_found",
+    );
+    const { id: inviteId, code } = yield* live.invite(caller, room);
+    const agents = live.subscribe(caller).pipe(
+      Stream.take(1),
+      Stream.runCollect,
+      Effect.map((list) => list[0]!.agents),
+    );
+    const accept = (name: string, session = "work", connected?: string) =>
+      live.join({ ...join, session, code, name }, connected);
+
+    const nova = yield* accept(" Nova\n@ops ");
+    expect(nova.name).toBe("Nova ops");
+    // It only counts as here once its add-on asks for messages.
+    expect(yield* agents).toMatchObject([{ name: "Nova ops", status: "offline", inviteId }]);
+    yield* post("one", "Hello");
+    expect((yield* live.poll(nova.token, false)).delivery?.prompt).toContain("Hello");
+    expect((yield* agents)[0]?.status).toBe("online");
+    expect(yield* statuses).toEqual({ one: ["sent"] });
+
+    // Another session with the same name is another agent, and a name is never empty.
+    expect((yield* accept("nova ops", "second")).name).toBe("nova ops 2");
+    expect((yield* accept(" @ ", "third")).name).toBe("laptop");
+
+    // Pasting the invite again keeps the connection, also when it leads to another room.
+    yield* rooms.create(caller, { id: "second", title: "Second" });
+    const other = yield* live.invite(caller, { roomId: "second" });
+    const again = yield* live.join({ ...join, code: other.code, name: "Someone" }, nova.token);
+    expect(again).toEqual(nova);
+    expect((yield* rooms.get(caller, "second")).memberIds).toEqual([nova.profileId]);
+
+    // An agent that went away comes back as itself, but not when it was never here, and not when it
+    // is also in a room that this invite is not for.
+    const atlas = yield* accept("Atlas");
+    yield* live.poll(atlas.token, true);
+    yield* accept("Echo");
+    yield* TestClock.adjust("5 minutes");
+    expect((yield* accept("Atlas", "reopened")).profileId).toBe(atlas.profileId);
+    expect((yield* live.poll(atlas.token, true).pipe(Effect.flip)).reason).toBe("unauthorized");
+    expect((yield* accept("Echo", "reopened")).name).toBe("Echo 2");
+    expect((yield* accept("Nova ops", "reopened")).name).toBe("Nova ops 3");
+    expect((yield* live.poll(nova.token, true)).delivery).toBeNull();
+
+    // A connection code still works once.
+    const single = yield* add("ava", "Ava");
+    expect((yield* live.join({ ...join, code: single, name: "Ignored" })).name).toBe("Ava");
+
+    yield* rooms.setArchived(caller, { roomId: "room", archived: true });
+    expect((yield* accept("Late").pipe(Effect.flip)).reason).toBe("not_found");
+    yield* rooms.setArchived(caller, { roomId: "room", archived: false });
+    yield* TestClock.adjust("56 minutes");
+    expect((yield* accept("Late").pipe(Effect.flip)).reason).toBe("invalid_code");
+  }).pipe(Effect.provide(layerServices)),
+);
+
+it.effect("keeps a disconnected agent from coming back with the invite it used", () =>
+  Effect.gen(function* () {
+    const { caller, live } = yield* setup;
+    const used = yield* live.invite(caller, { roomId: "room" });
+    const unused = yield* live.invite(caller, { roomId: "room" });
+    const nova = yield* live.join({ ...join, code: used.code, name: "Nova" });
+    yield* live.disconnect(caller, nova.profileId);
+    expect(
+      (yield* live.join({ ...join, code: used.code, name: "Nova" }).pipe(Effect.flip)).reason,
+    ).toBe("invalid_code");
+    yield* live.checkInvite(unused.code);
+  }).pipe(Effect.provide(layerServices)),
+);
+
+it.effect("stops an invite after 25 agents", () =>
+  Effect.gen(function* () {
+    const { caller, live } = yield* setup;
+    const { code } = yield* live.invite(caller, { roomId: "room" });
+    for (let number = 0; number < 25; number++)
+      yield* live.join({ ...join, code, name: "Nova", session: `${number}` });
+    expect((yield* live.join({ ...join, code, name: "Nova" }).pipe(Effect.flip)).reason).toBe(
+      "room_full",
+    );
+  }).pipe(Effect.provide(layerServices)),
 );

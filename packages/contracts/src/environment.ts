@@ -101,6 +101,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   roomTasks: Schema.optionalKey(Schema.Boolean),
   agentProfiles: Schema.optionalKey(Schema.Boolean),
   liveAgents: Schema.optionalKey(Schema.Boolean),
+  liveAgentInvites: Schema.optionalKey(Schema.Boolean),
   agentAssignments: Schema.optionalKey(Schema.Boolean),
   repositoryIdentity: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   connectionProbe: Schema.optionalKey(Schema.Boolean),

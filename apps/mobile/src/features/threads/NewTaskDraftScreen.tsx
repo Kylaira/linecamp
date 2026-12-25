@@ -16,6 +16,7 @@ import { AppBar } from "../../components/ui/AppBar";
 import { AuthOrchestrationOperateScope } from "@linecamp/contracts/auth";
 import { ThreadId } from "@linecamp/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@linecamp/contracts/chatAttachment";
+import { LIVE_AGENT_INSTANCE_ID } from "@linecamp/contracts/liveAgent";
 import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@linecamp/contracts/providerPolicy";
 import { resolveEnvironmentMachineKind } from "@linecamp/contracts/server";
 
@@ -805,10 +806,19 @@ export function NewTaskDraftScreen(props: {
   const headingBreak = headingBefore.trimEnd().lastIndexOf(" ");
   const headingFirstLine = headingBreak < 0 ? headingBefore : headingBefore.slice(0, headingBreak);
   const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
+  const connectedAgent = selectedEnvironmentServerConfig?.providers
+    .find((provider) => provider.instanceId === LIVE_AGENT_INSTANCE_ID)
+    ?.models.find(
+      (model) =>
+        flow.selectedModel?.instanceId === LIVE_AGENT_INSTANCE_ID &&
+        model.slug === flow.selectedModel.model,
+    )?.name;
   const hero = flow.isScratchDraft ? (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
       <Text className="text-center text-2xl font-lc-medium tracking-tight text-foreground">
-        <T>What should we work on?</T>
+        {connectedAgent === undefined
+          ? gt`What should we work on?`
+          : gt`What should ${{ name: connectedAgent }} work on?`}
       </Text>
       <View className="flex-row flex-wrap items-center justify-center gap-x-1">
         <ComposerInlineControl

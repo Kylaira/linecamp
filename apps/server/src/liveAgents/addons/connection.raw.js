@@ -3,6 +3,7 @@
 // Downloaded from a LineCamp server. Connects an agent session that is already open to LineCamp
 // rooms. It only makes outgoing requests to that server, and /linecamp off disconnects it.
 import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -48,6 +49,43 @@ async function saveLinecampConnection(tool, connection) {
 const forgetLinecampConnection = (tool, session) =>
   NodeFSP.rm(linecampFile(tool, session), { force: true });
 
+const linecampInviteFolder = (tool, session) => NodePath.join(linecampFolder, `${tool}-${session}`);
+/** Takes over the connection that the invite script left in a folder named after the session. */
+async function takeLinecampInvite(tool, session) {
+  const folder = linecampInviteFolder(tool, session);
+  const taken = `${folder}.taken`;
+  try {
+    await NodeFSP.rename(folder, taken);
+  } catch {
+    return undefined;
+  }
+  try {
+    const read = async (name) =>
+      (await NodeFSP.readFile(NodePath.join(taken, name), "utf8")).trim();
+    const token = (await read("token")).replace(/^authorization: Bearer /, "");
+    return { address: await read("address"), session, token, name: await read("name") };
+  } finally {
+    await NodeFSP.rm(taken, { recursive: true, force: true });
+  }
+}
+/** Calls `look` now and each time an invite may have come in. Returns a function that stops this. */
+function watchLinecampInvites(tool, look) {
+  const run = () => void look().catch(() => {});
+  let watcher;
+  try {
+    NodeFS.mkdirSync(linecampFolder, { recursive: true, mode: 0o700 });
+    watcher = NodeFS.watch(linecampFolder, (_event, name) => {
+      if (name?.startsWith(`${tool}-`) && !name.includes(".")) run();
+    });
+    watcher.on("error", () => {});
+    watcher.unref();
+  } catch {
+    // Without a watcher, an invited session connects the next time it opens.
+  }
+  run();
+  return () => watcher?.close();
+}
+
 async function linecampRequest(address, path, token, body, signal) {
   const timeout = AbortSignal.timeout(45_000);
   const response = await fetch(`${address}/api/live-agents/${path}`, {
@@ -87,12 +125,14 @@ function parseLinecampCommand(text) {
 const linecampUsage =
   "Copy the /linecamp line from LineCamp: open a room, choose Add agent, then Connect a running agent. /linecamp off disconnects.";
 
-async function joinLinecamp(tool, address, code, session, label) {
+/** `invited` holds the name for an invited agent, and the token of the agent this session already is. */
+async function joinLinecamp(tool, address, code, session, label, invited = {}) {
   let result;
   try {
-    result = await linecampRequest(address, "join", undefined, {
+    result = await linecampRequest(address, "join", invited.token, {
       code,
       tool,
+      ...(invited.name ? { name: invited.name } : {}),
       host: NodeOS.hostname().slice(0, 200),
       session: label.slice(0, 200),
     });
@@ -173,8 +213,9 @@ function runLinecampConnection(connection, { ask, disconnected }) {
         try {
           const body = halted.signal.aborted ? { busy: true } : { busy: true, id };
           if ((await send("poll", body, until)).stop) halted.abort();
-        } catch {
-          // The next request tells the server the same.
+        } catch (error) {
+          // Disconnect ends the work too. After any other error, the next request says the same.
+          if (refused(error)) halted.abort();
         }
         // An older server answers at once.
         if (halted.signal.aborted || Date.now() - asked < 1_000)
@@ -205,6 +246,7 @@ function runLinecampConnection(connection, { ask, disconnected }) {
         try {
           if (!until.aborted) await showSteps(until);
         } catch (error) {
+          if (refused(error)) halted.abort();
           // An older server has no place for steps.
           if (error.status >= 400 && error.status < 500) return void (steps = undefined);
         }

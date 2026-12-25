@@ -116,9 +116,26 @@ listen() {
     [ ! -s "$folder/message" ] || answer
   done
 }
+# Codex ends what a command of its agent leaves running, unless that has a process group of its own.
+detach() {
+  if command -v setsid >/dev/null 2>&1; then
+    setsid "$@" </dev/null >/dev/null 2>&1 &
+  else
+    set -m
+    "$@" </dev/null >/dev/null 2>&1 &
+  fi
+}
+# main ADDRESS CODE [NAME], or main listen FOLDER PROCESS
 main() {
-  address=${1%/}
   thread=${CODEX_THREAD_ID:-}
+  if [ "$1" = listen ]; then
+    folder=$2
+    codex=$3
+    address=$(cat "$folder/address")
+    listen
+    return
+  fi
+  address=${1%/}
   if [ -z "$thread" ] || ! codex=$(codex_process); then
     echo "Paste this line, with the ! in front, into the Codex session you want to connect."
     exit 1
@@ -128,8 +145,14 @@ main() {
     exit 1
   fi
   folder=$linecamp_home/codex-$thread
-  join codex "${2:-}" "$(basename "$PWD")" || exit 1
-  (listen) </dev/null >/dev/null 2>&1 &
-  echo "Connected to LineCamp as $(cat "$folder/name"). People in its rooms can now write to this session."
+  join codex "${2:-}" "$(basename "$PWD")" "${3:-}" || exit 1
+  # This script came through a pipe, and the listener needs a file to start from.
+  if ! curl -fsSL "$address/api/live-agents/codex.sh" -o "$folder/addon.new" 2>/dev/null; then
+    echo "This computer cannot reach LineCamp at $address."
+    exit 1
+  fi
+  mv "$folder/addon.new" "$folder/addon.sh"
+  detach sh "$folder/addon.sh" listen "$folder" "$codex"
+  echo "Connected to LineCamp as $joined_name. People in its rooms can now write to this session."
 }
 main "$@"

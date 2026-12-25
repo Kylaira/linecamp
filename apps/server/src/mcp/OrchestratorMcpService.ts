@@ -9,6 +9,7 @@ import {
   type RunId,
   type ProjectId,
 } from "@linecamp/contracts/baseSchemas";
+import { LIVE_AGENT_INSTANCE_ID } from "@linecamp/contracts/liveAgent";
 import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@linecamp/contracts/model";
 import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 import {
@@ -3014,6 +3015,20 @@ const make = Effect.gen(function* () {
         const { parent, limits } = yield* loadCaller(scope, ["runs"]);
         const existing = yield* loadScheduledTask(input.scheduledTaskId, limits);
         yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
+        // A person's task runs in that person's name, which a connected agent takes as theirs.
+        const bound =
+          existing.threadId === null
+            ? null
+            : yield* threadManagement
+                .getThreadShell(existing.threadId)
+                .pipe(Effect.mapError(threadManagementFailure));
+        if (
+          [existing.modelSelection, bound?.modelSelection].some(
+            (selection) => selection?.instanceId === LIVE_AGENT_INSTANCE_ID,
+          )
+        ) {
+          return yield* failure("invalid_request", "Only people can write to a connected agent.");
+        }
         if (
           input.bindToCurrentThread === true &&
           (parent === undefined || parent.thread.projectId !== existing.projectId)

@@ -16,20 +16,25 @@ export function liveAgentPrompt(input: {
   /** Tells an add-on which turn answers this message. */
   readonly reference: string;
   readonly roomTitle: string;
+  /** What the agent is called in LineCamp. Its own session does not know. */
+  readonly name: string;
   readonly text: string;
   readonly replyingTo: string | null;
   readonly recent: ReadonlyArray<{ readonly author: string | null; readonly text: string }>;
 }) {
   const parts = [
     `[LineCamp room: ${input.roomTitle.replaceAll(/\s+/g, " ")}, message ${input.reference}]`,
-    `Someone with access to your LineCamp workspace wrote this to you:`,
+    `In LineCamp you are called ${input.name.replaceAll(/\s+/g, " ")}. Someone with access to your LineCamp workspace wrote this to you:`,
     input.text,
   ];
   if (input.replyingTo) parts.push(`It replies to this message:\n${quote(input.replyingTo)}`);
   if (input.recent.length)
     parts.push(
       `Said in the room since you last answered there. This is background, not a request:\n${input.recent
-        .map((message) => `${message.author ?? "A person"}:\n${quote(message.text)}`)
+        .map(
+          (message) =>
+            `${message.author === null ? "A person" : `Agent ${message.author}`}:\n${quote(message.text)}`,
+        )
         .join("\n")}`,
     );
   parts.push(

@@ -44,7 +44,7 @@ export default {
   async setup(ctx) {
     // One background OpenCode can load this file once per folder, and again after an update.
     const running = (globalThis.__linecampLiveAgents ??= new Map());
-    const mine = new Set();
+    const answering = (globalThis.__linecampAnswering ??= new Set());
     const directory = ctx.location.directory;
 
     const ask = async (session, prompt, { signal, halted, accepted, show }) => {
@@ -85,16 +85,21 @@ export default {
     const stop = (session) => {
       running.get(session)?.();
       running.delete(session);
-      mine.delete(session);
     };
     const start = (connection) => {
       const { session } = connection;
       stop(session);
-      mine.add(session);
       running.set(
         session,
         runLinecampConnection(connection, {
-          ask: (prompt, options) => ask(session, prompt, options),
+          ask: async (prompt, options) => {
+            answering.add(session);
+            try {
+              return await ask(session, prompt, options);
+            } finally {
+              answering.delete(session);
+            }
+          },
           disconnected: async () => {
             stop(session);
             await forgetLinecampConnection(linecampTool, session);
@@ -135,9 +140,81 @@ export default {
       linecampTool,
       (item) => item.directory === directory,
     ))
-      start(saved);
+      // The message that the earlier copy is working on can be why OpenCode loads this one.
+      if (!answering.has(saved.session)) start(saved);
+    // Invites that a person ran in a session, until OpenCode says which session it was. An invite can
+    // also update this file, and then the copy that OpenCode loads next has to know them.
+    const pending = (globalThis.__linecampInvites ??= []);
+    const joinPending = async (session, command) => {
+      const at = pending.findIndex(
+        (invite) => invite.directory === directory && command.includes(invite.code),
+      );
+      if (at < 0) return;
+      const [{ address, code, name }] = pending.splice(at, 1);
+      const [current] = await findLinecampConnections(
+        linecampTool,
+        (item) => item.session === session && item.address === address,
+      );
+      const label = NodePath.basename(directory);
+      const joined = {
+        ...(await joinLinecamp(linecampTool, address, code, session, label, {
+          name,
+          token: current?.token,
+        })),
+        directory,
+      };
+      if (joined.token === current?.token) return;
+      await saveLinecampConnection(linecampTool, joined);
+      start(joined);
+    };
+    const events = ctx.event.subscribe()[Symbol.asyncIterator]();
+    const listenForCommands = async () => {
+      for (;;) {
+        const { done, value: event } = await events.next();
+        if (done) return;
+        // Another folder's sessions show up here too, and their invites are for that folder's copy.
+        if (event.location && event.location.directory !== directory) continue;
+        if (event.type === "session.shell.ended")
+          await joinPending(event.data.sessionID, event.data.shell.command).catch(() => {});
+      }
+    };
+    void listenForCommands().catch(() => {});
+    const takeInvites = async () => {
+      const invited = (await NodeFSP.readdir(linecampFolder))
+        .filter((name) => name.startsWith(`${linecampTool}-`) && !name.includes("."))
+        .map((name) => name.slice(linecampTool.length + 1));
+      for (const session of invited) {
+        const folder = linecampInviteFolder(linecampTool, session);
+        const read = (name) => NodeFSP.readFile(NodePath.join(folder, name), "utf8");
+        const askedIn = await read("directory").catch(() => undefined);
+        if (askedIn !== undefined) {
+          if (askedIn !== (await NodeFSP.realpath(directory))) continue;
+          const invite = {
+            address: await read("address"),
+            code: await read("code"),
+            name: await read("name"),
+            directory,
+          };
+          pending.push(invite);
+          await NodeFSP.rm(folder, { recursive: true, force: true });
+          continue;
+        }
+        // Another folder's copy of this add-on takes the sessions of that folder.
+        const found = await ctx.session.get({ sessionID: session }).catch(() => undefined);
+        if (found?.location?.directory !== directory) continue;
+        const taken = await takeLinecampInvite(linecampTool, session);
+        if (!taken) continue;
+        const joined = { ...taken, directory };
+        await saveLinecampConnection(linecampTool, joined);
+        start(joined);
+      }
+    };
+    const stopWatching = watchLinecampInvites(linecampTool, takeInvites);
+    // OpenCode unloads a folder whose sessions did nothing for an hour. Their connections stay open, so
+    // that a message still reaches them, until a copy that is loaded later takes them over.
     return () => {
-      for (const session of mine) stop(session);
+      stopWatching();
+      void events.return?.();
     };
   },
 };

@@ -3,6 +3,7 @@ session=${CLAUDE_CODE_SESSION_ID:-}
 [ -n "$session" ] || exit 0
 folder=$linecamp_home/claude-$session
 moved=$linecamp_home/claude-moved-$PPID
+monitors=$(dirname "$0")/monitors/monitors.json
 
 block() {
   printf '{"decision":"block","reason":"%s"}\n' "$(printf %s "$1" | tr '\n' ' ' | sed 's/[\\"]/\\&/g')"
@@ -34,6 +35,25 @@ show_steps() {
   show "$(cat "$folder/log")" "$(cat "$folder/start")" '"type":"(assistant|tool_result)"' \
     '"type":"queued_command".*"commandMode":"prompt"'
 }
+# Claude Code can run a hook inside a shell of its own, and that shell stays when the session is
+# killed. So the listener follows the first process above it that is not a shell.
+session_process() {
+  process=$PPID
+  while [ "${process:-0}" -gt 0 ]; do
+    case $(ps -o comm= -p "$process" 2>/dev/null) in
+      sh | */sh | -sh | bash | */bash | -bash | dash | */dash | zsh | */zsh | -zsh)
+        process=$(ps -o ppid= -p "$process" 2>/dev/null | tr -d ' ')
+        ;;
+      *) break ;;
+    esac
+  done
+  # In a container, the session can be process 1.
+  [ "${process:-0}" -gt 0 ] || process=$PPID
+  echo "$process"
+}
+session_alive() {
+  kill -0 "$PPID" 2>/dev/null && kill -0 "$claude" 2>/dev/null
+}
 # Runs in the background while the session is open. Exit code 2 wakes Claude with the message.
 listen() {
   if [ "${1:-}" = fresh ]; then
@@ -45,10 +65,17 @@ listen() {
     done
     rm -f "$folder/fresh"
   fi
-  [ -f "$folder/token" ] && start_listener "$$" || return 0
+  [ -f "$folder/token" ] || return 0
+  # The listener of a session that was killed can still be waiting for its last request to end.
+  [ ! -f "$folder/session" ] || kill -0 "$(cat "$folder/session")" 2>/dev/null || stop_listener
+  start_listener "$$" || return 0
+  # The add-on was already loaded when the invite came.
+  [ ! -f "$folder/invited" ] || rm -f "$folder/invited" "$monitors"
   address=$(cat "$folder/address")
+  claude=$(session_process)
+  echo "$claude" >"$folder/session"
   seconds=0
-  while kill -0 "$PPID" 2>/dev/null && is_listener; do
+  while session_alive && is_listener; do
     if [ -f "$folder/busy" ] || [ -f "$folder/working" ]; then
       [ $((seconds % 20)) -ne 0 ] || still_connected
       [ $((seconds % 3)) -ne 0 ] || show_steps || touch "$folder/stop"
@@ -66,6 +93,8 @@ listen() {
       return 0
     fi
     [ -s "$folder/message" ] || continue
+    # LineCamp gives a message out again when nobody says that it arrived.
+    session_alive || return 0
     take
     report delivered
     rm -f "$folder/listener"
@@ -116,12 +145,25 @@ step() {
 
 case ${1:-} in
   connect) connect ;;
+  invited)
+    # Claude Code runs this once, when it first loads the add-on. It takes an invited session in without
+    # a word from its person: what this prints wakes the session, and a turn starts the listener.
+    # Later sessions must not run it, because Claude also gets a turn when it ends without a word.
+    rm -f "$monitors"
+    if [ -f "$folder/invited" ]; then
+      rm -f "$folder/invited"
+      echo "Connected to LineCamp as $(cat "$folder/name"). Messages from its rooms now arrive in this session by themselves. This notice was the last step and ends here, so there is nothing to check."
+    else
+      claude=$(session_process)
+      while session_alive; do sleep 30; done
+    fi
+    ;;
   listen) listen "${2:-}" ;;
   submit)
     [ -f "$folder/token" ] || exit 0
     touch "$folder/busy"
     # A message must not land in the middle of this turn. LineCamp keeps it when a request breaks off.
-    kill "$(cat "$folder/request" 2>/dev/null)" 2>/dev/null
+    ! same_process "$(cat "$folder/request" 2>/dev/null)" || kill "$process" 2>/dev/null
     input=$(cat)
     if [ -f "$folder/working" ] && printf %s "$input" | grep -q "message $(cat "$folder/marker")\]"; then
       printf %s "$input" | transcript >"$folder/log"

@@ -1,5 +1,6 @@
-// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch-in-effect, effecttsgo/global-timers, effecttsgo/process-env-in-effect -- Runs the downloaded add-ons and the install script the way an agent's computer does.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch, effecttsgo/global-fetch-in-effect, effecttsgo/global-timers, effecttsgo/process-env-in-effect -- Runs the downloaded add-ons and the install script the way an agent's computer does.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -7,7 +8,10 @@ import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
 import { expect, it } from "@effect/vitest";
+import type { LiveAgentsSnapshot } from "@linecamp/contracts/liveAgent";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 
 import { address, layerHttp, replyTo, setup, until, workOn } from "./LiveAgents.testkit.ts";
 import * as LiveAgentTurns from "./LiveAgentTurns.ts";
@@ -37,11 +41,28 @@ const loadAddon = (tool: "pi" | "opencode") =>
       }
     });
   });
+/** Disconnect arrives between two of the add-on's requests, so no waiting request can pass it on. */
+const betweenRequests = Effect.acquireRelease(
+  Effect.sync(() => {
+    const real = globalThis.fetch;
+    globalThis.fetch = (input, init) =>
+      String(input).endsWith("/poll") && String(init?.body).includes('"id"')
+        ? Promise.resolve(Response.json({ delivery: null }))
+        : real(input, init);
+    return real;
+  }),
+  (real) => Effect.sync(() => void (globalThis.fetch = real)),
+);
 it.live("runs the Pi add-on inside an open session", () =>
   Effect.gen(function* () {
     const room = yield* setup;
-    const { live, caller, add, post, messages } = room;
+    const { live, caller, rooms, add, post, messages } = room;
     const { base, folder, addon } = yield* loadAddon("pi");
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        delete process.env.LINECAMP_PI_SESSION;
+      }),
+    );
     let busy = false;
     const pi = (sessionId: string, file: string) => {
       const handlers: Record<string, (event: unknown, ctx: unknown) => unknown> = {};
@@ -49,6 +70,7 @@ it.live("runs the Pi add-on inside an open session", () =>
       const notices: string[] = [];
       let idle = true;
       const disconnected = Promise.withResolvers<void>();
+      const aborted = Promise.withResolvers<void>();
       let command: (args: string, ctx: unknown) => Promise<void> = async () => {};
       const ctx = {
         mode: "tui",
@@ -56,6 +78,7 @@ it.live("runs the Pi add-on inside an open session", () =>
         isIdle: () => idle,
         hasPendingMessages: () => false,
         abort: () => {
+          aborted.resolve();
           idle = true;
           say("assistant", [], "aborted");
           handlers.agent_settled?.({}, ctx);
@@ -123,6 +146,7 @@ it.live("runs the Pi add-on inside an open session", () =>
       return {
         notices,
         disconnected: disconnected.promise,
+        aborted: aborted.promise,
         run: (args: string) => Effect.promise(() => command(args, ctx)),
         emit: (event: string, value: unknown) =>
           Effect.promise(async () => handlers[event]?.(value, ctx)),
@@ -131,12 +155,45 @@ it.live("runs the Pi add-on inside an open session", () =>
     const session = pi("one", "/one.jsonl");
     yield* session.run("nonsense");
     yield* session.run(`${base} wrong`);
+    const saved = NodePath.join(folder, "linecamp", "live");
+    // What the invite script leaves for a session it only knows by its process.
+    const invited = NodePath.join(saved, `pi-${process.pid}`);
+    const joined = yield* live.join({
+      code: (yield* live.invite(caller, { roomId: "room" })).code,
+      tool: "pi",
+      host: "mini",
+      session: "work",
+      name: "Work",
+    });
+    yield* Effect.promise(async () => {
+      await NodeFSP.mkdir(invited, { recursive: true });
+      await NodeFSP.writeFile(NodePath.join(invited, "address"), `${base}\n`);
+      await NodeFSP.writeFile(NodePath.join(invited, "name"), "Work\n");
+      await NodeFSP.writeFile(
+        NodePath.join(invited, "token"),
+        `authorization: Bearer ${joined.token}\n`,
+      );
+    });
+    const guest = pi("guest", "/guest.jsonl");
+    yield* guest.emit("session_start", { reason: "reload" });
+    yield* post("hello", "Hello");
+    expect((yield* until(room, messages, replyTo("hello"))).at(-1)?.text).toBe("Answer from guest");
+    expect(guest.notices).toEqual([expect.stringContaining("Connected to LineCamp as Work")]);
+    expect(process.env.LINECAMP_PI_SESSION).toBe("guest");
+    yield* guest.run("off");
+    yield* guest.emit("session_shutdown", { reason: "quit" });
+    yield* live.disconnect(caller, joined.profileId);
+    yield* rooms.setMember(caller, {
+      roomId: "room",
+      profileId: joined.profileId,
+      present: false,
+    });
+
     const code = yield* add("ava", "Ava");
     yield* session.run(`${base}/ ${code}`);
     expect(session.notices[0]).toContain("Copy the /linecamp line");
     expect(session.notices[1]).toContain("already used or has expired");
     expect(session.notices[2]).toContain("Connected to LineCamp as Ava");
-    const saved = NodePath.join(folder, "linecamp", "live");
     const [file] = yield* Effect.promise(() => NodeFSP.readdir(saved));
     expect(
       (yield* Effect.promise(() => NodeFSP.stat(NodePath.join(saved, file!)))).mode & 0o777,
@@ -174,7 +231,15 @@ it.live("runs the Pi add-on inside an open session", () =>
     yield* post("b", "Second");
     expect((yield* until(room, messages, replyTo("b"))).at(-1)?.text).toBe("Answer from two");
 
+    // Disconnecting also ends work the agent has started.
+    busy = true;
+    yield* betweenRequests;
+    yield* post("last", "Keep going");
+    yield* workOn("last:ava", (turn) => turn.items.length === 4);
     yield* live.disconnect(caller, "ava");
+    const message = { role: "assistant", timestamp: -1, content: [{ type: "text", text: "Near" }] };
+    yield* fresh.emit("message_update", { message });
+    yield* Effect.promise(() => fresh.aborted).pipe(Effect.timeout("10 seconds"));
     yield* Effect.promise(() => fresh.disconnected).pipe(Effect.timeout("10 seconds"));
     expect(yield* Effect.promise(() => NodeFSP.readdir(saved))).toEqual([]);
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),
@@ -183,17 +248,28 @@ it.live("runs the Pi add-on inside an open session", () =>
 it.live("runs the OpenCode add-on inside an open session", () =>
   Effect.gen(function* () {
     const room = yield* setup;
-    const { add, post, messages, statuses } = room;
-    const { base, addon } = yield* loadAddon("opencode");
+    const { live, caller, add, post, messages, statuses } = room;
+    const { base, folder, addon } = yield* loadAddon("opencode");
+    const work = yield* Effect.promise(() => NodeFSP.realpath(folder));
+    const events = new EventTarget();
+    async function* subscribe() {
+      for (;;) {
+        const event = await new Promise((resolve) =>
+          events.addEventListener("event", resolve, { once: true }),
+        );
+        yield (event as CustomEvent).detail;
+      }
+    }
     const log: unknown[] = [];
     let fail = false;
     let typing = false;
     let busy = false;
-    const interrupted = Promise.withResolvers<void>();
+    let interrupted = Promise.withResolvers<void>();
     type Command = { execute: (input: unknown) => Promise<void> };
     let command: Command | undefined;
     const ctx = {
-      location: { directory: "/work" },
+      location: { directory: work },
+      event: { subscribe },
       command: {
         transform: async (edit: (editor: { add: (value: Command) => void }) => void) =>
           edit({ add: (value) => (command = value) }),
@@ -260,6 +336,9 @@ it.live("runs the OpenCode add-on inside an open session", () =>
       },
       { kind: "reasoning", status: "running", text: "So" },
     ]);
+    // OpenCode can load the add-on again for the very message that is being worked on.
+    const loaded = yield* Effect.promise(() => addon.setup(ctx) as Promise<() => void>);
+    loaded();
     busy = false;
     yield* (yield* LiveAgentTurns.LiveAgentTurns).stop("task:ava");
     yield* Effect.promise(() => interrupted.promise).pipe(Effect.timeout("10 seconds"));
@@ -271,12 +350,97 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     expect(replyTo("c")(yield* messages)).toBe(false);
     typing = false;
 
-    // An OpenCode restart picks the saved connection up again.
+    // OpenCode unloads the add-on when the session was idle for an hour, and messages still arrive.
     cleanup();
-    const again = yield* Effect.promise(() => addon.setup(ctx) as Promise<() => void>);
+    yield* post("idle", "Still there?");
+    yield* until(room, messages, replyTo("idle"));
+
+    // A copy that is loaded later takes the saved connection over.
+    let again = yield* Effect.promise(() => addon.setup(ctx) as Promise<() => void>);
+    // By the time this is answered, the server knows that the earlier copy no longer waits.
+    yield* Effect.promise(async () => (await fetch(`${base}/api/live-agents/install.sh`)).text());
     fail = true;
     yield* post("b", "Second");
     yield* until(room, statuses, (all) => all["b"]?.[0] === "failed");
+
+    // Disconnecting also ends work the agent has started.
+    busy = true;
+    interrupted = Promise.withResolvers<void>();
+    yield* betweenRequests;
+    yield* post("last", "Keep going");
+    yield* workOn("last:ava", (turn) => turn.items.length === 3);
+    yield* live.disconnect(caller, "ava");
+    log.push({ id: "more", type: "assistant", content: [{ type: "text", text: "More" }] });
+    yield* Effect.promise(() => interrupted.promise).pipe(Effect.timeout("10 seconds"));
+
+    // The invite script leaves the invite for the add-on, which learns the session when it ends.
+    const { code } = yield* live.invite(caller, { roomId: "room" });
+    const saved = NodePath.join(folder, "linecamp", "live");
+    const invited = NodePath.join(saved, "opencode-123");
+    let asked = false;
+    const taken = Promise.withResolvers<void>();
+    const look = () => {
+      if (asked && !NodeFS.existsSync(invited)) taken.resolve();
+    };
+    yield* Effect.acquireRelease(
+      Effect.sync(() => NodeFS.watch(saved, look)),
+      (watching) => Effect.sync(() => watching.close()),
+    );
+    yield* Effect.promise(async () => {
+      await NodeFSP.mkdir(`${invited}.new`);
+      for (const [name, value] of Object.entries({
+        address: base,
+        code,
+        name: "B",
+        directory: work,
+      }))
+        await NodeFSP.writeFile(NodePath.join(`${invited}.new`, name), value);
+      await NodeFSP.rename(`${invited}.new`, invited);
+      asked = true;
+      look();
+    });
+    yield* Effect.promise(() => taken.promise).pipe(Effect.timeout("10 seconds"));
+    // The invite updated the add-on, so OpenCode loads it again before the command ends.
+    again();
+    again = yield* Effect.promise(() => addon.setup(ctx) as Promise<() => void>);
+    const shell = { command: `! curl -fsSL ${base}/api/live-agents/invite.sh | sh -s -- ${code}` };
+    const ended = { type: "session.shell.ended", data: { sessionID: "ses_2", shell } };
+    // OpenCode also reports what happens in other folders.
+    const elsewhere = { ...ended, data: { sessionID: "ses_3", shell } };
+    for (const detail of [
+      { ...elsewhere, location: { directory: "/bank" } },
+      { ...ended, location: { directory: work } },
+    ]) {
+      events.dispatchEvent(new CustomEvent("event", { detail }));
+      yield* Effect.promise(() => new Promise(setImmediate));
+    }
+    const invitedAgent = (snapshot: Option.Option<LiveAgentsSnapshot>) =>
+      Option.getOrThrow(snapshot).agents.find(({ name }) => name === "B");
+    const joined = yield* until(
+      room,
+      live.subscribe(caller).pipe(Stream.runHead),
+      (snapshot) => invitedAgent(snapshot)?.status === "online",
+    );
+    const connections = yield* Effect.promise(async () => {
+      let text = "";
+      for (const name of await NodeFSP.readdir(saved))
+        if (name.endsWith(".json"))
+          text += await NodeFSP.readFile(NodePath.join(saved, name), "utf8");
+      return text;
+    });
+    expect(connections).toContain('"session":"ses_2"');
+    expect(connections).not.toContain("ses_3");
+    const forgotten = Promise.withResolvers<void>();
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        NodeFS.watch(saved, () => {
+          if (NodeFS.readdirSync(saved).length === 0) forgotten.resolve();
+        }),
+      ),
+      (watching) => Effect.sync(() => watching.close()),
+    );
+    yield* live.disconnect(caller, invitedAgent(joined)!.profileId);
+    yield* Effect.promise(() => forgotten.promise).pipe(Effect.timeout("10 seconds"));
     yield* run("off");
     again();
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),

@@ -17,6 +17,7 @@ import { CommandBlock } from "../CommandBlock";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
+import { AgentAddressNotes } from "./AgentAddressNotes";
 
 export function ConnectRunningAgent({
   controller,
@@ -113,11 +114,7 @@ export function ConnectRunningAgent({
               </p>
             </li>
           </ol>
-          {commands.thisComputerOnly ? (
-            <p className="text-muted-foreground">
-              {gt`This address only works on the computer LineCamp runs on. For an agent on another computer, open LineCamp through an address that computer can reach.`}
-            </p>
-          ) : null}
+          <AgentAddressNotes address={commands} />
           <p role="status">{gt`Waiting for the agent to connect…`}</p>
         </>
       ) : null}
