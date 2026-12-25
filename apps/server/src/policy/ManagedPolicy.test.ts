@@ -1,5 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, it } from "@effect/vitest";
+import { assert, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -22,6 +22,28 @@ import { BUILT_IN_DRIVERS } from "../provider/builtInDrivers.ts";
 import * as ManagedPolicy from "./ManagedPolicy.ts";
 import { disallowedDriverReason, providerHostEnvironment } from "./managedProviders.ts";
 import { listManageableSettings } from "./managedSettings.ts";
+
+it.layer(NodeServices.layer)("ManagedPolicy.layer", (it) => {
+  it.effect.each([
+    { build: "linecamp", connect: false },
+    { build: "hosted", connect: true },
+  ])("gives the $build build LineCamp Connect: $connect", ({ build, connect }) =>
+    Effect.gen(function* () {
+      vi.stubGlobal("__LINECAMP_DISTRIBUTION__", build);
+      vi.resetModules();
+      const Loaded = yield* Effect.promise(() => import("./ManagedPolicy.ts"));
+      const policy = yield* Loaded.ManagedPolicy.pipe(Effect.provide(Loaded.layer));
+      assert.equal(policy.connectInBuild, connect);
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          vi.unstubAllGlobals();
+          vi.resetModules();
+        }),
+      ),
+    ),
+  );
+});
 
 it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
   const loadFrom = (contents: string | undefined) =>

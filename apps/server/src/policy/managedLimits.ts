@@ -26,7 +26,11 @@ import * as NetService from "@linecamp/shared/Net";
 
 import { loopbackBindAddress } from "../auth/utils.ts";
 
-type PolicyDocument = { readonly document: ManagedPolicyDocument | undefined };
+type PolicyDocument = {
+  readonly document: ManagedPolicyDocument | undefined;
+  /** False in a build that ships without LineCamp Connect; no policy can turn it back on. */
+  readonly connectInBuild?: boolean;
+};
 
 export class ManagedPolicyRefusedError extends Schema.TaggedError<ManagedPolicyRefusedError>()(
   "ManagedPolicyRefusedError",
@@ -36,9 +40,12 @@ export class ManagedPolicyRefusedError extends Schema.TaggedError<ManagedPolicyR
     action: Schema.String,
     /** What that means for this request, for example "so the server cannot listen on 0.0.0.0". */
     detail: Schema.optionalKey(Schema.String),
+    /** The build lacks it, so no organization decided this. */
+    notInBuild: Schema.optionalKey(Schema.Literal(true)),
   },
 ) {
   override get message(): string {
+    if (this.notInBuild) return `${this.action} is not part of this version of LineCamp.`;
     return `${this.organization}'s policy does not allow ${this.action}${
       this.detail === undefined ? "" : `, ${this.detail}`
     }.`;
@@ -74,7 +81,9 @@ export const allowsRemoteClients = (policy: PolicyDocument) =>
 
 /** LineCamp Connect is a way for remote clients in, so a policy without `remote` turns it off too. */
 export const allowsConnect = (policy: PolicyDocument) =>
-  policy.document?.limits?.connect !== false && allowsRemoteClients(policy);
+  policy.connectInBuild !== false &&
+  policy.document?.limits?.connect !== false &&
+  allowsRemoteClients(policy);
 
 const refuse = (policy: PolicyDocument, action: string, detail?: string) =>
   new ManagedPolicyRefusedError({
@@ -83,7 +92,14 @@ const refuse = (policy: PolicyDocument, action: string, detail?: string) =>
     ...(detail === undefined ? {} : { detail }),
   });
 
-export const refuseConnect = (policy: PolicyDocument) => refuse(policy, "LineCamp Connect");
+export const refuseConnect = (policy: PolicyDocument) =>
+  policy.connectInBuild === false
+    ? new ManagedPolicyRefusedError({
+        organization: "LineCamp",
+        action: "LineCamp Connect",
+        notInBuild: true,
+      })
+    : refuse(policy, "LineCamp Connect");
 
 const isEnotdir = (cause: unknown) =>
   cause instanceof Error && "code" in cause && cause.code === "ENOTDIR";

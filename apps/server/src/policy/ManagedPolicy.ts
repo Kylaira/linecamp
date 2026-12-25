@@ -26,6 +26,7 @@ import {
 } from "@linecamp/shared/managedPolicyFile";
 
 import { telemetryChannel } from "../config.ts";
+import { distribution } from "../distribution.ts";
 import * as ManagedLimits from "./managedLimits.ts";
 import * as ManagedProviders from "./managedProviders.ts";
 import * as ManagedSettings from "./managedSettings.ts";
@@ -40,6 +41,8 @@ export class ManagedPolicy extends Context.Service<
     readonly providers: ManagedProviders.ManagedProviders;
     /** What clients are told; absent when no policy applies. */
     readonly summary: ManagedPolicySummary | undefined;
+    /** False when this build ships without LineCamp Connect; absent means it has it. */
+    readonly connectInBuild?: boolean;
   }
 >()("linecamp/policy/ManagedPolicy") {}
 
@@ -223,7 +226,7 @@ const make = Effect.gen(function* () {
       lockedSettings: policy.summary.lockedSettings,
     });
   }
-  return policy;
+  return ManagedPolicy.of({ ...policy, connectInBuild: !distribution.localOnly });
 });
 
 // A single-executable server resolves packages on disk only through `require`.
@@ -236,5 +239,13 @@ export const layer = Layer.effect(ManagedPolicy, make).pipe(
 );
 
 /** A policy for tests; `undefined` means unmanaged. */
-export const layerTest = (document?: ManagedPolicyDocument) =>
-  Layer.effect(ManagedPolicy, fromDocument("/test/policy.json", document));
+export const layerTest = (
+  document?: ManagedPolicyDocument,
+  options: { readonly connectInBuild?: boolean } = {},
+) =>
+  Layer.effect(
+    ManagedPolicy,
+    fromDocument("/test/policy.json", document).pipe(
+      Effect.map((policy) => ManagedPolicy.of({ ...policy, ...options })),
+    ),
+  );

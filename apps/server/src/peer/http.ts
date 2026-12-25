@@ -9,6 +9,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as PeerClientPairing from "./PeerClientPairing.ts";
 
@@ -29,6 +30,17 @@ export const layer = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const auth = yield* EnvironmentAuth.EnvironmentAuth;
     const issuer = yield* PeerClientPairing.PeerClientPairingIssuer;
+    const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+    const refusedInPrivateMode = () =>
+      Effect.fail(
+        new EnvironmentHttpForbiddenError({
+          message: "Private coordinator is on, so linked environments cannot pair a client here.",
+        }),
+      );
+    const privateModeCases = {
+      AutomaticRootDisabled: refusedInPrivateMode,
+      CoordinatorPolicyUnavailable: refusedInPrivateMode,
+    } as const;
     return handlers.handle(
       "clientPairing",
       Effect.fn("environment.peerLink.clientPairing")(function* (args) {
@@ -40,7 +52,12 @@ export const layer = HttpApiBuilder.group(
             message: "This route does not accept browser requests.",
           });
         }
-        return yield* auth.authenticateMcpClient(request).pipe(
+        // As the other linked-environment routes do, before a credential is read or extended.
+        const admission = yield* CoordinatorPolicy.externalAdmission.pipe(
+          Effect.provideService(CoordinatorPolicy.CoordinatorPolicy, policy),
+          Effect.catchTags(privateModeCases),
+        );
+        const issued = auth.authenticateMcpClient(request).pipe(
           Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, () =>
             Effect.fail(
               new EnvironmentHttpInternalServerError({
@@ -74,6 +91,7 @@ export const layer = HttpApiBuilder.group(
             ),
           ),
         );
+        return yield* admission.run(issued).pipe(Effect.catchTags(privateModeCases));
       }),
     );
   }),

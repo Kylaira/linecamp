@@ -2,6 +2,13 @@
 
 What changed in each version of LineCamp, newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a new middle number can change how something works, and this page will say so.
 
+## Unreleased
+
+### Fixed
+
+- **The hosted sign-in and tunnel parts LineCamp does not use are now really off.** LineCamp has no hosted service, but the server still answered the requests meant for one. An Owner's device could use them to save a key that let it pair again after you removed it. The server now refuses those requests, never downloads the tunnel program, and deletes any such key when it starts.
+- **Private coordinator now also stops linked servers from pairing a device.** A server linked with full access could still ask for a pairing code while **Private coordinator** was on.
+
 ## 0.4.3
 
 ### Changed

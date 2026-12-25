@@ -1848,9 +1848,9 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
   if (!ManagedLimits.allowsConnect(managedPolicy)) {
     // Reading state and unlinking stay available so clients can show and leave the old link.
     yield* unlink().pipe(
-      Effect.tap(() => Effect.logInfo("LineCamp Connect is off by managed policy; unlinked.")),
+      Effect.tap(() => Effect.logInfo("LineCamp Connect is off; any saved link was removed.")),
       Effect.catch((cause) =>
-        Effect.logWarning("Failed to unlink LineCamp Connect turned off by managed policy", {
+        Effect.logWarning("Failed to remove the saved link while LineCamp Connect is off", {
           cause,
         }),
       ),

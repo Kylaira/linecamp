@@ -342,23 +342,32 @@ it.effect("mints a LineCamp Connect credential under the host's device approval 
   ),
 );
 
-it.effect("unlinks on startup and refuses to link when the policy turns Connect off", () =>
+it.effect.each([
+  {
+    off: "the policy turns Connect off",
+    layerPolicy: ManagedPolicy.layerTest({
+      schemaVersion: 1,
+      organization: "Example Corp",
+      limits: { connect: false },
+    }),
+    refusal: "Example Corp's policy does not allow LineCamp Connect.",
+  },
+  {
+    off: "the build ships without Connect",
+    layerPolicy: ManagedPolicy.layerTest(undefined, { connectInBuild: false }),
+    refusal: "LineCamp Connect is not part of this version of LineCamp.",
+  },
+])("unlinks on startup and refuses to link when $off", ({ layerPolicy, refusal }) =>
   Effect.gen(function* () {
     const appliedConfigs: Array<unknown> = [];
-    const layerBase = makeBaseLayer(
-      "lc-cloud-link-policy-",
-      ManagedPolicy.layerTest({
-        schemaVersion: 1,
-        organization: "Example Corp",
-        limits: { connect: false },
-      }),
-    );
+    const layerBase = makeBaseLayer("lc-cloud-link-policy-", layerPolicy);
     const layerSecrets = ServerSecretStore.layer.pipe(
       Layer.tap((context) => {
         const store = Context.get(context, ServerSecretStore.ServerSecretStore);
         return Effect.all([
           store.set(CLOUD_LINKED_USER_ID, encode("user-1")),
           store.set(RELAY_URL_SECRET, encode("https://relay.test")),
+          store.set(CLOUD_MINT_PUBLIC_KEY, encode(cloudMintKeys.publicKey)),
         ]);
       }),
       Layer.provide(layerBase),
@@ -395,6 +404,8 @@ it.effect("unlinks on startup and refuses to link when the policy turns Connect 
       const link = yield* CloudLink.CloudLink;
       const secrets = yield* ServerSecretStore.ServerSecretStore;
       assert.isTrue(Option.isNone(yield* secrets.get(CLOUD_LINKED_USER_ID)));
+      // The key that signs pairing requests goes too, so an old link is no way back in.
+      assert.isTrue(Option.isNone(yield* secrets.get(CLOUD_MINT_PUBLIC_KEY)));
       assert.deepEqual(appliedConfigs, [null]);
 
       const applyError = yield* link
@@ -407,7 +418,7 @@ it.effect("unlinks on startup and refuses to link when the policy turns Connect 
         })
         .pipe(Effect.flip);
       const mintError = yield* link.mintCredential({ proof: "unused-proof" }).pipe(Effect.flip);
-      assert.equal(applyError.message, "Example Corp's policy does not allow LineCamp Connect.");
+      assert.equal(applyError.message, refusal);
       assert.equal(mintError._tag, "ManagedPolicyRefusedError");
     }).pipe(
       Effect.provide(

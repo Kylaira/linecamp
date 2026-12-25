@@ -11,7 +11,8 @@ crosses, and what is intended. The reasoning behind each boundary lives in
 in their area.
 
 Some shared code still handles hosted guest links, a relay and phone apps. This
-release has no relay or tunnel, so those paths cannot be reached. A way to reach them
+release has no relay or tunnel: the server refuses those requests, removes any saved
+relay link when it starts, and never installs the tunnel program. A way to reach them
 is a finding.
 
 ## The model in one paragraph
