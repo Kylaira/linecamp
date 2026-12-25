@@ -6,6 +6,7 @@ Connect external agents (Claude Code or Codex in your terminal, ChatGPT, or any 
 
 Open the command palette (`Cmd/Ctrl+K`) and run **Use LineCamp in another app (MCP)** (or open **Settings → Sharing & access**), pick your app, and follow the prompts.
 
+- If **Private coordinator** is on, the server refuses every outside agent on this page, and `linecamp thread` too. Agents you [connect to a room](./rooms.md#connect-an-agent-that-is-already-running) still work.
 - To also reach other machines through the same connection, [link them](./remote-access.md#link-another-environment).
 - On a headless host, run `linecamp mcp url` to print the running server's MCP endpoint.
 - To copy the raw MCP endpoint (`https://<environment-address>/mcp`) of the machine you are on, use **MCP URL** in **Settings → Sharing & access**: it is a `localhost` or `https://` address. For a saved remote environment, open its menu in **Settings → Environments → Copy MCP URL**. OAuth requires `https://` or `localhost` (plain `http://` LAN/Tailscale addresses cannot complete OAuth).
