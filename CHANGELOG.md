@@ -2,6 +2,12 @@
 
 What changed in each version of LineCamp, newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a new middle number can change how something works, and this page will say so.
 
+## Unreleased
+
+### Fixed
+
+- **The server's own requests to other sites no longer carry its internal tracing IDs.** Version checks and the model list download sent two extra headers that the other site had no use for.
+
 ## 0.4.1
 
 ### Added

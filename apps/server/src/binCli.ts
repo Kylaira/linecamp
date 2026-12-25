@@ -12,7 +12,6 @@ import * as References from "effect/References";
 import * as Runtime from "effect/Runtime";
 import { Argument, Command } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import packageJson from "../package.json" with { type: "json" };
 import type { acpMcpBridgeCommand, acpMcpCallCommand } from "./cli/acpMcpBridge.ts";
@@ -48,6 +47,7 @@ import { hasCloudPublicConfig } from "./cloud/hasCloudPublicConfig.ts";
 import {
   extendConnectionAttemptTimeout,
   keepOutboundFetchOnHttp1,
+  layerHttpClient,
   trustSystemCertificates,
 } from "./outboundHttp.ts";
 
@@ -55,7 +55,7 @@ const layerCliRuntime = Layer.mergeAll(
   NodeServices.layer,
   NodeCrypto.layer,
   NetService.layer,
-  FetchHttpClient.layer,
+  layerHttpClient,
 );
 
 const connectPublicConfigMissingMessage =

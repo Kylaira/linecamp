@@ -11,6 +11,7 @@ import {
   builtinFetchUsesHttp2,
   ignoreMacosTypeOfServiceEinval,
   installHttp1FetchDispatcher,
+  layerHttpClient,
   trustSystemCertificates,
 } from "./outboundHttp.ts";
 
@@ -90,6 +91,30 @@ describe("installHttp1FetchDispatcher", () => {
         installHttp1FetchDispatcher();
         expect(yield* versionViaBuiltinFetch()).toBe("1.1");
       }),
+  );
+});
+
+describe("layerHttpClient", () => {
+  it.effect("sends no trace ids with the server's requests", () =>
+    Effect.gen(function* () {
+      const sent = (layer: typeof FetchHttpClient.layer) => {
+        const names: Array<string> = [];
+        const fetch: typeof globalThis.fetch = (_url, init) => {
+          names.push(...new Headers(init?.headers).keys());
+          return Promise.resolve(new Response("ok"));
+        };
+        return HttpClient.get("https://example.com/list.json").pipe(
+          Effect.provide(layer),
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.as(names),
+        );
+      };
+
+      expect(yield* sent(FetchHttpClient.layer)).toEqual(
+        expect.arrayContaining(["b3", "traceparent"]),
+      );
+      expect(yield* sent(layerHttpClient)).toEqual([]);
+    }),
   );
 });
 
