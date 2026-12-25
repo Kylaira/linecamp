@@ -22417,6 +22417,8 @@
   "0faa4fa30fc8da48": "LineCamp liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
   "d0eb90f0a42166b7": "Nicht erlauben",
   "c23c1f8ee3808edb": "Erlauben",
+  "bdaa8fc1bdf03fe8": "Nutzung ist ausgeschaltet",
+  "a116a02d2986bb74": "LineCamp darf das von keinem Agenten lesen und kann daher weder ihre Nutzung noch alle ihre Limits anzeigen. Wähle, welche Agenten du erlaubst.",
   "bdce0ad68690fdc1": "Liest den Sitzungsverlauf und die Anmeldung, um Limits deinem Konto zuzuordnen und bei Anthropic deine Reset-Guthaben abzufragen.",
   "693a46777fff9c2c": "Liest die Nutzungsdatenbank und den Go-Schlüssel, um bei OpenCode deine Go-Limits abzufragen.",
   "642b2fc0473884a4": "Liest den Gesprächsverlauf und die Anmeldung, um bei Google deine Limits abzufragen.",

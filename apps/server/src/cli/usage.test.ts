@@ -432,7 +432,7 @@ describe("linecamp usage", () => {
         sessions.map((session) => session.scopes),
         [[AuthDiagnosticsReadScope]],
       );
-      assert.equal(sessions[0]!.exp - sessions[0]!.iat, 60_000);
+      assert.equal(sessions[0]!.exp - sessions[0]!.iat, 120_000);
       assert.equal(output.totals.reasoningTokens, 3);
       assert.equal(output.buckets.length, 1);
       assert.deepEqual(requests.find((r) => r._tag === "Request")?.payload, {

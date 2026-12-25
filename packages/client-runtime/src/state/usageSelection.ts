@@ -7,6 +7,7 @@ import {
   type UsageSummary,
 } from "@linecamp/contracts";
 import { withoutUsageProviders } from "./usage.ts";
+import type { UsageAccessAgent } from "./usageAccess.ts";
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@linecamp/shared/usageMerge";
 
 /** One environment's answer for a usage window, as a usage page lists it. */
@@ -18,6 +19,8 @@ export interface EnvironmentUsageStatus {
   readonly canReadDiagnostics: boolean;
   /** Agents still waiting for a usage access answer that this session may save. */
   readonly accessRequests: readonly UsageAccessRequest[];
+  /** Every answered agent, when this environment allows none of them. */
+  readonly deniedAgents: readonly UsageAccessAgent[];
   readonly isConnected: boolean;
   readonly error: string | null;
   readonly summary: UsageSummary | null;

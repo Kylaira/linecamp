@@ -61,3 +61,23 @@ it("says what each agent's access reads and saves only the agents left on", asyn
     { driver: "codex", usageAccess: "denied" },
   ]);
 });
+
+it("offers denied agents again without another way to say no", async () => {
+  state.config = Atom.make({
+    settings: { providerInstances: { codex: { driver: "codex", usageAccess: "denied" } } },
+  });
+  state.mutateProviderInstance.mockReset().mockResolvedValue(AsyncResult.success(undefined));
+  await using screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <UsageAccessQuestion prompts={[prompt("codex")]} denied />
+    </RegistryContext.Provider>,
+  );
+  await expect.element(screen.getByText("Usage is turned off")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Don't allow" }).query()).toBeNull();
+
+  await screen.getByRole("button", { name: "Allow", exact: true }).click();
+  await vi.waitFor(() => expect(state.mutateProviderInstance).toHaveBeenCalledTimes(1));
+  expect(
+    state.mutateProviderInstance.mock.calls[0]?.[0].input.providerInstanceMutation.instance,
+  ).toEqual({ driver: "codex", usageAccess: "allowed" });
+});

@@ -244,14 +244,17 @@ export function UsagePage() {
     reportFailure: false,
   });
 
-  const accessPrompts: UsageAccessPrompt[] = selectedEnvironments.flatMap((environment) =>
-    environment.accessRequests.map((request) => ({
-      environmentId: environment.environmentId,
-      environmentLabel: environment.label,
-      instanceId: request.instanceId,
-      driver: request.driver,
-    })),
-  );
+  const promptsFor = (agents: "accessRequests" | "deniedAgents"): UsageAccessPrompt[] =>
+    selectedEnvironments.flatMap((environment) =>
+      environment[agents].map(({ instanceId, driver }) => ({
+        environmentId: environment.environmentId,
+        environmentLabel: environment.label,
+        instanceId,
+        driver,
+      })),
+    );
+  const accessPrompts = promptsFor("accessRequests");
+  const deniedPrompts = merged.providers.length === 0 ? promptsFor("deniedAgents") : [];
 
   const canReadDiagnostics = selectedEnvironments.some(
     (environment) => environment.canReadDiagnostics,
@@ -560,11 +563,18 @@ export function UsagePage() {
                     : gt`Select an environment to see usage.`}
               </p>
             ) : showingLimits ? (
-              <UsageLimitsSection
-                selectedEnvironmentIds={selectedEnvironmentIds}
-                hiddenProviders={hiddenProviders}
-                now={limitsNow}
-              />
+              <>
+                {deniedPrompts.length > 0 ? (
+                  <UsageAccessQuestion prompts={deniedPrompts} denied />
+                ) : null}
+                <UsageLimitsSection
+                  selectedEnvironmentIds={selectedEnvironmentIds}
+                  hiddenProviders={hiddenProviders}
+                  now={limitsNow}
+                />
+              </>
+            ) : deniedPrompts.length > 0 ? (
+              <UsageAccessQuestion prompts={deniedPrompts} denied />
             ) : shown === null ? (
               <UsageSkeleton />
             ) : !canReadDiagnostics ? (

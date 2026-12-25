@@ -22360,6 +22360,8 @@
   "0faa4fa30fc8da48": "O LineCamp lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
   "d0eb90f0a42166b7": "Não permitir",
   "c23c1f8ee3808edb": "Permitir",
+  "bdaa8fc1bdf03fe8": "O uso está desativado",
+  "a116a02d2986bb74": "O LineCamp não tem permissão para ler isso de nenhum agente, então não pode mostrar o uso nem todos os limites deles. Escolha quais agentes permitir.",
   "bdce0ad68690fdc1": "Lê o histórico de sessões e o login para associar os limites à sua conta e consultar na Anthropic seus créditos de redefinição.",
   "693a46777fff9c2c": "Lê o banco de dados de uso e a chave do Go para consultar na OpenCode seus limites do Go.",
   "642b2fc0473884a4": "Lê o histórico de conversas e o login para consultar no Google seus limites.",

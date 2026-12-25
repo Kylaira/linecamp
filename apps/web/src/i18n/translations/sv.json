@@ -22222,6 +22222,8 @@
   "0faa4fa30fc8da48": "LineCamp läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
   "d0eb90f0a42166b7": "Tillåt inte",
   "c23c1f8ee3808edb": "Tillåt",
+  "bdaa8fc1bdf03fe8": "Användning är avstängd",
+  "a116a02d2986bb74": "LineCamp får inte läsa det här från någon agent och kan därför inte visa deras användning eller alla deras gränser. Välj vilka agenter du tillåter.",
   "bdce0ad68690fdc1": "Läser sessionshistoriken och inloggningen för att koppla gränserna till ditt konto och fråga Anthropic om dina återställningskrediter.",
   "693a46777fff9c2c": "Läser användningsdatabasen och Go-nyckeln för att fråga OpenCode om dina Go-gränser.",
   "642b2fc0473884a4": "Läser konversationshistoriken och inloggningen för att fråga Google om dina gränser.",

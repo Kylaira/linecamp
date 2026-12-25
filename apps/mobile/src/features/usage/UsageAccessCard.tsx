@@ -1,6 +1,9 @@
 import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import { resolveProviderInstanceDisplayName } from "@linecamp/client-runtime/state/provider-instance-display";
-import { usageAccessReadsLabel } from "@linecamp/client-runtime/state/usage-access";
+import {
+  usageAccessReadsLabel,
+  type UsageAccessAgent,
+} from "@linecamp/client-runtime/state/usage-access";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -9,7 +12,6 @@ import {
   withProviderUsageAccess,
   type EnvironmentId,
   type ProviderUsageAccess,
-  type UsageAccessRequest,
 } from "@linecamp/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
@@ -29,15 +31,24 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../settings/components/SettingsSection";
 
-export interface UsageAccessPrompt extends UsageAccessRequest {
+export interface UsageAccessPrompt extends UsageAccessAgent {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
 }
 
 const promptKey = (prompt: UsageAccessPrompt) => `${prompt.environmentId}\0${prompt.instanceId}`;
 
-/** Asks before LineCamp reads an agent's usage files or sign-in. It stays until every agent is answered. */
-export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageAccessPrompt[] }) {
+/**
+ * Asks before LineCamp reads an agent's usage files or sign-in. It stays until every agent is answered.
+ * `denied` offers agents that were all turned down before.
+ */
+export function UsageAccessCard({
+  prompts,
+  denied = false,
+}: {
+  readonly prompts: readonly UsageAccessPrompt[];
+  readonly denied?: boolean;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const mutateProviderInstance = useAtomCommand(serverEnvironment.mutateProviderInstance, {
@@ -101,8 +112,12 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
     <View>
       <EmptyState
         variant="plain"
-        title={gt`Show agent usage?`}
-        detail={gt`LineCamp reads these from each agent, system-wide. Pick which agents to allow.`}
+        title={denied ? gt`Usage is turned off` : gt`Show agent usage?`}
+        detail={
+          denied
+            ? gt`LineCamp is not allowed to read these from any agent, so it can't show their usage or all of their limits. Pick which agents to allow.`
+            : gt`LineCamp reads these from each agent, system-wide. Pick which agents to allow.`
+        }
       />
       <View className="gap-5">
         <SettingsSection
@@ -160,12 +175,14 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
             disabled={prompts.every((prompt) => declined.has(promptKey(prompt)))}
             onPress={() => void answer(true)}
           />
-          <Button
-            label={gt`Don't allow`}
-            fullWidth
-            disabled={saving}
-            onPress={() => void answer(false)}
-          />
+          {denied ? null : (
+            <Button
+              label={gt`Don't allow`}
+              fullWidth
+              disabled={saving}
+              onPress={() => void answer(false)}
+            />
+          )}
         </View>
       </View>
     </View>

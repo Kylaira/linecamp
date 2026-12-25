@@ -13581,7 +13581,9 @@
     ". Abra o ChatGPT com a conta que você conectou."
   ],
   "1f8486f9b5a75976": "Não foi possível salvar o acesso ao uso",
+  "7f82513a9d72f914": "O uso está desativado",
   "411d9136c9e0dae3": "Mostrar o uso dos agentes?",
+  "dce56fe2c9788f20": "O LineCamp não tem permissão para ler isso de nenhum agente, então não pode mostrar o uso nem todos os limites deles. Escolha quais agentes permitir.",
   "b83d437c70c537bb": "O LineCamp lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
   "16d1331d666983ae": "Você pode mudar isso para cada agente em Configurações → Provedores, na web ou no desktop.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],

@@ -6,7 +6,11 @@ import {
 } from "@linecamp/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveUsageAccess, unansweredUsageAccessRequests } from "./usageAccess.ts";
+import {
+  deniedUsageAccessAgents,
+  resolveUsageAccess,
+  unansweredUsageAccessRequests,
+} from "./usageAccess.ts";
 
 describe("resolveUsageAccess", () => {
   it.each(["offline"] as const)(
@@ -93,5 +97,36 @@ describe("unansweredUsageAccessRequests", () => {
         (entry) => entry.instanceId,
       ),
     ).toEqual([custom]);
+  });
+});
+
+describe("deniedUsageAccessAgents", () => {
+  const codex = ProviderInstanceId.make("codex");
+  const claude = ProviderInstanceId.make("claudeAgent");
+  const config = (codexAccess?: string, claudeAccess?: string, claudeEnabled = true) =>
+    ({
+      settings: {
+        providerInstances: {
+          codex: { driver: "codex", usageAccess: codexAccess },
+          claudeAgent: { driver: "claudeAgent", usageAccess: claudeAccess },
+        },
+      },
+      providers: [
+        { instanceId: codex, driver: "codex", enabled: true },
+        { instanceId: claude, driver: "claudeAgent", enabled: claudeEnabled },
+      ],
+    }) as unknown as ServerConfig;
+  const offered = (value: ServerConfig, canAnswer = true) =>
+    deniedUsageAccessAgents({ canAnswer, config: value }).map((agent) => agent.instanceId);
+
+  it("offers every denied agent when none is allowed", () => {
+    expect(offered(config("denied", "denied"))).toEqual([codex, claude]);
+    expect(offered(config("denied", "denied", false))).toEqual([codex]);
+  });
+
+  it("offers nothing once one is allowed, before an answer, or to someone who can't answer", () => {
+    expect(offered(config("allowed", "denied"))).toEqual([]);
+    expect(offered(config())).toEqual([]);
+    expect(offered(config("denied", "denied"), false)).toEqual([]);
   });
 });

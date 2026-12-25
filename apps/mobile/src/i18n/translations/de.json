@@ -13637,7 +13637,9 @@
     ". Öffne ChatGPT mit dem verbundenen Konto."
   ],
   "1f8486f9b5a75976": "Nutzungszugriff konnte nicht gespeichert werden",
+  "7f82513a9d72f914": "Nutzung ist ausgeschaltet",
   "411d9136c9e0dae3": "Agenten-Nutzung anzeigen?",
+  "dce56fe2c9788f20": "LineCamp darf das von keinem Agenten lesen und kann daher weder ihre Nutzung noch alle ihre Limits anzeigen. Wähle, welche Agenten du erlaubst.",
   "b83d437c70c537bb": "LineCamp liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
   "16d1331d666983ae": "Du kannst das für jeden Agenten in den Web- oder Desktop-Einstellungen unter Anbieter ändern.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],

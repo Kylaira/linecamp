@@ -15,6 +15,8 @@ import {
 } from "@linecamp/client-runtime/state/usage";
 import {
   resolveUsageAccess,
+  deniedUsageAccessAgents,
+  type UsageAccessAgent,
   unansweredUsageAccessRequests,
 } from "@linecamp/client-runtime/state/usage-access";
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@linecamp/shared/usageMerge";
@@ -37,6 +39,8 @@ export interface EnvironmentUsageStatus {
   readonly canReadDiagnostics: boolean;
   /** Agents still waiting for a usage access answer that this session may save. */
   readonly accessRequests: readonly UsageAccessRequest[];
+  /** Every answered agent, when this environment allows none of them. */
+  readonly deniedAgents: readonly UsageAccessAgent[];
   readonly error: string | null;
   readonly summary: UsageSummary | null;
 }
@@ -65,6 +69,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
           isConnected: presentation.connection.phase === "connected",
           ...access,
           accessRequests: [],
+          deniedAgents: [],
           summary: null,
         });
         continue;
@@ -79,20 +84,16 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
         }),
       );
       const summary = AsyncResult.getOrElse(result, () => null);
+      const canAnswer = sessionHasScope(sessionResult, AuthProvidersManageScope);
+      const config = get(serverEnvironment.configValueAtom(environmentId));
       statuses.push({
         environmentId,
         label: presentation.entry.target.label,
         isPending: result.waiting,
         isConnected: presentation.connection.phase === "connected",
         canReadDiagnostics: true,
-        accessRequests:
-          (summary?.accessRequests?.length ?? 0) === 0
-            ? []
-            : unansweredUsageAccessRequests({
-                canAnswer: sessionHasScope(sessionResult, AuthProvidersManageScope),
-                summary,
-                config: get(serverEnvironment.configValueAtom(environmentId)),
-              }),
+        accessRequests: unansweredUsageAccessRequests({ canAnswer, summary, config }),
+        deniedAgents: deniedUsageAccessAgents({ canAnswer, config }),
         error: result._tag === "Failure" ? msg("This environment could not report usage.") : null,
         summary,
       });
@@ -110,6 +111,7 @@ const usageEnvironmentsAtom = Atom.make((get): readonly EnvironmentUsageStatus[]
     isConnected: presentation.connection.phase === "connected",
     canReadDiagnostics: false,
     accessRequests: [],
+    deniedAgents: [],
     error: null,
     summary: null,
   })),

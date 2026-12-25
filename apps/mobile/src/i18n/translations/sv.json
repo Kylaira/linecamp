@@ -13464,7 +13464,9 @@
     ". Öppna ChatGPT med kontot du anslöt."
   ],
   "1f8486f9b5a75976": "Kunde inte spara användningsåtkomst",
+  "7f82513a9d72f914": "Användning är avstängd",
   "411d9136c9e0dae3": "Visa agenternas användning?",
+  "dce56fe2c9788f20": "LineCamp får inte läsa det här från någon agent och kan därför inte visa deras användning eller alla deras gränser. Välj vilka agenter du tillåter.",
   "b83d437c70c537bb": "LineCamp läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
   "16d1331d666983ae": "Du kan ändra detta för varje agent under Inställningar → Leverantörer på webben eller i skrivbordsappen.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],

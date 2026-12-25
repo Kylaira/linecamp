@@ -22,7 +22,6 @@ import { collectLimitNotices } from "@linecamp/shared/usageLimitsCopy";
 import { CacheSavings } from "@linecamp/shared/usageMerge";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -36,6 +35,7 @@ import { FetchHttpClient } from "effect/http";
 import { RpcClient, RpcSerialization } from "effect/rpc";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as HostLocalAdmin from "../auth/HostLocalAdmin.ts";
 import * as ServerConfig from "../config.ts";
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
 import { baseDirFlag, resolveCliAuthConfig, type CliAuthLocationFlags } from "./config.ts";
@@ -182,89 +182,81 @@ const runUsage = Effect.fn("cli.usage")(
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 
     const report = yield* Effect.gen(function* () {
-      const auth = yield* EnvironmentAuth.EnvironmentAuth;
-      return yield* Effect.acquireUseRelease(
-        auth.issueSession({
-          scopes: [name === "limits" ? AuthOrchestrationReadScope : AuthDiagnosticsReadScope],
-          subject: "cli",
-          label: "linecamp usage cli",
-          ttl: Duration.minutes(1),
-        }),
-        (session) =>
-          Effect.gen(function* () {
-            const protocolLayer = RpcClient.layerProtocolSocket().pipe(
-              Layer.provide(
-                Socket.layerWebSocket(url.toString(), {
-                  headers: { authorization: `Bearer ${session.token}` },
-                }).pipe(Layer.provide(NodeWS.layerWebSocketConstructor)),
-              ),
-              Layer.provide(RpcSerialization.layerJson),
-            );
-            return yield* Effect.gen(function* () {
-              const client = yield* RpcClient.make(WsRpcGroup);
-              if (name === "limits") {
-                // Hub limits are only on the opted-in config stream, not getConfig.
-                const result = yield* client[WS_METHODS.subscribeServerConfig]({
-                  usageLimitSources: true,
-                }).pipe(
-                  Stream.scan(
-                    () => undefined as ServerConfigSnapshot | undefined,
-                    (snapshot, event) => {
-                      if (event.type === "snapshot") return event.config;
-                      if (!snapshot) return snapshot;
-                      if (event.type === "settingsUpdated")
-                        return { ...snapshot, settings: event.payload.settings };
-                      if (event.type === "providerStatuses")
-                        return { ...snapshot, providers: event.payload.providers };
-                      if (event.type === "usageLimitSourcesUpdated")
-                        return { ...snapshot, usageLimitSources: event.payload.sources };
-                      return snapshot;
-                    },
-                  ),
-                  Stream.filter(
-                    (snapshot) =>
-                      snapshot !== undefined &&
-                      (!snapshot.environment.capabilities.usageLimitSources ||
-                        (snapshot.usageLimitSources !== undefined &&
-                          Object.entries(snapshot.settings.usageLimitSources).every(
-                            ([id, source]) =>
-                              !source.enabled ||
-                              snapshot.usageLimitSources?.some((value) => value.id === id),
-                          ))),
-                  ),
-                  Stream.runHead,
-                );
-                const snapshot = Option.getOrUndefined(result);
-                if (!snapshot)
-                  return yield* new UsageCommandError({
-                    message: "The server did not return a limits snapshot.",
-                  });
-                return limitsReport(snapshot, DateTime.formatIso(yield* DateTime.now));
-              }
-              const summary = yield* client[WS_METHODS.serverGetUsageSummary]({
-                sinceDay,
-                untilDay,
-                timeZone: "UTC",
-              });
-              return usageReport(name, summary);
-            }).pipe(
-              Effect.scoped,
-              Effect.provide(protocolLayer),
-              Effect.timeout("30 seconds"),
-              Effect.mapError((cause) =>
-                isUsageCommandError(cause)
-                  ? cause
-                  : new UsageCommandError({
-                      cause,
-                      message:
-                        "Could not read usage from the running LineCamp server. Check that it is running and up to date.",
-                    }),
-              ),
-            );
-          }),
-        (session) => auth.revokeSession(session.sessionId).pipe(Effect.ignore({ log: true })),
+      // Private coordinator mode refuses any other session that belongs to no device.
+      const session = yield* (yield* HostLocalAdmin.HostLocalAdmin).scoped([
+        name === "limits" ? AuthOrchestrationReadScope : AuthDiagnosticsReadScope,
+      ]);
+      const protocolLayer = RpcClient.layerProtocolSocket().pipe(
+        Layer.provide(
+          Socket.layerWebSocket(url.toString(), {
+            headers: { authorization: `Bearer ${session.token}` },
+          }).pipe(Layer.provide(NodeWS.layerWebSocketConstructor)),
+        ),
+        Layer.provide(RpcSerialization.layerJson),
+      );
+      return yield* Effect.gen(function* () {
+        const client = yield* RpcClient.make(WsRpcGroup);
+        if (name === "limits") {
+          // Hub limits are only on the opted-in config stream, not getConfig.
+          const result = yield* client[WS_METHODS.subscribeServerConfig]({
+            usageLimitSources: true,
+          }).pipe(
+            Stream.scan(
+              () => undefined as ServerConfigSnapshot | undefined,
+              (snapshot, event) => {
+                if (event.type === "snapshot") return event.config;
+                if (!snapshot) return snapshot;
+                if (event.type === "settingsUpdated")
+                  return { ...snapshot, settings: event.payload.settings };
+                if (event.type === "providerStatuses")
+                  return { ...snapshot, providers: event.payload.providers };
+                if (event.type === "usageLimitSourcesUpdated")
+                  return { ...snapshot, usageLimitSources: event.payload.sources };
+                return snapshot;
+              },
+            ),
+            Stream.filter(
+              (snapshot) =>
+                snapshot !== undefined &&
+                (!snapshot.environment.capabilities.usageLimitSources ||
+                  (snapshot.usageLimitSources !== undefined &&
+                    Object.entries(snapshot.settings.usageLimitSources).every(
+                      ([id, source]) =>
+                        !source.enabled ||
+                        snapshot.usageLimitSources?.some((value) => value.id === id),
+                    ))),
+            ),
+            Stream.runHead,
+          );
+          const snapshot = Option.getOrUndefined(result);
+          if (!snapshot)
+            return yield* new UsageCommandError({
+              message: "The server did not return a limits snapshot.",
+            });
+          return limitsReport(snapshot, DateTime.formatIso(yield* DateTime.now));
+        }
+        const summary = yield* client[WS_METHODS.serverGetUsageSummary]({
+          sinceDay,
+          untilDay,
+          timeZone: "UTC",
+        });
+        return usageReport(name, summary);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(protocolLayer),
+        Effect.timeout("30 seconds"),
+        Effect.mapError((cause) =>
+          isUsageCommandError(cause)
+            ? cause
+            : new UsageCommandError({
+                cause,
+                message:
+                  "Could not read usage from the running LineCamp server. Check that it is running and up to date.",
+              }),
+        ),
       );
     }).pipe(
+      Effect.scoped,
       Effect.provide(
         EnvironmentAuth.layerRuntime.pipe(
           Layer.provide(FetchHttpClient.layer),

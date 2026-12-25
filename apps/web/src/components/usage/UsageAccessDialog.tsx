@@ -200,16 +200,24 @@ function UsageAccessIntro() {
   return <T>LineCamp reads these from each agent, system-wide. Pick which agents to allow.</T>;
 }
 
-function UsageAccessActions({ choices }: { readonly choices: UsageAccessChoices }) {
+function UsageAccessActions({
+  choices,
+  denied = false,
+}: {
+  readonly choices: UsageAccessChoices;
+  readonly denied?: boolean;
+}) {
   return (
     <>
-      <Button
-        variant="outline"
-        disabled={choices.saving}
-        onClick={() => void choices.answer(false)}
-      >
-        <T>Don't allow</T>
-      </Button>
+      {denied ? null : (
+        <Button
+          variant="outline"
+          disabled={choices.saving}
+          onClick={() => void choices.answer(false)}
+        >
+          <T>Don't allow</T>
+        </Button>
+      )}
       <Button
         disabled={choices.saving || choices.noneSelected}
         onClick={() => void choices.answer(true)}
@@ -220,11 +228,16 @@ function UsageAccessActions({ choices }: { readonly choices: UsageAccessChoices 
   );
 }
 
-/** The Usage page's own content until every listed agent has an answer. The rest of the app stays usable. */
+/**
+ * The Usage page's own content until every listed agent has an answer. The rest of the app stays usable.
+ * `denied` offers agents that were all turned down before.
+ */
 export function UsageAccessQuestion({
   prompts,
+  denied = false,
 }: {
   readonly prompts: readonly UsageAccessPrompt[];
+  readonly denied?: boolean;
 }) {
   const choices = useUsageAccessChoices(prompts, () => {});
   return (
@@ -234,10 +247,17 @@ export function UsageAccessQuestion({
     >
       <div className="flex flex-col gap-1">
         <h2 id="usage-access-title" className="text-xl leading-snug font-semibold">
-          <UsageAccessTitle />
+          {denied ? <T>Usage is turned off</T> : <UsageAccessTitle />}
         </h2>
         <p className="text-sm text-muted-foreground">
-          <UsageAccessIntro />
+          {denied ? (
+            <T>
+              LineCamp is not allowed to read these from any agent, so it can't show their usage or
+              all of their limits. Pick which agents to allow.
+            </T>
+          ) : (
+            <UsageAccessIntro />
+          )}
         </p>
       </div>
       <UsageAccessRows
@@ -247,7 +267,7 @@ export function UsageAccessQuestion({
         onToggle={choices.toggle}
       />
       <div className="flex justify-end gap-2">
-        <UsageAccessActions choices={choices} />
+        <UsageAccessActions choices={choices} denied={denied} />
       </div>
     </section>
   );

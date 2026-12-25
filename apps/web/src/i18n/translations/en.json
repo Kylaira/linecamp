@@ -22067,6 +22067,8 @@
   "0faa4fa30fc8da48": "LineCamp reads these from each agent, system-wide. Pick which agents to allow.",
   "d0eb90f0a42166b7": "Don't allow",
   "c23c1f8ee3808edb": "Allow",
+  "bdaa8fc1bdf03fe8": "Usage is turned off",
+  "a116a02d2986bb74": "LineCamp is not allowed to read these from any agent, so it can't show their usage or all of their limits. Pick which agents to allow.",
   "bdce0ad68690fdc1": "Reads its session history, and its sign-in to match limits to your account and ask Anthropic for your reset credits.",
   "693a46777fff9c2c": "Reads its usage database, and its Go key to ask OpenCode for your Go limits.",
   "642b2fc0473884a4": "Reads its conversation history, and its sign-in to ask Google for your limits.",

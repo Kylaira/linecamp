@@ -72,6 +72,28 @@ export function unansweredUsageAccessRequests(input: {
   );
 }
 
+/** An agent as a usage access question lists it. */
+export type UsageAccessAgent = Pick<UsageAccessRequest, "instanceId" | "driver">;
+
+/**
+ * The agents to offer again when an environment allows none of them. Its Usage page has nothing to
+ * show then, and without this it would look as if nobody had used an agent.
+ */
+export function deniedUsageAccessAgents(input: {
+  readonly canAnswer: boolean;
+  readonly config: Pick<ServerConfig, "settings" | "providers"> | null;
+}): readonly UsageAccessAgent[] {
+  const { config } = input;
+  if (!input.canAnswer || config === null) return [];
+  const answered = config.providers.flatMap(({ instanceId, driver, enabled }) => {
+    const access = config.settings.providerInstances[instanceId]?.usageAccess;
+    return enabled && access !== undefined ? [{ instanceId, driver, access }] : [];
+  });
+  return answered.some(({ access }) => access === "allowed")
+    ? []
+    : answered.map(({ instanceId, driver }) => ({ instanceId, driver }));
+}
+
 /** What usage access lets LineCamp read for an agent, as the short note beside its switch. */
 export function usageAccessReadsLabel(driver: string, resolve: M = mSource): string {
   switch (driver) {

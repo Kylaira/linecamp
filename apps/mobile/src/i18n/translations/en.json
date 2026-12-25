@@ -13369,7 +13369,9 @@
     ". Open ChatGPT with the account you connected."
   ],
   "1f8486f9b5a75976": "Could not save usage access",
+  "7f82513a9d72f914": "Usage is turned off",
   "411d9136c9e0dae3": "Show agent usage?",
+  "dce56fe2c9788f20": "LineCamp is not allowed to read these from any agent, so it can't show their usage or all of their limits. Pick which agents to allow.",
   "b83d437c70c537bb": "LineCamp reads these from each agent, system-wide. Pick which agents to allow.",
   "16d1331d666983ae": "You can change this for each agent in web or desktop Settings → Providers.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],

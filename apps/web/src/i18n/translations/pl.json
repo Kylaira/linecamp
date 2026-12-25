@@ -24026,6 +24026,8 @@
   "0faa4fa30fc8da48": "LineCamp odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
   "d0eb90f0a42166b7": "Nie zezwalaj",
   "c23c1f8ee3808edb": "Zezwól",
+  "bdaa8fc1bdf03fe8": "Użycie jest wyłączone",
+  "a116a02d2986bb74": "LineCamp nie ma zgody na odczyt tych danych z żadnego agenta, więc nie może pokazać ich użycia ani wszystkich limitów. Wybierz, którym agentom na to pozwolić.",
   "bdce0ad68690fdc1": "Odczytuje historię sesji oraz dane logowania, aby przypisać limity do Twojego konta i zapytać Anthropic o Twoje kredyty resetu.",
   "693a46777fff9c2c": "Odczytuje bazę danych użycia oraz klucz Go, aby zapytać OpenCode o Twoje limity Go.",
   "642b2fc0473884a4": "Odczytuje historię konwersacji oraz dane logowania, aby zapytać Google o Twoje limity.",

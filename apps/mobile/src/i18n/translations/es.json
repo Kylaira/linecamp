@@ -13589,7 +13589,9 @@
     ". Abre ChatGPT con la cuenta que conectaste."
   ],
   "1f8486f9b5a75976": "No se pudo guardar el acceso al uso",
+  "7f82513a9d72f914": "El uso está desactivado",
   "411d9136c9e0dae3": "¿Mostrar el uso de los agentes?",
+  "dce56fe2c9788f20": "LineCamp no tiene permiso para leer esto de ningún agente, así que no puede mostrar su uso ni todos sus límites. Elige qué agentes permitir.",
   "b83d437c70c537bb": "LineCamp lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
   "16d1331d666983ae": "Puedes cambiarlo para cada agente en Configuración → Proveedores en la web o el escritorio.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
