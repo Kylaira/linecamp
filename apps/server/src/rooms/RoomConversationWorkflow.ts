@@ -53,7 +53,8 @@ export function replyBrief(
   const choice = projects.length
     ? ` If the message names one of these projects, add a second line, "PROJECT: " and its name exactly as listed: ${projects.map((item) => item.title).join(", ")}.`
     : "";
-  return `${introduction(profile)} Someone wrote to you in a room.\n\n${ROOM_TASK_RULE}${choice} Answer a task with only that and do none of the work here: you are then asked again in its own thread, with nothing else to read first.\n\nThe message:\n${receipt.text}${background(receipt)}`;
+  // The message comes last. With the room's earlier messages after it, an agent now and then answered one of those.
+  return `${introduction(profile)} Someone wrote to you in a room.${background(receipt)}\n\n${ROOM_TASK_RULE}${choice} Answer a task with only that and do none of the work here: you are then asked again in its own thread, with nothing else to read first.\n\nThe message:\n${receipt.text}`;
 }
 
 const taskBrief = (profile: AgentProfile, receipt: Receipt) =>
