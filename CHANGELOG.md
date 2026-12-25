@@ -2,7 +2,7 @@
 
 What changed in each version of LineCamp, newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a new middle number can change how something works, and this page will say so.
 
-## Unreleased
+## 0.4.2
 
 ### Changed
 
