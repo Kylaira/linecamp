@@ -506,8 +506,11 @@ const make = Effect.gen(function* () {
             liveAgentThreadPrompt({ reference, threadTitle: next.title, text: next.text }),
           );
         // The session remembers its own turns, so it only needs what the room said since then.
-        const recent = yield* sql<{ author: string | null; text: string }>`
-          SELECT json_extract(m.agent_reply, '$.profileName') AS author, m.text FROM room_messages m
+        const recent = yield* sql<{ author: string | null; connected: number; text: string }>`
+          SELECT COALESCE(json_extract(m.agent_reply, '$.profileName'),
+            json_extract(m.assignment_result, '$.profileName')) AS author,
+            COALESCE(json_extract(m.agent_reply, '$.workflowRunId') LIKE 'live:%', 0) AS connected,
+            m.text FROM room_messages m
           WHERE m.room_id = ${next.roomId} AND m.sequence < ${next.sequence}
             AND m.sequence > COALESCE((SELECT MAX(seen.sequence) FROM live_agent_deliveries d
               JOIN room_messages seen ON seen.id = d.message_id
@@ -522,7 +525,9 @@ const make = Effect.gen(function* () {
             name: agent.name,
             text: next.text,
             replyingTo: next.parentText,
-            recent: recent.toReversed(),
+            recent: recent
+              .toReversed()
+              .map((message) => ({ ...message, connected: message.connected === 1 })),
           }),
         );
       }),

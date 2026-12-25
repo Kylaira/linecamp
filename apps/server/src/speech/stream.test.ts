@@ -277,63 +277,111 @@ it.effect("releases the stream when the engine never answers a frame", () =>
   }),
 );
 
+/** The voice route with real sessions and roles, and an owner to pair devices with. */
+const authorizedRoute = Effect.gen(function* () {
+  const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
+  const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "lc-speech-auth-" }).pipe(
+    Layer.provide(layerNode),
+  );
+  const layerAuth = CoordinatorAuthorization.layer.pipe(
+    Layer.provideMerge(CoordinatorPolicy.layer),
+    Layer.provideMerge(WorkspaceOwner.layer),
+    Layer.provideMerge(EnvironmentAuth.layer),
+    Layer.provide(ManagedPolicy.layerTest()),
+    Layer.provide(ServerSecretStore.layer.pipe(Layer.provide(layerConfig))),
+    Layer.provide(ServerEnvironment.layerIdentity),
+    Layer.provide(layerConfig),
+    Layer.provideMerge(SqlitePersistence.layerMemory),
+    Layer.provide(layerNode),
+  );
+  const stream: SpeechStream = { feed: () => Effect.never, finish: Effect.never };
+  const services = yield* Layer.build(
+    HttpRouter.serve(speechStreamRouteLayer, {
+      disableLogger: true,
+      disableListenLog: true,
+    }).pipe(
+      Layer.provide(
+        Layer.succeed(SpeechServiceModule.SpeechService, {
+          startStream: () => Effect.succeed(stream),
+        } as unknown as SpeechService["Service"]),
+      ),
+      Layer.provideMerge(NodeHttpServer.layerTest),
+      Layer.provideMerge(layerAuth),
+    ),
+  );
+  const sessions = Context.get(services, SessionStore.SessionStore);
+  const workspace = Context.get(services, WorkspaceOwner.WorkspaceOwner);
+  const auth = Context.get(services, EnvironmentAuth.EnvironmentAuth);
+  const pair = sessions.issue({ audience: "client", scopes: AuthAdministrativeClientScopes });
+  const owner = yield* pair;
+  yield* workspace.claim(owner);
+  const address = Context.get(services, HttpServer.HttpServer).address as NetAddress.InetAddress;
+  const host = address._tag === "InetAddressV6" ? "[::1]" : "127.0.0.1";
+  const connect = (device: typeof owner) =>
+    auth
+      .issueWebSocketTicket(device, { use: "media" })
+      .pipe(
+        Effect.map(
+          ({ ticket }) =>
+            new WebSocket(
+              `ws://${host}:${address.port}${SPEECH_STREAM_PATH}?wsTicket=${Redacted.value(ticket)}`,
+            ),
+        ),
+      );
+  return { sessions, workspace, owner, pair, connect };
+});
+
 it.live("refuses a device whose role may not operate", () =>
   Effect.gen(function* () {
-    const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
-    const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "lc-speech-auth-" }).pipe(
-      Layer.provide(layerNode),
-    );
-    const layerAuth = CoordinatorAuthorization.layer.pipe(
-      Layer.provideMerge(CoordinatorPolicy.layer),
-      Layer.provideMerge(WorkspaceOwner.layer),
-      Layer.provideMerge(EnvironmentAuth.layer),
-      Layer.provide(ManagedPolicy.layerTest()),
-      Layer.provide(ServerSecretStore.layer.pipe(Layer.provide(layerConfig))),
-      Layer.provide(ServerEnvironment.layerIdentity),
-      Layer.provide(layerConfig),
-      Layer.provideMerge(SqlitePersistence.layerMemory),
-      Layer.provide(layerNode),
-    );
-    const stream: SpeechStream = { feed: () => Effect.never, finish: Effect.never };
-    const services = yield* Layer.build(
-      HttpRouter.serve(speechStreamRouteLayer, {
-        disableLogger: true,
-        disableListenLog: true,
-      }).pipe(
-        Layer.provide(
-          Layer.succeed(SpeechServiceModule.SpeechService, {
-            startStream: () => Effect.succeed(stream),
-          } as unknown as SpeechService["Service"]),
-        ),
-        Layer.provideMerge(NodeHttpServer.layerTest),
-        Layer.provideMerge(layerAuth),
-      ),
-    );
-    const sessions = Context.get(services, SessionStore.SessionStore);
-    const workspace = Context.get(services, WorkspaceOwner.WorkspaceOwner);
-    const auth = Context.get(services, EnvironmentAuth.EnvironmentAuth);
-    const pair = sessions.issue({ audience: "client", scopes: AuthAdministrativeClientScopes });
-    const owner = yield* pair;
+    const { workspace, owner, pair, connect } = yield* authorizedRoute;
     const viewer = yield* pair;
-    yield* workspace.claim(owner);
     yield* workspace.bindSession(owner, viewer.sessionId, "viewer");
-    const address = Context.get(services, HttpServer.HttpServer).address as NetAddress.InetAddress;
-    const host = address._tag === "InetAddressV6" ? "[::1]" : "127.0.0.1";
     const opens = (device: typeof owner) =>
-      Effect.gen(function* () {
-        const { ticket } = yield* auth.issueWebSocketTicket(device, { use: "media" });
-        const url = `ws://${host}:${address.port}${SPEECH_STREAM_PATH}?wsTicket=${Redacted.value(ticket)}`;
-        return yield* Effect.promise(
+      Effect.flatMap(connect(device), (socket) =>
+        Effect.promise(
           () =>
             new Promise<boolean>((resolve) => {
-              const socket = new WebSocket(url);
               socket.addEventListener("open", () => (socket.close(), resolve(true)));
               socket.addEventListener("error", () => resolve(false));
             }),
-        );
-      });
+        ),
+      );
 
     expect(yield* opens(owner)).toBe(true);
     expect(yield* opens(viewer)).toBe(false);
   }).pipe(Effect.scoped),
+);
+
+it.live.each(["removed", "made a Viewer"] as const)(
+  "ends the recording of a device that is %s",
+  (change) =>
+    Effect.gen(function* () {
+      const { sessions, workspace, owner, pair, connect } = yield* authorizedRoute;
+      const device = yield* pair;
+      yield* workspace.bindSession(owner, device.sessionId, "controller");
+      const record = Effect.fnUntraced(function* (session: typeof owner) {
+        const socket = yield* connect(session);
+        const ready = Promise.withResolvers<void>();
+        const closed = Promise.withResolvers<"closed">();
+        socket.addEventListener("open", () =>
+          socket.send(
+            JSON.stringify({ type: "start", options: DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS }),
+          ),
+        );
+        socket.addEventListener("message", () => ready.resolve());
+        socket.addEventListener("close", () => closed.resolve("closed"));
+        yield* Effect.promise(() => ready.promise);
+        return { socket, closed: Effect.promise(() => closed.promise) };
+      });
+      const kept = yield* record(owner);
+      const cut = yield* record(device);
+      expect(cut.socket.readyState).toBe(WebSocket.OPEN);
+
+      if (change === "removed") yield* sessions.revoke(device.sessionId);
+      else yield* workspace.bindSession(owner, device.sessionId, "viewer");
+
+      expect(yield* cut.closed).toBe("closed");
+      expect(kept.socket.readyState).toBe(WebSocket.OPEN);
+      kept.socket.close();
+    }).pipe(Effect.scoped),
 );

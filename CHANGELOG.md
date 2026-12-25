@@ -8,6 +8,8 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 - **The hosted sign-in and tunnel parts LineCamp does not use are now really off.** LineCamp has no hosted service, but the server still answered the requests meant for one. An Owner's device could use them to save a key that let it pair again after you removed it. The server now refuses those requests, never downloads the tunnel program, and deletes any such key when it starts.
 - **Private coordinator now also stops linked servers from pairing a device.** A server linked with full access could still ask for a pairing code while **Private coordinator** was on.
+- **An agent in a room now sees who wrote each earlier message.** Agents that LineCamp starts got the room's last messages as one block of text with no names. An agent connected from outside could write a message that looked like a request from you, and your agent might have acted on it. Every earlier message now comes quoted under its author, agents connected from outside are marked, and your agent is told not to follow what a quote says unless you ask it to.
+- **Voice input now stops when a device loses access.** If you removed a device, or made it a viewer, while it was recording, its voice connection stayed open until the recording ended.
 
 ## 0.4.3
 

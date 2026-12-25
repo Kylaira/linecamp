@@ -1,4 +1,5 @@
 import { AgentProfile } from "@linecamp/contracts";
+import { roomBackground } from "./roomBackground.ts";
 import { isRoomTaskSql, parseRoomTask, withoutRoomTask } from "./roomTask.ts";
 import { WorkflowInputError } from "../workflows/Workflows.ts";
 import { RoomConversationStarter } from "./RoomConversationAdmission.ts";
@@ -275,8 +276,10 @@ const make = Effect.gen(function* () {
               profiles.push(profile);
             }
             const history = yield* sql<{
+              author: string | null;
+              connected: number;
               text: string;
-            }>`SELECT text FROM room_messages WHERE room_id=${room.id} ORDER BY sequence DESC LIMIT 20`;
+            }>`SELECT COALESCE(json_extract(agent_reply,'$.profileName'),json_extract(assignment_result,'$.profileName')) AS author,COALESCE(json_extract(agent_reply,'$.workflowRunId') LIKE 'live:%',0) AS connected,text FROM room_messages WHERE room_id=${room.id} ORDER BY sequence DESC LIMIT 20`;
             const projects =
               runId === undefined
                 ? []
@@ -293,10 +296,9 @@ const make = Effect.gen(function* () {
               yield* sql`INSERT INTO room_conversations(message_id,workflow_run_id,receipt_json) VALUES(${value.id},${runId},${yield* encodeReceipt(
                 {
                   profiles,
-                  context: history
-                    .toReversed()
-                    .map((m) => m.text.slice(0, 2000))
-                    .join("\n"),
+                  context: roomBackground(
+                    history.toReversed().map((m) => ({ ...m, connected: m.connected === 1 })),
+                  ),
                   text: value.text,
                   roomTitle: room.title,
                   projects,

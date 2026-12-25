@@ -16,6 +16,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as Socket from "effect/socket/Socket";
 import * as CoordinatorAuthorization from "../auth/CoordinatorAuthorization.ts";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as SessionStore from "../auth/SessionStore.ts";
 import * as SpeechService from "./SpeechService.ts";
 
 // A recording client streams audio continuously; behind a proxy a vanished
@@ -122,6 +123,7 @@ export const speechStreamRouteLayer = Layer.unwrap(
   Effect.gen(function* () {
     const auth = yield* EnvironmentAuth.EnvironmentAuth;
     const coordinator = yield* CoordinatorAuthorization.CoordinatorAuthorization;
+    const sessions = yield* SessionStore.SessionStore;
     const speech = yield* SpeechService.SpeechService;
     return HttpRouter.add(
       "GET",
@@ -139,8 +141,14 @@ export const speechStreamRouteLayer = Layer.unwrap(
           .requireSession(session.success, [AuthOrchestrationOperateScope])
           .pipe(Effect.result);
         if (allowed._tag === "Failure") return HttpServerResponse.empty({ status: 403 });
+        // Like the RPC socket, a recording ends when its device is removed or loses its role. A
+        // watcher that fails ends it too.
+        const accessEnded = Effect.raceFirst(
+          coordinator.awaitInvalidation(session.success, allowed.success),
+          sessions.awaitInvalidation(session.success.sessionId, session.success.proofKeyThumbprint),
+        ).pipe(Effect.ignore);
         const socket = yield* request.upgrade;
-        yield* runSpeechSocket(socket, speech).pipe(Effect.scoped);
+        yield* Effect.raceFirst(runSpeechSocket(socket, speech).pipe(Effect.scoped), accessEnded);
         return HttpServerResponse.empty();
       }),
     );
