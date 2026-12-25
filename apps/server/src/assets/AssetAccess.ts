@@ -58,6 +58,7 @@ import { expandHomePath } from "@linecamp/provider-core/server/pathExpansion";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
+import { isOutsideReach } from "../workspace/ReadConfinement.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { toHostDrivePath } from "../workspace/hostDrivePath.ts";
 import * as NativeAppIconResolver from "./NativeAppIconResolver.ts";
@@ -454,7 +455,9 @@ const finalizeAbsoluteMediaFileAsset = Effect.fn("AssetAccess.finalizeAbsoluteMe
     // replacement symlink to a different file during this second resolution.
     if (
       !canonicalFile ||
-      (input.expectedCanonicalPath !== undefined && canonicalFile !== input.expectedCanonicalPath)
+      (input.expectedCanonicalPath !== undefined &&
+        canonicalFile !== input.expectedCanonicalPath) ||
+      (yield* isOutsideReach(canonicalFile))
     ) {
       return yield* new AssetWorkspaceAssetNotFoundError({
         resource: input.resource,
@@ -580,6 +583,11 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
         expectedCanonicalPath: canonicalFile,
       });
     }
+    // An HTML page's grant covers the files beside it, so the root itself must be within reach.
+    const isHtml = /\.html?$/i.test(resolved.relativePath);
+    if (yield* isOutsideReach(isHtml ? input.workspaceRoot : canonicalFile)) {
+      return yield* new AssetWorkspaceAssetNotFoundError({ resource: input.resource });
+    }
     // The response type follows the file a link points at, so that file must be previewable too.
     if (!isWorkspacePreviewEntryPath(canonicalFile)) {
       return yield* new AssetPreviewTypeValidationError({
@@ -600,7 +608,7 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
     )
       ? yield* readImageDimensionsFromHeader(canonicalFile)
       : null;
-    if (!/\.html?$/i.test(resolved.relativePath)) {
+    if (!isHtml) {
       return {
         claims: {
           version: 1 as const,
@@ -834,7 +842,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(
             if (input.projectCheckout === "cloned")
               yield* faviconResolver.invalidate(workspaceRoot);
             const faviconPath =
-              input.projectCheckout === "pending"
+              input.projectCheckout === "pending" || (yield* isOutsideReach(workspaceRoot))
                 ? null
                 : yield* faviconResolver
                     .resolvePath(workspaceRoot, input.projectFaviconPath ?? undefined)

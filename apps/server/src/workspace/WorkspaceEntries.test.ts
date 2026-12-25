@@ -12,6 +12,7 @@ import { ChildProcessSpawner } from "effect/process";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
+import { ReadConfinement } from "./ReadConfinement.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
 import * as WorkspaceSearchIndex from "./WorkspaceSearchIndex.ts";
 
@@ -968,6 +969,62 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
           { name: "personal", fullPath: path.join(cwd, "personal") },
           { name: "real-dir", fullPath: path.join(cwd, "real-dir") },
         ]);
+      }),
+    );
+  });
+
+  describe("read confinement", () => {
+    it.effect("confines a read-only principal's browse, list and search to the workspace", () =>
+      Effect.gen(function* () {
+        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+        const path = yield* Path.Path;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const cwd = yield* fileSystem.realPath(
+          yield* makeTempDir({ prefix: "linecamp-workspace-confine-" }),
+        );
+        const outsideDir = yield* makeTempDir({ prefix: "linecamp-workspace-confine-outside-" });
+        yield* writeTextFile(cwd, "docs/inside.txt", "inside");
+        yield* writeTextFile(outsideDir, "secret.txt", "secret");
+        const confined = Effect.provideService(ReadConfinement, {
+          confine: (realPath: string) =>
+            Effect.succeed(realPath === cwd || realPath.startsWith(`${cwd}${path.sep}`)),
+        });
+
+        // Browse inside the workspace still works; browsing out of it lists nothing.
+        const inside = yield* workspaceEntries
+          .browse({ partialPath: yield* appendSeparator(cwd) })
+          .pipe(confined);
+        expect(inside.entries.length).toBeGreaterThan(0);
+        const outsideBrowse = yield* workspaceEntries
+          .browse({ partialPath: yield* appendSeparator(outsideDir) })
+          .pipe(confined);
+        expect(outsideBrowse).toEqual({ parentPath: outsideDir, entries: [] });
+
+        // The cwd-keyed readers answer empty for a workspace out of reach.
+        expect(yield* workspaceEntries.list({ cwd: outsideDir }).pipe(confined)).toEqual({
+          entries: [],
+          truncated: false,
+        });
+        expect(
+          yield* workspaceEntries
+            .search({ cwd: outsideDir, query: "secret", limit: 50 })
+            .pipe(confined),
+        ).toEqual({ entries: [], truncated: false });
+        expect(
+          yield* workspaceEntries
+            .searchContents({
+              cwd: outsideDir,
+              query: "secret",
+              limit: 50,
+              caseSensitive: false,
+              wholeWord: false,
+              useRegex: false,
+            })
+            .pipe(confined),
+        ).toEqual({ matches: [], truncated: false });
+        expect(
+          yield* workspaceEntries.listIgnoredFiles({ cwd: outsideDir }).pipe(confined),
+        ).toEqual({ files: [], truncated: false });
       }),
     );
   });

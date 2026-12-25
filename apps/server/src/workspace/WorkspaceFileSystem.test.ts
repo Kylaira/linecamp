@@ -11,6 +11,7 @@ import * as Path from "effect/Path";
 
 import * as ServerConfig from "../config.ts";
 import * as KnownWorkspaces from "./KnownWorkspaces.ts";
+import { ReadConfinement } from "./ReadConfinement.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspaceFileSystem from "./WorkspaceFileSystem.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
@@ -393,6 +394,75 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
             allowMissing: true,
           });
           expect(missing.exists).toBe(false);
+        }),
+    );
+
+    it.effect("confines a read-only principal's reads to the workspace", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* fileSystem.realPath(yield* makeTempDir);
+        const outsideDir = yield* makeTempDir;
+        yield* writeTextFile(cwd, "inside.md", "inside\n");
+        yield* writeTextFile(outsideDir, "cleanup-report.md", "# Report\n");
+        const outsidePath = path.join(outsideDir, "cleanup-report.md");
+        // The real confinement: inside the workspace root, nowhere else.
+        const confined = Effect.provideService(ReadConfinement, {
+          confine: (realPath: string) =>
+            Effect.succeed(KnownWorkspaces.isWithinRoot(path, realPath, cwd)),
+        });
+
+        const inside = yield* workspaceFileSystem
+          .readFile({ cwd, relativePath: "inside.md" })
+          .pipe(confined);
+        expect(inside.contents).toBe("inside\n");
+
+        const outside = yield* workspaceFileSystem
+          .readFile({ cwd, relativePath: outsidePath })
+          .pipe(confined);
+        expect(outside).toEqual({
+          relativePath: outsidePath,
+          contents: "",
+          byteLength: 0,
+          truncated: false,
+          exists: false,
+        });
+        const missingPath = path.join(outsideDir, "missing.md");
+        expect(
+          yield* workspaceFileSystem.readFile({ cwd, relativePath: missingPath }).pipe(confined),
+        ).toEqual({ ...outside, relativePath: missingPath });
+
+        // getMetadata is confined too, so it is not an existence oracle.
+        const metadata = yield* workspaceFileSystem
+          .getMetadata({ paths: [path.join(cwd, "inside.md"), outsidePath] })
+          .pipe(confined);
+        expect(metadata.entries[0]).toMatchObject({ kind: "file" });
+        expect(metadata.entries[1]).toBeNull();
+      }),
+    );
+
+    it.effect.skipIf(!symlinksSupported)(
+      "confines a read-only principal through an escaping symlink",
+      () =>
+        Effect.gen(function* () {
+          const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const cwd = yield* fileSystem.realPath(yield* makeTempDir);
+          const outsideDir = yield* makeTempDir;
+          yield* writeTextFile(outsideDir, "specs/design.md", "outside\n");
+          yield* fileSystem.symlink(outsideDir, path.join(cwd, "_files"));
+          const confined = Effect.provideService(ReadConfinement, {
+            confine: (realPath: string) =>
+              Effect.succeed(KnownWorkspaces.isWithinRoot(path, realPath, cwd)),
+          });
+
+          const result = yield* workspaceFileSystem
+            .readFile({ cwd, relativePath: "_files/specs/design.md" })
+            .pipe(confined);
+          expect(result.exists).toBe(false);
+          expect(result.contents).toBe("");
         }),
     );
 

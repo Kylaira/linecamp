@@ -28,6 +28,7 @@ import * as Semaphore from "effect/Semaphore";
 
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import * as KnownWorkspaces from "./KnownWorkspaces.ts";
+import { isOutsideReach } from "./ReadConfinement.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
 import { fileHeaderMimeType } from "./fileHeaderMimeType.ts";
@@ -235,6 +236,7 @@ export const make = Effect.gen(function* () {
     const stat = yield* fileSystem.stat(expandedPath).pipe(Effect.option);
     // Server state files answer like missing paths, as readFile refuses them.
     if (stat._tag === "None" || (yield* isServerInternalPath(expandedPath))) return null;
+    if (yield* isOutsideReach(expandedPath)) return null;
     if (stat.value.type === "Directory") return { kind: "directory" } as const;
     if (stat.value.type !== "File") return { kind: "other" } as const;
     let mimeType: string | undefined;
@@ -586,7 +588,27 @@ export const make = Effect.gen(function* () {
   const readFile: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
     "WorkspaceFileSystem.readFile",
   )(function* (input) {
-    const target = yield* resolveReadTarget(input);
+    // Out of a connection's reach, a file that exists and one that does not answer alike.
+    const target = yield* resolveReadTarget(input).pipe(
+      Effect.catchTags({
+        WorkspaceFileSystemOperationError: (error) =>
+          Effect.flatMap(isOutsideReach(error.resolvedPath), (outside) =>
+            outside ? Effect.succeed(null) : Effect.fail(error),
+          ),
+      }),
+    );
+    if (
+      target === null ||
+      (target.realTargetPath !== null && (yield* isOutsideReach(target.realTargetPath)))
+    ) {
+      return {
+        relativePath: input.relativePath,
+        contents: "",
+        byteLength: 0,
+        truncated: false,
+        exists: false,
+      };
+    }
     return yield* readTarget(input, target, PROJECT_READ_FILE_MAX_BYTES);
   });
 

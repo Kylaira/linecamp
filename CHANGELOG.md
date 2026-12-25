@@ -2,11 +2,15 @@
 
 What changed in each version of LineCamp, newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a new middle number can change how something works, and this page will say so.
 
-## Unreleased
+## 0.4.3
 
 ### Changed
 
 - **LineCamp is now open source under the MIT License.** You can use it, change it, share it and sell what you build with it. Keep the copyright and license notice with the code. This applies to every version, including 0.1.1 to 0.4.2, whose downloads contain an older license file. The LineCamp name and logo are not part of the license: see [Trademarks](TRADEMARK.md).
+
+### Fixed
+
+- **A viewer can no longer read files outside the shared workspaces.** Someone added with the read-only viewer role, or a connection granted only file reading, could read, list, browse and search any file the server's account could reach, by naming an absolute path or following a link that pointed out of the project. Viewers and read-only connections are now held to the project folders and worktrees LineCamp already knows. That covers file links, Git status and branches, and folder scans too, so a viewer no longer sees a picture or file an agent saved outside the project. People who can edit files or open a terminal are unaffected, since a terminal already reaches the whole account.
 
 ## 0.4.2
 

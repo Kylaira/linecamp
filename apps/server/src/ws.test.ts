@@ -19,7 +19,9 @@ import { assert, it } from "@effect/vitest";
 import {
   AuthAccessReadScope,
   AuthEnvironmentScope,
+  AuthFilesystemReadScope,
   AuthOrchestrationReadScope,
+  AuthTerminalReadScope,
   AuthSettingsWriteScope,
   AuthSessionId,
   CALM_HOST_PRESSURE,
@@ -94,6 +96,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { Headers, HttpRouter, HttpServer } from "effect/http";
 import * as Context from "effect/Context";
+import { isOutsideReach } from "./workspace/ReadConfinement.ts";
 import * as Ws from "./ws.ts";
 import { type Rpc, RpcGroup, RpcMessage, RpcSerialization, RpcServer } from "effect/rpc";
 import * as RpcTest from "effect/rpc/RpcTest";
@@ -5424,4 +5427,97 @@ it.live(
         sql`DROP TABLE coordinator_policy`.pipe(Effect.andThen(policy.reload), Effect.ignore),
       );
     }).pipe(Effect.scoped),
+);
+
+it.live("confines a viewer's reads, and only a viewer's, on requests over a real socket", () =>
+  Effect.gen(function* () {
+    const services = CoordinatorAuthorization.layer.pipe(
+      Layer.provideMerge(CoordinatorPolicy.layer),
+      Layer.provideMerge(WorkspaceOwner.layer),
+      Layer.provideMerge(AnalyticsService.layer.pipe(Layer.provide(FetchHttpClient.layer))),
+      Layer.provideMerge(Layer.fresh(layerConfigSources)),
+    );
+    const serviceContext = yield* Layer.build(services);
+    const sessions = Context.get(serviceContext, SessionStore.SessionStore);
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (
+          tag,
+        ): tag is Exclude<
+          keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+          typeof WS_METHODS.filesystemGetMetadata
+        > => tag !== WS_METHODS.filesystemGetMetadata,
+      ),
+    );
+    const route = Ws.makeWsRoute((connection) =>
+      RpcServer.make(group, WS_RPC_SERVER_OPTIONS).pipe(
+        Effect.provide(
+          Layer.merge(
+            Ws.confinedMiddleware(connection, (realPath) => Effect.succeed(realPath === "/known")),
+            group.toLayerHandler(WS_METHODS.filesystemGetMetadata, ({ paths }) =>
+              Effect.forEach(paths, (path) =>
+                Effect.map(isOutsideReach(path), (outside) =>
+                  outside ? null : ({ kind: "directory" } as const),
+                ),
+              ).pipe(Effect.map((entries) => ({ entries }))),
+            ),
+          ),
+        ),
+      ),
+    );
+    const serverContext = yield* Layer.build(
+      HttpRouter.serve(route, { disableListenLog: true }).pipe(
+        Layer.provideMerge(
+          NodeHttpServer.layer(NodeHttp.createServer, { host: "127.0.0.1", port: 0 }),
+        ),
+        Layer.provide(Layer.succeedContext(serviceContext)),
+      ),
+    );
+    const server = Context.get(serverContext, HttpServer.HttpServer);
+    const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+    const readOver = (token: string) =>
+      Effect.acquireUseRelease(
+        Effect.sync(
+          () =>
+            new WebSocket(
+              `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`,
+              { headers: { authorization: `Bearer ${token}` } },
+            ),
+        ),
+        (socket) =>
+          Effect.promise(
+            () =>
+              new Promise<string>((resolve, reject) => {
+                socket.once("error", reject);
+                socket.once("message", (data) => resolve(String(data)));
+                socket.once("open", () =>
+                  socket.send(
+                    JSON.stringify({
+                      _tag: "Request",
+                      id: "1",
+                      tag: WS_METHODS.filesystemGetMetadata,
+                      payload: { paths: ["/known", "/private-elsewhere"] },
+                      headers: [],
+                    }),
+                  ),
+                );
+              }),
+          ),
+        (socket) => Effect.sync(() => socket.terminate()),
+      );
+    const viewer = yield* sessions.issue({
+      audience: "client",
+      scopes: [AuthOrchestrationReadScope, AuthFilesystemReadScope, AuthTerminalReadScope],
+    });
+    const full = yield* sessions.issue({
+      audience: "client",
+      scopes: AuthAdministrativeClientScopes,
+    });
+    const directory = { kind: "directory" };
+    assert.include(yield* readOver(viewer.token), JSON.stringify({ entries: [directory, null] }));
+    assert.include(
+      yield* readOver(full.token),
+      JSON.stringify({ entries: [directory, directory] }),
+    );
+  }).pipe(Effect.scoped),
 );

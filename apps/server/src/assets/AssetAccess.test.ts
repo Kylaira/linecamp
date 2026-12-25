@@ -50,6 +50,8 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as LCProjectFileLoader from "../project/LCProjectFileLoader.ts";
+import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
+import { ReadConfinement } from "../workspace/ReadConfinement.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { assetFileResponse, layerAssetRoute } from "../http.ts";
 import { ASSET_ROUTE_PREFIX, issueAssetUrl, readMcpAppHtml, resolveAsset } from "./AssetAccess.ts";
@@ -351,6 +353,62 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
         expect(yield* resolveAsset(token, `../${name}`)).toBeNull();
         expect(yield* resolveAsset(`${token}tampered`, name)).toBeNull();
       }
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("signs a read-only connection only files inside its workspaces", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const parent = yield* fs.realPath(
+        yield* fs.makeTempDirectoryScoped({ prefix: "lc-asset-reach-" }),
+      );
+      const root = path.join(parent, "project");
+      const outside = path.join(parent, "private");
+      for (const directory of [root, outside]) {
+        yield* fs.makeDirectory(directory);
+        for (const name of ["shot.png", "report.html", "data.sqlite", "favicon.svg"]) {
+          yield* fs.writeFileString(path.join(directory, name), "contents");
+        }
+      }
+      const threadId = ThreadId.make("thread-1");
+      const confined = Effect.provideService(ReadConfinement, {
+        confine: (realPath: string) => Effect.succeed(isWithinRoot(path, realPath, root)),
+      });
+      const draft = (cwd: string, file: string) =>
+        issueAssetUrl({
+          resource: { _tag: "draft-workspace-file", cwd, path: file },
+          workspaceRoot: cwd,
+        });
+      const media = (file: string) =>
+        issueAssetUrl({
+          resource: { _tag: "media-file", threadId, path: file, disposition: "attachment" },
+          workspaceRoot: root,
+        });
+
+      yield* confined(draft(root, "shot.png"));
+      yield* confined(draft(root, "report.html"));
+      yield* confined(media(path.join(root, "data.sqlite")));
+
+      const refusals = [
+        draft(outside, "shot.png"),
+        draft(outside, "report.html"),
+        draft(root, path.join(outside, "shot.png")),
+        // This grant would also serve the private folder beside the page's own.
+        draft(parent, "project/report.html"),
+        media(path.join(outside, "data.sqlite")),
+      ];
+      for (const refused of refusals) {
+        yield* refused;
+        expect(yield* confined(refused).pipe(Effect.flip)).toMatchObject({
+          _tag: "AssetWorkspaceAssetNotFoundError",
+        });
+      }
+
+      const favicon = (cwd: string) =>
+        confined(issueAssetUrl({ resource: { _tag: "project-favicon", cwd } }));
+      expect((yield* favicon(root)).sourcePath).toBe("favicon.svg");
+      expect((yield* favicon(outside)).sourcePath).toBeUndefined();
     }).pipe(Effect.provide(layerTest)),
   );
 
