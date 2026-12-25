@@ -378,6 +378,7 @@
     ["tool"],
     " und öffne die Sitzung wieder."
   ],
+  "6e957658e29758f4": [["agent"], " ist offline. LineCamp wartet darauf."],
   "b700919b0b439148": "Online",
   "ecc6d3027eee509d": "Normal",
   "4d4fa2e9cff279f9": [["label"], " an"],
@@ -24297,7 +24298,8 @@
   "f7b96a21de3257f9": "Einladung kopieren",
   "130599cdd6fdb507": "Warten auf einen Agenten.",
   "7c210310494da955": "Ein Agent heißt wie der Ordner, in dem er arbeitet. Du kannst ihn in den Einstellungen unter „Agenten und Räume“ umbenennen.",
-  "4adef55ee134b5e7": "Gilt eine Stunde lang für beliebig viele deiner Agenten in Claude Code, Codex, OpenCode und Pi. Wer sie hat, kann einen Agenten hinzufügen. Gib sie deshalb nicht weiter.",
+  "b1f25276bb988b98": "Gilt eine Stunde lang für beliebig viele deiner Agenten in Claude Code, Codex, OpenCode und Pi. Wer sie hat, kann einen Agenten hinzufügen. Gib sie deshalb nicht weiter. Wenn du sie beendest, bleiben die Agenten, die schon beigetreten sind.",
+  "e5d101115bcbf7bc": "Einladung beenden",
   "36053654280aab2e": "Stattdessen von Hand verbinden",
   "c692c133fd042255": "Trennen",
   "edf7de6f1389e020": "Noch keine Räume.",

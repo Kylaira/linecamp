@@ -4018,6 +4018,8 @@ const layerWsRpc = (
           [WS_METHODS.liveAgentsRenewCode]: (input) =>
             liveAgents.renewCode(currentSession, input.profileId),
           [WS_METHODS.liveAgentsInvite]: (input) => liveAgents.invite(currentSession, input),
+          [WS_METHODS.liveAgentsEndInvite]: (input) =>
+            liveAgents.endInvite(currentSession, input.inviteId),
           [WS_METHODS.liveAgentsDisconnect]: (input) =>
             liveAgents.disconnect(currentSession, input.profileId),
           [WS_METHODS.liveAgentsSubscribe]: () => liveAgents.subscribe(currentSession),

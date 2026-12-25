@@ -1,8 +1,10 @@
 import {
   LIVE_AGENT_API_PREFIX,
+  LIVE_AGENT_INSTANCE_ID,
   type LiveAgent,
   type LiveAgentDeliveryStatus,
   type LiveAgentTool,
+  type ModelSelection,
 } from "@linecamp/contracts";
 import { msg, type M } from "gt-i18n";
 
@@ -71,6 +73,16 @@ export function liveAgentPlace(agent: LiveAgent) {
     .filter(Boolean)
     .join(" · ");
 }
+
+/** The connected agent that this model stands for. */
+export const liveAgentOf = (selection: Pick<ModelSelection, "instanceId" | "model"> | undefined) =>
+  selection?.instanceId === LIVE_AGENT_INSTANCE_ID ? selection.model : undefined;
+
+/** What a thread shows while the agent that works in it can't be reached. */
+export const liveAgentAwayLabel = (agent: LiveAgent | undefined, resolve: M) =>
+  agent?.status === "offline"
+    ? resolve(msg`${{ agent: agent.name }} is offline. LineCamp is waiting for it.`)
+    : null;
 
 export function liveAgentStatusLabel(status: LiveAgent["status"], resolve: M) {
   switch (status) {

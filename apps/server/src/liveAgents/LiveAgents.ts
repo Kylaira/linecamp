@@ -73,6 +73,7 @@ export class LiveAgents extends Context.Service<
       caller: Caller,
       input: LiveAgentInviteCreate,
     ) => Effect.Effect<LiveAgentInvite, Failure>;
+    readonly endInvite: (caller: Caller, inviteId: string) => Effect.Effect<void, Failure>;
     /** Fails when nobody can join with this code anymore. */
     readonly checkInvite: (code: string) => Effect.Effect<void, LiveAgentError>;
     readonly disconnect: (caller: Caller, profileId: string) => Effect.Effect<void, Failure>;
@@ -111,7 +112,9 @@ const make = Effect.gen(function* () {
   const turns = yield* LiveAgentTurns.LiveAgentTurns;
   const random = yield* SecureRandom.SecureRandom;
   const digest = yield* Digest.Digest;
-  const invites = makeLiveAgentInvites();
+  const invites = makeLiveAgentInvites<Caller>();
+  /** The last request for a message, by token. An earlier one can belong to a session that is gone. */
+  const asking = new Map<string, object>();
 
   const storage = (cause: unknown) => new LiveAgentError({ reason: "storage_failed", cause });
   const secret = random.randomBytes(24).pipe(
@@ -209,11 +212,10 @@ const make = Effect.gen(function* () {
     caller: Caller,
     { roomId }: LiveAgentInviteCreate,
   ) {
-    const principalId = yield* transaction(
+    yield* transaction(
       Effect.gen(function* () {
         const authority = yield* owner.requireOwner(caller, ["settings:write"]);
         yield* requireRoom(authority.principalId, roomId);
-        return authority.principalId;
       }),
     );
     const [id, code, now, expiresAt] = yield* Effect.all([
@@ -222,8 +224,12 @@ const make = Effect.gen(function* () {
       isoNow,
       isoIn(INVITE_TTL),
     ]);
-    invites.add(yield* hash(code), { id, principalId, roomId, expiresAt }, now);
+    invites.add(yield* hash(code), { id, caller, roomId, expiresAt }, now);
     return { id, code, expiresAt };
+  });
+  const endInvite = Effect.fn("LiveAgents.endInvite")(function* (caller: Caller, inviteId: string) {
+    yield* transaction(owner.requireOwner(caller, ["settings:write"]));
+    invites.end(inviteId);
   });
   const requireRoom = Effect.fn("LiveAgents.requireRoom")(function* (
     principalId: string,
@@ -247,7 +253,7 @@ const make = Effect.gen(function* () {
           WHERE profile_id = ${profileId} AND status IN ('queued','sent','delivered')`;
       }),
     );
-    invites.end(profileId);
+    invites.endUsedBy(profileId);
     yield* changes.notify;
   });
 
@@ -344,8 +350,26 @@ const make = Effect.gen(function* () {
   const openInvite = Effect.fn("LiveAgents.openInvite")(function* (codeHash: string) {
     const invite = invites.find(codeHash, yield* isoNow);
     if (!invite) return yield* new LiveAgentError({ reason: "invalid_code" });
-    yield* requireRoom(invite.principalId, invite.roomId);
-    return invite;
+    const { principalId } = yield* owner
+      .requireOwner(invite.caller, ["settings:write"])
+      .pipe(
+        Effect.mapError((error) =>
+          error.reason === "storage_failed"
+            ? storage(error)
+            : new LiveAgentError({ reason: "invalid_code" }),
+        ),
+      );
+    yield* requireRoom(principalId, invite.roomId);
+    const members = yield* sql<{ profileId: string }>`
+      SELECT m.profile_id AS "profileId" FROM room_members m JOIN agent_profiles p ON p.id = m.profile_id
+      WHERE m.room_id = ${invite.roomId} AND p.archived_at IS NULL`;
+    const present = new Set(members.map((member) => member.profileId));
+    // Someone took out an agent that came in with this invite, so it must not bring it back.
+    if ([...invite.joined].some((profileId) => !present.has(profileId))) {
+      invites.end(invite.id);
+      return yield* new LiveAgentError({ reason: "invalid_code" });
+    }
+    return { ...invite, principalId };
   });
   const checkInvite = Effect.fn("LiveAgents.checkInvite")(function* (code: string) {
     yield* transaction(Effect.flatMap(hash(code), openInvite));
@@ -428,7 +452,11 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  const claim = Effect.fn("LiveAgents.claim")(function* (token: string, busy: boolean) {
+  const claim = Effect.fn("LiveAgents.claim")(function* (
+    token: string,
+    busy: boolean,
+    again: boolean,
+  ) {
     return yield* transaction(
       Effect.gen(function* () {
         const agent = yield* authenticate(token);
@@ -445,6 +473,8 @@ const make = Effect.gen(function* () {
           yield* sql`UPDATE live_agent_deliveries SET status = 'failed', updated_at = ${now}
           WHERE profile_id = ${agent.profileId} AND status = 'delivered' RETURNING id`;
         const changed = moved || lost.length > 0;
+        // An agent confirms a message before it asks again, so one that it did not confirm never came.
+        const claimedBefore = again ? now : yield* isoAgo(CLAIM_LEASE);
         const rows = yield* sql<{
           id: string;
           roomId: string | null;
@@ -458,7 +488,7 @@ const make = Effect.gen(function* () {
           LEFT JOIN rooms r ON r.id = d.room_id
           LEFT JOIN room_messages parent ON parent.id = m.parent_id
           WHERE d.profile_id = ${agent.profileId}
-            AND (d.status = 'queued' OR (d.status = 'sent' AND d.claimed_at < ${yield* isoAgo(CLAIM_LEASE)}))
+            AND (d.status = 'queued' OR (d.status = 'sent' AND d.claimed_at <= ${claimedBefore}))
           ORDER BY d.created_at, m.sequence LIMIT 1`;
         const next = rows[0];
         if (!next) return { delivery: null, changed, profileId: agent.profileId };
@@ -515,7 +545,16 @@ const make = Effect.gen(function* () {
     return yield* Effect.scoped(
       Effect.gen(function* () {
         const subscription = yield* PubSub.subscribe(changes.hub);
-        const first = yield* claim(token, busy);
+        const request = {};
+        if (!busy)
+          yield* Effect.acquireRelease(
+            Effect.sync(() => asking.set(token, request)),
+            () =>
+              Effect.sync(() => {
+                if (asking.get(token) === request) asking.delete(token);
+              }),
+          );
+        const first = yield* claim(token, busy, true);
         if (busy && working !== undefined) {
           const waitForStop = Effect.gen(function* () {
             while (!(yield* stopped(first.profileId, working))) yield* PubSub.take(subscription);
@@ -532,8 +571,9 @@ const make = Effect.gen(function* () {
         const waiting = Effect.gen(function* () {
           while (true) {
             yield* PubSub.take(subscription);
+            if (asking.get(token) !== request) continue;
             // Every wake rechecks the token, so a disconnect also ends a waiting request.
-            const result = yield* claim(token, false);
+            const result = yield* claim(token, false, false);
             if (result.delivery) return { delivery: result.delivery };
           }
         });
@@ -628,6 +668,7 @@ const make = Effect.gen(function* () {
     create,
     renewCode,
     invite,
+    endInvite,
     checkInvite,
     disconnect,
     subscribe,

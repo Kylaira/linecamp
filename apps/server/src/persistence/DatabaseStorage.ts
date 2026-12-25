@@ -20,6 +20,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import { resolveHostCliCommand } from "../cli/invocation.ts";
 import * as ServerConfig from "../config.ts";
+import { distribution } from "../distribution.ts";
 import * as ProjectionMaintenance from "../orchestration-v2/ProjectionMaintenance.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as DatabaseMaintenance from "./DatabaseMaintenance.ts";
@@ -117,7 +118,8 @@ const make = Effect.gen(function* () {
     };
   });
   const publishStatus = Effect.gen(function* () {
-    if (!doctorTargetsThisDatabase) return;
+    // This build has no doctor command to suggest when the server cannot restart itself.
+    if (!doctorTargetsThisDatabase || (distribution.localOnly && openedFile === null)) return;
     const { databaseBytes, reclaimableBytes, incrementalVacuum } = yield* readPages;
     const next: DatabaseStorageStatus = {
       databaseBytes,
@@ -288,7 +290,9 @@ const make = Effect.gen(function* () {
   const requestReclaim = Effect.gen(function* () {
     if (restart === null || pending === null || openedFile === null) {
       return yield* new DatabaseReclaimError({
-        reason: `Stop LineCamp on this machine, then run: ${compactCommand}`,
+        reason: distribution.localOnly
+          ? "LineCamp can't restart itself on this machine, so it can't reclaim the space now."
+          : `Stop LineCamp on this machine, then run: ${compactCommand}`,
       });
     }
     const { autoVacuum, databaseBytes, reclaimableBytes } =

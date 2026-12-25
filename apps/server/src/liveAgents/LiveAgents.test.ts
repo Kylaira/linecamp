@@ -126,10 +126,8 @@ it.effect("retries lost messages, gives up on old ones and shows who is connecte
     const delivery = (yield* Fiber.join(waiting)).delivery;
     expect(delivery?.prompt).toContain("Hello");
 
-    // The add-on never confirmed it, so it goes out again after the lease.
-    const early = yield* live.poll(token, false).pipe(Effect.forkChild);
-    yield* TestClock.adjust("30 seconds");
-    expect((yield* Fiber.join(early)).delivery).toBeNull();
+    // The add-on asks again without having confirmed it, so the message never reached the session.
+    expect((yield* live.poll(token, false)).delivery?.id).toBe(delivery?.id);
     yield* TestClock.adjust("2 minutes");
     expect(yield* status).toBe("offline");
     expect((yield* live.poll(token, false)).delivery?.id).toBe(delivery?.id);
@@ -151,6 +149,23 @@ it.effect("retries lost messages, gives up on old ones and shows who is connecte
     expect((yield* Fiber.join(late)).delivery).toBeNull();
     expect((yield* statuses)["old"]).toEqual(["expired"]);
   }).pipe(Effect.provide(layerServices)),
+);
+
+it.effect(
+  "gives a message to the last request, because an earlier one can belong to a dead session",
+  () =>
+    Effect.gen(function* () {
+      const { live, add, post } = yield* setup;
+      const { token } = yield* live.join({ ...join, code: yield* add("ava", "Ava") });
+      const dead = yield* live.poll(token, false).pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      const alive = yield* live.poll(token, false).pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      yield* post("one", "Hello");
+      expect((yield* Fiber.join(alive)).delivery?.prompt).toContain("Hello");
+      yield* TestClock.adjust("30 seconds");
+      expect((yield* Fiber.join(dead)).delivery).toBeNull();
+    }).pipe(Effect.provide(layerServices)),
 );
 
 it.effect("turns work into a task that has a thread, and leaves an answer in the room", () =>
@@ -362,6 +377,73 @@ it.effect("keeps a disconnected agent from coming back with the invite it used",
     ).toBe("invalid_code");
     yield* live.checkInvite(unused.code);
   }).pipe(Effect.provide(layerServices)),
+);
+
+it.effect("ends an invite on request, and once its inviter is no longer an Owner", () =>
+  Effect.gen(function* () {
+    const { sessions, workspace, caller, live } = yield* setup;
+    const phone = yield* sessions.issue({
+      audience: "client",
+      scopes: AuthAdministrativeClientScopes,
+    });
+    yield* workspace.bindSession(caller, phone.sessionId, "owner");
+    const reason = (code: string) =>
+      live.checkInvite(code).pipe(
+        Effect.flip,
+        Effect.map((error) => error.reason),
+      );
+    const ended = yield* live.invite(caller, { roomId: "room" });
+    const kept = yield* live.invite(caller, { roomId: "room" });
+    const phones = yield* live.invite(phone, { roomId: "room" });
+    yield* live.checkInvite(phones.code);
+    yield* workspace.bindSession(caller, phone.sessionId, "controller");
+    expect(yield* reason(phones.code)).toBe("invalid_code");
+    expect((yield* live.endInvite(phone, ended.id).pipe(Effect.flip)).reason).toBe(
+      "owner_required",
+    );
+    yield* live.endInvite(caller, ended.id);
+    expect(yield* reason(ended.code)).toBe("invalid_code");
+    yield* live.checkInvite(kept.code);
+  }).pipe(Effect.provide(layerServices)),
+);
+
+it.effect("keeps an agent out that was removed from the room it was invited to", () =>
+  Effect.gen(function* () {
+    const { caller, rooms, live, post, statuses } = yield* setup;
+    const { code } = yield* live.invite(caller, { roomId: "room" });
+    const nova = yield* live.join({ ...join, code, name: "Nova" });
+    yield* post("one", "Hello");
+    yield* rooms.setMember(caller, { roomId: "room", profileId: nova.profileId, present: false });
+    expect(yield* statuses).toEqual({ one: ["cancelled"] });
+    expect(
+      (yield* live.join({ ...join, code, name: "Nova" }, nova.token).pipe(Effect.flip)).reason,
+    ).toBe("invalid_code");
+    // It is still connected, for the other rooms it is in.
+    yield* live.poll(nova.token, true);
+  }).pipe(Effect.provide(layerServices)),
+);
+
+it.effect("disconnects an archived agent and ends its work", () =>
+  Effect.gen(function* () {
+    const profiles = yield* AgentProfiles.AgentProfiles;
+    const { caller, live, add, post, statuses } = yield* setup;
+    const { token } = yield* live.join({ ...join, code: yield* add("ava", "Ava") });
+    yield* post("one", "Hello");
+    const { revision } = yield* profiles.get(caller, "ava");
+    const archive = (archived: boolean, expectedRevision: number) =>
+      profiles.setArchived(caller, { id: "ava", archived, expectedRevision });
+    yield* archive(true, revision);
+    yield* archive(false, revision + 1);
+    expect((yield* live.poll(token, false).pipe(Effect.flip)).reason).toBe("unauthorized");
+    expect(yield* statuses).toEqual({ one: ["cancelled"] });
+  }).pipe(
+    Effect.provide(
+      AgentProfiles.layer.pipe(
+        Layer.provide(Layer.succeed(ProfileReadiness.ProfileReadiness, {} as never)),
+        Layer.provideMerge(layerServices),
+      ),
+    ),
+  ),
 );
 
 it.effect("stops an invite after 25 agents", () =>

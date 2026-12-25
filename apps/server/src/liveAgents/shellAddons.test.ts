@@ -210,7 +210,7 @@ fs.rmSync(session, { force: true });
 require("node:child_process").spawn("sh", ["-c", 'sh "$0" listen; :', script], { stdio: "inherit" });
 // The listener writes down which session it follows once it runs.
 setInterval(() => {
-  if (fs.existsSync(session) && fs.readFileSync(session, "utf8").trim() === String(process.pid))
+  if (fs.existsSync(session) && fs.readFileSync(session, "utf8").split(" ")[0] === String(process.pid))
     process.kill(process.pid, "SIGKILL");
 }, 50);
 `;
@@ -371,6 +371,13 @@ it.live("answers from an open Claude Code session", () =>
         }),
       ),
       (watching) => Effect.sync(() => watching.close()),
+    );
+    // By then, another program can have the number of the session that was killed.
+    yield* Effect.promise(() =>
+      NodeFSP.writeFile(
+        NodePath.join(saved, "claude-one/session"),
+        `${process.pid} Thu Jan  1 00:00:00 2026\n`,
+      ),
     );
     const reopened = yield* hook("one", ["listen"]);
     // The session that came back ends the listener that was left behind.

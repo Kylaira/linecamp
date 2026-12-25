@@ -28,6 +28,8 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Use LineCamp in another app (M
 
 The first time an outside agent connects, approve its sign-in page (in a browser that is already signed in, or with a one-time pairing code from **Settings → Sharing & access** / `linecamp auth pairing create`).
 
+A pairing code can approve any of these levels, also when the device it was meant for would only become a Viewer. Give one only to someone you trust with that, or choose **Get code** under **Use LineCamp in another app (MCP)**, which makes a code for one level.
+
 - **Read only**: Inspect projects, threads, providers, and models.
 - **Supervised → Full access**: Also launch, message, and stop threads up to the granted permission mode. Managing [workflow runs](./workflows.md) or using approval-skipping agent modes requires **Full access** (or your policy's maximum mode).
 - Sign-ins last **30 days**; revoke anytime in **Settings → Sharing & access**.

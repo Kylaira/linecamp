@@ -79,7 +79,7 @@ export const setup = Effect.gen(function* () {
       ),
     ),
   );
-  return { sessions, caller, rooms, live, add, post, messages, statuses, taskThread };
+  return { sessions, workspace, caller, rooms, live, add, post, messages, statuses, taskThread };
 });
 
 export const layerHttp = HttpRouter.serve(LiveAgentsHttp.layer, {

@@ -1,5 +1,5 @@
 import { AgentProfile } from "@linecamp/contracts";
-import { isRoomTaskSql, parseRoomTask } from "./roomTask.ts";
+import { isRoomTaskSql, parseRoomTask, withoutRoomTask } from "./roomTask.ts";
 import { WorkflowInputError } from "../workflows/Workflows.ts";
 import { RoomConversationStarter } from "./RoomConversationAdmission.ts";
 import {
@@ -66,6 +66,8 @@ const withTaskTitles = (message: RoomMessage): RoomMessage => ({
   ...message,
   ...(message.agentReply?.taskTitle
     ? {
+        // An agent can repeat the line that made this a task in its last message.
+        text: withoutRoomTask(message.text) || message.text,
         agentReply: { ...message.agentReply, taskTitle: taskTitle(message.agentReply.taskTitle) },
       }
     : {}),
@@ -356,11 +358,13 @@ const make = Effect.gen(function* () {
             if (members.length >= 100 && !members.some((m) => m.profile_id === value.profileId))
               return yield* new RoomError({ reason: "member_limit" });
             yield* sql`INSERT OR IGNORE INTO room_members(room_id,profile_id) VALUES(${room.id},${value.profileId})`;
-          } else
+          } else {
             yield* sql`DELETE FROM room_members WHERE room_id=${room.id} AND profile_id=${value.profileId}`;
+            yield* sql`UPDATE live_agent_deliveries SET status='cancelled',updated_at=${DateTime.formatIso(yield* DateTime.now)} WHERE room_id=${room.id} AND profile_id=${value.profileId} AND status IN ('queued','sent','delivered')`;
+          }
           return yield* detail(principal, room.id);
         }),
-      ),
+      ).pipe(Effect.tap(() => (input.present ? Effect.void : liveAgentChanges.notify))),
     ),
   });
 });

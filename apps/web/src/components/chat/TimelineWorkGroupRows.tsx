@@ -5,7 +5,8 @@ import {
   workEntryIconName,
 } from "@linecamp/client-runtime/work-log/entry-icon";
 import { WorkLogButton, WorkLogList, WorkLogRow } from "./WorkLog";
-import type { WorktreeSetupSnapshot } from "@linecamp/contracts";
+import { liveAgentAwayLabel, liveAgentOf } from "@linecamp/client-runtime/live-agents";
+import type { EnvironmentId, WorktreeSetupSnapshot } from "@linecamp/contracts";
 import { type ToolActivityIcon } from "@linecamp/contracts";
 import {
   liveThoughtLine,
@@ -38,6 +39,7 @@ import {
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
+import { useLiveAgent } from "../workflows/LiveAgentLine";
 import { cn } from "~/lib/utils";
 import { textDirection, type TextDirection } from "~/textDirection";
 import { type TimestampFormat } from "@linecamp/contracts/settings";
@@ -399,22 +401,44 @@ export function WorkDisclosure({
   );
 }
 
+/** Counts how long a connected agent works, or says that its session is closed. */
+function LiveAgentWorkingLabel({
+  environmentId,
+  profileId,
+  children,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly profileId: string;
+  readonly children: ReactNode;
+}) {
+  const m = useMessages();
+  return liveAgentAwayLabel(useLiveAgent(environmentId, profileId), m) ?? children;
+}
+
 export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "working" }> }) {
-  const { onToggleWorkGroup } = use(TimelineRowCtx);
+  const { onToggleWorkGroup, runs, activeThreadEnvironmentId } = use(TimelineRowCtx);
   const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup } =
     use(TimelineRowActivityCtx);
   const compacting = row.compacting === true || isCompacting;
   const shimmer = isPreparingWorktree || compacting;
-  const label = isPreparingWorktree ? (
-    <T>Setting up worktree…</T>
-  ) : compacting ? (
-    <CompactingLabel createdAt={row.createdAt} />
-  ) : row.createdAt ? (
+  const liveAgent = liveAgentOf(runs.at(-1)?.modelSelection);
+  const working = row.createdAt ? (
     <T>
       Working for <WorkingTimer createdAt={row.createdAt} />
     </T>
   ) : (
     <T>Working...</T>
+  );
+  const label = isPreparingWorktree ? (
+    <T>Setting up worktree…</T>
+  ) : compacting ? (
+    <CompactingLabel createdAt={row.createdAt} />
+  ) : liveAgent ? (
+    <LiveAgentWorkingLabel environmentId={activeThreadEnvironmentId} profileId={liveAgent}>
+      {working}
+    </LiveAgentWorkingLabel>
+  ) : (
+    working
   );
   const agents = row.agents;
   return (

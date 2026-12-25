@@ -69,6 +69,10 @@ export function createRoomRuntime<R, E>(
     label: "rooms:live-agents:invite",
     tag: WS_METHODS.liveAgentsInvite,
   });
+  const endLiveInvite = createEnvironmentRpcCommand(runtime, {
+    label: "rooms:live-agents:end-invite",
+    tag: WS_METHODS.liveAgentsEndInvite,
+  });
   const disconnectLive = createEnvironmentRpcCommand(runtime, {
     label: "rooms:live-agents:disconnect",
     tag: WS_METHODS.liveAgentsDisconnect,
@@ -236,6 +240,7 @@ export function createRoomRuntime<R, E>(
           createLive: (input) => run(createLive, { environmentId, input }),
           renewLiveCode: (profileId) => run(renewLiveCode, { environmentId, input: { profileId } }),
           inviteLive: (roomId) => run(inviteLive, { environmentId, input: { roomId } }),
+          endLiveInvite: (inviteId) => run(endLiveInvite, { environmentId, input: { inviteId } }),
           disconnectLive: (profileId) =>
             run(disconnectLive, { environmentId, input: { profileId } }),
         },

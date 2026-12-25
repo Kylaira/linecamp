@@ -1,9 +1,10 @@
 /** Enough for a whole team, and a limit for an invite that ends up in the wrong hands. */
 const MAX_JOINS = 25;
 
-interface Invite {
+interface Invite<Caller> {
   readonly id: string;
-  readonly principalId: string;
+  /** Who made it. The invite works only while they may still make one. */
+  readonly caller: Caller;
   readonly roomId: string;
   readonly expiresAt: string;
   readonly joined: Set<string>;
@@ -13,13 +14,13 @@ interface Invite {
  * Open invites, by the hash of their code. They live for an hour, so they stay in memory, and a
  * restart of the server ends them early.
  */
-export const makeLiveAgentInvites = () => {
-  const invites = new Map<string, Invite>();
+export const makeLiveAgentInvites = <Caller>() => {
+  const invites = new Map<string, Invite<Caller>>();
   const dropExpired = (now: string) => {
     for (const [hash, invite] of invites) if (invite.expiresAt <= now) invites.delete(hash);
   };
   return {
-    add: (hash: string, invite: Omit<Invite, "joined">, now: string) => {
+    add: (hash: string, invite: Omit<Invite<Caller>, "joined">, now: string) => {
       dropExpired(now);
       invites.set(hash, { ...invite, joined: new Set() });
     },
@@ -27,10 +28,13 @@ export const makeLiveAgentInvites = () => {
       const invite = invites.get(hash);
       return invite && invite.expiresAt > now ? invite : undefined;
     },
-    accepts: (invite: Invite, profileId: string) =>
+    accepts: (invite: Invite<Caller>, profileId: string) =>
       invite.joined.has(profileId) || invite.joined.size < MAX_JOINS,
+    end: (id: string) => {
+      for (const [hash, invite] of invites) if (invite.id === id) invites.delete(hash);
+    },
     /** Ends every invite the agent came in with, so that it cannot come straight back. */
-    end: (profileId: string) => {
+    endUsedBy: (profileId: string) => {
       for (const [hash, invite] of invites) if (invite.joined.has(profileId)) invites.delete(hash);
     },
     /** The newest invite an agent came in with. */

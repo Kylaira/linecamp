@@ -364,3 +364,42 @@ it.effect(
       expect(controller.getSnapshot().text).toBe("");
     }).pipe(Effect.provide(testLayer)),
 );
+
+it.effect("shows a task's result without the line that made it a task", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const sessions = yield* SessionStore.SessionStore;
+    const owner = yield* WorkspaceOwner.WorkspaceOwner;
+    const rooms = yield* Rooms.Rooms;
+    const caller = yield* sessions.issue({
+      audience: "client",
+      scopes: AuthAdministrativeClientScopes,
+    });
+    const { principalId } = yield* owner
+      .claim(caller)
+      .pipe(Effect.andThen(owner.requireOwner(caller)));
+    yield* rooms.create(caller, { id: "room", title: "Operations" });
+    const answer = (id: string, text: string, taskTitle: string | null) => {
+      const reply = JSON.stringify({
+        profileId: "ava",
+        profileName: "Ava",
+        workflowRunId: "run",
+        threadId: null,
+        runId: null,
+        taskTitle,
+        status: "completed",
+      });
+      return sql`INSERT INTO room_messages(id,room_id,author_principal_id,text,created_at,request,agent_reply)
+        VALUES (${id},'room',${principalId},${text},'2026-01-01T00:00:00.000Z','',${reply})`;
+    };
+    yield* answer("task", "TASK: Fix it\n\nFixed the build.", "TASK: Fix it");
+    yield* answer("bare", "TASK: Fix it", "TASK: Fix it");
+    yield* answer("quote", "TASK: is how a task starts.", null);
+    const { messages } = yield* rooms.history(caller, { roomId: "room", after: 0 });
+    expect(messages.map((message) => [message.text, message.agentReply?.taskTitle])).toEqual([
+      ["Fixed the build.", "Fix it"],
+      ["TASK: Fix it", "Fix it"],
+      ["TASK: is how a task starts.", null],
+    ]);
+  }).pipe(Effect.provide(testLayer)),
+);

@@ -1,4 +1,9 @@
-import { AgentProfile, ProjectId, isRuntimeModeAbove } from "@linecamp/contracts";
+import {
+  AgentProfile,
+  type AgentProfileReadiness,
+  ProjectId,
+  isRuntimeModeAbove,
+} from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -8,6 +13,32 @@ import { roomConversationForRun } from "./RoomConversationWorkflow.ts";
 
 const decodeProfile = Schema.decodeUnknownEffect(Schema.fromJsonString(AgentProfile));
 const isAgentError = Schema.is(WorkflowAgentError);
+
+const NOT_CONFIRMED = "LineCamp could not check whether this agent can run. Ask it again.";
+/** What the room shows in place of an answer. */
+const UNAVAILABLE = {
+  configuration_ready: NOT_CONFIRMED,
+  ready: NOT_CONFIRMED,
+  unknown: NOT_CONFIRMED,
+  archived: "This agent is archived. Restore it before you ask it again.",
+  host_missing: "The machine this agent runs on is no longer linked.",
+  host_offline: "The machine this agent runs on is offline or can't be reached.",
+  host_expired: "The connection to the machine this agent runs on has expired. Link it again.",
+  host_denied: "The remote host denied access. Check its sharing and private-mode policy.",
+  provider_missing: "This agent's provider is not installed on its machine.",
+  provider_disabled: "This agent's provider is turned off. Turn it on in Settings, Providers.",
+  provider_unavailable: "This agent's provider is not available. Check it in Settings, Providers.",
+  authentication_required: "This agent's provider needs a sign-in. Sign in in Settings, Providers.",
+  model_unavailable: "This agent's model is not available. Edit the agent and pick another one.",
+  model_unknown:
+    "LineCamp could not confirm that this agent's model exists. Edit the agent to check.",
+  options_unsupported:
+    "This agent's model no longer has the options it was saved with. Edit the agent.",
+  runtime_mode_blocked: "This server does not allow any mode this agent may work in.",
+  project_missing: "The project for this work no longer exists.",
+  project_unknown: "LineCamp could not check the project for this work.",
+  remote_verification_unsupported: "This agent's machine can't take this kind of work yet.",
+} satisfies Record<AgentProfileReadiness["reason"], string>;
 
 export const roomConversationDispatch = Effect.fn("RoomConversationPolicy.dispatch")(
   function* (
@@ -66,10 +97,7 @@ export const roomConversationDispatch = Effect.fn("RoomConversationPolicy.dispat
     );
     if (remote ? ready.status !== "configuration_ready" : ready.status !== "ready")
       return yield* new WorkflowAgentError({
-        reason:
-          ready.reason === "host_denied"
-            ? "The remote host denied access. Check its sharing and private-mode policy."
-            : "Room agent provider or policy is unavailable.",
+        reason: UNAVAILABLE[ready.reason],
       });
     return { profile, runtimeMode, remote, task: match![1] === "task" };
   },

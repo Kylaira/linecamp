@@ -125,7 +125,10 @@ import { ComposerContextSheet } from "../../components/ComposerContextSheet";
 import { writeComposerContextClipboard } from "../../lib/composerContextClipboard";
 import type { CodexArtifactTemplate } from "@linecamp/shared/codexArtifactTemplates";
 import { codexArtifactTemplatePresentationLabel } from "@linecamp/shared/codexArtifactTemplatesCopy";
+import { liveAgentAwayLabel, liveAgentOf } from "@linecamp/client-runtime/live-agents";
 import { resolveAssetUrl } from "@linecamp/client-runtime/state/assets";
+import { useThreadShell } from "../../state/entities";
+import { useLiveAgent } from "../workflows/useRooms";
 import { formatAttachmentSize } from "@linecamp/client-runtime/state/attachments";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import {
@@ -2048,8 +2051,19 @@ function compactionLabel(
   return text.replace(/ (→|tokens)/g, "\u00A0$1").replace(/→ /g, "→\u00A0");
 }
 
+/** Counts how long a connected agent works, or says that its session is closed. */
+function LiveAgentWorkingLabel(props: {
+  environmentId: EnvironmentId;
+  profileId: string;
+  working: string;
+}) {
+  const agent = useLiveAgent(props.environmentId, props.profileId);
+  return liveAgentAwayLabel(agent, useMessages()) ?? props.working;
+}
+
 function RunFoldWorking(props: {
   environmentId: EnvironmentId;
+  threadId: ThreadId;
   startedAt: string;
   rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
 }) {
@@ -2057,15 +2071,25 @@ function RunFoldWorking(props: {
   const seconds = Math.floor((nowMs - Date.parse(props.startedAt)) / 1_000);
   const gt = useGT();
   const messages = useMessages();
+  const liveAgent = liveAgentOf(useThreadShell(props)?.modelSelection);
+  const working = gt`Working for ${{
+    duration: seconds > 0 ? formatDuration(seconds * 1_000, messages) : gt`${{ seconds: 0 }}s`,
+  }}`;
   return (
     <Text
       key={props.rowSizing.textSizeKey}
       numberOfLines={1}
       className="shrink font-lc-medium text-sm tabular-nums text-foreground-muted"
     >
-      {gt`Working for ${{
-        duration: seconds > 0 ? formatDuration(seconds * 1_000, messages) : gt`${{ seconds: 0 }}s`,
-      }}`}
+      {liveAgent ? (
+        <LiveAgentWorkingLabel
+          environmentId={props.environmentId}
+          profileId={liveAgent}
+          working={working}
+        />
+      ) : (
+        working
+      )}
     </Text>
   );
 }
@@ -2132,6 +2156,7 @@ function RunFoldButton({
         {entry.workingSince ? (
           <RunFoldWorking
             environmentId={environmentId}
+            threadId={threadId}
             startedAt={entry.workingSince}
             rowSizing={rowSizing}
           />
@@ -2432,6 +2457,7 @@ function renderFeedEntry(
           <View className="min-h-11 min-w-0 flex-1 flex-row items-center">
             <RunFoldWorking
               environmentId={props.environmentId}
+              threadId={props.threadId}
               startedAt={entry.workingSince}
               rowSizing={props.workRowSizing}
             />

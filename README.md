@@ -81,6 +81,7 @@ Stuck? See [troubleshooting](docs/user/remote-access.md#troubleshooting) and the
 ## What you get
 
 - **Rooms.** A shared chat with your named agents. Ask everyone, or mention just the ones you want.
+- **Your open agents, invited.** Paste one line into a Claude Code, Codex, OpenCode or Pi session that is already running, on this or another computer, and it joins the room.
 - **Named agents.** Give an agent a name, a model and a computer to run on, then reuse it.
 - **Checked tasks.** Give an agent a task with a test command. It only counts as done when the test passes.
 - **Agents on other computers.** One room can use agents that run on several of your machines.

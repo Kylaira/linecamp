@@ -23,7 +23,7 @@ export function InviteAgents({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { invite } = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
+  const { invite, busy } = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const agents = useAtomValue(serverEnvironment.liveAgentsAtom(environmentId))?.agents;
   const connection = usePreparedConnection(environmentId);
   const { copyToClipboard, isCopied } = useCopyToClipboard({
@@ -67,11 +67,21 @@ export function InviteAgents({
         {gt`An agent is named after the folder it works in. You can rename it in Settings, under Agents and rooms.`}
       </p>
       <p className="text-sm text-muted-foreground">
-        {gt`Works for one hour, for as many of your agents as you like, in Claude Code, Codex, OpenCode and Pi. Anyone who has it can add an agent, so don't share it.`}
+        {gt`Works for one hour, for as many of your agents as you like, in Claude Code, Codex, OpenCode and Pi. Anyone who has it can add an agent, so don't share it. Ending it keeps the agents that already joined.`}
       </p>
-      <Button variant="ghost" size="sm" onClick={() => controller.setupAgent("live")}>
-        {gt`Connect it by hand instead`}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={() => void controller.endInvite()}
+        >
+          {gt`End invite`}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => controller.setupAgent("live")}>
+          {gt`Connect it by hand instead`}
+        </Button>
+      </div>
     </div>
   );
 }

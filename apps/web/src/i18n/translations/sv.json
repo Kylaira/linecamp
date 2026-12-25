@@ -366,6 +366,7 @@
     ["tool"],
     " och öppnar sessionen igen."
   ],
+  "6e957658e29758f4": [["agent"], " är offline. LineCamp väntar på den."],
   "b700919b0b439148": "Online",
   "ecc6d3027eee509d": "Normal",
   "4d4fa2e9cff279f9": [["label"], " på"],
@@ -24072,7 +24073,8 @@
   "f7b96a21de3257f9": "Kopiera inbjudan",
   "130599cdd6fdb507": "Väntar på en agent.",
   "7c210310494da955": "En agent får namn efter mappen den arbetar i. Du kan byta namn i Inställningar, under Agenter och rum.",
-  "4adef55ee134b5e7": "Gäller i en timme för så många av dina agenter du vill, i Claude Code, Codex, OpenCode och Pi. Alla som har den kan lägga till en agent, så dela den inte.",
+  "b1f25276bb988b98": "Gäller i en timme för så många av dina agenter du vill, i Claude Code, Codex, OpenCode och Pi. Alla som har den kan lägga till en agent, så dela den inte. Om du avslutar den är de agenter som redan har gått med kvar.",
+  "e5d101115bcbf7bc": "Avsluta inbjudan",
   "36053654280aab2e": "Anslut för hand i stället",
   "c692c133fd042255": "Koppla från",
   "edf7de6f1389e020": "Inga rum ännu.",

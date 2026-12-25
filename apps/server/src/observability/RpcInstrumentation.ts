@@ -308,6 +308,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.liveAgentsCreate]: "liveAgents",
   [WS_METHODS.liveAgentsRenewCode]: "liveAgents",
   [WS_METHODS.liveAgentsInvite]: "liveAgents",
+  [WS_METHODS.liveAgentsEndInvite]: "liveAgents",
   [WS_METHODS.liveAgentsDisconnect]: "liveAgents",
   [WS_METHODS.liveAgentsSubscribe]: "liveAgents",
   [WS_METHODS.coordinatorSetupStatus]: "coordinatorSetup",

@@ -381,6 +381,7 @@
     ["tool"],
     " i otwórz tę sesję ponownie."
   ],
+  "6e957658e29758f4": [["agent"], " jest offline. LineCamp czeka na jego powrót."],
   "b700919b0b439148": "Online",
   "ecc6d3027eee509d": "Normalny",
   "4d4fa2e9cff279f9": [["label"], ": włączone"],
@@ -25936,7 +25937,8 @@
   "f7b96a21de3257f9": "Kopiuj zaproszenie",
   "130599cdd6fdb507": "Oczekiwanie na agenta.",
   "7c210310494da955": "Agent ma nazwę folderu, w którym pracuje. Możesz ją zmienić w Ustawieniach, w sekcji Agenci i pokoje.",
-  "4adef55ee134b5e7": "Działa przez godzinę dla dowolnej liczby twoich agentów w Claude Code, Codex, OpenCode i Pi. Każdy, kto je ma, może dodać agenta, więc nie udostępniaj go.",
+  "b1f25276bb988b98": "Działa przez godzinę dla dowolnej liczby twoich agentów w Claude Code, Codex, OpenCode i Pi. Każdy, kto je ma, może dodać agenta, więc nie udostępniaj go. Po jego zakończeniu agenci, którzy już dołączyli, zostają.",
+  "e5d101115bcbf7bc": "Zakończ zaproszenie",
   "36053654280aab2e": "Połącz ręcznie",
   "c692c133fd042255": "Rozłącz",
   "edf7de6f1389e020": "Nie ma jeszcze pokoi.",

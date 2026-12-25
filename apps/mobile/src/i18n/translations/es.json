@@ -4947,6 +4947,7 @@
     ["tool"],
     " y vuelve a abrir esa sesión."
   ],
+  "6e957658e29758f4": [["agent"], " está sin conexión. LineCamp lo está esperando."],
   "b700919b0b439148": "En línea",
   "a86edf146742843e": "Aún no conectado",
   "c4955b010c0c6a0a": "Desconectado",
@@ -13775,7 +13776,8 @@
   "f7b96a21de3257f9": "Copiar invitación",
   "130599cdd6fdb507": "Esperando a un agente.",
   "7c210310494da955": "Un agente recibe el nombre de la carpeta en la que trabaja. Puedes cambiarlo en Ajustes, en Agentes y salas.",
-  "4adef55ee134b5e7": "Sirve durante una hora para todos los agentes que quieras, en Claude Code, Codex, OpenCode y Pi. Quien la tenga puede añadir un agente, así que no la compartas.",
+  "b1f25276bb988b98": "Sirve durante una hora para todos los agentes que quieras, en Claude Code, Codex, OpenCode y Pi. Quien la tenga puede añadir un agente, así que no la compartas. Si la finalizas, los agentes que ya se unieron se quedan.",
+  "e5d101115bcbf7bc": "Finalizar invitación",
   "36053654280aab2e": "Conectarlo a mano",
   "30bbb898c5cfde05": "Dispositivos vinculados",
   "e3cbc07b2c673775": "Invitar a un agente",
