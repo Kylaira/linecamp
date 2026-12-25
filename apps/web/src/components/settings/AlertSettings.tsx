@@ -12,7 +12,7 @@ import {
   turnOffAlerts,
   turnOnAlerts,
 } from "../../alerts/deviceAlerts";
-import { usePrimaryEnvironmentId } from "../../state/environments";
+import { useEnvironmentConnected, usePrimaryEnvironmentId } from "../../state/environments";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
@@ -66,6 +66,7 @@ export function AlertSettings() {
   const setting = useSearchableSetting();
   const gt = useGT();
   const environmentId = usePrimaryEnvironmentId();
+  const connected = useEnvironmentConnected(environmentId);
   const [support] = useState(readAlertSupport);
   const [outcome, setOutcome] = useState<AlertOutcome | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,7 +76,8 @@ export function AlertSettings() {
 
   // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- reads the browser's push subscription and the server's copy, which live outside React
   useEffect(() => {
-    if (support !== "ready" || environmentId === null) return;
+    // Asked before the connection is up, the server cannot answer, and nothing would ask again.
+    if (support !== "ready" || environmentId === null || !connected) return;
     let current = true;
     void syncAlerts(environmentId).then((result) => {
       if (current) setOutcome(result);
@@ -83,7 +85,7 @@ export function AlertSettings() {
     return () => {
       current = false;
     };
-  }, [support, environmentId]);
+  }, [support, environmentId, connected]);
 
   const problemText = (problem: AlertProblem) => {
     switch (problem) {

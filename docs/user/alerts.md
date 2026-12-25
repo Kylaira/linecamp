@@ -24,7 +24,7 @@ The address from the [home or office network](./remote-access.md#on-your-home-or
 
 Each device and each browser has its own switch. Do this once on every one that should get alerts.
 
-So far alerts have been tried in Chrome on a Mac. Firefox, Android and iPhone use the same web standard, but nobody has tried them with LineCamp yet. If one does not work for you, [tell us](https://github.com/kylaira/linecamp/issues).
+So far alerts have been tried in Chrome and Firefox on a Mac. Android and iPhone use the same web standard, but nobody has tried them with LineCamp yet. If one does not work for you, [tell us](https://github.com/kylaira/linecamp/issues).
 
 ### On a laptop or desktop (Chrome, Edge or Firefox)
 
@@ -71,6 +71,7 @@ A device also stops getting alerts when you remove it in **Settings → Sharing 
 - While you are looking at LineCamp on a device, that device shows no alert for what you can already see. Your other devices still do. Safari shows it anyway, because Apple requires it.
 - A snoozed thread stays quiet, and so does a run you stopped yourself.
 - A finished run is announced a few seconds after it ends, so a run that carries straight on does not alert you twice.
+- A device that is off or offline gets an alert when it comes back within an hour. Older alerts are dropped, so a phone switched on in the morning is not flooded with last night's.
 
 ## These alerts and "Thread notifications"
 
@@ -81,5 +82,5 @@ A device also stops getting alerts when you remove it in **Settings → Sharing 
 - **The setting says alerts are not available on this address.** The page is open over plain http. Use the https address.
 - **The switch turns itself off again.** Notifications are blocked for the site. Allow them in the browser's site settings, then turn alerts on again.
 - **The test alert is sent but nothing appears.** The device's own notification settings hide it. Check the browser's entry in the system's notification settings, and Do Not Disturb.
-- **Alerts stopped after a while.** Open LineCamp on that device once. It checks its subscription each time it loads and renews it if the browser replaced it.
+- **Alerts stopped after a while.** Open LineCamp on that device once. It checks its subscription each time it loads and renews it if the browser replaced it. If the switch is off, turn it on again: the server forgets a device whose push service keeps refusing its alerts.
 - **The server is behind a firewall.** It has to reach `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `web.push.apple.com` and `*.notify.windows.com` on port 443.
