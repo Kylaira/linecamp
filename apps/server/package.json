@@ -1,7 +1,7 @@
 {
   "name": "linecamp",
   "version": "0.4.2",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/kylaira/linecamp",

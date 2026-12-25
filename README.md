@@ -106,13 +106,10 @@ Agents run commands as your user. Give access only to people and devices you tru
 
 ## License
 
-LineCamp is free to use and host yourself under the [PolyForm Shield License 1.0.0](LICENSE). In short:
+LineCamp is open source under the [MIT License](LICENSE). You can use it, change it, share it and sell what you build with it, as long as the copyright and license notice stay with the code.
 
-- **You can** use it for yourself, at work and on paid client projects, change it, and sell the software you build while using it.
-- **You can't** offer a product that competes with LineCamp. That includes reselling it, releasing it under another name, or running it as a competing hosted service. This applies even if you charge nothing.
+The 0.4.2 download and earlier ones came out under the PolyForm Shield License 1.0.0 and still carry that license file. The next release will carry the MIT License.
 
-The license itself decides, not this summary. If you need something it doesn't allow, [ask us](https://github.com/kylaira/linecamp/issues/new/choose).
+The license covers the code. It does not cover the LineCamp name or logo. See [trademarks](TRADEMARK.md).
 
-The source is public, but this is not an open-source license.
-
-LineCamp is built on T3 Code, which T3 Tools, Inc. released under the [MIT License](LICENSE-T3CODE). Their code keeps that license. The T3 Code name and logos belong to them. See [trademarks](TRADEMARK.md).
+LineCamp is built on T3 Code, which T3 Tools, Inc. released under the MIT License. Their original notice is kept in [LICENSE-T3CODE](LICENSE-T3CODE). The T3 Code name and logos belong to them.

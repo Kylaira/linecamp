@@ -4230,7 +4230,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     packageManager: rootPackageJson.packageManager,
     description:
       "LineCamp is a desktop app for coding agents. Work with your existing agent subscriptions, review code changes, and run commands in your projects. Connect from desktop, web, or mobile to continue working remotely.",
-    license: "SEE LICENSE IN LICENSE",
+    license: "MIT",
     homepage: "https://kylaira.com",
     author: "Kylaira",
     main: "apps/desktop/dist-electron/boot.cjs",
