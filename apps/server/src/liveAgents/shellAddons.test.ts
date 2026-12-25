@@ -43,6 +43,8 @@ const start = (
     let stderr = "";
     child.stdout.on("data", (chunk) => (stdout += chunk));
     child.stderr.on("data", (chunk) => (stderr += chunk));
+    // A script may finish without reading its input.
+    child.stdin.on("error", () => {});
     if (input !== null) child.stdin.end(input);
     const ended = new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) =>
       child.on("close", (code) => resolve({ code, stdout, stderr })),
