@@ -6,6 +6,7 @@ import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@linecamp/contracts/usage";
 import { type RouteProp, useIsFocused, useRoute } from "@react-navigation/native";
 import { toggleUsageProvider } from "@linecamp/client-runtime/state/usage";
+import { isAllUsageDenied } from "@linecamp/client-runtime/state/usage-selection";
 import {
   updatingProvidersLabel,
   usageEnvironmentProgress,
@@ -187,13 +188,17 @@ function UsageScreen(props: {
   const canReadDiagnostics = selectedEnvironments.some(
     (environment) => environment.canReadDiagnostics,
   );
-  const accessPrompts: UsageAccessPrompt[] = selectedEnvironments.flatMap((environment) =>
-    environment.accessRequests.map((request) => ({
-      ...request,
-      environmentId: environment.environmentId,
-      environmentLabel: environment.label,
-    })),
-  );
+  const promptsFor = (agents: "accessRequests" | "deniedAgents"): UsageAccessPrompt[] =>
+    selectedEnvironments.flatMap((environment) =>
+      environment[agents].map(({ instanceId, driver }) => ({
+        instanceId,
+        driver,
+        environmentId: environment.environmentId,
+        environmentLabel: environment.label,
+      })),
+    );
+  const accessPrompts = promptsFor("accessRequests");
+  const deniedPrompts = isAllUsageDenied(selectedEnvironments) ? promptsFor("deniedAgents") : [];
 
   const days = enumerateDays(window.sinceDay, window.untilDay);
   const chartDays =
@@ -361,12 +366,19 @@ function UsageScreen(props: {
               {accessPrompts.length > 0 ? (
                 <UsageAccessCard prompts={accessPrompts} />
               ) : showingLimits ? (
-                <UsageLimitsSection
-                  now={limits.now}
-                  failedLabels={limits.failedLabels}
-                  selectedEnvironmentIds={selectedEnvironmentIds}
-                  wide={wide}
-                />
+                <>
+                  {deniedPrompts.length > 0 ? (
+                    <UsageAccessCard prompts={deniedPrompts} denied />
+                  ) : null}
+                  <UsageLimitsSection
+                    now={limits.now}
+                    failedLabels={limits.failedLabels}
+                    selectedEnvironmentIds={selectedEnvironmentIds}
+                    wide={wide}
+                  />
+                </>
+              ) : deniedPrompts.length > 0 ? (
+                <UsageAccessCard prompts={deniedPrompts} denied />
               ) : (
                 <>
                   {wide ? null : (

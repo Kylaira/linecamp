@@ -72,13 +72,11 @@ export interface CostQuality {
 }
 
 export class CacheSavings {
-  #hasRecords = false;
   #hasPriced = false;
   #hasUnknown = false;
   amount = 0;
 
   add(bucket: UsageBucket): void {
-    this.#hasRecords ||= bucket.records > 0;
     const cached = bucket.totals.cachedInputTokens;
     if (cached === 0) return;
     this.amount += bucket.cacheSavingsUsd;
@@ -102,7 +100,6 @@ export class CacheSavings {
   }
 
   get status(): CostQuality["cacheSavingsStatus"] {
-    if (!this.#hasRecords) return "unavailable";
     if (!this.#hasUnknown) return "complete";
     return this.#hasPriced ? "partial" : "unavailable";
   }
@@ -361,7 +358,7 @@ const EMPTY_MERGED: MergedUsage = {
     modelPricedShare: 0,
     unpricedShare: 0,
     cacheSavingsUsd: 0,
-    cacheSavingsStatus: "unavailable",
+    cacheSavingsStatus: "complete",
   },
   categoryCost: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, unsplit: 0 },
   speedCost: { standard: 0, fast: 0, ultrafast: 0, premium: 0 },

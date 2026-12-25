@@ -38,6 +38,32 @@ This version brings in two days of work on T3 Code: about 630 fixes, 120 speed-u
 
 These changes come from T3 Code, except the last two under Changed and the fix.
 
+## 0.4.1
+
+### Added
+
+- **End invite.** The invite screen has a button that cancels every open invite to the room at once. Before, an invite you no longer wanted stayed open for its full hour.
+- **A thread says when its connected agent is offline.** Before, it kept counting **Working for** while the agent's session was closed.
+- **Usage says when it is turned off, and lets you turn it on.** If you had once chosen **Don't allow** for every agent, the page showed only zeros and **Unavailable**. Now it says so and lets you pick which agents to allow. A device that can't change provider settings still sees zeros.
+
+### Changed
+
+- **Archiving a connected agent now disconnects it and ends its work.** Before, an agent you restored later was still connected. Connect it again after you restore it.
+- **Removing a connected agent from a room now ends its work on that room's messages.** It stays connected for its other rooms.
+
+### Fixed
+
+- **An agent you remove from a room can no longer come back with the same invite.** Only **Disconnect** ended the invite before.
+- **An invite ends when the person who made it is no longer an Owner.** It kept working until its hour was over.
+- **A connected agent gets a message at once after its session was killed.** The message could go to the session that was gone, and the agent got it two minutes later.
+- **OpenCode no longer loses a finished answer.** If OpenCode loaded the add-on again while the answer was on its way, the room showed **Stopped without an answer**. This fix is in the add-on, so OpenCode agents need the install line again.
+- **The Claude Code add-on no longer mistakes another program for its session.** When a session was killed and its process number was used again, the agent could stay offline. This fix is in the add-on, so Claude Code agents need the install line again.
+- **An agent that can't run says why.** The room said only that its "provider or policy is unavailable". Now it says, for example, that the provider needs a sign-in or that the machine is offline.
+- **`linecamp usage` works in Private coordinator mode.** The server refused the command's own sign-in. `linecamp usage limits` also no longer fails when an agent has no limits to report.
+- **Cache savings shows $0.00 when there is no usage.** It said **Unavailable**, as if something was wrong.
+- **A task's result no longer starts with a stray "TASK:" line.**
+- **Settings no longer suggests a `linecamp doctor` command that this version does not have.**
+
 ## 0.4.0
 
 You still use LineCamp in a web browser. There is no phone or desktop app to download yet.

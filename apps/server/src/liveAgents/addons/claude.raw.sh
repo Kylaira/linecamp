@@ -52,7 +52,7 @@ session_process() {
   echo "$process"
 }
 session_alive() {
-  kill -0 "$PPID" 2>/dev/null && kill -0 "$claude" 2>/dev/null
+  kill -0 "$PPID" 2>/dev/null && same_process "$claude"
 }
 # Runs in the background while the session is open. Exit code 2 wakes Claude with the message.
 listen() {
@@ -67,12 +67,12 @@ listen() {
   fi
   [ -f "$folder/token" ] || return 0
   # The listener of a session that was killed can still be waiting for its last request to end.
-  [ ! -f "$folder/session" ] || kill -0 "$(cat "$folder/session")" 2>/dev/null || stop_listener
+  [ ! -f "$folder/session" ] || same_process "$(cat "$folder/session")" || stop_listener
   start_listener "$$" || return 0
   # The add-on was already loaded when the invite came.
   [ ! -f "$folder/invited" ] || rm -f "$folder/invited" "$monitors"
   address=$(cat "$folder/address")
-  claude=$(session_process)
+  claude=$(identity "$(session_process)")
   echo "$claude" >"$folder/session"
   seconds=0
   while session_alive && is_listener; do
@@ -154,7 +154,7 @@ case ${1:-} in
       rm -f "$folder/invited"
       echo "Connected to LineCamp as $(cat "$folder/name"). Messages from its rooms now arrive in this session by themselves. This notice was the last step and ends here, so there is nothing to check."
     else
-      claude=$(session_process)
+      claude=$(identity "$(session_process)")
       while session_alive; do sleep 30; done
     fi
     ;;

@@ -181,10 +181,10 @@ function linecampToolStep(key, title, status, input, output) {
 /**
  * Takes one message at a time. `ask` puts the text in the session, calls `accepted` once the
  * session has it, and returns the agent's final answer. It gives `show` a function that lists the
- * steps so far, and ends the agent's run when `halted` aborts. Returns a function that stops the
- * loop.
+ * steps so far, and ends the agent's run when `halted` aborts. `working` hears when a message comes in
+ * and when LineCamp has its answer. Returns a function that stops the loop.
  */
-function runLinecampConnection(connection, { ask, disconnected }) {
+function runLinecampConnection(connection, { ask, disconnected, working = () => {} }) {
   const stopped = new AbortController();
   const { signal } = stopped;
   const send = (path, body, until = signal) =>
@@ -278,7 +278,13 @@ function runLinecampConnection(connection, { ask, disconnected }) {
       try {
         const { delivery } = await send("poll", {});
         wait = 1_000;
-        if (delivery) await answer(delivery);
+        if (!delivery) continue;
+        working(true);
+        try {
+          await answer(delivery);
+        } finally {
+          working(false);
+        }
       } catch (error) {
         if (signal.aborted) return;
         if (refused(error)) {

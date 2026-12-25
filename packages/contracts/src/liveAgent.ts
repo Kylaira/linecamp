@@ -68,6 +68,7 @@ export const LiveAgentInvite = Schema.Struct({
   expiresAt: Schema.String,
 });
 export type LiveAgentInvite = typeof LiveAgentInvite.Type;
+export const LiveAgentInviteTarget = Schema.Struct({ inviteId: Schema.String });
 
 export const LiveAgentDeliveryStatus = Schema.Literals([
   "queued",

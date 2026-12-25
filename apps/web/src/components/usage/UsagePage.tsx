@@ -46,7 +46,10 @@ import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/ser
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { shortcutLabelForCommand } from "../../keybindings";
-import type { EnvironmentUsageStatus } from "@linecamp/client-runtime/state/usage-selection";
+import {
+  isAllUsageDenied,
+  type EnvironmentUsageStatus,
+} from "@linecamp/client-runtime/state/usage-selection";
 import { useUsage } from "../../state/usage";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -245,14 +248,17 @@ export function UsagePage() {
     reportFailure: false,
   });
 
-  const accessPrompts: UsageAccessPrompt[] = selectedEnvironments.flatMap((environment) =>
-    environment.accessRequests.map((request) => ({
-      environmentId: environment.environmentId,
-      environmentLabel: environment.label,
-      instanceId: request.instanceId,
-      driver: request.driver,
-    })),
-  );
+  const promptsFor = (agents: "accessRequests" | "deniedAgents"): UsageAccessPrompt[] =>
+    selectedEnvironments.flatMap((environment) =>
+      environment[agents].map(({ instanceId, driver }) => ({
+        environmentId: environment.environmentId,
+        environmentLabel: environment.label,
+        instanceId,
+        driver,
+      })),
+    );
+  const accessPrompts = promptsFor("accessRequests");
+  const deniedPrompts = isAllUsageDenied(selectedEnvironments) ? promptsFor("deniedAgents") : [];
 
   const canReadDiagnostics = selectedEnvironments.some(
     (environment) => environment.canReadDiagnostics,
@@ -561,11 +567,18 @@ export function UsagePage() {
                     : gt`Select an environment to see usage.`}
               </p>
             ) : showingLimits ? (
-              <UsageLimitsSection
-                selectedEnvironmentIds={selectedEnvironmentIds}
-                hiddenProviders={hiddenProviders}
-                now={limitsNow}
-              />
+              <>
+                {deniedPrompts.length > 0 ? (
+                  <UsageAccessQuestion prompts={deniedPrompts} denied />
+                ) : null}
+                <UsageLimitsSection
+                  selectedEnvironmentIds={selectedEnvironmentIds}
+                  hiddenProviders={hiddenProviders}
+                  now={limitsNow}
+                />
+              </>
+            ) : deniedPrompts.length > 0 ? (
+              <UsageAccessQuestion prompts={deniedPrompts} denied />
             ) : shown === null ? (
               <UsageSkeleton />
             ) : !canReadDiagnostics ? (

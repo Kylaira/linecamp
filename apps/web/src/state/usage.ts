@@ -5,6 +5,7 @@ import type { UsageProviderKind, UsageSummaryInput } from "@linecamp/contracts/u
 import { refreshUsage, usageSummaryInput } from "@linecamp/client-runtime/state/usage";
 import {
   resolveUsageAccess,
+  deniedUsageAccessAgents,
   unansweredUsageAccessRequests,
 } from "@linecamp/client-runtime/state/usage-access";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -47,6 +48,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
           isConnected,
           ...access,
           accessRequests: [],
+          deniedAgents: [],
           summary: null,
         });
         continue;
@@ -61,20 +63,16 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
         }),
       );
       const summary = AsyncResult.getOrElse(result, () => null);
+      const canAnswer = sessionHasScope(sessionResult, AuthProvidersManageScope);
+      const config = get(serverEnvironment.configValueAtom(environmentId));
       statuses.push({
         environmentId,
         label: presentation.entry.target.label,
         pinned: presentation.entry.pinned === true,
         isPending: result.waiting,
         canReadDiagnostics: true,
-        accessRequests:
-          (summary?.accessRequests?.length ?? 0) === 0
-            ? []
-            : unansweredUsageAccessRequests({
-                canAnswer: sessionHasScope(sessionResult, AuthProvidersManageScope),
-                summary,
-                config: get(serverEnvironment.configValueAtom(environmentId)),
-              }),
+        accessRequests: unansweredUsageAccessRequests({ canAnswer, summary, config }),
+        deniedAgents: deniedUsageAccessAgents({ canAnswer, config }),
         isConnected,
         error: result._tag === "Failure" ? msg("This environment could not report usage.") : null,
         summary,
