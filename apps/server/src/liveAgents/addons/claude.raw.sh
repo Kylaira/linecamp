@@ -65,11 +65,15 @@ listen() {
     done
     rm -f "$folder/fresh"
   fi
-  [ -f "$folder/token" ] && start_listener "$$" || return 0
+  [ -f "$folder/token" ] || return 0
+  # The listener of a session that was killed can still be waiting for its last request to end.
+  [ ! -f "$folder/session" ] || kill -0 "$(cat "$folder/session")" 2>/dev/null || stop_listener
+  start_listener "$$" || return 0
   # The add-on was already loaded when the invite came.
   [ ! -f "$folder/invited" ] || rm -f "$folder/invited" "$monitors"
   address=$(cat "$folder/address")
   claude=$(session_process)
+  echo "$claude" >"$folder/session"
   seconds=0
   while session_alive && is_listener; do
     if [ -f "$folder/busy" ] || [ -f "$folder/working" ]; then

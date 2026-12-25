@@ -204,15 +204,14 @@ it.live("ends a Codex session's work when it is disconnected", () =>
 
 /** Stands in for a Claude Code session that is killed once its listener runs. */
 const KILLED_SESSION = `
-const [script, link] = process.argv.slice(1);
+const [script, session] = process.argv.slice(1);
+const fs = require("node:fs");
+fs.rmSync(session, { force: true });
 require("node:child_process").spawn("sh", ["-c", 'sh "$0" listen; :', script], { stdio: "inherit" });
+// The listener writes down which session it follows once it runs.
 setInterval(() => {
-  try {
-    process.kill(parseInt(require("node:fs").readlinkSync(link)), 0);
-  } catch {
-    return;
-  }
-  process.kill(process.pid, "SIGKILL");
+  if (fs.existsSync(session) && fs.readFileSync(session, "utf8").trim() === String(process.pid))
+    process.kill(process.pid, "SIGKILL");
 }, 50);
 `;
 
@@ -340,27 +339,45 @@ it.live("answers from an open Claude Code session", () =>
 
     // Claude Code runs the hook inside a shell, and that shell stays when the session is killed.
     // A listener that stayed with it would take the next message, and nobody would answer it.
-    yield* run("one", ["submit"], { prompt: "my own work" });
-    const killed = yield* start(
+    const killedSession = start(
       process.execPath,
-      ["-e", KILLED_SESSION, script, NodePath.join(saved, "claude-one/listener")],
+      ["-e", KILLED_SESSION, script, NodePath.join(saved, "claude-one/session")],
       { HOME: folder, PATH: "/usr/bin:/bin", CLAUDE_CODE_SESSION_ID: "one" },
       null,
     );
+    yield* run("one", ["submit"], { prompt: "my own work" });
     // The listener holds the session's output open, so this ends only when the listener has.
-    yield* killed.ended;
+    yield* (yield* killedSession).ended;
     yield* run("one", ["answered"], { last_assistant_message: "Private again" });
+    // An idle listener notices only when its request ends, and the session can be open again by then.
+    const idle = yield* killedSession;
+    yield* Effect.promise(
+      () =>
+        new Promise<void>((resolve) =>
+          idle.child.exitCode !== null || idle.child.signalCode !== null
+            ? resolve()
+            : idle.child.once("exit", () => resolve()),
+        ),
+    );
+    const reopened = yield* hook("one", ["listen"]);
+    // The session that came back ends the listener that was left behind.
+    yield* idle.ended;
+    yield* post("e", "Fifth");
+    const fifth = yield* reopened.ended;
+    expect(fifth.stderr).toContain("Fifth");
+    yield* submit(fifth.stderr);
+    yield* run("one", ["answered"], { last_assistant_message: "Fifth done" });
 
     // /clear starts a new session in the same window, and the agent moves along.
     yield* run("one", ["end"], { reason: "clear" });
     yield* run("two", ["start"]);
     expect(yield* Effect.promise(() => NodeFSP.readdir(saved))).toEqual(["claude-two"]);
     // Disconnecting also ends work the agent has started.
-    yield* post("e", "Fifth");
+    yield* post("f", "Sixth");
     yield* submit((yield* run("two", ["listen"])).stderr, "two");
     const ended = yield* hook("two", ["listen"]);
     yield* says({ type: "tool_use", id: "tool-2", name: "Bash", input: { command: "make" } });
-    yield* workOn("e:ava", (turn) => turn.items.length === 1);
+    yield* workOn("f:ava", (turn) => turn.items.length === 1);
     yield* live.disconnect(caller, "ava");
     const cut = yield* run("two", ["step"]).pipe(
       Effect.repeat({ until: (end) => end.stdout !== "" }),
