@@ -10,7 +10,8 @@ export default Effect.gen(function* () {
     endpoint TEXT NOT NULL,
     p256dh TEXT NOT NULL,
     auth TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    refused INTEGER NOT NULL DEFAULT 0
   )`;
   yield* sql`CREATE TRIGGER web_push_role_revoked AFTER UPDATE OF revoked_at ON workspace_owner_sessions
     WHEN NEW.revoked_at IS NOT NULL

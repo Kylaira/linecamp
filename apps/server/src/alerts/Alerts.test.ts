@@ -123,7 +123,7 @@ it.effect("keeps one subscription per device and sends what only its browser can
     const [push] = services.pushes;
     expect(push?.endpoint).toBe(`${FCM}laptop`);
     expect(push?.headers.get("content-encoding")).toBe("aes128gcm");
-    expect(push?.headers.get("ttl")).toBe("43200");
+    expect(push?.headers.get("ttl")).toBe("3600");
     expect(push?.headers.get("authorization")).toMatch(
       new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${publicKey}$`),
     );
@@ -170,6 +170,8 @@ it.effect("stops alerts for a device that is gone, loses its role or whose brows
     const names = [
       "owner",
       "viewer",
+      "lowered",
+      "legacy",
       "revoked",
       "removed",
       "unpaired",
@@ -179,7 +181,8 @@ it.effect("stops alerts for a device that is gone, loses its role or whose brows
     ];
     const devices = new Map<string, Effect.Success<ReturnType<typeof sessions.issue>>>();
     for (const name of names) {
-      const session = yield* sessions.issue(client);
+      // One paired before roles existed has no audience on record.
+      const session = yield* sessions.issue(name === "legacy" ? { scopes: client.scopes } : client);
       devices.set(name, session);
       yield* alerts.subscribe(session, makeTestBrowser(`${FCM}${name}`).subscription);
     }
@@ -196,7 +199,13 @@ it.effect("stops alerts for a device that is gone, loses its role or whose brows
     for (const name of ["viewer", "revoked"]) {
       yield* owner.bindSession(device("owner"), device(name).sessionId, "viewer");
     }
+    yield* owner.bindSession(device("owner"), device("lowered").sessionId, "controller");
     const { principalId } = yield* owner.requireOwner(device("owner"));
+    expect(yield* sentTo({ message: thread as never })).toEqual(names.toSorted());
+
+    // Every role may read, the lowest too, so a device made a Viewer keeps its alerts.
+    // Only taking the role away, or Private mode for a device without one, stops them.
+    yield* owner.bindSession(device("owner"), device("lowered").sessionId, "viewer");
     expect(yield* sentTo({ message: thread as never })).toEqual(names.toSorted());
 
     // The push service says the browser is gone: with 404 or 410, and only then.
@@ -216,15 +225,12 @@ it.effect("stops alerts for a device that is gone, loses its role or whose brows
       expect(yield* subscribedEndpoints).not.toContain(name);
     }
     yield* sessions.revoke(device("unpaired").sessionId);
-    expect(yield* sentTo({ message: thread as never })).toEqual(["owner", "stranger", "viewer"]);
-    expect(yield* subscribedEndpoints).toEqual(["owner", "stranger", "viewer"]);
+    const left = ["legacy", "lowered", "owner", "stranger", "viewer"];
+    expect(yield* sentTo({ message: thread as never })).toEqual(left);
+    expect(yield* subscribedEndpoints).toEqual(left);
 
     // What belongs to one person goes to that person's devices only.
-    expect(yield* sentTo({ message: thread as never, principalId })).toEqual([
-      "owner",
-      "stranger",
-      "viewer",
-    ]);
+    expect(yield* sentTo({ message: thread as never, principalId })).toEqual(left);
     expect(yield* sentTo({ message: thread as never, principalId: "someone-else" })).toEqual([]);
 
     // Private mode admits only devices with a role, so the others stop and are forgotten.
@@ -236,8 +242,23 @@ it.effect("stops alerts for a device that is gone, loses its role or whose brows
         .subscribe(device("stranger"), makeTestBrowser(`${FCM}again`).subscription)
         .pipe(Effect.flip)).reason,
     ).toBe("not_allowed");
-    expect(yield* sentTo({ message: thread as never })).toEqual(["owner", "viewer"]);
-    expect(yield* subscribedEndpoints).toEqual(["owner", "viewer"]);
+    expect(yield* sentTo({ message: thread as never })).toEqual(["lowered", "owner", "viewer"]);
+    expect(yield* subscribedEndpoints).toEqual(["lowered", "owner", "viewer"]);
+
+    // A subscription the push service refuses five times in a row is removed, so the server
+    // stops knocking. One alert that gets through in between starts the count again.
+    const refuse = (times: number) =>
+      Effect.gen(function* () {
+        services.answers.set(`${FCM}viewer`, 403);
+        for (let sent = 0; sent < times; sent += 1) yield* sentTo({ message: thread as never });
+        services.answers.delete(`${FCM}viewer`);
+      });
+    yield* refuse(4);
+    yield* sentTo({ message: thread as never });
+    yield* refuse(4);
+    expect(yield* subscribedEndpoints).toEqual(["lowered", "owner", "viewer"]);
+    yield* refuse(5);
+    expect(yield* subscribedEndpoints).toEqual(["lowered", "owner"]);
 
     // A push service in trouble is tried again, then given up on without losing the device.
     services.answers.set(`${FCM}owner`, 503);
@@ -246,7 +267,7 @@ it.effect("stops alerts for a device that is gone, loses its role or whose brows
     yield* TestClock.adjust("5 seconds");
     expect((yield* Fiber.join(failing)).reason).toBe("delivery_failed");
     expect(services.pushes.filter((push) => push.endpoint === `${FCM}owner`)).toHaveLength(4);
-    expect(yield* subscribedEndpoints).toEqual(["owner", "viewer"]);
+    expect(yield* subscribedEndpoints).toEqual(["lowered", "owner"]);
 
     // A device gets one test every ten seconds, so it cannot make the server knock at will.
     expect((yield* alerts.test(device("owner")).pipe(Effect.flip)).reason).toBe("delivery_failed");

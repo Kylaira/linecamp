@@ -73,13 +73,18 @@ const decodeVapidKeys = Schema.decodeUnknownOption(VapidKeysJson);
 const encodeVapidKeys = Schema.encodeSync(VapidKeysJson);
 const encodeMessage = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
-/** A push service keeps an alert this long for a device that is off. */
-const TIME_TO_LIVE_SECONDS = 12 * 60 * 60;
+/**
+ * A push service keeps an alert this long for a device that is off. An hour covers a phone that
+ * was out of reach for a while, and an older alert is about work the person has seen since.
+ */
+const TIME_TO_LIVE_SECONDS = 60 * 60;
 const TOKEN_LIFETIME_SECONDS = 12 * 60 * 60;
 /** Every alert is padded to this length, so its size says nothing about a title. */
 const PADDED_LENGTH = 1024;
 const RETRY_DELAYS_MS = [1_000, 5_000] as const;
 const TEST_EVERY_MS = 10_000;
+/** A push service that refuses a subscription this often in a row will not take it again. */
+const REFUSALS_BEFORE_REMOVAL = 5;
 
 // Control characters go, because each would take six bytes once it is written as JSON.
 const clip = (text: string | undefined, length: number) => {
@@ -109,6 +114,7 @@ interface SubscriptionRow {
   readonly endpoint: string;
   readonly p256dh: string;
   readonly auth: string;
+  readonly refused: number;
 }
 
 const make = Effect.gen(function* () {
@@ -168,7 +174,7 @@ const make = Effect.gen(function* () {
 
   const readRow = Effect.fn("Alerts.readRow")(function* (sessionId: AuthSessionId) {
     const rows = yield* sql<SubscriptionRow>`
-      SELECT session_id AS "sessionId", endpoint, p256dh, auth
+      SELECT session_id AS "sessionId", endpoint, p256dh, auth, refused
       FROM web_push_subscriptions WHERE session_id = ${sessionId}
     `;
     return rows[0];
@@ -185,7 +191,7 @@ const make = Effect.gen(function* () {
     return { publicKey: key?.publicKey ?? null, endpoint: row?.endpoint ?? null };
   });
 
-  type Delivery = "sent" | "gone" | "failed";
+  type Delivery = "sent" | "gone" | "refused" | "failed";
   const deliver = Effect.fn("Alerts.deliver")(function* (
     row: SubscriptionRow,
     message: AlertMessage,
@@ -237,6 +243,10 @@ const make = Effect.gen(function* () {
       );
       if (status >= 200 && status < 300) return "sent" as Delivery;
       if (status === 404 || status === 410) return "gone" as Delivery;
+      if (status === 401 || status === 403) {
+        yield* Effect.logWarning("a push service refused an alert", { origin, status });
+        return "refused" as Delivery;
+      }
       // No answer at all is tried once more, so an address that leads nowhere holds up little.
       const delay = status === 0 && attempt > 0 ? undefined : RETRY_DELAYS_MS[attempt];
       // Anything else in the 400s will fail the same way again.
@@ -248,13 +258,23 @@ const make = Effect.gen(function* () {
     }
   });
 
+  // Only ever the endpoint that was tried: the device may have subscribed again meanwhile.
+  const tidy = Effect.fn("Alerts.tidy")(function* (row: SubscriptionRow, delivery: Delivery) {
+    if (delivery === "gone") return yield* remove(row.sessionId, row.endpoint);
+    if (delivery === "refused") {
+      // A refusal is about this subscription or the key it was made for, and does not pass.
+      yield* sql`UPDATE web_push_subscriptions SET refused = refused + 1
+        WHERE session_id = ${row.sessionId} AND endpoint = ${row.endpoint}`;
+      return yield* sql`DELETE FROM web_push_subscriptions
+        WHERE session_id = ${row.sessionId} AND endpoint = ${row.endpoint}
+          AND refused >= ${REFUSALS_BEFORE_REMOVAL}`;
+    }
+    if (delivery === "sent" && row.refused > 0)
+      yield* sql`UPDATE web_push_subscriptions SET refused = 0
+        WHERE session_id = ${row.sessionId} AND endpoint = ${row.endpoint}`;
+  });
   const deliverAndTidy = (row: SubscriptionRow, message: AlertMessage) =>
-    deliver(row, message).pipe(
-      Effect.tap((delivery) =>
-        // Only the endpoint that is gone: the device may have subscribed again meanwhile.
-        delivery === "gone" ? remove(row.sessionId, row.endpoint) : Effect.void,
-      ),
-    );
+    deliver(row, message).pipe(Effect.tap((delivery) => tidy(row, delivery)));
 
   const removeDeadSessions = Effect.gen(function* () {
     const now = DateTime.formatIso(yield* DateTime.now);
@@ -267,7 +287,7 @@ const make = Effect.gen(function* () {
   const recipients = Effect.fn("Alerts.recipients")(function* (principalId: string | undefined) {
     yield* removeDeadSessions;
     const rows = yield* sql<SubscriptionRow>`
-      SELECT session_id AS "sessionId", endpoint, p256dh, auth
+      SELECT session_id AS "sessionId", endpoint, p256dh, auth, refused
       FROM web_push_subscriptions ORDER BY created_at, session_id
     `;
     const allowed: Array<SubscriptionRow> = [];
@@ -329,7 +349,7 @@ const make = Effect.gen(function* () {
     subscribe: Effect.fn("Alerts.subscribe")(function* (caller, subscription) {
       if (pushServiceOrigin(subscription.endpoint) === null)
         return yield* new AlertError({ reason: "unsupported_push_service" });
-      const row = { sessionId: caller.sessionId, ...subscription };
+      const row = { sessionId: caller.sessionId, ...subscription, refused: 0 };
       // Encrypting once proves the key is a point on the curve and the secret has its length.
       yield* Effect.try({
         try: () =>
@@ -349,7 +369,7 @@ const make = Effect.gen(function* () {
         VALUES (${row.sessionId}, ${row.endpoint}, ${row.p256dh}, ${row.auth}, ${now})
         ON CONFLICT (session_id) DO UPDATE SET
           endpoint = excluded.endpoint, p256dh = excluded.p256dh, auth = excluded.auth,
-          created_at = excluded.created_at
+          created_at = excluded.created_at, refused = 0
       `.pipe(Effect.mapError(storage));
       return yield* statusOf(caller);
     }),
@@ -373,7 +393,7 @@ const make = Effect.gen(function* () {
         Effect.mapError((cause) => new AlertError({ reason: "delivery_failed", cause })),
       );
       if (delivery === "gone") return yield* new AlertError({ reason: "not_subscribed" });
-      if (delivery === "failed") return yield* new AlertError({ reason: "delivery_failed" });
+      if (delivery !== "sent") return yield* new AlertError({ reason: "delivery_failed" });
     }),
     send: worker.enqueue,
     drain: worker.drain,
