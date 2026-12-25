@@ -44,7 +44,7 @@ export default {
   async setup(ctx) {
     // One background OpenCode can load this file once per folder, and again after an update.
     const running = (globalThis.__linecampLiveAgents ??= new Map());
-    const mine = new Set();
+    const answering = (globalThis.__linecampAnswering ??= new Set());
     const directory = ctx.location.directory;
 
     const ask = async (session, prompt, { signal, halted, accepted, show }) => {
@@ -85,16 +85,21 @@ export default {
     const stop = (session) => {
       running.get(session)?.();
       running.delete(session);
-      mine.delete(session);
     };
     const start = (connection) => {
       const { session } = connection;
       stop(session);
-      mine.add(session);
       running.set(
         session,
         runLinecampConnection(connection, {
-          ask: (prompt, options) => ask(session, prompt, options),
+          ask: async (prompt, options) => {
+            answering.add(session);
+            try {
+              return await ask(session, prompt, options);
+            } finally {
+              answering.delete(session);
+            }
+          },
           disconnected: async () => {
             stop(session);
             await forgetLinecampConnection(linecampTool, session);
@@ -135,7 +140,8 @@ export default {
       linecampTool,
       (item) => item.directory === directory,
     ))
-      start(saved);
+      // The message that the earlier copy is working on can be why OpenCode loads this one.
+      if (!answering.has(saved.session)) start(saved);
     // Invites that a person ran in a session, until OpenCode says which session it was. An invite can
     // also update this file, and then the copy that OpenCode loads next has to know them.
     const pending = (globalThis.__linecampInvites ??= []);
@@ -204,10 +210,11 @@ export default {
       }
     };
     const stopWatching = watchLinecampInvites(linecampTool, takeInvites);
+    // OpenCode unloads a folder whose sessions did nothing for an hour. Their connections stay open, so
+    // that a message still reaches them, until a copy that is loaded later takes them over.
     return () => {
       stopWatching();
       void events.return?.();
-      for (const session of mine) stop(session);
     };
   },
 };

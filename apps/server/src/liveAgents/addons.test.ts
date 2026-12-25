@@ -8,6 +8,7 @@ import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
 import { expect, it } from "@effect/vitest";
+import type { LiveAgentsSnapshot } from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
@@ -335,6 +336,9 @@ it.live("runs the OpenCode add-on inside an open session", () =>
       },
       { kind: "reasoning", status: "running", text: "So" },
     ]);
+    // OpenCode can load the add-on again for the very message that is being worked on.
+    const loaded = yield* Effect.promise(() => addon.setup(ctx) as Promise<() => void>);
+    loaded();
     busy = false;
     yield* (yield* LiveAgentTurns.LiveAgentTurns).stop("task:ava");
     yield* Effect.promise(() => interrupted.promise).pipe(Effect.timeout("10 seconds"));
@@ -346,9 +350,15 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     expect(replyTo("c")(yield* messages)).toBe(false);
     typing = false;
 
-    // An OpenCode restart picks the saved connection up again.
+    // OpenCode unloads the add-on when the session was idle for an hour, and messages still arrive.
     cleanup();
+    yield* post("idle", "Still there?");
+    yield* until(room, messages, replyTo("idle"));
+
+    // A copy that is loaded later takes the saved connection over.
     let again = yield* Effect.promise(() => addon.setup(ctx) as Promise<() => void>);
+    // By the time this is answered, the server knows that the earlier copy no longer waits.
+    yield* Effect.promise(async () => (await fetch(`${base}/api/live-agents/install.sh`)).text());
     fail = true;
     yield* post("b", "Second");
     yield* until(room, statuses, (all) => all["b"]?.[0] === "failed");
@@ -404,10 +414,12 @@ it.live("runs the OpenCode add-on inside an open session", () =>
       events.dispatchEvent(new CustomEvent("event", { detail }));
       yield* Effect.promise(() => new Promise(setImmediate));
     }
-    yield* until(room, live.subscribe(caller).pipe(Stream.runHead), (snapshot) =>
-      Option.getOrThrow(snapshot).agents.some(
-        ({ name, status }) => name === "B" && status === "online",
-      ),
+    const invitedAgent = (snapshot: Option.Option<LiveAgentsSnapshot>) =>
+      Option.getOrThrow(snapshot).agents.find(({ name }) => name === "B");
+    const joined = yield* until(
+      room,
+      live.subscribe(caller).pipe(Stream.runHead),
+      (snapshot) => invitedAgent(snapshot)?.status === "online",
     );
     const connections = yield* Effect.promise(async () => {
       let text = "";
@@ -418,6 +430,17 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     });
     expect(connections).toContain('"session":"ses_2"');
     expect(connections).not.toContain("ses_3");
+    const forgotten = Promise.withResolvers<void>();
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        NodeFS.watch(saved, () => {
+          if (NodeFS.readdirSync(saved).length === 0) forgotten.resolve();
+        }),
+      ),
+      (watching) => Effect.sync(() => watching.close()),
+    );
+    yield* live.disconnect(caller, invitedAgent(joined)!.profileId);
+    yield* Effect.promise(() => forgotten.promise).pipe(Effect.timeout("10 seconds"));
     yield* run("off");
     again();
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),
