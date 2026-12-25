@@ -4129,7 +4129,7 @@ const layerWsRpc = (
           [WS_METHODS.liveAgentsDisconnect]: (input) =>
             liveAgents.disconnect(currentSession, input.profileId),
           [WS_METHODS.liveAgentsSubscribe]: () => liveAgents.subscribe(currentSession),
-          [WS_METHODS.alertsStatus]: () => alerts.status(currentSession),
+          [WS_METHODS.alertsStatus]: (input) => alerts.status(currentSession, input),
           [WS_METHODS.alertsSubscribe]: (input) => alerts.subscribe(currentSession, input),
           [WS_METHODS.alertsUnsubscribe]: () => alerts.unsubscribe(currentSession),
           [WS_METHODS.alertsTest]: () => alerts.test(currentSession),

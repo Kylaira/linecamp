@@ -68,6 +68,8 @@ interface RoomRow {
   readonly task: string | null;
   readonly verdict: string | null;
   readonly checked: number;
+  /** A connected agent's task is named already; a room's own agent names it in its answer. */
+  readonly named: number;
 }
 
 function roomAlertKind(row: RoomRow): AlertKind | null {
@@ -320,7 +322,8 @@ export const makeWithSource = Effect.fn("AlertTriggers.makeWithSource")(function
             json_extract(m.assignment_result, '$.status')) AS status,
           json_extract(m.agent_reply, '$.taskTitle') AS task,
           json_extract(m.assignment_result, '$.verdict') AS verdict,
-          m.assignment_result IS NOT NULL AS checked
+          m.assignment_result IS NOT NULL AS checked,
+          COALESCE(json_extract(m.agent_reply, '$.workflowRunId') LIKE 'live:%', 0) AS named
         FROM room_messages m JOIN rooms r ON r.id = m.room_id
         WHERE m.sequence > ${roomCursor} AND r.archived_at IS NULL
           AND (m.agent_reply IS NOT NULL OR m.assignment_result IS NOT NULL)
@@ -330,7 +333,11 @@ export const makeWithSource = Effect.fn("AlertTriggers.makeWithSource")(function
         roomCursor = row.sequence;
         const kind = roomAlertKind(row);
         if (kind === null) continue;
-        const task = row.task === null ? undefined : (parseRoomTask(row.task)?.title ?? row.task);
+        // Only a title: an answer that names no task is the agent's own words and stays here.
+        const task =
+          row.task === null
+            ? undefined
+            : (parseRoomTask(row.task)?.title ?? (row.named === 1 ? row.task : undefined));
         yield* send({
           principalId: row.principalId,
           message: {

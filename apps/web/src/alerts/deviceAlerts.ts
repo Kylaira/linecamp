@@ -9,7 +9,6 @@ import {
   runAtomCommand,
   settlePromise,
 } from "@linecamp/client-runtime/state/runtime";
-import type { AlertStatus } from "@linecamp/contracts/alerts";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type { AnyRouter } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
@@ -113,17 +112,21 @@ async function saveAlertText() {
 }
 
 /** Subscribes this browser with the server's key and tells the server where its alerts go. */
-async function subscribe(environmentId: EnvironmentId, status: AlertStatus): Promise<AlertOutcome> {
+async function subscribe(
+  environmentId: EnvironmentId,
+  publicKey: string | null,
+): Promise<AlertOutcome> {
+  if (publicKey === null) return { on: false, problem: "server" };
   const subscribed = await settlePromise(async () => {
     const registration = await worker();
     const existing = await registration.pushManager.getSubscription();
     // A subscription made for another key cannot be reused, and blocks a new one.
-    if (existing && base64Url(existing.options.applicationServerKey) !== status.publicKey) {
+    if (existing && base64Url(existing.options.applicationServerKey) !== publicKey) {
       await existing.unsubscribe();
     }
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: status.publicKey,
+      applicationServerKey: publicKey,
     });
     await saveAlertText();
     return subscription;
@@ -158,9 +161,9 @@ export async function turnOnAlerts(environmentId: EnvironmentId): Promise<AlertO
   if (permission._tag === "Failure" || permission.value !== "granted") {
     return { on: false, problem: "blocked" };
   }
-  const status = await run(alertsStatus, environmentId);
+  const status = await run(alertsStatus, environmentId, { toSubscribe: true });
   if (status._tag === "Failure") return { on: false, problem: problemOf(status) ?? "server" };
-  return subscribe(environmentId, status.value);
+  return subscribe(environmentId, status.value.publicKey);
 }
 
 export async function turnOffAlerts(environmentId: EnvironmentId): Promise<AlertOutcome> {
@@ -208,7 +211,7 @@ export async function syncAlerts(environmentId: EnvironmentId): Promise<AlertOut
     case "drop-server":
       return turnOffAlerts(environmentId);
     case "resubscribe":
-      return subscribe(environmentId, status.value);
+      return subscribe(environmentId, status.value.publicKey);
   }
 }
 

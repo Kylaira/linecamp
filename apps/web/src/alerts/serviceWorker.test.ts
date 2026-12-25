@@ -166,8 +166,10 @@ it("opens an alert at its thread or room, and never anywhere but this server", a
   await closed.click("/threads/e/t");
   await closed.click("https://elsewhere.example/steal");
   await closed.click("//elsewhere.example/steal");
+  await closed.click("/.//elsewhere.example/steal");
+  await closed.click("/x/..//elsewhere.example/steal");
   await closed.click(undefined);
-  expect(closed.opened).toEqual(["/threads/e/t", "/", "/", "/"]);
+  expect(closed.opened).toEqual(["/threads/e/t", "/", "/", "/", "/", "/"]);
 
   const open = startWorker({ windows: 2 });
   await open.click("/rooms?env=e&room=r");

@@ -14,12 +14,18 @@ export const AlertSubscription = Schema.Struct({
 export type AlertSubscription = typeof AlertSubscription.Type;
 
 export const AlertStatus = Schema.Struct({
-  /** The server's public push key, which a browser subscribes with. */
-  publicKey: Schema.String,
+  /** The server's public push key, which a browser subscribes with. Null until one is made. */
+  publicKey: Schema.NullOr(Schema.String),
   /** Where this device's alerts go, or null while it gets none. */
   endpoint: Schema.NullOr(Schema.String),
 });
 export type AlertStatus = typeof AlertStatus.Type;
+
+export const AlertStatusInput = Schema.Struct({
+  /** The device is about to subscribe, so the server makes its push key if it has none. */
+  toSubscribe: Schema.optionalKey(Schema.Boolean),
+});
+export type AlertStatusInput = typeof AlertStatusInput.Type;
 
 export const AlertKind = Schema.Literals([
   "finished",
@@ -35,7 +41,7 @@ export type AlertKind = typeof AlertKind.Type;
 
 /**
  * What one push message carries, under short names because a message has to stay small. It names
- * who and where, never what was said: the service worker builds the sentence from it.
+ * who and where, never the conversation: the service worker builds the sentence from it.
  */
 export const AlertMessage = Schema.Struct({
   /** Kind. */

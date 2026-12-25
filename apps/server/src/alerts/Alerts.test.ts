@@ -87,9 +87,10 @@ it.effect("keeps one subscription per device and sends what only its browser can
     const phone = yield* sessions.issue(client);
     const chrome = makeTestBrowser(`${FCM}laptop`);
 
-    const before = yield* alerts.status(laptop);
-    expect(before.endpoint).toBeNull();
-    expect(Buffer.from(before.publicKey, "base64url")).toHaveLength(65);
+    // A server nobody has asked for alerts has no push key.
+    expect(yield* alerts.status(laptop)).toEqual({ publicKey: null, endpoint: null });
+    const publicKey = (yield* alerts.status(laptop, { toSubscribe: true })).publicKey!;
+    expect(Buffer.from(publicKey, "base64url")).toHaveLength(65);
     expect((yield* alerts.test(laptop).pipe(Effect.flip)).reason).toBe("not_subscribed");
 
     // A device cannot make the server call an address of its choosing, or store a key that is none.
@@ -107,7 +108,7 @@ it.effect("keeps one subscription per device and sends what only its browser can
     expect(yield* subscribedEndpoints).toEqual([]);
 
     expect(yield* alerts.subscribe(laptop, chrome.subscription)).toEqual({
-      publicKey: before.publicKey,
+      publicKey,
       endpoint: `${FCM}laptop`,
     });
     // A subscription belongs to the device that made it: another device neither sees nor moves it.
@@ -124,7 +125,7 @@ it.effect("keeps one subscription per device and sends what only its browser can
     expect(push?.headers.get("content-encoding")).toBe("aes128gcm");
     expect(push?.headers.get("ttl")).toBe("43200");
     expect(push?.headers.get("authorization")).toMatch(
-      new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${before.publicKey}$`),
+      new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${publicKey}$`),
     );
     const sent = JSON.parse(chrome.read(push!.body));
     expect(Object.keys(sent)).toEqual(["k", "a", "t", "u", "g"]);
@@ -138,6 +139,13 @@ it.effect("keeps one subscription per device and sends what only its browser can
       g: "test",
     });
     expect(services.pushes[1]!.body).toHaveLength(push!.body.length);
+    // One too long to hide its length is not sent, and costs the device nothing.
+    yield* alerts.send({ message: { ...thread, u: `/${"x".repeat(2000)}` } as never });
+    yield* alerts.send({ message: { ...thread, t: "\u0001".repeat(120) } as never });
+    yield* alerts.drain;
+    expect(services.pushes).toHaveLength(3);
+    expect(services.pushes[2]!.body).toHaveLength(push!.body.length);
+    expect(yield* subscribedEndpoints).toEqual(["laptop"]);
 
     // Subscribing again replaces the device's browser, and turning alerts off removes it.
     const firefox = makeTestBrowser("https://updates.push.services.mozilla.com/wpush/v2/laptop");
@@ -159,7 +167,16 @@ it.effect("stops alerts for a device that is gone, loses its role or whose brows
     const sessions = yield* SessionStore.SessionStore;
     const owner = yield* WorkspaceOwner.WorkspaceOwner;
     const alerts = yield* Alerts.Alerts;
-    const names = ["owner", "viewer", "revoked", "unpaired", "stranger", "expired", "gone"];
+    const names = [
+      "owner",
+      "viewer",
+      "revoked",
+      "removed",
+      "unpaired",
+      "stranger",
+      "expired",
+      "gone",
+    ];
     const devices = new Map<string, Effect.Success<ReturnType<typeof sessions.issue>>>();
     for (const name of names) {
       const session = yield* sessions.issue(client);
@@ -193,8 +210,11 @@ it.effect("stops alerts for a device that is gone, loses its role or whose brows
     services.answers.clear();
 
     // Taking a device's role away removes its subscription at once, before any alert.
-    yield* owner.unbindSession(device("owner"), device("revoked").sessionId);
-    expect(yield* subscribedEndpoints).not.toContain("revoked");
+    // So does removing one that never had a role.
+    for (const name of ["revoked", "removed"]) {
+      yield* owner.unbindSession(device("owner"), device(name).sessionId);
+      expect(yield* subscribedEndpoints).not.toContain(name);
+    }
     yield* sessions.revoke(device("unpaired").sessionId);
     expect(yield* sentTo({ message: thread as never })).toEqual(["owner", "stranger", "viewer"]);
     expect(yield* subscribedEndpoints).toEqual(["owner", "stranger", "viewer"]);
@@ -227,5 +247,9 @@ it.effect("stops alerts for a device that is gone, loses its role or whose brows
     expect((yield* Fiber.join(failing)).reason).toBe("delivery_failed");
     expect(services.pushes.filter((push) => push.endpoint === `${FCM}owner`)).toHaveLength(4);
     expect(yield* subscribedEndpoints).toEqual(["owner", "viewer"]);
+
+    // A device gets one test every ten seconds, so it cannot make the server knock at will.
+    expect((yield* alerts.test(device("owner")).pipe(Effect.flip)).reason).toBe("delivery_failed");
+    expect(services.pushes.filter((push) => push.endpoint === `${FCM}owner`)).toHaveLength(4);
   }).pipe(Effect.provide(testLayer), Effect.provideService(FetchHttpClient.Fetch, services.fetch));
 });

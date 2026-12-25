@@ -70,6 +70,8 @@ export function AlertSettings() {
   const [outcome, setOutcome] = useState<AlertOutcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [testResult, setTestResult] = useState<AlertProblem | "sent" | null>(null);
+  // The server takes one test every ten seconds from a device.
+  const [resting, setResting] = useState(false);
 
   // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- reads the browser's push subscription and the server's copy, which live outside React
   useEffect(() => {
@@ -143,13 +145,15 @@ export function AlertSettings() {
             <Button
               size="sm"
               variant="outline"
-              disabled={busy || environmentId === null}
+              disabled={busy || resting || environmentId === null}
               onClick={async () => {
                 if (environmentId === null) return;
                 setBusy(true);
                 setTestResult(null);
                 const problem = await sendTestAlert(environmentId);
                 setTestResult(problem ?? "sent");
+                setResting(true);
+                window.setTimeout(() => setResting(false), 10_000);
                 // A browser that is gone has just been forgotten by the server.
                 if (problem !== null) setOutcome(await syncAlerts(environmentId));
                 setBusy(false);

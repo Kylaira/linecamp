@@ -9,6 +9,7 @@ import type { AuthSessionId } from "@linecamp/contracts/baseSchemas";
 import { PROJECT_URL } from "@linecamp/contracts/homepage";
 import { makeDrainableWorker } from "@linecamp/shared/DrainableWorker";
 import * as Context from "effect/Context";
+import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -45,7 +46,11 @@ export interface Alert {
 export class Alerts extends Context.Service<
   Alerts,
   {
-    readonly status: (caller: Caller) => Effect.Effect<AlertStatus, AlertError>;
+    /** The server makes its push key only when a device says it is about to subscribe. */
+    readonly status: (
+      caller: Caller,
+      input?: { readonly toSubscribe?: boolean },
+    ) => Effect.Effect<AlertStatus, AlertError>;
     readonly subscribe: (
       caller: Caller,
       subscription: AlertSubscription,
@@ -74,9 +79,13 @@ const TOKEN_LIFETIME_SECONDS = 12 * 60 * 60;
 /** Every alert is padded to this length, so its size says nothing about a title. */
 const PADDED_LENGTH = 1024;
 const RETRY_DELAYS_MS = [1_000, 5_000] as const;
+const TEST_EVERY_MS = 10_000;
 
-const clip = (text: string | undefined, length: number) =>
-  text === undefined ? undefined : text.length > length ? `${text.slice(0, length - 1)}…` : text;
+// Control characters go, because each would take six bytes once it is written as JSON.
+const clip = (text: string | undefined, length: number) => {
+  const plain = text?.replaceAll(/[\u0000-\u001f\u007f]+/g, " ").trim();
+  return plain === undefined || plain.length <= length ? plain : `${plain.slice(0, length - 1)}…`;
+};
 
 /** The message as it is sent: titles cut short, and nothing a push service could read. */
 export function alertPayload(message: AlertMessage): Uint8Array {
@@ -110,6 +119,7 @@ const make = Effect.gen(function* () {
   const sessions = yield* SessionStore.SessionStore;
   const http = yield* HttpClient.HttpClient;
   const storage = (cause: unknown) => new AlertError({ reason: "storage_failed", cause });
+  const testedAt = new Map<AuthSessionId, number>();
 
   const readKeys = secrets
     .get(VAPID_KEYS_SECRET)
@@ -118,7 +128,7 @@ const make = Effect.gen(function* () {
       Effect.map(Option.filter(isVapidKeyPair)),
     );
   let cachedKeys: VapidKeys | undefined;
-  // Made the first time a device asks, so a server nobody wants alerts from never has them.
+  // Made the first time a device turns alerts on, so a server nobody wants them from has none.
   const keys = Effect.fn("Alerts.keys")(function* () {
     if (cachedKeys !== undefined) return cachedKeys;
     const stored = yield* readKeys;
@@ -164,10 +174,15 @@ const make = Effect.gen(function* () {
     return rows[0];
   });
 
-  const statusOf = Effect.fn("Alerts.status")(function* (caller: Caller) {
-    const { publicKey } = yield* keys();
+  const statusOf = Effect.fn("Alerts.status")(function* (
+    caller: Caller,
+    input?: { readonly toSubscribe?: boolean },
+  ) {
+    const key = input?.toSubscribe
+      ? yield* keys()
+      : (cachedKeys ?? Option.getOrUndefined(yield* readKeys.pipe(Effect.mapError(storage))));
     const row = yield* readRow(caller.sessionId).pipe(Effect.mapError(storage));
-    return { publicKey, endpoint: row?.endpoint ?? null };
+    return { publicKey: key?.publicKey ?? null, endpoint: row?.endpoint ?? null };
   });
 
   type Delivery = "sent" | "gone" | "failed";
@@ -177,19 +192,24 @@ const make = Effect.gen(function* () {
   ) {
     const origin = pushServiceOrigin(row.endpoint);
     if (origin === null) return "gone" as Delivery;
+    const payload = alertPayload(message);
+    // A longer one would show its length, and the fault is the alert's, not the device's.
+    if (payload.length > PADDED_LENGTH) {
+      yield* Effect.logWarning("an alert was too long to send", { kind: message.k });
+      return "failed" as Delivery;
+    }
     const vapid = yield* keys();
     const body = yield* Effect.try({
       try: () =>
         encryptPushMessage({
           p256dh: Buffer.from(row.p256dh, "base64url"),
           auth: Buffer.from(row.auth, "base64url"),
-          payload: alertPayload(message),
+          payload,
           padTo: PADDED_LENGTH,
         }),
       catch: () => undefined,
     }).pipe(Effect.option);
-    // A subscription that cannot be encrypted for will never work.
-    if (Option.isNone(body)) return "gone" as Delivery;
+    if (Option.isNone(body)) return "failed" as Delivery;
     const now = yield* DateTime.now;
     const request = HttpClientRequest.post(row.endpoint).pipe(
       HttpClientRequest.setHeaders({
@@ -209,12 +229,16 @@ const make = Effect.gen(function* () {
       const status = yield* http.execute(request).pipe(
         Effect.map((response) => response.status),
         Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+        // A trace would keep the device's push address, and hand the push service a trace header.
+        Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+        Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
         Effect.timeout("10 seconds"),
         Effect.orElseSucceed(() => 0),
       );
       if (status >= 200 && status < 300) return "sent" as Delivery;
       if (status === 404 || status === 410) return "gone" as Delivery;
-      const delay = RETRY_DELAYS_MS[attempt];
+      // No answer at all is tried once more, so an address that leads nowhere holds up little.
+      const delay = status === 0 && attempt > 0 ? undefined : RETRY_DELAYS_MS[attempt];
       // Anything else in the 400s will fail the same way again.
       if (delay === undefined || (status >= 400 && status < 500 && status !== 429)) {
         yield* Effect.logWarning("a push service did not take an alert", { origin, status });
@@ -265,9 +289,10 @@ const make = Effect.gen(function* () {
           .pipe(Effect.option);
         if (Option.isNone(person) || person.value.principalId !== principalId) continue;
       }
-      // A browser paired twice has two devices and one endpoint.
-      if (endpoints.has(row.endpoint)) continue;
-      endpoints.add(row.endpoint);
+      // A browser paired twice has two devices and one subscription.
+      const subscription = `${row.endpoint} ${row.p256dh}`;
+      if (endpoints.has(subscription)) continue;
+      endpoints.add(subscription);
       allowed.push(row);
     }
     return allowed;
@@ -337,6 +362,13 @@ const make = Effect.gen(function* () {
       if (row === undefined) return yield* new AlertError({ reason: "not_subscribed" });
       if (!(yield* mayRead(caller.sessionId).pipe(Effect.orElseSucceed(() => false))))
         return yield* new AlertError({ reason: "not_allowed" });
+      // Each test is a request to a push service signed with this server's key.
+      const now = yield* Clock.currentTimeMillis;
+      for (const [sessionId, at] of testedAt)
+        if (now - at >= TEST_EVERY_MS) testedAt.delete(sessionId);
+      if (testedAt.has(caller.sessionId))
+        return yield* new AlertError({ reason: "delivery_failed" });
+      testedAt.set(caller.sessionId, now);
       const delivery = yield* deliverAndTidy(row, { k: "test", u: "/", g: "test" }).pipe(
         Effect.mapError((cause) => new AlertError({ reason: "delivery_failed", cause })),
       );

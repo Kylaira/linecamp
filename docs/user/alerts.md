@@ -9,7 +9,7 @@ LineCamp can tell a device when something needs you, even while the page is clos
 
 Tap the alert to open that thread or room.
 
-There is no app to install and no account. Your own server sends each alert to your browser's push service (Google's for Chrome, Mozilla's for Firefox, Apple's for Safari, Microsoft's for Edge on Windows), which hands it to your device. The alert is encrypted so that only your browser can read it. It says which agent, the title of the thread or task, and the name of the room. It never carries what an agent or you wrote.
+There is no app to install and no account. Your own server sends each alert to your browser's push service (Google's for Chrome, Mozilla's for Firefox, Apple's for Safari, Microsoft's for Edge on Windows), which hands it to your device. The alert is encrypted so that only your browser can read it. It says which agent, the title of the thread or task, and the name of the room. It carries no messages, code or files. A title can be the first words of what you asked for, because that is how a new thread or task is named.
 
 ## What you need
 

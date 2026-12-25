@@ -36,7 +36,8 @@ async function readText() {
 function pathOnThisServer(url) {
   try {
     const parsed = new URL(String(url || "/"), self.location.origin);
-    if (parsed.origin !== self.location.origin) return "/";
+    // "//host" is a path here and another site once a window opens it.
+    if (parsed.origin !== self.location.origin || parsed.pathname.startsWith("//")) return "/";
     return parsed.pathname + parsed.search + parsed.hash;
   } catch {
     return "/";

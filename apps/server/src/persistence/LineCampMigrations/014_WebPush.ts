@@ -17,4 +17,10 @@ export default Effect.gen(function* () {
     BEGIN
       DELETE FROM web_push_subscriptions WHERE session_id = NEW.session_id;
     END`;
+  // A device that never had a role is removed by a row that is revoked from the start.
+  yield* sql`CREATE TRIGGER web_push_role_removed AFTER INSERT ON workspace_owner_sessions
+    WHEN NEW.revoked_at IS NOT NULL
+    BEGIN
+      DELETE FROM web_push_subscriptions WHERE session_id = NEW.session_id;
+    END`;
 });

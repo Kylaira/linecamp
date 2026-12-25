@@ -35,7 +35,7 @@ import {
   LiveAgentsSnapshot,
   LiveAgentTarget,
 } from "./liveAgent.ts";
-import { AlertError, AlertStatus, AlertSubscription } from "./alerts.ts";
+import { AlertError, AlertStatus, AlertStatusInput, AlertSubscription } from "./alerts.ts";
 import { CoordinatorTransportError } from "./coordinatorAuthorization.ts";
 import { OrchestratorMcpCapabilitiesResult } from "./orchestratorMcp.ts";
 import {
@@ -1372,7 +1372,7 @@ const WsLiveAgentsSubscribeRpc = Rpc.make(WS_METHODS.liveAgentsSubscribe, {
 });
 
 const WsAlertsStatusRpc = Rpc.make(WS_METHODS.alertsStatus, {
-  payload: Schema.Struct({}),
+  payload: AlertStatusInput,
   success: AlertStatus,
   error: Schema.Union([AlertError, EnvironmentAuthorizationError]),
 });

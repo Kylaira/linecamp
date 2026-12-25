@@ -258,8 +258,8 @@ it.effect("tells one person of an agent's answer in their room, and of nothing o
         VALUES (${`message-${(count += 1)}`}, ${room}, 'person', 'The words themselves', 'now', '',
           ${columns.agentReply ? JSON.stringify(columns.agentReply) : null},
           ${columns.assignmentResult ? JSON.stringify(columns.assignmentResult) : null})`;
-    const reply = (status: string, taskTitle?: string) => ({
-      agentReply: { profileId: "p", profileName: "Reviewer", status, taskTitle },
+    const reply = (status: string, taskTitle?: string, workflowRunId = "run") => ({
+      agentReply: { profileId: "p", profileName: "Reviewer", status, taskTitle, workflowRunId },
     });
     yield* post("room-a", reply("completed"));
 
@@ -269,6 +269,9 @@ it.effect("tells one person of an agent's answer in their room, and of nothing o
     yield* post("room-a");
     yield* post("room-a", reply("completed"));
     yield* post("room-a", reply("completed", "TASK: Fix the login test\nDetails"));
+    // A task's name is told. An answer that names none is the agent's own words and stays home.
+    yield* post("room-a", reply("completed", "The whole answer, which names no task"));
+    yield* post("room-a", reply("completed", "Fix the docs", "live:1"));
     yield* post("room-a", reply("failed"));
     yield* post("room-a", reply("cancelled"));
     yield* post("archived", reply("completed"));
@@ -284,6 +287,8 @@ it.effect("tells one person of an agent's answer in their room, and of nothing o
       [
         { k: "room-answer", a: "Reviewer", ...room },
         { k: "room-task", a: "Reviewer", t: "Fix the login test", ...room },
+        { k: "room-task", a: "Reviewer", ...room },
+        { k: "room-task", a: "Reviewer", t: "Fix the docs", ...room },
         { k: "room-failed", a: "Reviewer", ...room },
         { k: "room-failed", a: "Builder", ...room },
       ].map((message) => ({ principalId: "person", message })),
