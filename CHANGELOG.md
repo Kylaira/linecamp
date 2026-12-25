@@ -6,7 +6,7 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ### Changed
 
-- **LineCamp is now open source under the MIT License.** You can use it, change it, share it and sell what you build with it. Keep the copyright and license notice with the code. Versions 0.1.1 to 0.4.2 came out under the PolyForm Shield License 1.0.0. The LineCamp name and logo are not part of the license: see [Trademarks](TRADEMARK.md).
+- **LineCamp is now open source under the MIT License.** You can use it, change it, share it and sell what you build with it. Keep the copyright and license notice with the code. This applies to every version, including 0.1.1 to 0.4.2, whose downloads contain an older license file. The LineCamp name and logo are not part of the license: see [Trademarks](TRADEMARK.md).
 
 ## 0.4.2
 
@@ -155,7 +155,7 @@ It starts from [T3 Code](https://github.com/pingdotgg/t3code) at commit [`c227f0
 
 ### Changed
 
-- **Its own license.** LineCamp uses the [PolyForm Shield License 1.0.0](https://polyformproject.org/licenses/shield/1.0.0). You can use it for free, at work and on client projects, host it yourself and change it. You can't offer a product that competes with it, such as reselling it, releasing it under another name or running a competing hosted service. The T3 Code it is built on stays under the [MIT License](LICENSE-T3CODE).
+- **License.** LineCamp is available under the [MIT License](LICENSE). The 0.1.1 download contains an older license file.
 - **It sends us nothing.** Usage reports are off and have no address to send to.
 - **It keeps to itself.** It has its own folder, command, service and port, so it does not touch other tools on your computer.
 - **It starts private.** A new install accepts connections from the same computer only, until you allow your network.

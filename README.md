@@ -108,7 +108,7 @@ Agents run commands as your user. Give access only to people and devices you tru
 
 LineCamp is open source under the [MIT License](LICENSE). You can use it, change it, share it and sell what you build with it, as long as the copyright and license notice stay with the code.
 
-The 0.4.2 download and earlier ones came out under the PolyForm Shield License 1.0.0 and still carry that license file. The next release will carry the MIT License.
+This applies to every LineCamp version and every commit in this repository. Some earlier downloads and commits contain a different license file. Kylaira LLC offers all of them to you under the MIT License.
 
 The license covers the code. It does not cover the LineCamp name or logo. See [trademarks](TRADEMARK.md).
 
