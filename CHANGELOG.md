@@ -10,6 +10,7 @@ This version brings in two days of work on T3 Code: about 630 fixes, 120 speed-u
 
 ### Added
 
+- **Alerts on your phone or laptop, straight from your own server.** Turn on **Settings → General → Alerts on this device** and that browser is told when an agent finishes, fails, waits for your answer or approval, or answers in a room, even while LineCamp is closed. There is no app, no account and no relay: the server sends each alert, encrypted, to your browser's own push service. It needs an https address, which `linecamp pair --tailscale` gives you. See [Alerts](docs/user/alerts.md).
 - **GitHub Copilot is a built-in agent.** It runs on your Copilot plan, and the Usage page counts its tokens and cost. It is off until you turn it on. See [GitHub Copilot](docs/user/providers-copilot.md).
 - **Bitbucket Data Center.** Pull requests, tasks and clones work with a Bitbucket server your company runs itself. See [Source control](docs/user/source-control.md).
 - **See who has access to every environment in one place.** **Settings → Sharing & access** lists them together, and one switch can change them all.

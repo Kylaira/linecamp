@@ -13,7 +13,7 @@ A new install answers only on its own computer. Pick one of the ways below to op
 3. On the server, let your user manage Tailscale once: `sudo tailscale set --operator="$USER"`.
 4. Run `linecamp pair --tailscale` and open the link, or scan the code, on the other device.
 
-Some features, such as voice input and live device video, need HTTPS. This way gives you that.
+Some features, such as voice input, live device video and [alerts on your phone](./alerts.md), need HTTPS. This way gives you that.
 
 To stop sharing it, run `tailscale serve --https=443 --set-path=/ off`. If port 443 is taken, add `--tailscale-serve-port 8443` to the pair command.
 
@@ -37,7 +37,7 @@ curl -fsSL https://raw.githubusercontent.com/kylaira/linecamp/main/scripts/insta
 
 Then run `linecamp pair` and open the link on the other device.
 
-Anyone on that network can reach the page, but only a paired device can use it. The connection is plain HTTP, so use this only on a network you trust. Do not open the port to the internet. To turn it off, set `LINECAMP_LAN=false` in `~/.linecamp/service.env` and run `linecamp service restart`.
+Anyone on that network can reach the page, but only a paired device can use it. The connection is plain HTTP, so use this only on a network you trust. Alerts are not available over plain HTTP. Do not open the port to the internet. To turn it off, set `LINECAMP_LAN=false` in `~/.linecamp/service.env` and run `linecamp service restart`.
 
 ## Come back to it
 

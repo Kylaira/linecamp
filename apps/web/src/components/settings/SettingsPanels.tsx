@@ -3,6 +3,7 @@ import { scopedIdleCompaction } from "@linecamp/client-runtime/provider-advanced
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
+import { AlertSettings } from "./AlertSettings";
 import { NotificationSettings } from "./NotificationSettings";
 import { TelemetrySettings } from "./TelemetrySettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
@@ -921,6 +922,7 @@ export function GeneralSettingsPanel() {
             />
           }
         />
+        {isElectron ? null : <AlertSettings />}
         {isElectron ? (
           <SettingsRow
             {...setting("host-request-notifications")}

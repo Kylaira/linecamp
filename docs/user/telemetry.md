@@ -11,6 +11,7 @@ LineCamp sends us nothing. There are no usage reports or crash reports, and we r
 - **AI prices.** To work out what your usage costs, the server downloads a public price list from [LiteLLM's GitHub project](https://github.com/BerriAI/litellm). It sends nothing about your usage.
 - **Voice downloads.** If you turn on dictation or read aloud on your own computer, their models come from Hugging Face, and the read-aloud engine and sample voices from [this GitHub project's releases](https://github.com/pingdotgg/audio.cpp/releases). Your audio stays on your computer.
 - **Web pages.** Pages, images and links shown in a chat or a preview load from their own sites.
+- **Your browser's push service.** If you turn on [alerts](./alerts.md) on a device, the server sends each one to the push service of that device's browser: Google, Mozilla, Apple or Microsoft. The alert is encrypted so that only your browser can read it. The push service learns that your server sent your browser a message, and when.
 
 Everything else stays on the computer that runs the server, in `~/.linecamp`.
 
