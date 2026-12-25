@@ -5,6 +5,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderInstallState,
+  type ServerProvider,
 } from "@linecamp/contracts";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import * as Effect from "effect/Effect";
@@ -76,9 +77,12 @@ const makeHarness = Effect.fn("providerInstallation.test.makeHarness")(function*
     vendorOperations?: ReadonlyArray<string>;
     /** The vendor service's current phase. */
     vendorPhase?: ProviderInstallState["phase"] | undefined;
+    /** The provider's status check found its program. */
+    installed?: boolean;
   } = {},
 ) {
   const calls: string[] = [];
+  const updateChecked = yield* Deferred.make<void>();
   const vendorStarts: VendorCliInstallation.VendorCliInstallInput[] = [];
   const observed = yield* Deferred.make<void>();
   let protectedPaths: ReadonlyArray<string> = [];
@@ -122,7 +126,16 @@ const makeHarness = Effect.fn("providerInstallation.test.makeHarness")(function*
             }),
         });
       }),
-    ).pipe(Layer.provide(ProviderRegistryMock.layer())),
+    ).pipe(
+      Layer.provide(
+        ProviderRegistryMock.layer([
+          {
+            instanceId: configured.instanceId,
+            installed: input.installed ?? false,
+          } as ServerProvider,
+        ]),
+      ),
+    ),
     Layer.succeed(
       VendorCliInstallation.VendorCliInstallation,
       VendorCliInstallation.VendorCliInstallation.of({
@@ -192,6 +205,9 @@ const makeHarness = Effect.fn("providerInstallation.test.makeHarness")(function*
               return state;
             }),
           state: Effect.succeed({ ...state, canRemove: input.managedRuntime ?? false }),
+          checkForUpdate: Effect.sync(() => calls.push("check-update")).pipe(
+            Effect.andThen(Deferred.succeed(updateChecked, undefined)),
+          ),
           resolveCompatiblePath: () =>
             Effect.succeed(
               input.agyOnPath
@@ -225,6 +241,7 @@ const makeHarness = Effect.fn("providerInstallation.test.makeHarness")(function*
     calls,
     vendorStarts,
     observed,
+    updateChecked,
     protectedPaths: () => protectedPaths,
   };
 });
@@ -276,6 +293,21 @@ describe("provider installation routing", () => {
         yield* Deferred.await(harness.observed);
         assert.strictEqual(checks, expectedChecks);
         assert.deepEqual(harness.calls, expectedChecks > 0 ? ["refresh"] : []);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "looks up an update while an installation is watched only for an installed program",
+    () =>
+      Effect.gen(function* () {
+        const absent = yield* makeHarness({ installed: false });
+        yield* Stream.runDrain(absent.router.subscribe({ instanceId }));
+        assert.notInclude(absent.calls, "check-update");
+
+        const present = yield* makeHarness({ installed: true });
+        yield* Stream.runDrain(present.router.subscribe({ instanceId }));
+        yield* Deferred.await(present.updateChecked);
+        assert.include(present.calls, "check-update");
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

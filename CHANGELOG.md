@@ -6,6 +6,7 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ### Fixed
 
+- **LineCamp no longer asks Google about Antigravity updates when Antigravity is not installed.** It asked when you opened the welcome page.
 - **The server's own requests to other sites no longer carry its internal tracing IDs.** Version checks and the model list download sent two extra headers that the other site had no use for.
 
 ## 0.4.1
