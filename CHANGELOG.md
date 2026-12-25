@@ -8,7 +8,7 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 - **End invite.** The invite screen has a button that cancels every open invite to the room at once. Before, an invite you no longer wanted stayed open for its full hour.
 - **A thread says when its connected agent is offline.** Before, it kept counting **Working for** while the agent's session was closed.
-- **Usage says when it is turned off, and lets you turn it on.** If you had once chosen **Don't allow** for every agent, the page showed only zeros and **Unavailable**. Now it says so and lets you pick which agents to allow, also in the phone app. A device that can't change provider settings still sees zeros.
+- **Usage says when it is turned off, and lets you turn it on.** If you had once chosen **Don't allow** for every agent, the page showed only zeros and **Unavailable**. Now it says so and lets you pick which agents to allow. A device that can't change provider settings still sees zeros.
 
 ### Changed
 
