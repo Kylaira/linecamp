@@ -58,6 +58,11 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.agentProfilesGet]: AuthOrchestrationReadScope,
   [WS_METHODS.agentProfilesReadiness]: AuthOrchestrationReadScope,
   [WS_METHODS.liveAgentsSubscribe]: AuthOrchestrationReadScope,
+  // A device that may read threads may be told about them. The device is the connection's own.
+  [WS_METHODS.alertsStatus]: AuthOrchestrationReadScope,
+  [WS_METHODS.alertsSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.alertsUnsubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.alertsTest]: AuthOrchestrationReadScope,
   [WS_METHODS.roomsList]: AuthOrchestrationReadScope,
   [WS_METHODS.roomsGet]: AuthOrchestrationReadScope,
   [WS_METHODS.roomsHistory]: AuthOrchestrationReadScope,
