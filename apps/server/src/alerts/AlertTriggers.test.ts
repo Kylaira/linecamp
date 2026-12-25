@@ -134,6 +134,7 @@ const makeTriggers = Effect.fnUntraced(function* (
       getById: () => Effect.succeedSome(project),
     },
     roomChanges: Stream.fromQueue(roomChanges),
+    agentName: () => Effect.succeed("Claude"),
     send: (alert) => Effect.sync(() => void sent.push(alert)),
   });
   yield* triggers.start();
@@ -176,9 +177,9 @@ it.effect("tells of a thread once it waits, finishes or fails, and only once", (
       .getEnvironmentId;
     const alert = (kind: string, id: string) => ({
       k: kind,
-      a: "test-model",
+      a: "Claude",
       t: `Title of ${id}`,
-      u: `/threads/${environmentId}/${id}`,
+      u: `/${environmentId}/${id}`,
       g: `thread:${id}`,
     });
 

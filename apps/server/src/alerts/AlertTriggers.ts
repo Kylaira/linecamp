@@ -1,5 +1,7 @@
 import type { AlertKind } from "@linecamp/contracts/alerts";
 import type { ThreadId } from "@linecamp/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES } from "@linecamp/contracts/model";
+import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { isListedThreadLineage } from "@linecamp/contracts/orchestrationV2";
 import { subagentUserWait } from "@linecamp/shared/agentAwareness";
 import * as Cause from "effect/Cause";
@@ -20,6 +22,7 @@ import { makeForegroundWorkTracker } from "../orchestration-v2/foregroundWork.ts
 import type { AgentAwarenessThread } from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import {
   type AgentAwarenessSource,
   hasSideChatResult,
@@ -79,10 +82,13 @@ export const makeWithSource = Effect.fn("AlertTriggers.makeWithSource")(function
   threads,
   projects,
   roomChanges,
+  agentName,
   send,
 }: AgentAwarenessSource & {
   /** Emits whenever a room may have a new message. */
   readonly roomChanges: Stream.Stream<unknown>;
+  /** The name the app shows for the agent a thread runs on, when it has one. */
+  readonly agentName: (instanceId: ProviderInstanceId) => Effect.Effect<string | undefined>;
   readonly send: Alerts.Alerts["Service"]["send"];
 }) {
   const sql = yield* SqlClient.SqlClient;
@@ -243,9 +249,10 @@ export const makeWithSource = Effect.fn("AlertTriggers.makeWithSource")(function
     yield* send({
       message: {
         k: kind,
-        a: state.modelTitle,
+        a: (yield* agentName(thread.modelSelection.instanceId)) ?? state.modelTitle,
         t: state.threadTitle,
-        u: state.deepLink,
+        // The snapshot's own link is the phone app's; this is the web app's thread address.
+        u: `/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`,
         g: `thread:${threadId}`,
       },
     });
@@ -374,9 +381,17 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const workflows = yield* Workflows.Workflows;
   const liveAgentChanges = yield* LiveAgentChanges.LiveAgentChanges;
+  const providers = yield* ProviderRegistry.ProviderRegistry;
   return yield* makeWithSource({
     threads,
     projects,
+    agentName: (instanceId) =>
+      providers.getProviders.pipe(
+        Effect.map((all) => {
+          const provider = all.find((candidate) => candidate.instanceId === instanceId);
+          return provider?.displayName ?? (provider && PROVIDER_DISPLAY_NAMES[provider.driver]);
+        }),
+      ),
     send: (yield* Alerts.Alerts).send,
     roomChanges: Stream.merge(workflows.watch, Stream.fromPubSub(liveAgentChanges.hub)),
   });
