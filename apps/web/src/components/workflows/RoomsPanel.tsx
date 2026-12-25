@@ -6,6 +6,7 @@ import {
 } from "../../hooks/useSoftwareKeyboardOpen";
 import { composerSubmissionIntentForKey } from "../../composer-logic";
 import { OwnerClaimPrompt } from "./OwnerAccessPanel";
+import { AgentThreadButton } from "./AgentThreadButton";
 import { LiveAgentControls, LiveAgentLine } from "./LiveAgentLine";
 import { RoomAgentSetup } from "./RoomAgentSetup";
 import { RoomTaskCard, RoomTaskProject, RoomThreadLink } from "./RoomTasks";
@@ -332,16 +333,18 @@ function RoomConversation({
                       <div key={profile.id} className="flex flex-wrap items-center gap-3">
                         <span>{profile.name}</span>
                         {profile.live ? (
-                          <>
-                            <LiveAgentLine environmentId={environmentId} profileId={profile.id} />
-                            <LiveAgentControls
-                              controller={controller}
-                              environmentId={environmentId}
-                              profileId={profile.id}
-                            />
-                          </>
+                          <LiveAgentLine environmentId={environmentId} profileId={profile.id} />
+                        ) : null}
+                        <AgentThreadButton environmentId={environmentId} profile={profile} />
+                        {profile.live ? (
+                          <LiveAgentControls
+                            controller={controller}
+                            environmentId={environmentId}
+                            profileId={profile.id}
+                          />
                         ) : null}
                         <Button
+                          variant="outline"
                           disabled={!canChangeMember || !controller.canChangeMember(profile)}
                           onClick={() => void controller.member(profile)}
                         >

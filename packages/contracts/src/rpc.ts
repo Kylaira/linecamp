@@ -31,6 +31,8 @@ import {
 import {
   LiveAgentCode,
   LiveAgentCreate,
+  LiveAgentInvite,
+  LiveAgentInviteCreate,
   LiveAgentError,
   LiveAgentsSnapshot,
   LiveAgentTarget,
@@ -748,6 +750,7 @@ export const WS_METHODS = {
   agentProfilesReadiness: "agentProfiles.readiness",
   liveAgentsCreate: "liveAgents.create",
   liveAgentsRenewCode: "liveAgents.renewCode",
+  liveAgentsInvite: "liveAgents.invite",
   liveAgentsDisconnect: "liveAgents.disconnect",
   liveAgentsSubscribe: "liveAgents.subscribe",
   alertsStatus: "alerts.status",
@@ -1358,6 +1361,11 @@ const WsLiveAgentsCreateRpc = Rpc.make(WS_METHODS.liveAgentsCreate, {
 const WsLiveAgentsRenewCodeRpc = Rpc.make(WS_METHODS.liveAgentsRenewCode, {
   payload: LiveAgentTarget,
   success: LiveAgentCode,
+  error: Schema.Union([LiveAgentError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsLiveAgentsInviteRpc = Rpc.make(WS_METHODS.liveAgentsInvite, {
+  payload: LiveAgentInviteCreate,
+  success: LiveAgentInvite,
   error: Schema.Union([LiveAgentError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
 });
 const WsLiveAgentsDisconnectRpc = Rpc.make(WS_METHODS.liveAgentsDisconnect, {
@@ -3194,6 +3202,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentProfilesRemoteProjectsRpc,
   WsLiveAgentsCreateRpc,
   WsLiveAgentsRenewCodeRpc,
+  WsLiveAgentsInviteRpc,
   WsLiveAgentsDisconnectRpc,
   WsLiveAgentsSubscribeRpc,
   WsAlertsStatusRpc,

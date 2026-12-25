@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { Defs, LinearGradient, Path, Stop, Svg } from "react-native-svg";
+import { Defs, LinearGradient, Path, Rect, Stop, Svg } from "react-native-svg";
 import { View } from "react-native";
 import {
   normalizeProviderAccentColor,
@@ -93,6 +93,25 @@ export function ProviderIcon(props: ProviderIconProps) {
   }
   if (props.provider === "acpRegistry") {
     return <AcpRegistryProviderIcon color={mono} iconUrl={props.iconUrl} size={size} />;
+  }
+
+  // An agent someone connected, whichever tool it runs in. The web app has the same robot.
+  if (props.provider === "live") {
+    return (
+      <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={mono}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <Path d="M12 8V4H8M2 14h2M20 14h2M15 13v2M9 13v2" />
+        <Rect width={16} height={12} x={4} y={8} rx={2} />
+      </Svg>
+    );
   }
 
   if (props.provider === "claudeAgent") {

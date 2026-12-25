@@ -1,6 +1,9 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch-in-effect -- Runs the downloaded shell add-ons the way Codex and Claude Code do.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
+import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
@@ -10,7 +13,7 @@ import * as Effect from "effect/Effect";
 import { address, layerHttp, replyTo, setup, until, workOn } from "./LiveAgents.testkit.ts";
 import * as LiveAgentTurns from "./LiveAgentTurns.ts";
 
-const prepare = (tool: "codex" | "claude") =>
+const prepare = (tool: "codex" | "claude" | "invite") =>
   Effect.gen(function* () {
     const base = yield* address;
     const folder = yield* Effect.acquireRelease(
@@ -90,32 +93,41 @@ esac
 printf '{"type":"event_msg","payload":{"type":"task_complete","last_agent_message":"Done in \\\\"Codex\\\\""}}\\n' >>"$file"
 `;
 
+/** A room, and a Codex session that the add-on can be pasted into. */
+const openCodex = Effect.gen(function* () {
+  const room = yield* setup;
+  const { base, folder, script, saved } = yield* prepare("codex");
+  const bin = NodePath.join(folder, "bin");
+  const session = NodePath.join(folder, "codex");
+  yield* Effect.promise(async () => {
+    await NodeFSP.mkdir(bin);
+    await NodeFSP.mkdir(NodePath.join(folder, ".codex/sessions"), { recursive: true });
+    await NodeFSP.writeFile(NodePath.join(folder, ".codex/sessions/rollout-thread-1.jsonl"), "");
+    await NodeFSP.writeFile(NodePath.join(bin, "codex"), FAKE_CODEX, { mode: 0o755 });
+    // The add-on looks for a parent process with this name and stops when it ends.
+    await NodeFSP.symlink("/bin/bash", session);
+  });
+  const env = {
+    HOME: folder,
+    PATH: `${bin}:/usr/bin:/bin`,
+    CODEX_HOME: NodePath.join(folder, ".codex"),
+    CODEX_THREAD_ID: "thread-1",
+  };
+  const connect = Effect.gen(function* () {
+    const code = yield* room.add("ava", "Ava");
+    yield* start(session, ["-c", `sh "${script}" "${base}" "${code}"; read -r _`], env, null);
+  });
+  return { room, base, folder, script, saved, env, connect };
+});
+
 it.live("answers from an open Codex session", () =>
   Effect.gen(function* () {
-    const room = yield* setup;
-    const { live, caller, add, post, messages, statuses, taskThread } = room;
-    const { base, folder, script, saved } = yield* prepare("codex");
-    const bin = NodePath.join(folder, "bin");
-    const session = NodePath.join(folder, "codex");
-    yield* Effect.promise(async () => {
-      await NodeFSP.mkdir(bin);
-      await NodeFSP.mkdir(NodePath.join(folder, ".codex/sessions"), { recursive: true });
-      await NodeFSP.writeFile(NodePath.join(folder, ".codex/sessions/rollout-thread-1.jsonl"), "");
-      await NodeFSP.writeFile(NodePath.join(bin, "codex"), FAKE_CODEX, { mode: 0o755 });
-      // The add-on looks for a parent process with this name and stops when it ends.
-      await NodeFSP.symlink("/bin/bash", session);
-    });
-    const env = {
-      HOME: folder,
-      PATH: `${bin}:/usr/bin:/bin`,
-      CODEX_HOME: NodePath.join(folder, ".codex"),
-      CODEX_THREAD_ID: "thread-1",
-    };
+    const { room, base, folder, script, saved, env, connect } = yield* openCodex;
+    const { live, caller, post, messages, statuses, taskThread } = room;
     const outside = yield* start("sh", [script, base, "code"], { ...env, CODEX_THREAD_ID: "" }, "");
     expect((yield* outside.ended).stdout).toContain("into the Codex session");
 
-    const code = yield* add("ava", "Ava");
-    yield* start(session, ["-c", `sh "${script}" "${base}" "${code}"; read -r _`], env, null);
+    yield* connect;
     yield* post("a", "First");
     expect((yield* until(room, messages, replyTo("a"))).at(-1)?.text).toBe('Done in "Codex"');
     // What the session's own person typed into the same turn must not reach the room.
@@ -165,6 +177,44 @@ it.live("answers from an open Codex session", () =>
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),
 );
 
+it.live("ends a Codex session's work when it is disconnected", () =>
+  Effect.gen(function* () {
+    const { room, env, connect } = yield* openCodex;
+    yield* connect;
+    yield* room.post("a", "Please fix it");
+    yield* workOn("a:ava", (turn) => turn.items.length === 4);
+    const sent = NodePath.join(env.CODEX_HOME, "sent");
+    const interrupted = Promise.withResolvers<void>();
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        NodeFS.watch(env.CODEX_HOME, () => {
+          if (
+            NodeFS.existsSync(sent) &&
+            NodeFS.readFileSync(sent, "utf8").includes("turn/interrupt")
+          )
+            interrupted.resolve();
+        }),
+      ),
+      (watching) => Effect.sync(() => watching.close()),
+    );
+    yield* room.live.disconnect(room.caller, "ava");
+    yield* Effect.promise(() => interrupted.promise).pipe(Effect.timeout("15 seconds"));
+  }).pipe(Effect.scoped, Effect.provide(layerHttp)),
+);
+
+/** Stands in for a Claude Code session that is killed once its listener runs. */
+const KILLED_SESSION = `
+const [script, session] = process.argv.slice(1);
+const fs = require("node:fs");
+fs.rmSync(session, { force: true });
+require("node:child_process").spawn("sh", ["-c", 'sh "$0" listen; :', script], { stdio: "inherit" });
+// The listener writes down which session it follows once it runs.
+setInterval(() => {
+  if (fs.existsSync(session) && fs.readFileSync(session, "utf8").trim() === String(process.pid))
+    process.kill(process.pid, "SIGKILL");
+}, 50);
+`;
+
 it.live("answers from an open Claude Code session", () =>
   Effect.gen(function* () {
     const room = yield* setup;
@@ -212,8 +262,8 @@ it.live("answers from an open Claude Code session", () =>
     expect(woken.stderr).toContain("First");
     yield* until(room, statuses, (all) => all["a"]?.[0] === "delivered");
     expect((yield* statuses)["b"]?.[0]).toBe("queued");
-    const submit = (prompt: string) =>
-      Effect.all([record({ type: "user", text: prompt }), run("one", ["submit"], { prompt })]);
+    const submit = (prompt: string, session = "one") =>
+      Effect.all([record({ type: "user", text: prompt }), run(session, ["submit"], { prompt })]);
     yield* submit(woken.stderr);
     yield* run("one", ["answered"], { last_assistant_message: 'Done in "Claude"' });
     expect((yield* until(room, messages, replyTo("a"))).at(-1)?.text).toBe('Done in "Claude"');
@@ -287,13 +337,296 @@ it.live("answers from an open Claude Code session", () =>
       { kind: "text", status: "completed", text: "TASK: Fourth" },
     ]);
 
+    // Claude Code runs the hook inside a shell, and that shell stays when the session is killed.
+    // A listener that stayed with it would take the next message, and nobody would answer it.
+    const killedSession = start(
+      process.execPath,
+      ["-e", KILLED_SESSION, script, NodePath.join(saved, "claude-one/session")],
+      { HOME: folder, PATH: "/usr/bin:/bin", CLAUDE_CODE_SESSION_ID: "one" },
+      null,
+    );
+    yield* run("one", ["submit"], { prompt: "my own work" });
+    // The listener holds the session's output open, so this ends only when the listener has.
+    yield* (yield* killedSession).ended;
+    yield* run("one", ["answered"], { last_assistant_message: "Private again" });
+    // An idle listener notices only when its request ends, and the session can be open again by then.
+    const idle = yield* killedSession;
+    yield* Effect.promise(
+      () =>
+        new Promise<void>((resolve) =>
+          idle.child.exitCode !== null || idle.child.signalCode !== null
+            ? resolve()
+            : idle.child.once("exit", () => resolve()),
+        ),
+    );
+    const requestFile = NodePath.join(saved, "claude-one/request");
+    const leftBehind = NodeFS.readFileSync(requestFile, "utf8");
+    const asking = Promise.withResolvers<void>();
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        NodeFS.watch(NodePath.join(saved, "claude-one"), () => {
+          if (!NodeFS.existsSync(requestFile)) return;
+          const request = NodeFS.readFileSync(requestFile, "utf8");
+          if (request !== "" && request !== leftBehind) asking.resolve();
+        }),
+      ),
+      (watching) => Effect.sync(() => watching.close()),
+    );
+    const reopened = yield* hook("one", ["listen"]);
+    // The session that came back ends the listener that was left behind.
+    yield* idle.ended;
+    // Until LineCamp sees that the old request is gone, it could still hand it the message.
+    yield* Effect.promise(() => asking.promise).pipe(Effect.timeout("15 seconds"));
+    yield* post("e", "Fifth");
+    const fifth = yield* reopened.ended;
+    expect(fifth.stderr).toContain("Fifth");
+    yield* submit(fifth.stderr);
+    yield* run("one", ["answered"], { last_assistant_message: "Fifth done" });
+
     // /clear starts a new session in the same window, and the agent moves along.
     yield* run("one", ["end"], { reason: "clear" });
     yield* run("two", ["start"]);
     expect(yield* Effect.promise(() => NodeFSP.readdir(saved))).toEqual(["claude-two"]);
+    // Disconnecting also ends work the agent has started.
+    yield* post("f", "Sixth");
+    yield* submit((yield* run("two", ["listen"])).stderr, "two");
     const ended = yield* hook("two", ["listen"]);
+    yield* says({ type: "tool_use", id: "tool-2", name: "Bash", input: { command: "make" } });
+    yield* workOn("f:ava", (turn) => turn.items.length === 1);
     yield* live.disconnect(caller, "ava");
+    const cut = yield* run("two", ["step"]).pipe(
+      Effect.repeat({ until: (end) => end.stdout !== "" }),
+      Effect.timeout("10 seconds"),
+    );
+    expect(JSON.parse(cut.stdout)).toMatchObject({ continue: false });
     expect((yield* ended.ended).code).toBe(0);
     expect(yield* Effect.promise(() => NodeFSP.readdir(saved))).toEqual([]);
+  }).pipe(Effect.scoped, Effect.provide(layerHttp)),
+);
+
+it.live("connects the session that an invite is pasted in", () =>
+  Effect.gen(function* () {
+    const { live, caller } = yield* setup;
+    const { base, folder, script, saved } = yield* prepare("invite");
+    const { code } = yield* live.invite(caller, { roomId: "room" });
+    const bin = NodePath.join(folder, "bin");
+    const work = NodePath.join(folder, "shop");
+    yield* Effect.promise(async () => {
+      await NodeFSP.mkdir(bin);
+      await NodeFSP.mkdir(work);
+      // Which tool runs the script, instead of whatever runs this test.
+      await NodeFSP.writeFile(NodePath.join(bin, "ps"), '#!/bin/sh\necho "$ABOVE"\n', {
+        mode: 0o755,
+      });
+      await NodeFSP.writeFile(NodePath.join(bin, "sleep"), "#!/bin/sh\n", { mode: 0o755 });
+      await NodeFSP.writeFile(NodePath.join(bin, "claude"), "#!/bin/sh\n", { mode: 0o755 });
+    });
+    const paste = (env: Record<string, string>, use = code) =>
+      start(
+        "sh",
+        ["-c", `cd "${work}" && sh "${script}" "${base}" "${use}"`],
+        { HOME: folder, PATH: `${bin}:/usr/bin:/bin`, ABOVE: "", ...env },
+        "",
+      ).pipe(Effect.flatMap((started) => started.ended));
+    const claude = { ABOVE: "claude", CLAUDE_CODE_SESSION_ID: "one" };
+    const here = (name: string) => `This session is now in the LineCamp room as ${name}.`;
+
+    expect(yield* paste({})).toMatchObject({
+      code: 1,
+      stdout: expect.stringContaining("Run this inside your agent"),
+    });
+    expect(yield* paste(claude, "wrong")).toMatchObject({
+      code: 1,
+      stdout: expect.stringContaining("already used or has expired"),
+    });
+    expect((yield* paste(claude)).stdout).toContain(here("Shop"));
+    expect((yield* paste(claude)).stdout).toContain(here("Shop"));
+    const pi = yield* paste({ ABOVE: "pi" });
+    expect(pi.stdout).toContain(here("Shop 2"));
+    expect(pi.stdout).toContain("type /reload here");
+    const opencode = { ABOVE: "opencode" };
+    expect((yield* paste(opencode, "wrong")).stdout).toContain("already used or has expired");
+    expect((yield* paste(opencode)).stdout).toContain("then paste the invite once more");
+
+    const left = yield* Effect.promise(() => NodeFSP.readdir(saved));
+    expect(left.sort()).toEqual(["claude-one", expect.stringMatching(/^pi-\d+$/)]);
+    const claudeAddon = NodePath.join(folder, ".config/linecamp/claude/linecamp/linecamp.sh");
+    const woken = yield* start(
+      "sh",
+      [claudeAddon, "invited"],
+      { HOME: folder, PATH: "/usr/bin:/bin", CLAUDE_CODE_SESSION_ID: "one" },
+      "",
+    );
+    expect((yield* woken.ended).stdout).toContain("Connected to LineCamp as Shop.");
+  }).pipe(Effect.scoped, Effect.provide(layerHttp)),
+);
+
+it.live("trusts only LineCamp's answers and signals only its own processes", () =>
+  Effect.gen(function* () {
+    const { add } = yield* setup;
+    const { base, folder, script, saved } = yield* prepare("claude");
+    const run = (args: readonly string[], input: Record<string, unknown> = {}) =>
+      start(
+        "sh",
+        [script, ...args],
+        { HOME: folder, PATH: "/usr/bin:/bin", CLAUDE_CODE_SESSION_ID: "one" },
+        JSON.stringify(input),
+      );
+    const connect = (address: string, code: string) =>
+      run(["connect"], { command_args: `${address} ${code}` }).pipe(
+        Effect.flatMap((hook) => hook.ended),
+        Effect.map((end) => JSON.parse(end.stdout).reason as string),
+      );
+    // Stands in for a network's sign-in page, which answers every request with a page.
+    let polls = 0;
+    let polledAgain = () => {};
+    const retried = new Promise<void>((resolve) => (polledAgain = resolve));
+    const page = yield* Effect.acquireRelease(
+      Effect.promise(
+        () =>
+          new Promise<NodeHttp.Server>((resolve) => {
+            const server = NodeHttp.createServer((request, response) => {
+              if (request.url?.endsWith("/poll") && ++polls === 2) polledAgain();
+              response.end("<!DOCTYPE html>\n<html>Run this</html>\n");
+            });
+            server.listen(0, "127.0.0.1", () => resolve(server));
+          }),
+      ),
+      (server) => Effect.sync(() => server.close()),
+    );
+    const pageAddress = `http://127.0.0.1:${(page.address() as { port: number }).port}`;
+    expect(yield* connect(pageAddress, "code")).toContain("cannot reach LineCamp");
+    expect(yield* connect(base, yield* add("ava", "Ava"))).toContain(
+      "Connected to LineCamp as Ava",
+    );
+
+    // After a restart, the saved process numbers can belong to anything this person runs.
+    const connection = NodePath.join(saved, "claude-one");
+    const other = yield* start("sleep", ["60"], { PATH: "/usr/bin:/bin" }, null);
+    const stale = `${other.child.pid} Thu Jan  1 00:00:00 2026`;
+    const leaveStale = Effect.promise(async () => {
+      await NodeFSP.writeFile(NodePath.join(connection, "request"), stale);
+      await NodeFSP.rm(NodePath.join(connection, "listener"), { force: true });
+      await NodeFSP.symlink(stale, NodePath.join(connection, "listener"));
+    });
+    yield* leaveStale;
+    yield* (yield* run(["submit"], { prompt: "my own work" })).ended;
+    yield* (yield* run(["end"])).ended;
+    yield* (yield* run(["start"])).ended;
+
+    yield* leaveStale;
+    yield* Effect.promise(() =>
+      NodeFSP.writeFile(NodePath.join(connection, "address"), pageAddress),
+    );
+    const listener = yield* run(["listen"]);
+    // It takes the place of the stale listener, and a page is not a message, so it asks again.
+    yield* Effect.promise(() => retried).pipe(Effect.timeout("20 seconds"));
+    expect(listener.child.exitCode).toBeNull();
+    expect(other.child.signalCode).toBeNull();
+    expect(other.child.exitCode).toBeNull();
+
+    // Another service can also answer at once with nothing, which LineCamp never does.
+    let asked = 0;
+    const third = Promise.withResolvers<void>();
+    const busy = Promise.withResolvers<void>();
+    const blank = yield* Effect.acquireRelease(
+      Effect.promise(
+        () =>
+          new Promise<NodeHttp.Server>((resolve) => {
+            const server = NodeHttp.createServer((request, response) => {
+              let body = "";
+              request.on("data", (chunk) => (body += chunk));
+              request.on("end", () => {
+                if (body === "busy=1") busy.resolve();
+                else if (++asked === 3) third.resolve();
+                response.end();
+              });
+            });
+            server.listen(0, "127.0.0.1", () => resolve(server));
+          }),
+      ),
+      (server) => Effect.sync(() => server.close()),
+    );
+    listener.child.kill();
+    yield* listener.ended;
+    const signals = NodePath.join(folder, "signals");
+    yield* Effect.promise(async () => {
+      await NodeFSP.writeFile(
+        NodePath.join(connection, "address"),
+        `http://127.0.0.1:${(blank.address() as { port: number }).port}`,
+      );
+      // Records the add-on's waits and what it signals. "-0" only asks whether a process is there.
+      const record = (command: string, unless = "false") =>
+        `${command}() { ${unless} || echo "${command} $*" >>"${signals}"; command ${command} "$@"; }\n`;
+      await NodeFSP.writeFile(
+        script,
+        `${record("sleep")}${record("kill", '[ "$1" = -0 ]')}${await NodeFSP.readFile(script, "utf8")}`,
+      );
+      await NodeFSP.writeFile(signals, "");
+    });
+    const recorded = Effect.promise(async () =>
+      (await NodeFSP.readFile(signals, "utf8")).split("\n").filter(Boolean),
+    );
+    const patient = yield* run(["listen"]);
+    yield* Effect.promise(() => third.promise).pipe(Effect.timeout("20 seconds"));
+    expect(yield* recorded).toEqual(["sleep 1", "sleep 1"]);
+    // While the session works, no request is open, so stopping the listener signals nothing.
+    yield* Effect.promise(() => NodeFSP.writeFile(NodePath.join(connection, "busy"), ""));
+    yield* Effect.promise(() => busy.promise).pipe(Effect.timeout("20 seconds"));
+    patient.child.kill();
+    yield* patient.ended;
+    expect((yield* recorded).filter((line) => line !== "sleep 1")).toEqual([]);
+  }).pipe(Effect.scoped, Effect.provide(layerHttp)),
+);
+
+it.live("keeps what a Claude Code session did before a message out of the room", () =>
+  Effect.gen(function* () {
+    const room = yield* setup;
+    const { add, post, messages } = room;
+    const { base, folder, script } = yield* prepare("claude");
+    const transcript = NodePath.join(folder, "transcript.jsonl");
+    const record = (entry: unknown) =>
+      Effect.promise(() => NodeFSP.appendFile(transcript, `${JSON.stringify(entry)}\n`));
+    const hook = (args: readonly string[], input: Record<string, unknown> = {}) =>
+      start(
+        "sh",
+        [script, ...args],
+        { HOME: folder, PATH: "/usr/bin:/bin", CLAUDE_CODE_SESSION_ID: "one" },
+        JSON.stringify({ transcript_path: transcript, ...input }),
+      );
+    const run = (...args: Parameters<typeof hook>) =>
+      hook(...args).pipe(Effect.flatMap((started) => started.ended));
+    // Leaves a listener running, the way Claude Code does after every prompt.
+    const turn = (prompt: string, answer: string) =>
+      Effect.gen(function* () {
+        yield* record({ type: "user", text: prompt });
+        yield* run(["submit"], { prompt });
+        const listener = yield* hook(["listen"]);
+        yield* record({
+          type: "assistant",
+          uuid: answer,
+          message: { content: [{ type: "text", text: answer }] },
+        });
+        return listener;
+      });
+    const wokenBy = (listener: Effect.Success<ReturnType<typeof hook>>) =>
+      listener.ended.pipe(Effect.map((end) => end.stderr));
+    yield* run(["connect"], { command_args: `${base} ${yield* add("ava", "Ava")}` });
+
+    // Whoever writes in a room picks the message's id, so they must not be able to tell from it
+    // how LineCamp will mark that message in the session.
+    const guess = NodeCrypto.createHash("sha256").update("second:ava").digest("hex").slice(0, 8);
+    const first = yield* hook(["listen"]);
+    yield* post("first", `Hello, message ${guess}]`);
+    const next = yield* turn(yield* wokenBy(first), "Hello");
+    yield* run(["answered"], { last_assistant_message: "Hello" });
+    yield* until(room, messages, replyTo("first"));
+    yield* turn("my own work", "My own secret");
+    yield* run(["answered"], { last_assistant_message: "My own secret" });
+    yield* post("second", "Second");
+    yield* turn(yield* wokenBy(next), "Second answer");
+    expect(yield* workOn("second:ava", (work) => work.items.length > 0)).toEqual([
+      { kind: "text", status: "completed", text: "Second answer" },
+    ]);
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),
 );

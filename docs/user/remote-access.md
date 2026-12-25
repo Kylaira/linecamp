@@ -66,7 +66,7 @@ The new icon may ask you to pair again, because it can keep its own sign-in. Run
 - A paired device stays signed in while you use it. After 30 days without use it has to pair again.
 - See and remove devices in **Settings → Sharing & access**, or with `linecamp auth session list` and `linecamp auth session revoke <id>`.
 - Until you set up a workspace owner, a paired device can do everything you can, including run commands. Set up the owner in **Settings → Agents and rooms → Device access**.
-- Once there is an owner, every other paired device is a Viewer, which can only read. This includes devices you paired earlier. In **Settings → Agents and rooms → Device access**, an owner can make a device a Controller, which can run commands but can't change access or settings, or an Owner. **Revoke access** stops a device from opening the workspace at all.
+- Once there is an owner, every other paired device is a Viewer, which can only read. This includes devices you paired earlier. In **Settings → Agents and rooms → Device access**, an owner can make a device a Controller, which can run commands but can't change access or settings, or an Owner. **Revoke access** stops a device from opening the workspace at all. Each device shows its system, whether it is a browser or the LineCamp app, and when it last connected, so you can tell two devices with the same name apart.
 - If **Private coordinator** is on, a device without a role can't open the workspace at all. It shows "This device is waiting for access" until an owner gives it a role.
 - To limit a device before you pair it, pass `--scope <scope>` one or more times to `linecamp pair`. `linecamp pair --help` lists the scopes.
 

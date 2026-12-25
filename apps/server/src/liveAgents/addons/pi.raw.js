@@ -60,8 +60,17 @@ function listPiSteps({ messages, shared }, writing) {
   );
 }
 
+/** An invite from before this add-on was loaded. A process number is used again after a while. */
+async function takeRecentInvite(id) {
+  const left = await NodeFSP.stat(linecampInviteFolder(linecampTool, id)).catch(() => undefined);
+  return left && Date.now() - left.mtimeMs < 3_600_000
+    ? takeLinecampInvite(linecampTool, id)
+    : undefined;
+}
+
 export default function linecampLiveAgent(pi) {
   let stop;
+  let stopWatching;
   let connection;
   let context;
   let settled = () => {};
@@ -105,6 +114,8 @@ export default function linecampLiveAgent(pi) {
   };
   const showStatus = () =>
     context?.ui.setStatus("linecamp", connection ? `LineCamp: ${connection.name}` : undefined);
+  const connectedNotice = (name) =>
+    `Connected to LineCamp as ${name}. People in its rooms can now write to this session.`;
   const start = (next) => {
     stop?.();
     connection = next;
@@ -156,10 +167,7 @@ export default function linecampLiveAgent(pi) {
         };
         await saveLinecampConnection(linecampTool, joined);
         start(joined);
-        ctx.ui.notify(
-          `Connected to LineCamp as ${joined.name}. People in its rooms can now write to this session.`,
-          "info",
-        );
+        ctx.ui.notify(connectedNotice(joined.name), "info");
       } catch (error) {
         ctx.ui.notify(error.message, "error");
       }
@@ -171,6 +179,19 @@ export default function linecampLiveAgent(pi) {
     // A one-off `pi -p` run must not answer for the open session.
     if (ctx.mode !== "tui" && ctx.mode !== "rpc") return;
     const session = ctx.sessionManager.getSessionId();
+    // Pi does not tell a command that a person runs which session it is in. The invite script reads this.
+    process.env.LINECAMP_PI_SESSION = session;
+    stopWatching?.();
+    stopWatching = watchLinecampInvites(linecampTool, async () => {
+      const taken =
+        (await takeLinecampInvite(linecampTool, session)) ??
+        (await takeRecentInvite(String(process.pid)));
+      if (!taken) return;
+      const joined = { ...taken, session, file: ctx.sessionManager.getSessionFile() };
+      await saveLinecampConnection(linecampTool, joined);
+      start(joined);
+      ctx.ui.notify(connectedNotice(joined.name), "info");
+    });
     // /new and /fork continue in the same terminal, so the agent people write to moves along.
     const moved = event.reason === "new" || event.reason === "fork";
     const [saved] = await findLinecampConnections(
@@ -198,6 +219,8 @@ export default function linecampLiveAgent(pi) {
     settled();
   });
   pi.on("session_shutdown", () => {
+    stopWatching?.();
+    stopWatching = undefined;
     stop?.();
     stop = undefined;
     connection = undefined;
