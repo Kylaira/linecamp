@@ -424,7 +424,7 @@ function PrivacyNotice() {
   return (
     <p className="mt-auto pt-12 text-2xs leading-relaxed text-muted-foreground/70">
       <T>
-        LineCamp sends no usage data.{" "}
+        LineCamp sends no usage data. The agent programs it runs may send their own.{" "}
         <a
           className="underline decoration-current/40 underline-offset-2 hover:text-muted-foreground"
           href={PRIVACY_URL}

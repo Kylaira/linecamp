@@ -1032,6 +1032,15 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment-defaults",
   },
   {
+    id: "agent-statistics",
+    title: msg("Agent usage statistics"),
+    to: "/settings/maintenance",
+    searchTerms: [
+      msg("telemetry privacy analytics error reports tracking phone home claude anthropic datadog"),
+    ],
+    scope: "environment-defaults",
+  },
+  {
     id: "continue-threads-after-server-update",
     title: msg("Continue threads after restarts"),
     to: "/settings/maintenance",

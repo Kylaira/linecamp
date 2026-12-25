@@ -626,6 +626,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.enableProviderUpdateChecks !== DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks
       ? [gt`Provider update checks`]
       : []),
+    ...(settings.allowAgentStatistics !== DEFAULT_UNIFIED_SETTINGS.allowAgentStatistics
+      ? [gt`Agent usage statistics`]
+      : []),
     ...(settings.continueThreadsAfterServerUpdate !==
     DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate
       ? [gt`Continue threads after restarts`]
@@ -766,6 +769,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
       enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
+      allowAgentStatistics: DEFAULT_UNIFIED_SETTINGS.allowAgentStatistics,
       continueThreadsAfterServerUpdate: DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate,
       backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
       keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
@@ -2691,6 +2695,34 @@ export function MaintenanceSettingsPanel() {
           }
         />
         <SettingsRow
+          serverScoped
+          settingKeys={["allowAgentStatistics"]}
+          {...setting("agent-statistics")}
+          description={gt`Let agent programs send their own usage statistics and error reports to their makers. While off, LineCamp starts Claude Code with both turned off, and Claude Code then leaves out a few of its commands, such as /ultrareview. It does not change what other agents send.`}
+          resetAction={
+            settings.allowAgentStatistics !== DEFAULT_UNIFIED_SETTINGS.allowAgentStatistics ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset agent usage statistics to default`}
+                onClick={() =>
+                  updateSettings({
+                    allowAgentStatistics: DEFAULT_UNIFIED_SETTINGS.allowAgentStatistics,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <ScopedSwitch
+              settingKeys={["allowAgentStatistics"]}
+              checked={settings.allowAgentStatistics}
+              onCheckedChange={(checked) =>
+                updateSettings({ allowAgentStatistics: Boolean(checked) })
+              }
+              aria-label={gt`Let agent programs send usage statistics`}
+            />
+          }
+        />
+        <SettingsRow
           {...setting("continue-threads-after-server-update")}
           serverScoped
           settingKeys={["continueThreadsAfterServerUpdate"]}
@@ -2850,7 +2882,7 @@ export function AboutSettingsPanel() {
       <SettingsSection id="legal" title={gt`Legal`}>
         <SettingsRow
           {...setting("privacy-policy")}
-          description={gt`LineCamp sends no usage data. See what leaves your computer.`}
+          description={gt`LineCamp sends no usage data. The agent programs it runs may send their own. See what leaves your computer.`}
           control={
             <Button
               render={<a href={PRIVACY_URL} target="_blank" rel="noreferrer noopener" />}

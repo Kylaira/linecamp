@@ -2,6 +2,12 @@ import * as NodeOS from "node:os";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  defaultInstanceIdForDriver,
+  ProviderDriverKind,
+  type ServerSettings,
+} from "@linecamp/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -13,6 +19,9 @@ import {
   mergeClaudeProcessEnvironment,
   resolveClaudeHomePath,
 } from "./ClaudeHome.ts";
+import { deriveProviderInstanceConfigMap } from "../ProviderInstanceRegistryHydration.ts";
+
+const claudeInstanceId = defaultInstanceIdForDriver(ProviderDriverKind.make("claudeAgent"));
 
 it.layer(NodeServices.layer)("ClaudeHome", (it) => {
   describe("Claude home resolution", () => {
@@ -49,6 +58,40 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
       }),
     );
   });
+
+  // Every Claude Code launch builds its environment with these two helpers: the status check, the
+  // Agent SDK, turns, text generation, sign-in and updates.
+  it.effect("starts Claude Code without its statistics unless the setting allows them", () =>
+    Effect.gen(function* () {
+      const launchEnvironment = Effect.fnUntraced(function* (
+        settings: ServerSettings,
+        host: NodeJS.ProcessEnv,
+      ) {
+        const instance = deriveProviderInstanceConfigMap(settings, host)[claudeInstanceId];
+        const config = { homePath: "/tmp/claude-home", enabled: true };
+        return yield* makeClaudeEnvironment(
+          config,
+          yield* mergeClaudeProcessEnvironment(config, instance?.environment, host),
+        );
+      });
+
+      expect(yield* launchEnvironment(DEFAULT_SERVER_SETTINGS, {})).toMatchObject({
+        DISABLE_TELEMETRY: "1",
+        DISABLE_ERROR_REPORTING: "1",
+      });
+      const allowed = yield* launchEnvironment(
+        { ...DEFAULT_SERVER_SETTINGS, allowAgentStatistics: true },
+        {},
+      );
+      expect(allowed).not.toHaveProperty("DISABLE_TELEMETRY");
+      expect(allowed).not.toHaveProperty("DISABLE_ERROR_REPORTING");
+      // The user exported it: an empty value is how Claude Code is told to report again.
+      expect(
+        (yield* launchEnvironment(DEFAULT_SERVER_SETTINGS, { DISABLE_TELEMETRY: "" }))
+          .DISABLE_TELEMETRY,
+      ).toBe("");
+    }),
+  );
 
   it.effect(
     "drops the launching Claude session and Electron's run-as-Node flag, and labels processes linecamp unless overridden, without reading settings while turned off",

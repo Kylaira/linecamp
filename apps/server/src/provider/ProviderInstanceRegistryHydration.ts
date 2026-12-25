@@ -24,6 +24,7 @@ import * as LiveAgentTurns from "../liveAgents/LiveAgentTurns.ts";
 import * as ManagedProviders from "../policy/managedProviders.ts";
 import * as Settings from "../serverSettings.ts";
 import * as SecretResolver from "../secrets/SecretResolver.ts";
+import { withoutAgentStatistics } from "./agentStatistics.ts";
 import { BUILT_IN_DRIVERS, type BuiltInDriversEnv } from "./builtInDrivers.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
@@ -58,6 +59,7 @@ type ProviderInstanceRegistryHydrationEnv =
 
 export const deriveProviderInstanceConfigMap = (
   settings: ServerSettings,
+  hostEnvironment: NodeJS.ProcessEnv = process.env,
 ): ProviderInstanceConfigMap => {
   const merged: Record<string, ProviderInstanceConfig> = { ...settings.providerInstances };
 
@@ -85,6 +87,12 @@ export const deriveProviderInstanceConfigMap = (
           : {}),
       };
     }
+  }
+
+  // Every launch of an instance's program starts from this map: status checks, turns, sign-in
+  // terminals and installs. A changed variable replaces the instance, like any environment edit.
+  for (const [instanceId, instance] of Object.entries(merged)) {
+    merged[instanceId] = withoutAgentStatistics(settings, instance, hostEnvironment);
   }
 
   return merged as ProviderInstanceConfigMap;
