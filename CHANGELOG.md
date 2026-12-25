@@ -173,7 +173,7 @@ It starts from [T3 Code](https://github.com/pingdotgg/t3code) at commit [`c227f0
 
 ### Changed
 
-- **Its own license.** LineCamp uses the [PolyForm Shield License 1.0.0](LICENSE). You can use it for free, at work and on client projects, host it yourself and change it. You can't offer a product that competes with it, such as reselling it, releasing it under another name or running a competing hosted service. The T3 Code it is built on stays under the [MIT License](LICENSE-T3CODE).
+- **License.** LineCamp is available under the [MIT License](LICENSE). The 0.1.1 download contains an older license file.
 - **It sends us nothing.** Usage reports are off and have no address to send to.
 - **It keeps to itself.** It has its own folder, command, service and port, so it does not touch other tools on your computer.
 - **It starts private.** A new install accepts connections from the same computer only, until you allow your network.

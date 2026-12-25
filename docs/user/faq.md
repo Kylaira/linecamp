@@ -14,7 +14,7 @@ LineCamp is free. You pay your own agent provider.
 
 ## Can I use it at work or for clients?
 
-Yes. You can use it inside a business and on paid client work, and what you build with it is yours to sell. You can't resell LineCamp, release it under another name, or offer it as a competing service. See the [license](../../LICENSE).
+Yes. LineCamp is open source under the [MIT License](../../LICENSE). You can use it inside a business and on paid client work, and what you build with it is yours to sell.
 
 ## Can I use my Claude or ChatGPT subscription?
 
@@ -50,4 +50,4 @@ Turn on automatic cleanup in **Settings → Worktrees → Cleanup**, or choose *
 
 ## Can I make my own version?
 
-You can change it and use your version yourself or at work. You can publish it too, as long as it doesn't compete with LineCamp, paid or free. The [license](../../LICENSE) has the full terms. Give your version its own name and logo. See [Trademarks](../../TRADEMARK.md).
+Yes. The [MIT License](../../LICENSE) lets you change it, use your version anywhere and publish it. Keep the copyright and license notice with the code, and give your version its own name and logo. See [Trademarks](../../TRADEMARK.md).

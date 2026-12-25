@@ -21,7 +21,7 @@ Found a security problem? [Report it privately](SECURITY.md).
 
 It is fine to use a coding agent. Read the result yourself before you send it. [AGENTS.md](AGENTS.md) has the rules agents follow in this repository.
 
-By contributing, you confirm the work is yours to give. You keep the copyright. You give Kylaira LLC a permanent, worldwide, royalty-free right to use, change, share, sublicense and sell your work, under [LineCamp's license](LICENSE) or any other terms.
+By contributing, you confirm the work is yours to give. You keep the copyright. You give Kylaira LLC a permanent, worldwide, royalty-free right to use, change, share, sublicense and sell your work, under the [MIT License](LICENSE) or any other terms.
 
 ## Changes from upstream
 
