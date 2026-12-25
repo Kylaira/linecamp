@@ -24,7 +24,7 @@ export function InviteAgents({ environmentId }: { readonly environmentId: Enviro
   const gt = useGT();
   const m = useMessages();
   const { controller, view } = useRooms(environmentId);
-  const { detail, invite } = view;
+  const { detail, invite, busy } = view;
   const agents = useAtomValue(serverEnvironment.liveAgentsAtom(environmentId))?.agents;
   const connection = usePreparedConnection(environmentId);
   const [copiedAt, setCopiedAt] = useState<number | null>(null);
@@ -101,8 +101,15 @@ export function InviteAgents({ environmentId }: { readonly environmentId: Enviro
           {gt`An agent is named after the folder it works in. You can rename it in Settings, under Agents and rooms.`}
         </Text>
         <Text textRole="footnote" className="text-foreground-muted">
-          {gt`Works for one hour, for as many of your agents as you like, in Claude Code, Codex, OpenCode and Pi. Anyone who has it can add an agent, so don't share it.`}
+          {gt`Works for one hour, for as many of your agents as you like, in Claude Code, Codex, OpenCode and Pi. Anyone who has it can add an agent, so don't share it. Ending it keeps the agents that already joined.`}
         </Text>
+        <Button
+          tone="text"
+          size="compact"
+          disabled={busy}
+          label={gt`End invite`}
+          onPress={() => void controller.endInvite()}
+        />
         <Button
           tone="text"
           size="compact"

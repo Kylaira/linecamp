@@ -85,27 +85,24 @@ export default {
     const stop = (session) => {
       running.get(session)?.();
       running.delete(session);
+      answering.delete(session);
     };
     const start = (connection) => {
       const { session } = connection;
       stop(session);
-      running.set(
-        session,
-        runLinecampConnection(connection, {
-          ask: async (prompt, options) => {
-            answering.add(session);
-            try {
-              return await ask(session, prompt, options);
-            } finally {
-              answering.delete(session);
-            }
-          },
-          disconnected: async () => {
-            stop(session);
-            await forgetLinecampConnection(linecampTool, session);
-          },
-        }),
-      );
+      const end = runLinecampConnection(connection, {
+        ask: (prompt, options) => ask(session, prompt, options),
+        working: (busy) => {
+          if (busy) answering.add(session);
+          // After a session is connected again, the mark is about the newer connection.
+          else if (running.get(session) === end) answering.delete(session);
+        },
+        disconnected: async () => {
+          stop(session);
+          await forgetLinecampConnection(linecampTool, session);
+        },
+      });
+      running.set(session, end);
     };
 
     await ctx.command.transform((editor) => {

@@ -199,6 +199,7 @@
     "./m4a": "./src/m4a.ts",
     "./speech": "./src/speech.ts",
     "./pinOrderKey": "./src/pinOrderKey.ts",
+    "./englishCopy": "./src/englishCopy.ts",
     "./usageLimitsCopy": "./src/usageLimitsCopy.ts",
     "./usageFormatCopy": "./src/usageFormatCopy.ts",
     "./speechCopy": "./src/speechCopy.ts",

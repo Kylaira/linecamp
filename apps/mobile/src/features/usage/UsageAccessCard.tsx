@@ -25,8 +25,17 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ProblemRow } from "../settings/components/ProblemRow";
 import { SettingsSection } from "../settings/components/SettingsSection";
 
-/** Asks before LineCamp reads an agent's usage files or sign-in. It stays until every agent is answered. */
-export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageAccessPrompt[] }) {
+/**
+ * Asks before LineCamp reads an agent's usage files or sign-in. It stays until every agent is answered.
+ * `denied` offers agents that were all turned down before.
+ */
+export function UsageAccessCard({
+  prompts,
+  denied = false,
+}: {
+  readonly prompts: readonly UsageAccessPrompt[];
+  readonly denied?: boolean;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const mutateProviderInstance = useAtomCommand(serverEnvironment.mutateProviderInstance, {
@@ -74,8 +83,12 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
     <View>
       <EmptyState
         variant="plain"
-        title={gt`Show agent usage?`}
-        detail={gt`Pick the agents whose usage LineCamp may read.`}
+        title={denied ? gt`Usage is turned off` : gt`Show agent usage?`}
+        detail={
+          denied
+            ? gt`LineCamp is not allowed to read these from any agent, so it can't show their usage or all of their limits. Pick which agents to allow.`
+            : gt`Pick the agents whose usage LineCamp may read.`
+        }
       />
       <View className="gap-5">
         <SettingsSection separated footer={gt`You can change this in Settings → Providers.`}>
@@ -105,14 +118,16 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
           </SettingsSection>
         )}
         <View className="flex-row gap-2.5">
-          <View className="min-w-0 flex-1">
-            <Button
-              label={gt`Don't allow`}
-              fullWidth
-              disabled={saving}
-              onPress={() => void answer(false)}
-            />
-          </View>
+          {denied ? null : (
+            <View className="min-w-0 flex-1">
+              <Button
+                label={gt`Don't allow`}
+                fullWidth
+                disabled={saving}
+                onPress={() => void answer(false)}
+              />
+            </View>
+          )}
           <View className="min-w-0 flex-1">
             <Button
               label={gt`Allow`}

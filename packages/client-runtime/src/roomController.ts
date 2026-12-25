@@ -50,6 +50,7 @@ export interface RoomPort {
   createLive?(input: LiveAgentCreate): Promise<LiveAgentCode>;
   renewLiveCode?(profileId: string): Promise<LiveAgentCode>;
   inviteLive?(roomId: string): Promise<LiveAgentInvite>;
+  endLiveInvite?(inviteId: string): Promise<unknown>;
   disconnectLive?(profileId: string): Promise<void>;
 }
 export interface RoomView {
@@ -667,6 +668,16 @@ export class RoomController {
     return this.mutate(
       () => inviteLive(selected),
       (invite) => this.patch({ agentSetup: "invite", savedAgent: null, liveCode: null, invite }),
+    );
+  }
+  /** Makes the invite on screen useless to anyone who still has it. */
+  endInvite() {
+    const { invite } = this.value;
+    const endLiveInvite = this.port.endLiveInvite;
+    if (!invite || !endLiveInvite) return Promise.resolve();
+    return this.mutate(
+      () => endLiveInvite(invite.id),
+      () => this.patch({ agentSetup: "closed", invite: null }),
     );
   }
   /** Adds an agent that is already running to this room and shows the code that connects it. */

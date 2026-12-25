@@ -23,6 +23,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
+import * as LiveAgentChanges from "../liveAgents/LiveAgentChanges.ts";
 import * as ProfileReadiness from "./ProfileReadiness.ts";
 
 type Caller = Parameters<WorkspaceOwner.WorkspaceOwner["Service"]["requireOwner"]>[0];
@@ -71,6 +72,7 @@ const encodeProfile = Schema.encodeEffect(Schema.fromJsonString(AgentProfile));
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const poolChanges = yield* WorkflowPoolChanges.WorkflowPoolChanges;
+  const liveChanges = yield* LiveAgentChanges.LiveAgentChanges;
   const owner = yield* WorkspaceOwner.WorkspaceOwner;
   const readiness = yield* ProfileReadiness.ProfileReadiness;
   const storageError = (cause: unknown) =>
@@ -209,12 +211,19 @@ const make = Effect.gen(function* () {
           yield* sql`UPDATE agent_profiles SET revision = revision + 1, archived_at = ${values.archived ? now : null}, updated_at = ${now}
         WHERE id = ${values.id} AND owner_principal_id = ${authority.principalId} AND revision = ${values.expectedRevision}`;
           yield* sql`UPDATE workflow_pool_caps SET cap = ${values.archived ? 0 : current.concurrency} WHERE pool = ${`agent-profile:${values.id}`}`;
+          if (values.archived) {
+            // An archived agent has to be connected again, or its session would answer once it is back.
+            yield* sql`UPDATE live_agents SET token_hash = NULL, code_hash = NULL, code_expires_at = NULL WHERE profile_id = ${values.id}`;
+            yield* sql`UPDATE live_agent_deliveries SET status = 'cancelled', updated_at = ${now}
+              WHERE profile_id = ${values.id} AND status IN ('queued','sent','delivered')`;
+          }
           return yield* read(authority.principalId, values.id);
         }),
       )
       .pipe(
         Effect.catchTags({ SqlError: storageError }),
         Effect.tap(() => PubSub.publish(poolChanges, undefined)),
+        Effect.tap(() => liveChanges.notify),
       );
   });
   return AgentProfiles.of({
@@ -244,5 +253,5 @@ const make = Effect.gen(function* () {
   });
 });
 export const layer = Layer.effect(AgentProfiles, make).pipe(
-  Layer.provide(WorkflowPoolChanges.layer),
+  Layer.provide([WorkflowPoolChanges.layer, LiveAgentChanges.layer]),
 );

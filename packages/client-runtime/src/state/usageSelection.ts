@@ -7,6 +7,7 @@ import {
   type UsageSummary,
 } from "@linecamp/contracts/usage";
 import { withoutUsageProviders } from "./usage.ts";
+import type { UsageAccessInstance } from "./usageAccess.ts";
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@linecamp/shared/usageMerge";
 
 /** One environment's answer for a usage window, as a usage page lists it. */
@@ -18,6 +19,8 @@ export interface EnvironmentUsageStatus {
   readonly canReadDiagnostics: boolean;
   /** Agents still waiting for a usage access answer that this session may save. */
   readonly accessRequests: readonly UsageAccessRequest[];
+  /** Every answered agent, when this environment allows none of them. */
+  readonly deniedAgents: readonly UsageAccessInstance[];
   readonly isConnected: boolean;
   readonly error: string | null;
   readonly summary: UsageSummary | null;
@@ -25,7 +28,7 @@ export interface EnvironmentUsageStatus {
 
 /** Adds up the environments that answered; `keepBucket` narrows each answer first. */
 export function mergeAnsweredUsage(
-  environments: readonly EnvironmentUsageStatus[],
+  environments: readonly Pick<EnvironmentUsageStatus, "environmentId" | "label" | "summary">[],
   keepBucket?: (bucket: UsageBucket) => boolean,
 ): MergedUsage {
   const answered: EnvironmentUsage[] = environments.flatMap(({ environmentId, label, summary }) =>
@@ -43,6 +46,21 @@ export function mergeAnsweredUsage(
         ],
   );
   return mergeUsage(answered, USAGE_CONTRACT_VERSION);
+}
+
+/**
+ * Whether nothing can show up because every connected environment allows no agent. False while one
+ * is still answering or has failed, which the page reports itself.
+ */
+export function isAllUsageDenied(
+  environments: readonly Omit<EnvironmentUsageStatus, "pinned">[],
+): boolean {
+  const connected = environments.filter((environment) => environment.isConnected);
+  return (
+    connected.length > 0 &&
+    connected.every(({ summary, deniedAgents }) => summary !== null && deniedAgents.length > 0) &&
+    mergeAnsweredUsage(environments).providers.length === 0
+  );
 }
 
 const NO_HIDDEN_PROVIDERS: ReadonlySet<UsageProviderKind> = new Set();

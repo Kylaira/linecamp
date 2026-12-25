@@ -6,6 +6,7 @@ Connect external agents (Claude Code or Codex in your terminal, ChatGPT, or any 
 
 Open the command palette (`Cmd/Ctrl+K`) and run **Use LineCamp in another app (MCP)** (or open **Settings → Sharing & access**), pick your app, and follow the prompts.
 
+- If **Private coordinator** is on, the server refuses every outside agent on this page, and `linecamp thread` too. Agents you [connect to a room](./rooms.md#connect-an-agent-that-is-already-running) still work.
 - To also reach other machines through the same connection, [link them](./remote-access.md#link-another-environment).
 - On a headless host, run `linecamp mcp url` to print the running server's MCP endpoint.
 - To copy the raw MCP endpoint (`https://<environment-address>/mcp`) of the machine you are on, use **MCP URL** in **Settings → Sharing & access**: it is a `localhost` or `https://` address. For a saved remote environment, open its menu in **Settings → Environments → Copy MCP URL**. OAuth requires `https://` or `localhost` (plain `http://` LAN/Tailscale addresses cannot complete OAuth).
@@ -27,6 +28,8 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Use LineCamp in another app (M
 ## Approve access and permissions
 
 The first time an outside agent connects, approve its sign-in page (in a browser that is already signed in, or with a one-time pairing code from **Settings → Sharing & access** / `linecamp auth pairing create`).
+
+A pairing code can approve any of these levels, also when the device it was meant for would only become a Viewer. Give one only to someone you trust with that, or choose **Get code** under **Use LineCamp in another app (MCP)**, which makes a code for one level.
 
 - **Read only**: Inspect projects, threads, providers, and models.
 - **Supervised → Full access**: Also launch, message, and stop threads up to the granted permission mode. Managing [workflow runs](./workflows.md) or using approval-skipping agent modes requires **Full access** (or your policy's maximum mode).

@@ -53,6 +53,23 @@ const betweenRequests = Effect.acquireRelease(
   }),
   (real) => Effect.sync(() => void (globalThis.fetch = real)),
 );
+/** Holds back the add-on's answer until `release`, the way a server that restarts does. */
+const holdAnswer = Effect.acquireRelease(
+  Effect.sync(() => {
+    const real = globalThis.fetch;
+    const answered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    globalThis.fetch = async (input, init) => {
+      if (String(input).endsWith("/report") && String(init?.body).includes('"replied"')) {
+        answered.resolve();
+        await release.promise;
+      }
+      return real(input, init);
+    };
+    return { real, answered: answered.promise, release: () => release.resolve() };
+  }),
+  ({ real }) => Effect.sync(() => void (globalThis.fetch = real)),
+);
 it.live("runs the Pi add-on inside an open session", () =>
   Effect.gen(function* () {
     const room = yield* setup;
@@ -322,6 +339,17 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     yield* run(`${base} ${yield* add("ava", "Ava")}`);
     yield* post("a", "First");
     expect((yield* until(room, messages, replyTo("a"))).at(-1)?.text).toBe("Done in OpenCode");
+
+    // OpenCode can also load the add-on again while the answer is on its way.
+    yield* Effect.gen(function* () {
+      const held = yield* holdAnswer;
+      yield* post("held", "And this?");
+      yield* Effect.promise(() => held.answered).pipe(Effect.timeout("10 seconds"));
+      const during = yield* Effect.promise(() => addon.setup(ctx) as Promise<() => void>);
+      during();
+      held.release();
+      yield* until(room, messages, replyTo("held"));
+    }).pipe(Effect.scoped);
 
     busy = true;
     yield* post("task", "Fix the build");

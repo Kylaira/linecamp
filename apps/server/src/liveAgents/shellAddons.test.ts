@@ -43,6 +43,8 @@ const start = (
     let stderr = "";
     child.stdout.on("data", (chunk) => (stdout += chunk));
     child.stderr.on("data", (chunk) => (stderr += chunk));
+    // A script may finish without reading its input.
+    child.stdin.on("error", () => {});
     if (input !== null) child.stdin.end(input);
     const ended = new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) =>
       child.on("close", (code) => resolve({ code, stdout, stderr })),
@@ -202,15 +204,20 @@ it.live("ends a Codex session's work when it is disconnected", () =>
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),
 );
 
-/** Stands in for a Claude Code session that is killed once its listener runs. */
+/**
+ * Stands in for a Claude Code session that is killed once its listener runs, and once that has
+ * written the file given as "request", if any.
+ */
 const KILLED_SESSION = `
-const [script, session] = process.argv.slice(1);
+const [script, session, request] = process.argv.slice(1);
 const fs = require("node:fs");
+const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
 fs.rmSync(session, { force: true });
+if (request) fs.rmSync(request, { force: true });
 require("node:child_process").spawn("sh", ["-c", 'sh "$0" listen; :', script], { stdio: "inherit" });
 // The listener writes down which session it follows once it runs.
 setInterval(() => {
-  if (fs.existsSync(session) && fs.readFileSync(session, "utf8").trim() === String(process.pid))
+  if (read(session).split(" ")[0] === String(process.pid) && (!request || read(request) !== ""))
     process.kill(process.pid, "SIGKILL");
 }, 50);
 `;
@@ -339,18 +346,20 @@ it.live("answers from an open Claude Code session", () =>
 
     // Claude Code runs the hook inside a shell, and that shell stays when the session is killed.
     // A listener that stayed with it would take the next message, and nobody would answer it.
-    const killedSession = start(
-      process.execPath,
-      ["-e", KILLED_SESSION, script, NodePath.join(saved, "claude-one/session")],
-      { HOME: folder, PATH: "/usr/bin:/bin", CLAUDE_CODE_SESSION_ID: "one" },
-      null,
-    );
+    const requestFile = NodePath.join(saved, "claude-one/request");
+    const killedSession = (...files: ReadonlyArray<string>) =>
+      start(
+        process.execPath,
+        ["-e", KILLED_SESSION, script, NodePath.join(saved, "claude-one/session"), ...files],
+        { HOME: folder, PATH: "/usr/bin:/bin", CLAUDE_CODE_SESSION_ID: "one" },
+        null,
+      );
     yield* run("one", ["submit"], { prompt: "my own work" });
     // The listener holds the session's output open, so this ends only when the listener has.
-    yield* (yield* killedSession).ended;
+    yield* (yield* killedSession()).ended;
     yield* run("one", ["answered"], { last_assistant_message: "Private again" });
     // An idle listener notices only when its request ends, and the session can be open again by then.
-    const idle = yield* killedSession;
+    const idle = yield* killedSession(requestFile);
     yield* Effect.promise(
       () =>
         new Promise<void>((resolve) =>
@@ -359,7 +368,6 @@ it.live("answers from an open Claude Code session", () =>
             : idle.child.once("exit", () => resolve()),
         ),
     );
-    const requestFile = NodePath.join(saved, "claude-one/request");
     const leftBehind = NodeFS.readFileSync(requestFile, "utf8");
     const asking = Promise.withResolvers<void>();
     yield* Effect.acquireRelease(
@@ -371,6 +379,13 @@ it.live("answers from an open Claude Code session", () =>
         }),
       ),
       (watching) => Effect.sync(() => watching.close()),
+    );
+    // By then, another program can have the number of the session that was killed.
+    yield* Effect.promise(() =>
+      NodeFSP.writeFile(
+        NodePath.join(saved, "claude-one/session"),
+        `${process.pid} Thu Jan  1 00:00:00 2026\n`,
+      ),
     );
     const reopened = yield* hook("one", ["listen"]);
     // The session that came back ends the listener that was left behind.
