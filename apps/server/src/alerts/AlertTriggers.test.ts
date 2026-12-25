@@ -254,8 +254,10 @@ it.effect("tells one person of an agent's answer in their room, and of nothing o
       room: string,
       columns: { readonly agentReply?: object; readonly assignmentResult?: object } = {},
     ) =>
+      // The text of a checked task's result is the outcome its person asked for.
       sql`INSERT INTO room_messages (id, room_id, author_principal_id, text, created_at, request, agent_reply, assignment_result)
-        VALUES (${`message-${(count += 1)}`}, ${room}, 'person', 'The words themselves', 'now', '',
+        VALUES (${`message-${(count += 1)}`}, ${room}, 'person',
+          ${columns.assignmentResult ? "Ship the docs\nand more" : "The words themselves"}, 'now', '',
           ${columns.agentReply ? JSON.stringify(columns.agentReply) : null},
           ${columns.assignmentResult ? JSON.stringify(columns.assignmentResult) : null})`;
     const reply = (status: string, taskTitle?: string, workflowRunId = "run") => ({
@@ -278,6 +280,9 @@ it.effect("tells one person of an agent's answer in their room, and of nothing o
     yield* post("room-a", {
       assignmentResult: { profileName: "Builder", status: "completed", verdict: "failed" },
     });
+    yield* post("room-a", {
+      assignmentResult: { profileName: "Builder", status: "completed", verdict: "passed" },
+    });
     const room = {
       r: "Title of room-a",
       u: `/rooms?env=${environmentId}&room=room-a`,
@@ -290,7 +295,8 @@ it.effect("tells one person of an agent's answer in their room, and of nothing o
         { k: "room-task", a: "Reviewer", ...room },
         { k: "room-task", a: "Reviewer", t: "Fix the docs", ...room },
         { k: "room-failed", a: "Reviewer", ...room },
-        { k: "room-failed", a: "Builder", ...room },
+        { k: "room-failed", a: "Builder", t: "Ship the docs", ...room },
+        { k: "room-task", a: "Builder", t: "Ship the docs", ...room },
       ].map((message) => ({ principalId: "person", message })),
     );
     expect(yield* roomsChanged).toEqual([]);
