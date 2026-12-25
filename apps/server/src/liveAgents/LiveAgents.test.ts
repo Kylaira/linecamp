@@ -381,7 +381,8 @@ it.effect("keeps a disconnected agent from coming back with the invite it used",
 
 it.effect("ends an invite on request, and once its inviter is no longer an Owner", () =>
   Effect.gen(function* () {
-    const { sessions, workspace, caller, live } = yield* setup;
+    const { sessions, workspace, caller, rooms, live } = yield* setup;
+    yield* rooms.create(caller, { id: "other", title: "Other" });
     const phone = yield* sessions.issue({
       audience: "client",
       scopes: AuthAdministrativeClientScopes,
@@ -393,7 +394,8 @@ it.effect("ends an invite on request, and once its inviter is no longer an Owner
         Effect.map((error) => error.reason),
       );
     const ended = yield* live.invite(caller, { roomId: "room" });
-    const kept = yield* live.invite(caller, { roomId: "room" });
+    const older = yield* live.invite(caller, { roomId: "room" });
+    const kept = yield* live.invite(caller, { roomId: "other" });
     const phones = yield* live.invite(phone, { roomId: "room" });
     yield* live.checkInvite(phones.code);
     yield* workspace.bindSession(caller, phone.sessionId, "controller");
@@ -403,6 +405,7 @@ it.effect("ends an invite on request, and once its inviter is no longer an Owner
     );
     yield* live.endInvite(caller, ended.id);
     expect(yield* reason(ended.code)).toBe("invalid_code");
+    expect(yield* reason(older.code)).toBe("invalid_code");
     yield* live.checkInvite(kept.code);
   }).pipe(Effect.provide(layerServices)),
 );

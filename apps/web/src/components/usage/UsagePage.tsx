@@ -46,7 +46,10 @@ import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/ser
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { shortcutLabelForCommand } from "../../keybindings";
-import type { EnvironmentUsageStatus } from "@linecamp/client-runtime/state/usage-selection";
+import {
+  isAllUsageDenied,
+  type EnvironmentUsageStatus,
+} from "@linecamp/client-runtime/state/usage-selection";
 import { useUsage } from "../../state/usage";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -254,7 +257,7 @@ export function UsagePage() {
       })),
     );
   const accessPrompts = promptsFor("accessRequests");
-  const deniedPrompts = merged.providers.length === 0 ? promptsFor("deniedAgents") : [];
+  const deniedPrompts = isAllUsageDenied(selectedEnvironments) ? promptsFor("deniedAgents") : [];
 
   const canReadDiagnostics = selectedEnvironments.some(
     (environment) => environment.canReadDiagnostics,

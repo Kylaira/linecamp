@@ -30,8 +30,10 @@ export const makeLiveAgentInvites = <Caller>() => {
     },
     accepts: (invite: Invite<Caller>, profileId: string) =>
       invite.joined.has(profileId) || invite.joined.size < MAX_JOINS,
+    /** Ends the room's other open invites too: nobody can see or end those any more. */
     end: (id: string) => {
-      for (const [hash, invite] of invites) if (invite.id === id) invites.delete(hash);
+      const ended = [...invites.values()].find((invite) => invite.id === id);
+      for (const [hash, { roomId }] of invites) if (roomId === ended?.roomId) invites.delete(hash);
     },
     /** Ends every invite the agent came in with, so that it cannot come straight back. */
     endUsedBy: (profileId: string) => {

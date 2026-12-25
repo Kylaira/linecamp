@@ -4,6 +4,7 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { EnvironmentId, USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@linecamp/contracts";
 import { type RouteProp, useIsFocused, useRoute } from "@react-navigation/native";
 import { toggleUsageProvider } from "@linecamp/client-runtime/state/usage";
+import { isAllUsageDenied } from "@linecamp/client-runtime/state/usage-selection";
 import {
   updatingProvidersLabel,
   usageEnvironmentProgress,
@@ -194,7 +195,7 @@ function UsageScreen(props: {
       })),
     );
   const accessPrompts = promptsFor("accessRequests");
-  const deniedPrompts = merged.providers.length === 0 ? promptsFor("deniedAgents") : [];
+  const deniedPrompts = isAllUsageDenied(selectedEnvironments) ? promptsFor("deniedAgents") : [];
 
   const days = enumerateDays(window.sinceDay, window.untilDay);
   const chartDays =
