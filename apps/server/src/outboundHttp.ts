@@ -4,7 +4,24 @@ import * as NodeModule from "node:module";
 import * as NodeNet from "node:net";
 import * as NodeTls from "node:tls";
 
+import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as Layer from "effect/Layer";
 import type * as Undici from "undici";
+
+/**
+ * The server's HTTP client. Its requests go to other companies' sites, which have no use for the
+ * ids of this server's traces.
+ */
+export const layerHttpClient = Layer.effect(
+  HttpClient.HttpClient,
+  Effect.gen(function* () {
+    return HttpClient.transform(yield* HttpClient.HttpClient, (response) =>
+      Effect.provideService(response, HttpClient.TracerPropagationEnabled, false),
+    );
+  }),
+).pipe(Layer.provide(FetchHttpClient.layer));
 
 // undici is external to the CLI bundle; Node single-executables can load it from disk only with require.
 const requireUndici = NodeModule.createRequire(import.meta.url);

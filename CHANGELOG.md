@@ -37,6 +37,18 @@ This version brings in two days of work on T3 Code: about 630 fixes, 120 speed-u
 
 These changes come from T3 Code, except the last two under Changed and the fix.
 
+## 0.4.2
+
+### Changed
+
+- **Claude Code no longer sends Anthropic its usage statistics when LineCamp starts it.** LineCamp starts Claude Code to see whether it is ready, even before you sign in, and Claude Code used that moment to send Anthropic statistics with an ID for your computer. Once signed in, it also sent logs to Datadog, a monitoring company. LineCamp now starts Claude Code with its statistics and error reports turned off. Claude Code then also leaves out a few of its commands, such as `/ultrareview` and `/advisor`. To get them back, and the statistics with them, turn on **Agent usage statistics** in **Settings → Maintenance**. [What leaves your computer](docs/user/telemetry.md#agent-usage-statistics) has the details, and says what LineCamp cannot stop other agent programs from sending.
+
+### Fixed
+
+- **LineCamp no longer asks Google about Antigravity updates when Antigravity is not installed.** It asked when you opened the welcome page.
+- **The server's own requests to other sites no longer carry its internal tracing IDs.** Version checks and the model list download sent two extra headers that the other site had no use for.
+- **The welcome page and Settings no longer say only that LineCamp sends no usage data.** They now add that the agent programs it runs may send their own.
+
 ## 0.4.1
 
 ### Added
