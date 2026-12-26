@@ -14,12 +14,14 @@ import {
   selectPairingShareOption,
   togglePairingScopeSelection,
 } from "@linecamp/client-runtime/environment-access";
+import { pairingRoleOptions, workspaceRoleCopy } from "@linecamp/client-runtime/state/owner-access";
 import { toServerClock } from "@linecamp/client-runtime/clock";
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
 import { formatExpiresInLabel } from "@linecamp/client-runtime/relative-time";
 
 import { managedCapabilityDenial } from "@linecamp/client-runtime/contract-labels";
 import { AUTH_SCOPE_OPTIONS as PAIRING_SCOPE_OPTIONS } from "@linecamp/shared/authScopeOptions";
+import { useAtomValue } from "@effect/atom-react";
 import { CheckIcon, PlusIcon, QrCodeIcon } from "lucide-react";
 import { type ReactNode, memo, useId, useRef, useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
@@ -32,6 +34,7 @@ import {
 } from "@linecamp/contracts/auth";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type { AdvertisedEndpoint } from "@linecamp/contracts/remoteAccess";
+import type { WorkspaceRole } from "@linecamp/contracts/workspaceRole";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -44,6 +47,7 @@ import { configuredHostedAppUrl, hasHostedApp } from "../../hostedPairing";
 import { useNowSecond } from "../../hooks/useNowSecond";
 import { Input } from "../ui/input";
 import { Checkbox } from "../ui/checkbox";
+import { Radio, RadioGroup } from "../ui/radio-group";
 import {
   Dialog,
   DialogFooter,
@@ -59,6 +63,7 @@ import { QRCodeSvg } from "../ui/qr-code";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
 import { authEnvironment } from "~/state/auth";
+import { serverEnvironment } from "~/state/server";
 import { readEnvironmentScope } from "~/state/session";
 import { useManagedPolicy, usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -349,7 +354,11 @@ export const PairingLinkListRow = memo(function PairingLinkListRow({
               {formatExpiresInLabel(pairingLink.expiresAt, nowMs, m)}
             </SharedTooltipTrigger>
             <span aria-hidden> · </span>
-            <AccessScopeSummary scopes={pairingLink.scopes} label={gt`Pairing link scopes`} />
+            {pairingLink.workspaceRole ? (
+              m(workspaceRoleCopy[pairingLink.workspaceRole])
+            ) : (
+              <AccessScopeSummary scopes={pairingLink.scopes} label={gt`Pairing link scopes`} />
+            )}
           </p>
           {!credential ? (
             <p className="text-2xs text-muted-foreground/70">
@@ -535,13 +544,27 @@ export const CreatePairingLink = memo(function CreatePairingLink({
   const createPairingCredential = useAtomCommand(authEnvironment.createPairingCredential, {
     reportFailure: false,
   });
+  const ownerStatus = useAtomValue(
+    serverEnvironment.workspaceOwnerStatus({ environmentId, input: {} }),
+  );
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  // Only an owner may give a role, and an older server would drop it without a word.
+  const choosesRole =
+    config?.environment?.capabilities.pairingRoles === true &&
+    ownerStatus._tag === "Success" &&
+    ownerStatus.value.currentSessionIsOwner;
+  const [pairingRole, setPairingRole] = useState<WorkspaceRole>("controller");
   const [dialogOpen, setDialogOpen] = useState(initiallyOpen);
   const pairingDialogSessionRef = useRef(0);
   const [pairingLabel, setPairingLabel] = useState("");
   const [pairingScopes, setPairingScopes] = useState<ReadonlyArray<AuthGrantScope>>([
     ...AuthStandardClientScopes,
   ]);
-  const selectedScopes = selectedPairingScopes(pairingScopes, delegatableScopes);
+  // The role is the limit, so a link that carries one keeps the standard permissions.
+  const selectedScopes = selectedPairingScopes(
+    choosesRole ? AuthStandardClientScopes : pairingScopes,
+    delegatableScopes,
+  );
   const [isCreatingPairingLink, setIsCreatingPairingLink] = useState(false);
 
   const handlePairingDialogOpenChange = (open: boolean) => {
@@ -549,6 +572,7 @@ export const CreatePairingLink = memo(function CreatePairingLink({
     if (!open) {
       pairingDialogSessionRef.current += 1;
       setPairingLabel("");
+      setPairingRole("controller");
       setPairingScopes(pairingScopePreset("standard", delegatableScopes));
     }
   };
@@ -565,7 +589,11 @@ export const CreatePairingLink = memo(function CreatePairingLink({
     const trimmedLabel = pairingLabel.trim();
     const result = await createPairingCredential({
       environmentId,
-      input: { ...(trimmedLabel ? { label: trimmedLabel } : {}), scopes: selectedScopes },
+      input: {
+        ...(trimmedLabel ? { label: trimmedLabel } : {}),
+        scopes: selectedScopes,
+        ...(choosesRole ? { workspaceRole: pairingRole } : {}),
+      },
     });
     if (result._tag === "Success") {
       const watched = dialogSession === pairingDialogSessionRef.current;
@@ -648,42 +676,81 @@ export const CreatePairingLink = memo(function CreatePairingLink({
                 }}
               />
             </label>
-            <section className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-xs font-medium text-foreground">
-                    <T>Permissions</T>
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    <T>Limit what the paired client can do.</T>
-                  </p>
+            {choosesRole ? (
+              <section className="space-y-1.5">
+                <h3 className="text-xs font-medium text-foreground">
+                  <T>What this device can do</T>
+                </h3>
+                <RadioGroup
+                  aria-label={gt`What this device can do`}
+                  value={pairingRole}
+                  onValueChange={(value) => setPairingRole(value as WorkspaceRole)}
+                  disabled={isCreatingPairingLink}
+                >
+                  <div className="divide-y divide-border/60 rounded-lg border border-input bg-muted/25">
+                    {pairingRoleOptions.map(({ role, label, description }) => (
+                      <label
+                        key={role}
+                        className="flex cursor-pointer items-start gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40"
+                      >
+                        <Radio value={role} className="mt-0.5" />
+                        <span className="min-w-0">
+                          <span className="block text-xs font-medium text-foreground">
+                            {m(label)}
+                          </span>
+                          <span className="block text-xs leading-snug text-muted-foreground">
+                            {m(description)}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </RadioGroup>
+                <p className="text-xs text-muted-foreground">
+                  <T>
+                    The device can start as soon as it is paired. You can change this later in
+                    Settings → Agents and rooms → Device access.
+                  </T>
+                </p>
+              </section>
+            ) : (
+              <section className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-xs font-medium text-foreground">
+                      <T>Permissions</T>
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      <T>Limit what the paired client can do.</T>
+                    </p>
+                  </div>
+                  <div className="flex gap-1">
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={isCreatingPairingLink}
+                      onClick={() =>
+                        setPairingScopes(pairingScopePreset("read-only", delegatableScopes))
+                      }
+                    >
+                      <T>Read only</T>
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={isCreatingPairingLink}
+                      onClick={() =>
+                        setPairingScopes(pairingScopePreset("standard", delegatableScopes))
+                      }
+                    >
+                      {gt({ context: "standard permission preset" })`Standard`}
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex gap-1">
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={isCreatingPairingLink}
-                    onClick={() =>
-                      setPairingScopes(pairingScopePreset("read-only", delegatableScopes))
-                    }
-                  >
-                    <T>Read only</T>
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={isCreatingPairingLink}
-                    onClick={() =>
-                      setPairingScopes(pairingScopePreset("standard", delegatableScopes))
-                    }
-                  >
-                    {gt({ context: "standard permission preset" })`Standard`}
-                  </Button>
-                </div>
-              </div>
-              <div className="divide-y divide-border/60 rounded-lg border border-input bg-muted/25">
-                {PAIRING_SCOPE_OPTIONS.filter(({ scope }) => delegatableScopes.includes(scope)).map(
-                  ({ scope, title, description }) => (
+                <div className="divide-y divide-border/60 rounded-lg border border-input bg-muted/25">
+                  {PAIRING_SCOPE_OPTIONS.filter(({ scope }) =>
+                    delegatableScopes.includes(scope),
+                  ).map(({ scope, title, description }) => (
                     <label
                       key={scope}
                       className="flex cursor-pointer items-start gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40"
@@ -709,19 +776,19 @@ export const CreatePairingLink = memo(function CreatePairingLink({
                         ) : null}
                       </span>
                     </label>
-                  ),
-                )}
-              </div>
-              {selectedScopes.length === 0 ? (
-                <p className="text-xs text-destructive">
-                  <T>Select at least one permission.</T>
-                </p>
-              ) : selectedScopes.includes(AuthAccessWriteScope) ? (
-                <p className="text-xs text-warning">
-                  {pairingScopeWarning(AuthAccessWriteScope, m)}
-                </p>
-              ) : null}
-            </section>
+                  ))}
+                </div>
+                {selectedScopes.length === 0 ? (
+                  <p className="text-xs text-destructive">
+                    <T>Select at least one permission.</T>
+                  </p>
+                ) : selectedScopes.includes(AuthAccessWriteScope) ? (
+                  <p className="text-xs text-warning">
+                    {pairingScopeWarning(AuthAccessWriteScope, m)}
+                  </p>
+                ) : null}
+              </section>
+            )}
           </DialogPanel>
           <DialogFooter variant="bare">
             <Button

@@ -113,6 +113,10 @@ it.effect("tells clients Connect is off when the policy leaves out remote client
     });
     assert.isTrue(ManagedLimits.allowsConnect(policy({ clients: ["remote"] })));
     assert.isFalse(ManagedLimits.allowsConnect(policy({ connect: false })));
+    // No policy turns on what the build does not have.
+    assert.isFalse(
+      ManagedLimits.allowsConnect({ ...policy({ connect: true }), connectInBuild: false }),
+    );
   }),
 );
 

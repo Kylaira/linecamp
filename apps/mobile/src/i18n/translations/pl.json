@@ -9167,5 +9167,8 @@
   "791885dc193c82a2": "Są we własnych konfiguracjach agentów, których LineCamp nigdy nie zmienia.",
   "88bb06de100922c6": ["LineCamp na ", ["host"], " zwrócił błąd"],
   "f7863fc4c5b372f3": "Odśwież lub uruchom ponownie LineCamp na tym urządzeniu.",
-  "ca9d9125660d46f9": "Jeśli nadal się nie ładuje, zaloguj się ponownie do LineCamp Connect w Ustawieniach."
+  "ca9d9125660d46f9": "Jeśli nadal się nie ładuje, zaloguj się ponownie do LineCamp Connect w Ustawieniach.",
+  "107ae63991ba6943": "Uruchamia zadania i polecenia. Nie może zmieniać dostępu ani ustawień.",
+  "a801e572583ee322": "Może tylko czytać.",
+  "cf109fd132211338": "Może wszystko, także dodawać i usuwać urządzenia."
 }

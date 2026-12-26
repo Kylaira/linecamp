@@ -233,6 +233,24 @@ it.effect("only a full-access link's own session reaches the box's pairing route
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+it.effect("a linked environment pairs no client while Private coordinator is on", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveBox();
+      const a = yield* makeLaptop;
+      yield* linkTo(a.links, b, "full-access");
+      const linkToken = yield* linkTokenOf(a);
+
+      yield* b.setCoordinator(true);
+      expect(yield* askBox(b, linkToken)).toBe(403);
+      expect(yield* b.auth.listPairingLinks()).toEqual([]);
+
+      yield* b.setCoordinator(false);
+      expect(yield* askBox(b, linkToken)).toBe(200);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
 it.effect("a linked environment from before link pairing is never asked for one", () =>
   Effect.scoped(
     Effect.gen(function* () {

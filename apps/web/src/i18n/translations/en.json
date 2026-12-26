@@ -12718,5 +12718,13 @@
   "a878b4f710e6adc8": "Your LineCamp Connect account is out of tunnels.",
   "88bb06de100922c6": ["LineCamp on ", ["host"], " returned an error"],
   "f7863fc4c5b372f3": "Reload or restart LineCamp on this device.",
-  "ca9d9125660d46f9": "If it still does not load, sign in to LineCamp Connect again in Settings."
+  "ca9d9125660d46f9": "If it still does not load, sign in to LineCamp Connect again in Settings.",
+  "6f402c01f609fad4": "What this device can do",
+  "1758ceef8b4a0782": "What this device can do",
+  "f279368c9b421562": "The device can start as soon as it is paired. You can change this later in Settings → Agents and rooms → Device access.",
+  "c2c8b082339a391f": ["Everything on this page is for the server ", { "i": 1, "v": "v" }, ". To set up another one, pick it in the line at the top."],
+  "d2004e2c05b2600d": ["Everything on this page is for the server ", { "i": 1, "v": "v" }, "."],
+  "107ae63991ba6943": "Runs tasks and commands. Can't change access or settings.",
+  "a801e572583ee322": "Can only read.",
+  "cf109fd132211338": "Can do everything, including adding and removing devices."
 }

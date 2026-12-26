@@ -13303,5 +13303,13 @@
   "a878b4f710e6adc8": "Votre compte LineCamp Connect n’a plus de tunnels.",
   "88bb06de100922c6": ["LineCamp sur ", ["host"], " a renvoyé une erreur"],
   "f7863fc4c5b372f3": "Rechargez ou redémarrez LineCamp sur cet appareil.",
-  "ca9d9125660d46f9": "Si elle ne se charge toujours pas, reconnectez-vous à LineCamp Connect dans les Paramètres."
+  "ca9d9125660d46f9": "Si elle ne se charge toujours pas, reconnectez-vous à LineCamp Connect dans les Paramètres.",
+  "6f402c01f609fad4": "Ce que cet appareil peut faire",
+  "1758ceef8b4a0782": "Ce que cet appareil peut faire",
+  "f279368c9b421562": "L'appareil peut commencer dès qu'il est associé. Vous pourrez changer cela plus tard dans Paramètres → Agents et salons → Accès des appareils.",
+  "c2c8b082339a391f": ["Tout sur cette page concerne le serveur ", { "i": 1, "v": "v" }, ". Pour en configurer un autre, choisissez-le dans la ligne du haut."],
+  "d2004e2c05b2600d": ["Tout sur cette page concerne le serveur ", { "i": 1, "v": "v" }, "."],
+  "107ae63991ba6943": "Exécute des tâches et des commandes. Ne peut pas modifier l'accès ni les réglages.",
+  "a801e572583ee322": "Peut seulement lire.",
+  "cf109fd132211338": "Peut tout faire, y compris ajouter et retirer des appareils."
 }

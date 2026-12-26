@@ -8,6 +8,7 @@ import * as NodeUtil from "node:util";
 
 import { liveAgentPrompt } from "../../apps/server/src/liveAgents/liveAgentPrompt.ts";
 import { replyBrief } from "../../apps/server/src/rooms/RoomConversationWorkflow.ts";
+import { roomBackground } from "../../apps/server/src/rooms/roomBackground.ts";
 import { parseRoomTask } from "../../apps/server/src/rooms/roomTask.ts";
 import { roomTaskCases } from "./cases.ts";
 
@@ -37,7 +38,9 @@ const prompts = {
       { name: "Nova", purpose: "Help with questions and tasks in this room." } as Parameters<
         typeof replyBrief
       >[0],
-      { text, context: "A person: Fix the footer" } as Parameters<typeof replyBrief>[1],
+      { text, context: roomBackground([{ author: null, text: "Fix the footer" }]) } as Parameters<
+        typeof replyBrief
+      >[1],
       projects,
     ),
 };

@@ -13274,5 +13274,13 @@
   "a878b4f710e6adc8": "Tu cuenta de LineCamp Connect se quedó sin túneles.",
   "88bb06de100922c6": ["LineCamp en ", ["host"], " devolvió un error"],
   "f7863fc4c5b372f3": "Recarga o reinicia LineCamp en este dispositivo.",
-  "ca9d9125660d46f9": "Si sigue sin cargarse, vuelve a iniciar sesión en LineCamp Connect en Ajustes."
+  "ca9d9125660d46f9": "Si sigue sin cargarse, vuelve a iniciar sesión en LineCamp Connect en Ajustes.",
+  "6f402c01f609fad4": "Qué puede hacer este dispositivo",
+  "1758ceef8b4a0782": "Qué puede hacer este dispositivo",
+  "f279368c9b421562": "El dispositivo puede empezar en cuanto se empareje. Puedes cambiarlo más tarde en Ajustes → Agentes y salas → Acceso de dispositivos.",
+  "c2c8b082339a391f": ["Todo en esta página es para el servidor ", { "i": 1, "v": "v" }, ". Para configurar otro, elígelo en la línea de arriba."],
+  "d2004e2c05b2600d": ["Todo en esta página es para el servidor ", { "i": 1, "v": "v" }, "."],
+  "107ae63991ba6943": "Ejecuta tareas y comandos. No puede cambiar el acceso ni los ajustes.",
+  "a801e572583ee322": "Solo puede leer.",
+  "cf109fd132211338": "Puede hacer todo, incluso añadir y quitar dispositivos."
 }

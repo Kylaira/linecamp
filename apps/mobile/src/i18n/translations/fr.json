@@ -8524,5 +8524,8 @@
   "791885dc193c82a2": "Ils se trouvent dans les configurations propres des agents, que LineCamp ne modifie jamais.",
   "88bb06de100922c6": ["LineCamp sur ", ["host"], " a renvoyé une erreur"],
   "f7863fc4c5b372f3": "Rechargez ou redémarrez LineCamp sur cet appareil.",
-  "ca9d9125660d46f9": "Si elle ne se charge toujours pas, reconnectez-vous à LineCamp Connect dans les Paramètres."
+  "ca9d9125660d46f9": "Si elle ne se charge toujours pas, reconnectez-vous à LineCamp Connect dans les Paramètres.",
+  "107ae63991ba6943": "Exécute des tâches et des commandes. Ne peut pas modifier l'accès ni les réglages.",
+  "a801e572583ee322": "Peut seulement lire.",
+  "cf109fd132211338": "Peut tout faire, y compris ajouter et retirer des appareils."
 }

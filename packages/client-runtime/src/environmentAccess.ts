@@ -23,6 +23,7 @@ import {
 import type { AuthSessionId, EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type { AdvertisedEndpoint } from "@linecamp/contracts/remoteAccess";
 import type { ServerDirectEndpoint } from "@linecamp/contracts/server";
+import type { WorkspaceRole } from "@linecamp/contracts/workspaceRole";
 import { createAdvertisedEndpoint } from "@linecamp/shared/advertisedEndpoint";
 import { isLocalLoopbackHost, isWildcardHost } from "@linecamp/shared/hostClassification";
 import { setPairingTokenOnUrl } from "@linecamp/shared/remote";
@@ -50,6 +51,7 @@ export interface AccessPairingLink {
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly subject: string;
   readonly label?: string;
+  readonly workspaceRole?: WorkspaceRole;
   readonly createdAt: string;
   readonly expiresAt: string;
   readonly connectDeviceRequest?: AuthConnectDeviceRequest;

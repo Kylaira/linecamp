@@ -14056,5 +14056,13 @@
   "a878b4f710e6adc8": "Konto LineCamp Connect wykorzystało już wszystkie tunele.",
   "88bb06de100922c6": ["LineCamp na ", ["host"], " zwrócił błąd"],
   "f7863fc4c5b372f3": "Odśwież lub uruchom ponownie LineCamp na tym urządzeniu.",
-  "ca9d9125660d46f9": "Jeśli nadal się nie ładuje, zaloguj się ponownie do LineCamp Connect w Ustawieniach."
+  "ca9d9125660d46f9": "Jeśli nadal się nie ładuje, zaloguj się ponownie do LineCamp Connect w Ustawieniach.",
+  "6f402c01f609fad4": "Co może robić to urządzenie",
+  "1758ceef8b4a0782": "Co może robić to urządzenie",
+  "f279368c9b421562": "Urządzenie może działać od razu po sparowaniu. Możesz to później zmienić w Ustawienia → Agenci i pokoje → Dostęp urządzeń.",
+  "c2c8b082339a391f": ["Wszystko na tej stronie dotyczy serwera ", { "i": 1, "v": "v" }, ". Aby skonfigurować inny, wybierz go w wierszu u góry."],
+  "d2004e2c05b2600d": ["Wszystko na tej stronie dotyczy serwera ", { "i": 1, "v": "v" }, "."],
+  "107ae63991ba6943": "Uruchamia zadania i polecenia. Nie może zmieniać dostępu ani ustawień.",
+  "a801e572583ee322": "Może tylko czytać.",
+  "cf109fd132211338": "Może wszystko, także dodawać i usuwać urządzenia."
 }

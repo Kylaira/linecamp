@@ -1,6 +1,6 @@
 {
   "name": "@linecamp/contracts",
-  "version": "0.4.3",
+  "version": "0.4.5",
   "private": true,
   "files": [
     "dist"
@@ -99,6 +99,7 @@
     "./workflow": "./src/workflow.ts",
     "./workspaceFolders": "./src/workspaceFolders.ts",
     "./workspaceOwner": "./src/workspaceOwner.ts",
+    "./workspaceRole": "./src/workspaceRole.ts",
     "./worktreeMcp": "./src/worktreeMcp.ts",
     "./worktreeSetup": "./src/worktreeSetup.ts"
   },

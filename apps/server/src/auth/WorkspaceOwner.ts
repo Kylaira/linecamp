@@ -19,6 +19,7 @@ import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
+import type { PairingRoleGrant } from "../persistence/AuthPairingLinks.ts";
 import * as AuthSessions from "../persistence/AuthSessions.ts";
 import type { AuthenticatedSession } from "./EnvironmentAuth.ts";
 import * as HostLocalAdmin from "./HostLocalAdmin.ts";
@@ -36,6 +37,7 @@ type Owner = {
 /** A paired client that no owner has given a role to can read and nothing else. */
 const UNASSIGNED_ROLE: WorkspaceRole = "viewer";
 const UNASSIGNED_REVISION = "unassigned";
+const ROLE_RANK: Record<WorkspaceRole, number> = { viewer: 0, controller: 1, owner: 2 };
 export class WorkspaceOwner extends Context.Service<
   WorkspaceOwner,
   {
@@ -76,6 +78,30 @@ export class WorkspaceOwner extends Context.Service<
       role?: WorkspaceRole,
       confirmLegacyClient?: boolean,
     ) => Effect.Effect<void, WorkspaceOwnerError | HostLocalAdmin.HostLocalAdminRequiredError>;
+    /** What pairing a device would do now, so whoever makes a code can be told. */
+    readonly pairingOutlook: Effect.Effect<
+      {
+        readonly claimed: boolean;
+        /** Nobody is signed in, so a device paired without a role becomes the owner. */
+        readonly nextDeviceOwns: boolean;
+      },
+      WorkspaceOwnerError
+    >;
+    /**
+     * Gives a device that just paired its role: the one its code carries, the one the session it
+     * replaces held if that is higher, or owner when the code was made on the server and no other
+     * device is signed in. Any other device stays without one.
+     */
+    readonly admitPairedSession: (input: {
+      readonly session: Caller;
+      readonly roleGrant?: PairingRoleGrant | undefined;
+      /** The live session this browser held until now. */
+      readonly replacedSessionId?: AuthSessionId | undefined;
+      /** Paired by a pairing or startup code, not by a linked server, Connect or the desktop app. */
+      readonly isPlainDevice: boolean;
+      /** Someone on the server itself made the code, not a signed-in device. */
+      readonly madeOnServer: boolean;
+    }) => Effect.Effect<void, WorkspaceOwnerError>;
     readonly unbindSession: (
       caller: Caller,
       sessionId: AuthSessionId,
@@ -192,6 +218,36 @@ const make = Effect.gen(function* () {
       currentRole,
     };
   });
+  /** Whether a device besides `exceptSessionId` is signed in. Agents and command lines do not count. */
+  const otherDeviceSignedIn = Effect.fn("WorkspaceOwner.otherDeviceSignedIn")(function* (
+    exceptSessionId: AuthSessionId | null,
+    claimed: boolean,
+  ) {
+    // Connect devices sign in for an hour at a time, so one that sleeps shows only here.
+    if (!claimed) {
+      const connect = yield* sql`SELECT 1 FROM auth_connect_devices LIMIT 1`.pipe(
+        Effect.mapError(storageError),
+      );
+      if (connect.length > 0) return true;
+    }
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const others = yield* sql`SELECT session_id FROM auth_sessions
+      WHERE session_id IS NOT ${exceptSessionId} AND audience IN ('client', 'unknown')
+      AND revoked_at IS NULL AND expires_at > ${now} LIMIT 1`.pipe(Effect.mapError(storageError));
+    return others.length > 0;
+  });
+  const pairingOutlook = Effect.gen(function* () {
+    const claimed = (yield* readOwner).length > 0;
+    return { claimed, nextDeviceOwns: !(yield* otherDeviceSignedIn(null, claimed)) };
+  });
+  /** Call inside a transaction that found no owner. */
+  const createOwner = Effect.fn("WorkspaceOwner.createOwner")(function* (sessionId: AuthSessionId) {
+    const principalId = yield* random.uuidV4().pipe(Effect.mapError(storageError));
+    const now = DateTime.formatIso(yield* DateTime.now);
+    yield* sql`INSERT INTO workspace_owner (singleton, principal_id, created_at) VALUES (1, ${principalId}, ${now})`;
+    yield* sql`INSERT INTO workspace_owner_sessions (session_id, principal_id, bound_at, bound_by_session_id)
+        VALUES (${sessionId}, ${principalId}, ${now}, ${sessionId})`;
+  });
   const claim = Effect.fn("WorkspaceOwner.claim")(function* (caller: Caller) {
     const result = yield* sql
       .withTransaction(
@@ -204,11 +260,7 @@ const make = Effect.gen(function* () {
               return yield* new WorkspaceOwnerError({ reason: "already_claimed" });
             return state;
           }
-          const principalId = yield* random.uuidV4().pipe(Effect.mapError(storageError));
-          const now = DateTime.formatIso(yield* DateTime.now);
-          yield* sql`INSERT INTO workspace_owner (singleton, principal_id, created_at) VALUES (1, ${principalId}, ${now})`;
-          yield* sql`INSERT INTO workspace_owner_sessions (session_id, principal_id, bound_at, bound_by_session_id)
-        VALUES (${caller.sessionId}, ${principalId}, ${now}, ${caller.sessionId})`;
+          yield* createOwner(caller.sessionId);
           return { claimed: true, currentSessionIsOwner: true, currentRole: "owner" as const };
         }),
       )
@@ -303,6 +355,73 @@ const make = Effect.gen(function* () {
         )
         .pipe(Effect.catchTags({ SqlError: storageError }));
       yield* PubSub.publish(changes, undefined);
+    },
+    Effect.asVoid,
+    Effect.uninterruptible,
+  );
+  const admitPairedSession = Effect.fn("WorkspaceOwner.admitPairedSession")(
+    function* ({
+      session,
+      roleGrant,
+      replacedSessionId,
+      isPlainDevice,
+      madeOnServer,
+    }: Parameters<WorkspaceOwner["Service"]["admitPairedSession"]>[0]) {
+      const canOwn = writes.every((scope) => session.scopes.includes(scope));
+      const admitted = yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const owner = (yield* readOwner)[0];
+            const now = DateTime.formatIso(yield* DateTime.now);
+            // While other devices are signed in, a new owner would take their full control, or
+            // stand beside an owner who never chose it. Alone, it is the only way back in.
+            // Only a code made on the server counts: a removed owner may still hold one of theirs.
+            const alone =
+              roleGrant === undefined &&
+              isPlainDevice &&
+              madeOnServer &&
+              canOwn &&
+              !(yield* otherDeviceSignedIn(session.sessionId, owner !== undefined));
+            if (owner === undefined) {
+              const namedByHost =
+                canOwn && roleGrant?.role === "owner" && roleGrant.grantedBy === null;
+              if (!alone && !namedByHost) return false;
+              yield* createOwner(session.sessionId);
+              return true;
+            }
+            // Being alone does not raise a browser that was signed in as less than an owner.
+            const roles: Array<WorkspaceRole> =
+              alone && replacedSessionId === undefined ? ["owner"] : [];
+            if (roleGrant?.grantedBy === null) {
+              roles.push(roleGrant.role);
+            } else if (roleGrant !== undefined) {
+              // The code is worth what the device that made it may still do.
+              const granters = yield* sql`SELECT b.session_id FROM workspace_owner_sessions b
+                JOIN auth_sessions s ON s.session_id = b.session_id
+                WHERE b.session_id = ${roleGrant.grantedBy} AND b.principal_id = ${owner.principalId}
+                AND b.role = 'owner' AND b.revoked_at IS NULL AND s.audience = 'client'
+                AND s.expires_at > ${now}
+                AND (s.revoked_at IS NULL OR s.session_id = ${replacedSessionId ?? null})`;
+              if (granters.length > 0) roles.push(roleGrant.role);
+            }
+            if (replacedSessionId !== undefined && isPlainDevice) {
+              // Pairing again must not cost a browser its role, least of all the only owner.
+              const held = yield* sql<{ readonly role: WorkspaceRole }>`
+                SELECT role FROM workspace_owner_sessions WHERE session_id = ${replacedSessionId}
+                AND principal_id = ${owner.principalId} AND revoked_at IS NULL`;
+              roles.push(...held.map((row) => row.role));
+            }
+            const role = roles
+              .filter((candidate) => candidate !== "owner" || canOwn)
+              .sort((left, right) => ROLE_RANK[right] - ROLE_RANK[left])[0];
+            if (role === undefined) return false;
+            yield* sql`INSERT INTO workspace_owner_sessions (session_id, principal_id, bound_at, bound_by_session_id, role)
+              VALUES (${session.sessionId}, ${owner.principalId}, ${now}, ${roleGrant?.grantedBy ?? session.sessionId}, ${role})`;
+            return true;
+          }),
+        )
+        .pipe(Effect.catchTags({ SqlError: storageError }));
+      if (admitted) yield* PubSub.publish(changes, undefined);
     },
     Effect.asVoid,
     Effect.uninterruptible,
@@ -481,6 +600,8 @@ const make = Effect.gen(function* () {
     awaitWorkspaceInvalidation,
     awaitWorkspaceBinding,
     claim,
+    pairingOutlook,
+    admitPairedSession,
     listBindings,
     listClients,
     bindSession,

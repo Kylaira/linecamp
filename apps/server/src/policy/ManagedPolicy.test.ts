@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, it } from "@effect/vitest";
+import { assert, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -25,6 +25,28 @@ import { disallowedDriverReason, providerHostEnvironment } from "./managedProvid
 import { listManageableSettings } from "./managedSettings.ts";
 
 const layerPolicy = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, FetchHttpClient.layer);
+
+it.layer(layerPolicy)("ManagedPolicy.layer", (it) => {
+  it.effect.each([
+    { build: "linecamp", connect: false },
+    { build: "hosted", connect: true },
+  ])("gives the $build build LineCamp Connect: $connect", ({ build, connect }) =>
+    Effect.gen(function* () {
+      vi.stubGlobal("__LINECAMP_DISTRIBUTION__", build);
+      vi.resetModules();
+      const Loaded = yield* Effect.promise(() => import("./ManagedPolicy.ts"));
+      const policy = yield* Loaded.ManagedPolicy.pipe(Effect.provide(Loaded.layer));
+      assert.equal(policy.connectInBuild, connect);
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          vi.unstubAllGlobals();
+          vi.resetModules();
+        }),
+      ),
+    ),
+  );
+});
 
 it.layer(layerPolicy)("ManagedPolicy.load", (it) => {
   const loadFrom = (contents: string | undefined) =>

@@ -6,6 +6,7 @@ import {
   ExecutionEnvironmentDescriptor,
   ORCHESTRATION_PROTOCOL_VERSION,
 } from "@linecamp/contracts/environment";
+import { WorkspaceRole } from "@linecamp/contracts/workspaceRole";
 import { resolveWorktreeLCHome } from "@linecamp/shared/devHome";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { formatHostForUrl, isWildcardHost } from "@linecamp/shared/hostClassification";
@@ -36,6 +37,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
@@ -149,6 +151,15 @@ export class TailscaleServeFailedError extends Schema.TaggedError<TailscaleServe
 ) {
   override get message(): string {
     return `tailscale serve failed for HTTPS port ${String(this.servePort)}. Run \`tailscale serve --https=${String(this.servePort)} --bg <local-url>\` by hand to see why.`;
+  }
+}
+
+export class PairingRolesUnsupportedError extends Schema.TaggedError<PairingRolesUnsupportedError>()(
+  "PairingRolesUnsupportedError",
+  { serverVersion: Schema.String },
+) {
+  override get message(): string {
+    return `The running server (${this.serverVersion}) cannot give a device a role when it pairs. Restart or update it, then try again.`;
   }
 }
 
@@ -488,20 +499,39 @@ const resolveTailscalePairingBase = Effect.fn("pair.resolveTailscalePairingBase"
   },
 );
 
+/** Says what the role, or going without one, means for the devices involved. */
+export const pairingRoleNote = (
+  outlook: { readonly claimed: boolean; readonly nextDeviceOwns: boolean },
+  role: WorkspaceRole | undefined,
+): string | undefined => {
+  if (outlook.nextDeviceOwns) return undefined;
+  if (role === undefined && outlook.claimed) {
+    return "This device will have no role, so it can only read until an owner gives it one. To choose now, run `linecamp pair --role owner` instead (or controller, or viewer).";
+  }
+  if (role === "owner" && !outlook.claimed) {
+    return "This device becomes the server's owner. Your devices that are already paired can then only read, until you give them a role in Settings → Agents and rooms → Device access.";
+  }
+  return undefined;
+};
+
 const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
   readonly config: ServerConfig.ServerConfig["Service"];
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly ttl: Option.Option<Duration.Duration>;
   readonly label: Option.Option<string>;
+  readonly role: Option.Option<WorkspaceRole>;
 }) {
   return yield* Effect.gen(function* () {
     const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
-    return yield* environmentAuth.createPairingLink({
+    const issued = yield* environmentAuth.createPairingLink({
       scopes: input.scopes,
       subject: "one-time-token",
       label: Option.getOrElse(input.label, () => `${CLI_NAME} pair`),
       ...(Option.isSome(input.ttl) ? { ttl: input.ttl.value } : {}),
+      ...(Option.isSome(input.role) ? { workspaceRole: input.role.value } : {}),
     });
+    const outlook = yield* (yield* WorkspaceOwner.WorkspaceOwner).pairingOutlook;
+    return { ...issued, note: pairingRoleNote(outlook, Option.getOrUndefined(input.role)) };
   }).pipe(
     Effect.provide(
       EnvironmentAuth.layerRuntime.pipe(
@@ -525,6 +555,13 @@ const labelFlag = Flag.String("label").pipe(
   Flag.optional,
 );
 
+const roleFlag = Flag.Literals("role", WorkspaceRole.literals).pipe(
+  Flag.withDescription(
+    "What the paired device may do. Without it, the first device becomes the owner and later ones can only read until an owner gives them a role.",
+  ),
+  Flag.optional,
+);
+
 const tailscaleFlag = Flag.Boolean("tailscale").pipe(
   Flag.withDescription(
     "Publish the server over Tailscale Serve HTTPS and pair through the tailnet URL.",
@@ -543,6 +580,7 @@ export const pairCommand = Command.make("pair", {
   scopes: authScopesFlag(AuthStandardClientScopes),
   ttl: ttlFlag,
   label: labelFlag,
+  role: roleFlag,
   tailscale: tailscaleFlag,
   tailscaleServePort: tailscaleServePortFlag,
 }).pipe(
@@ -572,6 +610,12 @@ export const pairCommand = Command.make("pair", {
           pairCommand: distribution.localOnly
             ? `${CLI_NAME} pair${baseDirArgs}`
             : `npx linecamp@${target.descriptor.serverVersion} pair${baseDirArgs}`,
+        });
+      }
+
+      if (Option.isSome(flags.role) && target.descriptor.capabilities.pairingRoles !== true) {
+        return yield* new PairingRolesUnsupportedError({
+          serverVersion: target.descriptor.serverVersion,
         });
       }
 
@@ -622,7 +666,9 @@ export const pairCommand = Command.make("pair", {
         scopes: flags.scopes,
         ttl: flags.ttl,
         label: flags.label,
+        role: flags.role,
       });
+      if (issued.note !== undefined) notes.push(issued.note);
       const pairingUrl = buildPairingUrl(pairingBaseUrl, issued.credential);
 
       yield* Console.log(

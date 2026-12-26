@@ -8025,5 +8025,8 @@
   "791885dc193c82a2": "These are in the agents' own configs, which LineCamp never changes.",
   "88bb06de100922c6": ["LineCamp on ", ["host"], " returned an error"],
   "f7863fc4c5b372f3": "Reload or restart LineCamp on this device.",
-  "ca9d9125660d46f9": "If it still does not load, sign in to LineCamp Connect again in Settings."
+  "ca9d9125660d46f9": "If it still does not load, sign in to LineCamp Connect again in Settings.",
+  "107ae63991ba6943": "Runs tasks and commands. Can't change access or settings.",
+  "a801e572583ee322": "Can only read.",
+  "cf109fd132211338": "Can do everything, including adding and removing devices."
 }

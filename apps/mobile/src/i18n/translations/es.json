@@ -8539,5 +8539,8 @@
   "791885dc193c82a2": "Están en las configuraciones propias de los agentes, que LineCamp nunca cambia.",
   "88bb06de100922c6": ["LineCamp en ", ["host"], " devolvió un error"],
   "f7863fc4c5b372f3": "Recarga o reinicia LineCamp en este dispositivo.",
-  "ca9d9125660d46f9": "Si sigue sin cargarse, vuelve a iniciar sesión en LineCamp Connect en Ajustes."
+  "ca9d9125660d46f9": "Si sigue sin cargarse, vuelve a iniciar sesión en LineCamp Connect en Ajustes.",
+  "107ae63991ba6943": "Ejecuta tareas y comandos. No puede cambiar el acceso ni los ajustes.",
+  "a801e572583ee322": "Solo puede leer.",
+  "cf109fd132211338": "Puede hacer todo, incluso añadir y quitar dispositivos."
 }

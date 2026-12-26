@@ -94,7 +94,7 @@ const makeEndpointRuntimeLayer = (appliedConfigs: Array<unknown>) =>
     }),
   );
 
-const makeBaseLayer = (policy?: ManagedPolicyDocument) => {
+const makeBaseLayer = (policy?: ManagedPolicyDocument, connectInBuild = true) => {
   const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "lc-cloud-link-" }).pipe(
     Layer.provide(NodeServices.layer),
   );
@@ -103,7 +103,7 @@ const makeBaseLayer = (policy?: ManagedPolicyDocument) => {
     NodePlatformCrypto.layer,
     layerConfig,
     ServerSettings.ServerSettingsService.layerTest(),
-    ManagedPolicy.layerTest(policy),
+    ManagedPolicy.layerTest(policy, { connectInBuild }),
     SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer)),
     ServerEnvironment.layerIdentity.pipe(
       Layer.provide(layerConfig),
@@ -125,6 +125,7 @@ const LINKED_SECRETS = [
 const withService = <A, E>(
   options: {
     readonly policy?: ManagedPolicyDocument;
+    readonly connectInBuild?: boolean;
     /** The stored secrets before the service starts. Defaults to a linked environment. */
     readonly seed?: ReadonlyArray<readonly [name: string, value: string]>;
     readonly failWriteOf?: string;
@@ -153,7 +154,7 @@ const withService = <A, E>(
     const connectCredentialRequests: Array<
       Parameters<EnvironmentAuth.EnvironmentAuth["Service"]["issueConnectCredential"]>[0]
     > = [];
-    const layerBase = makeBaseLayer(options.policy);
+    const layerBase = makeBaseLayer(options.policy, options.connectInBuild);
     const layerRealSecrets = ServerSecretStore.layer.pipe(
       Layer.tap((context) => {
         const store = Context.get(context, ServerSecretStore.ServerSecretStore);
@@ -346,19 +347,40 @@ it.effect("mints a LineCamp Connect credential under the host's device approval 
   ),
 );
 
-it.effect("unlinks on startup and refuses to link when the policy turns Connect off", () =>
+it.effect.each([
+  {
+    off: "the policy turns Connect off",
+    policy: {
+      schemaVersion: 1,
+      organization: "Example Corp",
+      limits: { connect: false },
+    } satisfies ManagedPolicyDocument,
+    connectInBuild: true,
+    refusal: "Example Corp's policy does not allow LineCamp Connect.",
+  },
+  {
+    off: "the build ships without Connect",
+    policy: undefined,
+    connectInBuild: false,
+    refusal: "LineCamp Connect is not part of this version of LineCamp.",
+  },
+])("unlinks on startup and refuses to link when $off", ({ policy, connectInBuild, refusal }) =>
   withService(
     {
-      policy: { schemaVersion: 1, organization: "Example Corp", limits: { connect: false } },
+      ...(policy ? { policy } : {}),
+      connectInBuild,
       seed: [
         [CLOUD_LINKED_USER_ID, "user-1"],
         [RELAY_URL_SECRET, "https://relay.test"],
+        [CLOUD_MINT_PUBLIC_KEY, cloudMintKeys.publicKey],
       ],
       onHttpRequest: () => Effect.die("unused"),
     },
     ({ link, secrets, appliedConfigs }) =>
       Effect.gen(function* () {
         assert.isTrue(Option.isNone(yield* secrets.get(CLOUD_LINKED_USER_ID)));
+        // The key that signs pairing requests goes too, so an old link is no way back in.
+        assert.isTrue(Option.isNone(yield* secrets.get(CLOUD_MINT_PUBLIC_KEY)));
         assert.deepEqual(appliedConfigs, [null]);
 
         const applyError = yield* link
@@ -371,7 +393,7 @@ it.effect("unlinks on startup and refuses to link when the policy turns Connect 
           })
           .pipe(Effect.flip);
         const mintError = yield* link.mintCredential({ proof: "unused-proof" }).pipe(Effect.flip);
-        assert.equal(applyError.message, "Example Corp's policy does not allow LineCamp Connect.");
+        assert.equal(applyError.message, refusal);
         assert.equal(mintError._tag, "ManagedPolicyRefusedError");
       }),
   ),

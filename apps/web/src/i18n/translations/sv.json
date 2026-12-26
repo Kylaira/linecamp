@@ -12982,5 +12982,13 @@
   "a878b4f710e6adc8": "Ditt LineCamp Connect-konto har slut på tunnlar.",
   "88bb06de100922c6": ["LineCamp på ", ["host"], " returnerade ett fel"],
   "f7863fc4c5b372f3": "Läs in igen eller starta om LineCamp på den här enheten.",
-  "ca9d9125660d46f9": "Om den fortfarande inte läses in loggar du in på LineCamp Connect igen under Inställningar."
+  "ca9d9125660d46f9": "Om den fortfarande inte läses in loggar du in på LineCamp Connect igen under Inställningar.",
+  "6f402c01f609fad4": "Vad den här enheten kan göra",
+  "1758ceef8b4a0782": "Vad den här enheten kan göra",
+  "f279368c9b421562": "Enheten kan börja användas så snart den är parkopplad. Du kan ändra detta senare i Inställningar → Agenter och rum → Enhetsåtkomst.",
+  "c2c8b082339a391f": ["Allt på den här sidan gäller servern ", { "i": 1, "v": "v" }, ". Om du vill konfigurera en annan väljer du den på raden högst upp."],
+  "d2004e2c05b2600d": ["Allt på den här sidan gäller servern ", { "i": 1, "v": "v" }, "."],
+  "107ae63991ba6943": "Kör uppgifter och kommandon. Kan inte ändra åtkomst eller inställningar.",
+  "a801e572583ee322": "Kan bara läsa.",
+  "cf109fd132211338": "Kan göra allt, även lägga till och ta bort enheter."
 }

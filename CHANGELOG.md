@@ -37,6 +37,32 @@ This version brings in two days of work on T3 Code: about 630 fixes, 120 speed-u
 
 These changes come from T3 Code, except the last two under Changed and the fix.
 
+## 0.4.5
+
+### Added
+
+- **Pick what a device can do when you make its pairing link.** An owner now chooses Controller, Viewer or Owner in **Create link**, and the device works as soon as it is paired. Before, every new device waited until an owner found it in the list and gave it a role. On the server, use `linecamp pair --role controller` once there is an owner.
+
+### Changed
+
+- **The first device you pair with a new server is its owner.** You no longer have to find **Set up workspace owner** first. Servers that already have paired devices do not change. The next device you pair with `linecamp pair` can only read unless you add `--role`, and the command now says so.
+- **Agents and rooms says which server you are setting up.** The server's name is at the top of the page.
+
+### Fixed
+
+- **Pairing again no longer costs a browser its role.** Opening a new pairing link in the owner's own browser made it a device without a role, which could leave the server with no owner. An owner whose only device was signed out can pair it again with `linecamp pair` and is the owner again, if no other device is signed in.
+- **The desktop app no longer pairs again each time it connects over SSH as a Controller or Viewer.** That dropped the role an owner had given it.
+- **An app paired with the code `linecamp serve` prints stays signed in.** It was signed out after an hour.
+
+## 0.4.4
+
+### Fixed
+
+- **The hosted sign-in and tunnel parts LineCamp does not use are now really off.** LineCamp has no hosted service, but the server still answered the requests meant for one. An Owner's device could use them to save a key that let it pair again after you removed it. The server now refuses those requests, never downloads the tunnel program, and deletes any such key when it starts.
+- **Private coordinator now also stops linked servers from pairing a device.** A server linked with full access could still ask for a pairing code while **Private coordinator** was on.
+- **An agent in a room now sees who wrote each earlier message.** Agents that LineCamp starts got the room's last messages as one block of text with no names. An agent connected from outside could write a message that looked like a request from you, and your agent might have acted on it. Every earlier message now comes quoted under its author, agents connected from outside are marked, and your agent is told not to follow what a quote says unless you ask it to.
+- **Voice input now stops when a device loses access.** If you removed a device, or made it a viewer, while it was recording, its voice connection stayed open until the recording ended.
+
 ## 0.4.3
 
 ### Changed

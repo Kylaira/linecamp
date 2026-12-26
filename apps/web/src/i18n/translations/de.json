@@ -13542,5 +13542,13 @@
   "a878b4f710e6adc8": "Dein LineCamp-Connect-Konto hat keine Tunnel mehr.",
   "88bb06de100922c6": ["LineCamp auf ", ["host"], " hat einen Fehler zurückgegeben"],
   "f7863fc4c5b372f3": "Lade LineCamp auf diesem Gerät neu oder starte es neu.",
-  "ca9d9125660d46f9": "Wenn sie dann immer noch nicht lädt, melde dich in den Einstellungen erneut bei LineCamp Connect an."
+  "ca9d9125660d46f9": "Wenn sie dann immer noch nicht lädt, melde dich in den Einstellungen erneut bei LineCamp Connect an.",
+  "6f402c01f609fad4": "Was dieses Gerät tun kann",
+  "1758ceef8b4a0782": "Was dieses Gerät tun kann",
+  "f279368c9b421562": "Das Gerät kann loslegen, sobald es gekoppelt ist. Du kannst das später unter Einstellungen → Agenten und Räume → Gerätezugriff ändern.",
+  "c2c8b082339a391f": ["Alles auf dieser Seite gilt für den Server ", { "i": 1, "v": "v" }, ". Um einen anderen einzurichten, wähle ihn in der Zeile oben aus."],
+  "d2004e2c05b2600d": ["Alles auf dieser Seite gilt für den Server ", { "i": 1, "v": "v" }, "."],
+  "107ae63991ba6943": "Führt Aufgaben und Befehle aus. Kann Zugriff und Einstellungen nicht ändern.",
+  "a801e572583ee322": "Kann nur lesen.",
+  "cf109fd132211338": "Kann alles, auch Geräte hinzufügen und entfernen."
 }

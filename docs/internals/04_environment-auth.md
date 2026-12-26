@@ -62,8 +62,26 @@ agent or unknown credential cannot become a client by exchanging another pairing
 ## Workspace device roles
 
 Workspace access binds an exact live client session to the workspace principal and an Owner,
-Controller or Viewer role. Existing bindings migrate as Owner; a new pairing or proof-key successor
-inherits no role. Only an Owner (or the explicit host-local owner recovery path) can change roles.
+Controller or Viewer role. Existing bindings migrate as Owner; a proof-key successor inherits no
+role. Only an Owner (or someone at the host's command line) can choose or change roles.
+
+A pairing code can carry a role, stored in its subject as `workspace-role:<role>:<granter>`, where
+the granter is the owner session that made it or `host`. Both exchange paths give the new session its
+role before they answer (`WorkspaceOwner.admitPairedSession`), and end the session if that fails. An
+owner's code is checked again when it is spent: if that session is no longer an active owner, the
+device pairs without a role. A role caps the session as usual, so an Owner code needs the permissions
+an owner acts with. A Controller or Viewer code approves an outside agent for reading only.
+
+A code without a role gives none, with one exception: a plain code or the startup link makes its
+device the Owner when no other client session is active, on a new server and on one whose only owner's
+session has ended. It has to be made on the server itself: a code made by a signed-in device is stored
+as `one-time-token:session` and never does this, since a removed owner may still hold one. Nor does a
+browser that was signed in as less than an owner. With other devices active it does not, because an owner nobody chose would take
+their control away. Codes from linked servers, LineCamp Connect and the desktop app's own sign-in
+never do this. A browser that opens another code keeps the role of the live session it replaces if
+that is the higher one, so opening a link cannot cost a server its last owner. Startup codes renew
+like pairing codes, since the session they make can own the server.
+
 Legacy sessions without an audience remain denied until paired again, unless a host-local administrator
 explicitly confirms that exact historical session with `auth owner recover --confirm-legacy-client`.
 That attestation adopts only the named active session as a client, transactionally with its role grant;

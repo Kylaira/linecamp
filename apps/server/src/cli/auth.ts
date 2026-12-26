@@ -40,6 +40,7 @@ import {
   DurationFromString,
   resolveCliAuthConfig,
 } from "./config.ts";
+import { pairingRoleNote } from "./pair.ts";
 import * as RunningServer from "./runningServer.ts";
 
 const runWithEnvironmentAuth = Effect.fn("auth.runWithEnvironmentAuth")(function* <A, E, R>(
@@ -132,11 +133,16 @@ const pairingCreateCommand = Command.make("create", {
             ...(Option.isSome(flags.ttl) ? { ttl: flags.ttl.value } : {}),
             ...(Option.isSome(flags.label) ? { label: flags.label.value } : {}),
           });
+          const note = pairingRoleNote(
+            yield* (yield* WorkspaceOwner.WorkspaceOwner).pairingOutlook,
+            undefined,
+          );
           const output = formatIssuedPairingCredential(issued, {
             json: flags.json,
             ...(Option.isSome(flags.baseUrl) ? { baseUrl: flags.baseUrl.value.href } : {}),
           });
           yield* Console.log(output);
+          if (note !== undefined && !flags.json) yield* Console.log(`Note: ${note}`);
         }),
       {
         quietLogs: flags.json,
