@@ -37,7 +37,7 @@ import {
   DurationFromString,
   resolveCliAuthConfig,
 } from "./config.ts";
-import { pairingRoleNote, roleFlag } from "./pair.ts";
+import { pairingRoleNote } from "./pair.ts";
 import * as RunningServer from "./runningServer.ts";
 
 const runWithEnvironmentAuth = Effect.fn("auth.runWithEnvironmentAuth")(function* <A, E, R>(
@@ -115,7 +115,6 @@ const pairingCreateCommand = Command.make("create", {
   scopes: authScopesFlag(AuthStandardClientScopes),
   ttl: ttlFlag,
   label: labelFlag,
-  role: roleFlag,
   baseUrl: baseUrlFlag,
   json: jsonFlag,
 }).pipe(
@@ -130,11 +129,10 @@ const pairingCreateCommand = Command.make("create", {
             subject: "one-time-token",
             ...(Option.isSome(flags.ttl) ? { ttl: flags.ttl.value } : {}),
             ...(Option.isSome(flags.label) ? { label: flags.label.value } : {}),
-            ...(Option.isSome(flags.role) ? { workspaceRole: flags.role.value } : {}),
           });
           const note = pairingRoleNote(
             yield* (yield* WorkspaceOwner.WorkspaceOwner).pairingOutlook,
-            Option.getOrUndefined(flags.role),
+            undefined,
           );
           const output = formatIssuedPairingCredential(issued, {
             json: flags.json,

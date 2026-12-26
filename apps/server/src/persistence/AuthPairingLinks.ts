@@ -29,6 +29,12 @@ import {
 export const MCP_APPROVAL_SUBJECT_PREFIX = "mcp-approval:";
 export const PEER_LINK_PAIRING_SUBJECT_PREFIX = `${MCP_APPROVAL_SUBJECT_PREFIX}peer-link:`;
 
+/**
+ * A plain code that a signed-in device made. One made on the server itself keeps the plain subject,
+ * which older servers know too.
+ */
+export const SESSION_MADE_SUBJECT = "one-time-token:session";
+
 /** Codes that give the device they pair a workspace role: `workspace-role:<role>:<granter>`. */
 export const WORKSPACE_ROLE_SUBJECT_PREFIX = "workspace-role:";
 const HOST_GRANTER = "host";

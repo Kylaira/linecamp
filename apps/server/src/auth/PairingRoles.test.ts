@@ -18,6 +18,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
+import * as PairingGrantStore from "./PairingGrantStore.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
 import * as SessionStore from "./SessionStore.ts";
 import * as WorkspaceOwner from "./WorkspaceOwner.ts";
@@ -209,6 +210,46 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))("pairing 
       expect(yield* roleOf(yield* openInBrowser((yield* hostLink()).credential))).toBe(
         "unassigned",
       );
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("does not let a removed owner back in with a code they made before", () =>
+    Effect.gen(function* () {
+      const { auth, openInBrowser, roleOf, hostLink, firstOwner } = yield* setup;
+      const stolen = yield* firstOwner;
+      const kept = yield* auth.issuePairingCredential({}, undefined, stolen.sessionId);
+      yield* auth.revokeSession(stolen.sessionId);
+      const back = yield* openInBrowser(kept.credential);
+      expect(yield* roleOf(back)).toBe("unassigned");
+      yield* auth.revokeSession(back.sessionId);
+      expect(yield* roleOf(yield* openInBrowser((yield* hostLink()).credential))).toBe("owner");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect.each(["viewer", "removed"] as const)(
+    "does not raise a %s browser that is the only one left",
+    (held) =>
+      Effect.gen(function* () {
+        const { auth, owners, sameBrowser, roleOf, hostLink, firstOwner } = yield* setup;
+        const owner = yield* firstOwner;
+        const open = sameBrowser();
+        const browser = yield* open((yield* hostLink("viewer")).credential);
+        if (held === "removed") yield* owners.unbindSession(owner, browser.sessionId);
+        yield* auth.revokeSession(owner.sessionId);
+        expect(yield* roleOf(yield* open((yield* hostLink()).credential))).toBe(
+          held === "viewer" ? "viewer" : "unassigned",
+        );
+      }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("leaves a server without an owner alone while a Connect device sleeps", () =>
+    Effect.gen(function* () {
+      const { claimed, owners, openInBrowser, hostLink } = yield* setup;
+      const connect = yield* PairingGrantStore.PairingGrantStore;
+      yield* connect.trustConnectDevice("phone-key", device);
+      expect((yield* owners.pairingOutlook).nextDeviceOwns).toBe(false);
+      yield* openInBrowser((yield* hostLink()).credential);
+      expect(yield* claimed).toBe(false);
     }).pipe(Effect.provide(layerTest)),
   );
 

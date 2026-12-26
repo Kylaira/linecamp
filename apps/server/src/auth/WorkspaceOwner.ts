@@ -89,16 +89,18 @@ export class WorkspaceOwner extends Context.Service<
     >;
     /**
      * Gives a device that just paired its role: the one its code carries, the one the session it
-     * replaces held if that is higher, or owner when no other device is signed in. Any other
-     * device stays without one.
+     * replaces held if that is higher, or owner when the code was made on the server and no other
+     * device is signed in. Any other device stays without one.
      */
     readonly admitPairedSession: (input: {
       readonly session: Caller;
       readonly roleGrant?: PairingRoleGrant | undefined;
       /** The live session this browser held until now. */
       readonly replacedSessionId?: AuthSessionId | undefined;
-      /** The code was made by the server itself or one of its own clients. */
-      readonly mayOwnServer: boolean;
+      /** Paired by a pairing or startup code, not by a linked server, Connect or the desktop app. */
+      readonly isPlainDevice: boolean;
+      /** Someone on the server itself made the code, not a signed-in device. */
+      readonly madeOnServer: boolean;
     }) => Effect.Effect<void, WorkspaceOwnerError>;
     readonly unbindSession: (
       caller: Caller,
@@ -219,7 +221,15 @@ const make = Effect.gen(function* () {
   /** Whether a device besides `exceptSessionId` is signed in. Agents and command lines do not count. */
   const otherDeviceSignedIn = Effect.fn("WorkspaceOwner.otherDeviceSignedIn")(function* (
     exceptSessionId: AuthSessionId | null,
+    claimed: boolean,
   ) {
+    // Connect devices sign in for an hour at a time, so one that sleeps shows only here.
+    if (!claimed) {
+      const connect = yield* sql`SELECT 1 FROM auth_connect_devices LIMIT 1`.pipe(
+        Effect.mapError(storageError),
+      );
+      if (connect.length > 0) return true;
+    }
     const now = DateTime.formatIso(yield* DateTime.now);
     const others = yield* sql`SELECT session_id FROM auth_sessions
       WHERE session_id IS NOT ${exceptSessionId} AND audience IN ('client', 'unknown')
@@ -227,10 +237,8 @@ const make = Effect.gen(function* () {
     return others.length > 0;
   });
   const pairingOutlook = Effect.gen(function* () {
-    return {
-      claimed: (yield* readOwner).length > 0,
-      nextDeviceOwns: !(yield* otherDeviceSignedIn(null)),
-    };
+    const claimed = (yield* readOwner).length > 0;
+    return { claimed, nextDeviceOwns: !(yield* otherDeviceSignedIn(null, claimed)) };
   });
   /** Call inside a transaction that found no owner. */
   const createOwner = Effect.fn("WorkspaceOwner.createOwner")(function* (sessionId: AuthSessionId) {
@@ -356,7 +364,8 @@ const make = Effect.gen(function* () {
       session,
       roleGrant,
       replacedSessionId,
-      mayOwnServer,
+      isPlainDevice,
+      madeOnServer,
     }: Parameters<WorkspaceOwner["Service"]["admitPairedSession"]>[0]) {
       const canOwn = writes.every((scope) => session.scopes.includes(scope));
       const admitted = yield* sql
@@ -366,19 +375,23 @@ const make = Effect.gen(function* () {
             const now = DateTime.formatIso(yield* DateTime.now);
             // While other devices are signed in, a new owner would take their full control, or
             // stand beside an owner who never chose it. Alone, it is the only way back in.
-            const ownsAlone =
+            // Only a code made on the server counts: a removed owner may still hold one of theirs.
+            const alone =
               roleGrant === undefined &&
-              mayOwnServer &&
+              isPlainDevice &&
+              madeOnServer &&
               canOwn &&
-              !(yield* otherDeviceSignedIn(session.sessionId));
+              !(yield* otherDeviceSignedIn(session.sessionId, owner !== undefined));
             if (owner === undefined) {
               const namedByHost =
                 canOwn && roleGrant?.role === "owner" && roleGrant.grantedBy === null;
-              if (!ownsAlone && !namedByHost) return false;
+              if (!alone && !namedByHost) return false;
               yield* createOwner(session.sessionId);
               return true;
             }
-            const roles: Array<WorkspaceRole> = ownsAlone ? ["owner"] : [];
+            // Being alone does not raise a browser that was signed in as less than an owner.
+            const roles: Array<WorkspaceRole> =
+              alone && replacedSessionId === undefined ? ["owner"] : [];
             if (roleGrant?.grantedBy === null) {
               roles.push(roleGrant.role);
             } else if (roleGrant !== undefined) {
@@ -391,7 +404,7 @@ const make = Effect.gen(function* () {
                 AND (s.revoked_at IS NULL OR s.session_id = ${replacedSessionId ?? null})`;
               if (granters.length > 0) roles.push(roleGrant.role);
             }
-            if (replacedSessionId !== undefined && mayOwnServer) {
+            if (replacedSessionId !== undefined && isPlainDevice) {
               // Pairing again must not cost a browser its role, least of all the only owner.
               const held = yield* sql<{ readonly role: WorkspaceRole }>`
                 SELECT role FROM workspace_owner_sessions WHERE session_id = ${replacedSessionId}

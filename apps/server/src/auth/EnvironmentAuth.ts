@@ -1090,7 +1090,8 @@ export const make = Effect.gen(function* () {
             session,
             roleGrant: grant.workspaceRole,
             replacedSessionId: replacesLive ? replacedSessionId : undefined,
-            mayOwnServer:
+            madeOnServer: grant.madeBySession !== true,
+            isPlainDevice:
               grant.method === "one-time-token" &&
               grant.audience === "client" &&
               (grant.subject === PAIRING_LINK_SUBJECT ||
@@ -1179,7 +1180,7 @@ export const make = Effect.gen(function* () {
 
   type ResolvedBootstrapGrant = Pick<
     PairingGrantStore.BootstrapGrant,
-    "scopes" | "subject" | "label" | "audience" | "workspaceRole"
+    "scopes" | "subject" | "label" | "audience" | "workspaceRole" | "madeBySession"
   > & {
     readonly method: PairingGrantStore.BootstrapGrant["method"] | "reusable-dev-token";
   };
@@ -1413,6 +1414,7 @@ export const make = Effect.gen(function* () {
         ...(input?.mcpApproval ? { mcpApproval: input.mcpApproval } : {}),
         ...(input?.requiresConnectApproval ? { requiresConnectApproval: true } : {}),
         ...(input?.roleGrant ? { workspaceRole: input.roleGrant } : {}),
+        ...(input?.callerSessionId !== undefined ? { madeBySession: true } : {}),
       });
       return {
         id: issued.id,

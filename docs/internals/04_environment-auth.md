@@ -68,7 +68,9 @@ an owner acts with. A Controller or Viewer code approves an outside agent for re
 
 A code without a role gives none, with one exception: a plain code or the startup link makes its
 device the Owner when no other client session is active, on a new server and on one whose only owner's
-session has ended. With other devices active it does not, because an owner nobody chose would take
+session has ended. It has to be made on the server itself: a code made by a signed-in device is stored
+as `one-time-token:session` and never does this, since a removed owner may still hold one. Nor does a
+browser that was signed in as less than an owner. With other devices active it does not, because an owner nobody chose would take
 their control away. Codes from linked servers, LineCamp Connect and the desktop app's own sign-in
 never do this. A browser that opens another code keeps the role of the live session it replaces if
 that is the higher one, so opening a link cannot cost a server its last owner. Startup codes renew

@@ -42,6 +42,8 @@ export interface BootstrapGrant {
   readonly audience: SessionAudience;
   /** The role the paired device gets. Its code is otherwise a plain pairing code. */
   readonly workspaceRole?: AuthPairingLinks.PairingRoleGrant;
+  /** A signed-in device made this plain code, not someone on the server itself. */
+  readonly madeBySession?: true;
   readonly label?: string;
   readonly proofKeyThumbprint?: string;
   readonly expiresAt: DateTime.DateTime;
@@ -261,6 +263,8 @@ export class PairingGrantStore extends Context.Service<
       readonly purpose?: "startup";
       /** Issues a hidden `<LEVEL>-` code that only an agent sign-in at this level can spend. */
       readonly mcpApproval?: AuthMcpClientAccess;
+      /** Marks a plain code as made by a signed-in device. */
+      readonly madeBySession?: boolean;
       /** Gives the device that spends the code this role. Replaces `subject`. */
       readonly workspaceRole?: AuthPairingLinks.PairingRoleGrant;
       /** Spendable only after someone trusts `proofKeyThumbprint` as a LineCamp Connect device. */
@@ -336,8 +340,13 @@ const DEFAULT_ONE_TIME_TOKEN_TTL_MINUTES = Duration.minutes(5);
 
 const PLAIN_SUBJECT = "one-time-token";
 
-/** A code that carries a role is a plain pairing code to everything but the role. */
-const readSubject = (stored: string) => {
+/** A code that carries a role or a maker is a plain pairing code to everything else. */
+const readSubject = (
+  stored: string,
+): Pick<BootstrapGrant, "subject" | "workspaceRole" | "madeBySession"> => {
+  if (stored === AuthPairingLinks.SESSION_MADE_SUBJECT) {
+    return { subject: PLAIN_SUBJECT, madeBySession: true };
+  }
   const workspaceRole = AuthPairingLinks.parsePairingRoleSubject(stored);
   return workspaceRole ? { subject: PLAIN_SUBJECT, workspaceRole } : { subject: stored };
 };
@@ -508,7 +517,9 @@ const make = Effect.gen(function* () {
       ? `${AuthPairingLinks.MCP_APPROVAL_SUBJECT_PREFIX}${mcpApproval}`
       : input?.workspaceRole
         ? AuthPairingLinks.pairingRoleSubject(input.workspaceRole)
-        : (input?.subject ?? PLAIN_SUBJECT);
+        : input?.madeBySession && (input.subject ?? PLAIN_SUBJECT) === PLAIN_SUBJECT
+          ? AuthPairingLinks.SESSION_MADE_SUBJECT
+          : (input?.subject ?? PLAIN_SUBJECT);
     yield* pairingLinks
       .create({
         id,

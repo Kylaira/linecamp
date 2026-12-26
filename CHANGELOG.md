@@ -15,7 +15,7 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ### Fixed
 
-- **Pairing again no longer costs a browser its role.** Opening a new pairing link in the owner's own browser made it a device without a role, which could leave the server with no owner. An owner whose only device was signed out can now pair it again and is the owner again.
+- **Pairing again no longer costs a browser its role.** Opening a new pairing link in the owner's own browser made it a device without a role, which could leave the server with no owner. An owner whose only device was signed out can pair it again with `linecamp pair` and is the owner again, if no other device is signed in.
 - **The desktop app no longer pairs again each time it connects over SSH as a Controller or Viewer.** That dropped the role an owner had given it.
 - **An app paired with the code `linecamp serve` prints stays signed in.** It was signed out after an hour.
 

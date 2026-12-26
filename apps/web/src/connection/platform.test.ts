@@ -91,7 +91,7 @@ function makeBridge(
         authenticated: options?.savedTokenRejected !== true,
         permissions: options?.savedTokenPermissions ?? AuthStandardClientScopes,
         ...(options?.savedTokenRoleLimited
-          ? { coordinatorBootstrap: { ownerClaimed: true, currentSessionIsOwner: false } }
+          ? { coordinatorBootstrap: { ownerClaimed: true, requiresFreshPairing: false } }
           : {}),
       };
     },
@@ -318,7 +318,7 @@ describe("desktop SSH pairing", () => {
     }),
   );
 
-  it.effect("keeps a saved token whose role holds back standard scopes", () =>
+  it.effect("keeps a saved token on a server with an owner, whatever scopes it holds", () =>
     Effect.gen(function* () {
       const calls: string[] = [];
 

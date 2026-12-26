@@ -503,7 +503,7 @@ export const pairingRoleNote = (
 ): string | undefined => {
   if (outlook.nextDeviceOwns) return undefined;
   if (role === undefined && outlook.claimed) {
-    return "This device will have no role, so it can only read until an owner gives it one. To choose now, run this again with --role owner, --role controller or --role viewer.";
+    return "This device will have no role, so it can only read until an owner gives it one. To choose now, run `linecamp pair --role owner` instead (or controller, or viewer).";
   }
   if (role === "owner" && !outlook.claimed) {
     return "This device becomes the server's owner. Your devices that are already paired can then only read, until you give them a role in Settings → Agents and rooms → Device access.";
@@ -552,7 +552,7 @@ const labelFlag = Flag.String("label").pipe(
   Flag.optional,
 );
 
-export const roleFlag = Flag.Literals("role", WorkspaceRole.literals).pipe(
+const roleFlag = Flag.Literals("role", WorkspaceRole.literals).pipe(
   Flag.withDescription(
     "What the paired device may do. Without it, the first device becomes the owner and later ones can only read until an owner gives them a role.",
   ),
