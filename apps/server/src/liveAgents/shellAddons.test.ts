@@ -310,7 +310,9 @@ it.live("answers from an open Antigravity session", () =>
     );
     expect((yield* outside.ended).stdout).toContain("as a message in its open Antigravity");
     const code = yield* add("ava", "Ava");
-    yield* start(session, ["-c", `sh "${script}" "${base}" "${code}"; read -r _`], env, null);
+    const { code: invite } = yield* live.invite(caller, { roomId: "room" });
+    const line = (use: string) => `sh "${script}" "${base}" "${use}"; read -r _`;
+    const opened = yield* start(session, ["-c", `${line(code)}; ${line(invite)}`], env, null);
 
     yield* post("a", "First");
     expect((yield* until(room, messages, replyTo("a"))).at(-1)?.text).toBe('Done in "Antigravity"');
@@ -347,27 +349,32 @@ it.live("answers from an open Antigravity session", () =>
     expect(left).toContain("Fourth done");
     expect(left).not.toContain("thought");
 
-    // A new invite in the same session replaces a listener that runs an older add-on.
+    // A new invite in the same session replaces a listener that runs an older add-on, or one that
+    // ends with the Antigravity that it was started in.
     const own = NodePath.join(saved, "antigravity-conversation-1");
     const listener = () => NodeFS.readlinkSync(NodePath.join(own, "listener"));
-    const { code: invite } = yield* live.invite(caller, { roomId: "room" });
-    const again = Effect.gen(function* () {
-      const line = `sh "${script}" "${base}" "${invite}"; read -r _`;
-      const pasted = yield* start(session, ["-c", line], env, null);
-      yield* Effect.callback<void>((resume) => {
+    const answered = (pasted: typeof opened) =>
+      Effect.callback<void>((resume) => {
         pasted.child.stdout.once("data", () => resume(Effect.void));
       });
-    });
     const first = listener();
-    yield* again;
+    opened.child.stdin.write("\n");
+    yield* answered(opened);
     yield* post("e", "Fourth, again");
     yield* until(room, messages, replyTo("e"));
     expect(listener()).toBe(first);
-    yield* Effect.promise(() => NodeFSP.appendFile(NodePath.join(own, "addon.sh"), "# older\n"));
-    yield* again;
+    const reopened = yield* start(session, ["-c", `${line(invite)}; ${line(invite)}`], env, null);
+    yield* answered(reopened);
     yield* post("f", "Fourth, once more");
     yield* until(room, messages, replyTo("f"));
-    expect(listener()).not.toBe(first);
+    const second = listener();
+    expect(second).not.toBe(first);
+    yield* Effect.promise(() => NodeFSP.appendFile(NodePath.join(own, "addon.sh"), "# older\n"));
+    reopened.child.stdin.write("\n");
+    yield* answered(reopened);
+    yield* post("g", "Fourth, one last time");
+    yield* until(room, messages, replyTo("g"));
+    expect(listener()).not.toBe(second);
 
     yield* live.disconnect(caller, "ava");
     const [connection] = yield* Effect.promise(() => NodeFSP.readdir(saved));
@@ -608,10 +615,10 @@ it.live("connects the session that an invite is pasted in", () =>
       await NodeFSP.writeFile(NodePath.join(bin, "sleep"), "#!/bin/sh\n", { mode: 0o755 });
       await NodeFSP.writeFile(NodePath.join(bin, "claude"), "#!/bin/sh\n", { mode: 0o755 });
     });
-    const paste = (env: Record<string, string>, use = code) =>
+    const paste = (env: Record<string, string>, use = code, name = "") =>
       start(
         "sh",
-        ["-c", `cd "${work}" && sh "${script}" "${base}" "${use}"`],
+        ["-c", `cd "${work}" && sh "${script}" "${base}" "${use}" "${name}"`],
         { HOME: folder, PATH: `${bin}:/usr/bin:/bin`, ABOVE: "", ...env },
         "",
       ).pipe(Effect.flatMap((started) => started.ended));
@@ -640,6 +647,9 @@ it.live("connects the session that an invite is pasted in", () =>
     expect(antigravity.code).toBe(1);
     expect(antigravity.stdout).toContain(
       `curl -fsSL '${base}/api/live-agents/invite.sh' | sh -s -- '${base}' '${code}'\n`,
+    );
+    expect((yield* paste({ ABOVE: "agy" }, code, "Sam's agent")).stdout).toContain(
+      ` '${code}' 'Sam'\\''s agent'\n`,
     );
 
     const left = yield* Effect.promise(() => NodeFSP.readdir(saved));

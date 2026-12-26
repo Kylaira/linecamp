@@ -114,7 +114,8 @@ accept() {
   if [ "$tool" = antigravity ] && [ -z "$session" ]; then
     echo "One step is left: Antigravity only tells its agent which conversation this is. Send the agent this message, without a ! in front:"
     echo
-    fail "Please run this command, so you can answer in my LineCamp room: curl -fsSL '$address/api/live-agents/invite.sh' | sh -s -- '$address' '${2:-}'${3:+ '$3'}"
+    quoted_name=$(printf %s "${3:-}" | sed "s/'/'\\\\''/g")
+    fail "Please run this command, so you can answer in my LineCamp room: curl -fsSL '$address/api/live-agents/invite.sh' | sh -s -- '$address' '${2:-}'${3:+ '$quoted_name'}"
   fi
   if [ "$tool" = codex ] || [ "$tool" = antigravity ]; then
     run "$tool.sh" "$address" "${2:-}" "$name"

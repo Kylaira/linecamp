@@ -507,7 +507,7 @@ const make = Effect.gen(function* () {
         }>`SELECT d.id, d.room_id AS "roomId", COALESCE(r.title, d.task_title) AS title,
             COALESCE(m.text, d.prompt) AS text, m.sequence, parent.text AS "parentText",
             json_extract(m.agent_reply, '$.profileName') AS "from", origin.text AS request,
-            COALESCE(m.chain_hop < r.agent_handoffs, 0) AS passes
+            COALESCE(m.chain_hop < r.agent_handoffs * (COALESCE(origin.chain_continued, 0) + 1), 0) AS passes
           FROM live_agent_deliveries d LEFT JOIN room_messages m ON m.id = d.message_id
           LEFT JOIN rooms r ON r.id = d.room_id
           LEFT JOIN room_messages parent ON parent.id = m.parent_id

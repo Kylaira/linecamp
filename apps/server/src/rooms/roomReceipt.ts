@@ -42,8 +42,9 @@ export const writeRoomReceipt = Effect.fn("roomReceipt.write")(function* (
     projectId: string | null;
     handoffs: number;
   }>`SELECT m.text, m.sequence, m.chain_hop AS hop, r.id AS "roomId", r.title,
-      r.task_project_id AS "projectId", r.agent_handoffs AS handoffs
-    FROM room_messages m JOIN rooms r ON r.id = m.room_id WHERE m.id = ${input.messageId}`;
+      r.task_project_id AS "projectId", r.agent_handoffs * (COALESCE(origin.chain_continued, 0) + 1) AS handoffs
+    FROM room_messages m JOIN rooms r ON r.id = m.room_id
+    LEFT JOIN room_messages origin ON origin.id = m.chain_id WHERE m.id = ${input.messageId}`;
   if (!message) return yield* new RoomError({ reason: "not_found" });
   const profiles = [];
   for (const profileId of input.profileIds) {

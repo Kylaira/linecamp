@@ -99,9 +99,26 @@ it.effect("stops at the limit, says so, and goes on when a person says so", () =
     yield* Effect.all([handoffs.resume(caller, target), handoffs.resume(caller, target)], {
       concurrency: "unbounded",
     });
-    yield* answer("bob", "@Ada your turn");
-    yield* answer("ada", "@Bob your turn");
+    // Continue gives the agents two more turns, and they are told so.
+    expect(yield* answer("bob", "@Ada your turn")).toContain("Other agents in this room: Ada, Cy.");
+    expect(yield* answer("ada", "@Bob your turn")).not.toContain("Other agents in this room");
     expect((yield* last).handoff?.status).toBe("limit");
+  }).pipe(Effect.provide(layerServices)),
+);
+it.effect("does not pass on what an agent says after it was removed from the room", () =>
+  Effect.gen(function* () {
+    const { turnOn, post, next, handoffs, caller, live, tokens, rooms, messages } = yield* team;
+    yield* turnOn(3);
+    yield* post("ask", "Work", ["ada"]);
+    const work = (yield* next("ada"))!;
+    yield* live.report(tokens.get("ada")!, { id: work.id, status: "delivered" });
+    const sql = yield* SqlClient.SqlClient;
+    // Its answer is already on its way when it is removed.
+    yield* live.report(tokens.get("ada")!, { id: work.id, status: "replied", text: "@Bob help" });
+    yield* rooms.setMember(caller, { roomId: "room", profileId: "ada", present: false });
+    yield* handoffs.passOn;
+    expect((yield* messages).at(-1)!.handoff).toEqual({ status: "none", to: [] });
+    expect(yield* sql`SELECT id FROM live_agent_deliveries WHERE profile_id = 'bob'`).toEqual([]);
   }).pipe(Effect.provide(layerServices)),
 );
 it.effect("counts every answer that agents ask for", () =>

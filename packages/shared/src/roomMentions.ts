@@ -23,11 +23,17 @@ export function namedAgents(
   });
 }
 
-/** Code and quotes show what something looks like. They are not addressed to anyone. */
+/**
+ * Code and quotes show what something looks like. They are not addressed to anyone. Each pattern only
+ * takes a run of ` or ~ as a whole. Trying its parts as well takes seconds in a long run.
+ */
 const withoutExamples = (markdown: string) =>
   markdown
-    .replaceAll(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[`~]*[ \t]*$|$(?![\s\S]))/gm, " ")
-    .replaceAll(/(`+)[^`]+?\1(?!`)/g, " ")
+    .replaceAll(
+      /^ {0,3}(`{3,}(?!`)|~{3,}(?!~))[^\n]*\n[\s\S]*?(?:^ {0,3}\1[`~]*[ \t]*$|$(?![\s\S]))/gm,
+      " ",
+    )
+    .replaceAll(/(?<!`)(`+)(?!`)[^`]+\1(?!`)/g, " ")
     .replaceAll(/^ {0,3}>.*$/gm, " ");
 
 /** The agents an agent asks for something in its own Markdown answer, in the order it names them. */

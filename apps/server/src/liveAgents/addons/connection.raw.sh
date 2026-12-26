@@ -287,8 +287,14 @@ leave_listener() {
     echo "This computer cannot reach LineCamp at $address."
     exit 1
   fi
-  # An invite keeps the connection, whose listener may still run an older add-on.
-  cmp -s "$folder/addon.new" "$folder/addon.sh" || stop_listener
+  # An invite keeps the connection. Its listener may still run an older add-on, or belong to a tool
+  # that was closed since and is about to end with it.
+  tool=$(identity "$tool_process")
+  if ! cmp -s "$folder/addon.new" "$folder/addon.sh" ||
+    [ "$(cat "$folder/tool" 2>/dev/null)" != "$tool" ]; then
+    stop_listener
+  fi
+  echo "$tool" >"$folder/tool"
   mv "$folder/addon.new" "$folder/addon.sh"
   detach sh "$folder/addon.sh" listen "$folder" "$tool_process"
 }

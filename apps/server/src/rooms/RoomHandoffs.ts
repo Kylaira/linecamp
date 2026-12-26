@@ -94,17 +94,17 @@ const make = Effect.gen(function* () {
       WHERE m.id = ${messageId} AND m.handoff IS NULL`;
     if (!message) return "done" as const;
     const reply = yield* decodeReply(message.reply).pipe(Effect.mapError(storage));
-    const agents = (yield* roomAgents(sql, message.roomId)).filter(
-      (agent) => agent.id !== reply.profileId,
-    );
+    const members = yield* roomAgents(sql, message.roomId);
+    const agents = members.filter((agent) => agent.id !== reply.profileId);
     // An agent can name another one while it works and again when it is done. That is one request.
     const asked = yield* sql<{ id: string }>`
       SELECT json_extract(recipient.value, '$.profileId') AS id
       FROM room_messages m, json_each(m.handoff, '$.to') recipient
       WHERE m.parent_id = ${message.parentId} AND json_extract(m.handoff, '$.status') = 'sent'
         AND json_extract(m.agent_reply, '$.profileId') = ${reply.profileId}`;
+    // An agent that was removed while it worked can still finish its answer, but asks nobody anymore.
     const named =
-      reply.status === "completed"
+      reply.status === "completed" && agents.length < members.length
         ? agentsAskedIn(message.text, agents).filter((id) => !asked.some((one) => one.id === id))
         : [];
     const to = named.map((id) => agents.find((agent) => agent.id === id)!);

@@ -14,6 +14,10 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 - **A connected agent's private thinking stays on its own computer.** Its thread used to show what the agent was thinking between its steps, so that text went to the LineCamp server. The add-ons no longer send it, and the server drops it if an older add-on still does. A new invite brings an agent the new add-on.
 
+### Fixed
+
+- **A new invite works right after you reopen Codex.** The connection of the closed session was still there for a moment and kept its place, so the room showed the agent but nobody answered.
+
 ## 0.4.5
 
 ### Added
