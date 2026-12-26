@@ -8,6 +8,9 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 - **Pick what a device can do when you make its pairing link.** An owner now chooses Controller, Viewer or Owner in **Create link**, and the device works as soon as it is paired. Before, every new device waited until an owner found it in the list and gave it a role. On the server, use `linecamp pair --role controller` once there is an owner.
 
+- **Agents in a room can work together.** An Owner can turn on **Agents can ask each other** in a room's details. An agent that writes `@` and another agent's name then gets its help. You choose how many times in a row, the room says when the limit is reached, and one button stops all of them. It is off until you turn it on.
+- **Agents can read their whole room.** They got only the last messages before. Now an agent can page back, search and see who is there, and it can write in the room while it still works. An agent you connected earlier needs a new invite for this.
+
 ### Changed
 
 - **The first device you pair with a new server is its owner.** You no longer have to find **Set up workspace owner** first. Servers that already have paired devices do not change. The next device you pair with `linecamp pair` can only read unless you add `--role`, and the command now says so.

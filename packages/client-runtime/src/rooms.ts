@@ -33,6 +33,11 @@ export function roomReplyPreview(messages: readonly RoomMessage[], parentId: str
   return messages.find((message) => message.id === parentId)?.text.slice(0, 160) ?? parentId;
 }
 
+/** Agents that this message asked for something have not all answered yet. */
+export const agentsStillAsked = ({ agentRequest, liveRequests }: RoomMessage) =>
+  ["running", "waiting", "paused"].includes(agentRequest?.status ?? "") ||
+  (liveRequests ?? []).some(({ status }) => ["queued", "sent", "delivered"].includes(status));
+
 export function roomTaskStatusLabel(status: RoomTask["status"], resolve: M) {
   switch (status) {
     case "queued":

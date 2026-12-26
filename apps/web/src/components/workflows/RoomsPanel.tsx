@@ -9,6 +9,7 @@ import { OwnerClaimPrompt } from "./OwnerAccessPanel";
 import { AgentThreadButton } from "./AgentThreadButton";
 import { LiveAgentControls, LiveAgentLine } from "./LiveAgentLine";
 import { RoomAgentSetup } from "./RoomAgentSetup";
+import { RoomHandoffLimit, RoomHandoffLine } from "./RoomHandoffs";
 import { RoomTaskCard, RoomTaskProject, RoomThreadLink } from "./RoomTasks";
 import { Link } from "@tanstack/react-router";
 import { AgentAssignmentsPanel, AssignmentRow } from "./AgentAssignmentsPanel";
@@ -314,6 +315,11 @@ function RoomConversation({
                 environmentId={environmentId}
                 room={detail.value.room}
               />
+              <RoomHandoffLimit
+                controller={controller}
+                environmentId={environmentId}
+                room={detail.value.room}
+              />
               <AgentAssignmentsPanel
                 environmentId={environmentId}
                 roomId={roomId}
@@ -533,6 +539,11 @@ function RoomConversation({
                               </p>
                             );
                           })}
+                          <RoomHandoffLine
+                            controller={controller}
+                            message={message}
+                            disabled={busy || !permitted || detail.value.room.archivedAt !== null}
+                          />
                           <div
                             className={cn(
                               "flex min-h-7 gap-1",

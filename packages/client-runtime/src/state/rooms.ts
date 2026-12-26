@@ -121,6 +121,18 @@ export function createRoomRuntime<R, E>(
     label: "rooms:task-project",
     tag: WS_METHODS.roomsSetTaskProject,
   });
+  const agentHandoffs = createEnvironmentRpcCommand(runtime, {
+    label: "rooms:agent-handoffs",
+    tag: WS_METHODS.roomsSetAgentHandoffs,
+  });
+  const resumeHandoff = createEnvironmentRpcCommand(runtime, {
+    label: "rooms:resume-handoff",
+    tag: WS_METHODS.roomsResumeHandoff,
+  });
+  const stopHandoffs = createEnvironmentRpcCommand(runtime, {
+    label: "rooms:stop-handoffs",
+    tag: WS_METHODS.roomsStopHandoffs,
+  });
   const factories = new Map<EnvironmentId, () => string>();
   const controllers = ownerBoundControllerAtoms(
     (environmentId: EnvironmentId, registry) => {
@@ -237,6 +249,12 @@ export function createRoomRuntime<R, E>(
             run(member, { environmentId, input: { roomId, profileId, present } }),
           taskProject: (roomId, projectId) =>
             run(taskProject, { environmentId, input: { roomId, projectId } }),
+          agentHandoffs: (roomId, limit) =>
+            run(agentHandoffs, { environmentId, input: { roomId, limit } }),
+          resumeHandoff: (roomId, messageId) =>
+            run(resumeHandoff, { environmentId, input: { roomId, messageId } }),
+          stopHandoffs: (roomId, messageId) =>
+            run(stopHandoffs, { environmentId, input: { roomId, messageId } }),
           createLive: (input) => run(createLive, { environmentId, input }),
           renewLiveCode: (profileId) => run(renewLiveCode, { environmentId, input: { profileId } }),
           inviteLive: (roomId) => run(inviteLive, { environmentId, input: { roomId } }),

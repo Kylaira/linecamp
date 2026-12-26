@@ -2230,6 +2230,10 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:rooms:settaskproject",
       tag: WS_METHODS.roomsSetTaskProject,
     }),
+    roomsSetAgentHandoffs: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:rooms:setagenthandoffs",
+      tag: WS_METHODS.roomsSetAgentHandoffs,
+    }),
     roomsSetMember: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:rooms:setmember",
       tag: WS_METHODS.roomsSetMember,
