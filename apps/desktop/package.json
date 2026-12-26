@@ -1,6 +1,6 @@
 {
   "name": "@linecamp/desktop",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "private": true,
   "type": "module",
   "main": "dist-electron/boot.cjs",
