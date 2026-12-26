@@ -160,6 +160,20 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("install.sh", (
     expect((await machine.run(machine.command, [])).output).toContain("ran 0.2.0");
   });
 
+  it("replaces a test version with its release, and never goes back", async () => {
+    await using machine = await fixture();
+    await machine.publish("0.2.0-rc.1");
+    expect((await machine.install()).code).toBe(0);
+    await machine.publish("0.2.0");
+    expect((await machine.install()).code).toBe(0);
+    for (const older of ["0.2.0-rc.1", "0.1.9"]) {
+      const result = await machine.install(older);
+      expect(result.code).toBe(1);
+      expect(result.output).toContain(`you have 0.2.0, which is newer than ${older}`);
+    }
+    expect((await machine.run(machine.command, [])).output).toContain("ran 0.2.0");
+  });
+
   it("changes nothing when the download does not match its checksum", async () => {
     await using machine = await fixture();
     await machine.publish("0.2.0");
