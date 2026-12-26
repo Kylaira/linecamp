@@ -22,11 +22,14 @@ import * as NetAddress from "effect/net/NetAddress";
 
 import * as ServerConfig from "./config.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import * as WorkspaceOwner from "./auth/WorkspaceOwner.ts";
 import { hostShellWord } from "./cli/invocation.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import { resolveBaseDir } from "./os-jank.ts";
 
 export interface HeadlessServeAccessInfo {
+  /** The server has an owner, so its startup code pairs a device that can only read. */
+  readonly pairsWithoutRole: boolean;
   readonly connectionString: string;
   readonly token: string;
   readonly pairingUrl: string;
@@ -285,6 +288,13 @@ const formatHeadlessServeOutput = (accessInfo: HeadlessServeAccessInfo): string 
     "",
     renderTerminalQrCode(accessInfo.pairingUrl),
     "",
+    ...(accessInfo.pairsWithoutRole
+      ? [
+          "A new device paired with this can only read until an owner gives it a role.",
+          `To choose the role now, run \`${CLI_NAME} pair --role owner\` instead (or controller, or viewer).`,
+          "",
+        ]
+      : []),
   ].join("\n");
 
 const resolveServeConnectionString = Effect.gen(function* () {
@@ -336,8 +346,14 @@ const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(f
     (yield* resolveTailscaleServeConnectionString(awaitTailscaleServePublished)) ??
     (yield* resolveServeConnectionString);
   const issued = yield* serverAuth.issueStartupPairingCredential();
+  // Only a hint, so a failed read leaves it out.
+  const pairsWithoutRole = yield* (yield* WorkspaceOwner.WorkspaceOwner).pairingOutlook.pipe(
+    Effect.map(({ claimed, nextDeviceOwns }) => claimed && !nextDeviceOwns),
+    Effect.orElseSucceed(() => false),
+  );
 
   return {
+    pairsWithoutRole,
     connectionString,
     token: issued.credential,
     pairingUrl: buildPairingUrl(connectionString, issued.credential),

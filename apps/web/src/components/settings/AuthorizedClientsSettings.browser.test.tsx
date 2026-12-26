@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   primaryEnvironmentId: null as string | null,
   policiesAtom: null as unknown,
   ownerStatusAtom: null as unknown,
+  pairingRoles: true,
   createPairingCredential: vi.fn(),
 }));
 
@@ -42,7 +43,8 @@ vi.mock(import("../../state/server"), async (original) => {
       configValueAtom: Atom.family((environmentId: EnvironmentId) =>
         Atom.make((get) => {
           const managedPolicy = get(policiesAtom).get(environmentId);
-          return managedPolicy === undefined ? undefined : { managedPolicy };
+          const environment = { capabilities: { pairingRoles: state.pairingRoles } };
+          return managedPolicy === undefined ? { environment } : { environment, managedPolicy };
         }),
       ) as never,
     },
@@ -172,6 +174,17 @@ describe("choosing a new device's role", () => {
         expect.objectContaining({ input: expect.objectContaining({ workspaceRole: "viewer" }) }),
       ),
     );
+  });
+
+  it("offers no role on an older server, which would drop it", async () => {
+    state.pairingRoles = false;
+    try {
+      await using screen = await openDialog(true);
+      await expect.element(screen.getByRole("checkbox").first()).toBeVisible();
+      await expect.element(screen.getByRole("radio").first()).not.toBeInTheDocument();
+    } finally {
+      state.pairingRoles = true;
+    }
   });
 
   it("keeps the permission list, and sends no role, on a server without an owner", async () => {

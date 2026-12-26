@@ -390,9 +390,13 @@ export const prepareDesktopSshEnvironment = Effect.fn("web.connectionPlatform.ss
       });
       // Stored grants never widen; re-pair tokens missing newer standard scopes.
       const granted = session.permissions ?? session.scopes ?? [];
+      // A role holds scopes back too, and pairing again would lose the role.
+      const bootstrapState = session.coordinatorBootstrap;
+      const limitedByRole =
+        bootstrapState?.ownerClaimed === true && !bootstrapState.currentSessionIsOwner;
       if (
         session.authenticated &&
-        AuthStandardClientScopes.every((scope) => granted.includes(scope))
+        (limitedByRole || AuthStandardClientScopes.every((scope) => granted.includes(scope)))
       ) {
         return { bootstrap, bearerToken };
       }

@@ -658,8 +658,12 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
   const ownerStatus = useAtomValue(
     serverEnvironment.workspaceOwnerStatus({ environmentId, input: {} }),
   );
-  // A server without an owner has no roles to give, and only an owner may give one.
-  const choosesRole = ownerStatus._tag === "Success" && ownerStatus.value.currentSessionIsOwner;
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  // Only an owner may give a role, and an older server would drop it without a word.
+  const choosesRole =
+    config?.environment?.capabilities.pairingRoles === true &&
+    ownerStatus._tag === "Success" &&
+    ownerStatus.value.currentSessionIsOwner;
   const [pairingRole, setPairingRole] = useState<WorkspaceRole>("controller");
   const [dialogOpen, setDialogOpen] = useState(false);
   const pairingDialogSessionRef = useRef(0);

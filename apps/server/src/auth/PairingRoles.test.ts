@@ -7,8 +7,11 @@ import {
   type WorkspaceRole,
 } from "@linecamp/contracts";
 import { expect, it } from "@effect/vitest";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
@@ -42,6 +45,15 @@ const setup = Effect.gen(function* () {
     auth
       .createBrowserSession(credential, device)
       .pipe(Effect.flatMap(({ sessionToken }) => signedIn(sessionToken)));
+  /** One browser that opens each code in turn, signed in from the one before. */
+  const sameBrowser = () => {
+    let cookie: string | undefined;
+    return (credential: string) =>
+      auth.createBrowserSession(credential, device, cookie).pipe(
+        Effect.tap(({ sessionToken }) => Effect.sync(() => (cookie = sessionToken))),
+        Effect.flatMap(({ sessionToken }) => signedIn(sessionToken)),
+      );
+  };
   const openInApp = (credential: string, proofKeyThumbprint?: string) =>
     auth
       .exchangeBootstrapCredentialForAccessToken(
@@ -61,14 +73,26 @@ const setup = Effect.gen(function* () {
   const firstOwner = Effect.gen(function* () {
     return yield* openInBrowser((yield* hostLink()).credential);
   });
-  return { auth, sessions, owners, openInBrowser, openInApp, roleOf, hostLink, firstOwner };
+  const claimed = owners.pairingOutlook.pipe(Effect.map((outlook) => outlook.claimed));
+  return {
+    auth,
+    sessions,
+    owners,
+    claimed,
+    openInBrowser,
+    sameBrowser,
+    openInApp,
+    roleOf,
+    hostLink,
+    firstOwner,
+  };
 });
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))("pairing roles", (it) => {
   it.effect("makes the first device of a new server its owner, and only that one", () =>
     Effect.gen(function* () {
-      const { owners, openInBrowser, openInApp, roleOf, hostLink, firstOwner } = yield* setup;
-      expect(yield* owners.isClaimed).toBe(false);
+      const { claimed, openInBrowser, openInApp, roleOf, hostLink, firstOwner } = yield* setup;
+      expect(yield* claimed).toBe(false);
       const first = yield* firstOwner;
       expect(yield* roleOf(first)).toBe("owner");
       const browser = yield* openInBrowser((yield* hostLink()).credential);
@@ -101,32 +125,124 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))("pairing 
 
   it.effect("takes nothing from the devices of a server that has no owner yet", () =>
     Effect.gen(function* () {
-      const { sessions, owners, openInBrowser, hostLink } = yield* setup;
+      const { sessions, claimed, openInBrowser, hostLink } = yield* setup;
       const legacy = yield* sessions.issue({ audience: "unknown" });
       yield* openInBrowser((yield* hostLink()).credential);
-      expect(yield* owners.isClaimed).toBe(false);
+      expect(yield* claimed).toBe(false);
       yield* sessions.revoke(legacy.sessionId);
       expect((yield* hostLink("controller").pipe(Effect.flip))._tag).toBe(
         "ServerAuthPairingRoleRefusedError",
       );
       // Someone at the server can still name the owner outright.
       yield* openInBrowser((yield* hostLink("owner")).credential);
-      expect(yield* owners.isClaimed).toBe(true);
+      expect(yield* claimed).toBe(true);
     }).pipe(Effect.provide(layerTest)),
   );
 
-  it.effect("never makes a linked server's or a narrowed device the owner", () =>
+  it.effect.each<
+    readonly [
+      string,
+      NonNullable<Parameters<EnvironmentAuth.EnvironmentAuth["Service"]["createPairingLink"]>[0]>,
+    ]
+  >([
+    ["a linked server's device", { audience: "peer" }],
+    ["a narrowed device", { scopes: ["orchestration:read"] }],
+    ["a LineCamp Connect device", { subject: EnvironmentAuth.CLOUD_CONNECT_SUBJECT }],
+  ])("never makes %s the owner, even alone", ([, link]) =>
     Effect.gen(function* () {
-      const { auth, owners, openInBrowser } = yield* setup;
-      const peer = yield* auth.createPairingLink({ audience: "peer" });
-      yield* openInBrowser(peer.credential);
-      const narrow = yield* auth.createPairingLink({ scopes: ["orchestration:read"] });
-      yield* openInBrowser(narrow.credential);
-      const connect = yield* auth.createPairingLink({
-        subject: EnvironmentAuth.CLOUD_CONNECT_SUBJECT,
+      const { auth, claimed, openInBrowser } = yield* setup;
+      yield* openInBrowser((yield* auth.createPairingLink(link)).credential);
+      expect(yield* claimed).toBe(false);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("keeps the owner when their browser opens another code", () =>
+    Effect.gen(function* () {
+      const { auth, sameBrowser, openInBrowser, roleOf, hostLink } = yield* setup;
+      const open = sameBrowser();
+      const first = yield* open((yield* hostLink()).credential);
+      // With another device signed in, only what the browser already held can keep it the owner.
+      yield* openInBrowser((yield* hostLink("controller")).credential);
+      expect(yield* roleOf(yield* open((yield* hostLink()).credential))).toBe("owner");
+      const startup = yield* auth.issueStartupPairingCredential();
+      const again = yield* open(startup.credential);
+      expect(yield* roleOf(again)).toBe("owner");
+      const ownViewerLink = yield* auth.issuePairingCredential(
+        { workspaceRole: "viewer" },
+        undefined,
+        again.sessionId,
+      );
+      expect(yield* roleOf(yield* open(ownViewerLink.credential))).toBe("owner");
+      expect((yield* roleOf(first).pipe(Effect.flip)).reason).toBe("session_unavailable");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect(
+    "raises a browser that opens a code with a higher role, and passes on no lost one",
+    () =>
+      Effect.gen(function* () {
+        const { auth, owners, sameBrowser, roleOf, hostLink, firstOwner } = yield* setup;
+        const owner = yield* firstOwner;
+        const open = sameBrowser();
+        yield* open((yield* hostLink("viewer")).credential);
+        const raised = yield* open((yield* hostLink("controller")).credential);
+        expect(yield* roleOf(raised)).toBe("controller");
+        yield* auth.revokeSession(raised.sessionId);
+        expect(yield* roleOf(yield* open((yield* hostLink()).credential))).toBe("unassigned");
+        const second = yield* open((yield* hostLink("controller")).credential);
+        yield* owners.unbindSession(owner, second.sessionId);
+        expect(yield* roleOf(yield* open((yield* hostLink()).credential))).toBe("unassigned");
+      }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("lets the only owner back in after their sign-in ends", () =>
+    Effect.gen(function* () {
+      const { auth, owners, openInBrowser, openInApp, roleOf, hostLink, firstOwner } = yield* setup;
+      const first = yield* firstOwner;
+      const { principalId } = yield* owners.requireOwner(first);
+      yield* TestClock.adjust(Duration.days(31));
+      const back = yield* openInBrowser((yield* hostLink()).credential);
+      expect(yield* owners.requireOwner(back)).toMatchObject({ principalId, role: "owner" });
+      // Not while anyone else is signed in: they would gain an owner nobody chose.
+      yield* openInApp((yield* hostLink("controller")).credential, "app-key");
+      yield* auth.revokeSession(back.sessionId);
+      expect(yield* roleOf(yield* openInBrowser((yield* hostLink()).credential))).toBe(
+        "unassigned",
+      );
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("keeps an app that owns a new server through the startup code signed in", () =>
+    Effect.gen(function* () {
+      const { auth, sessions, roleOf } = yield* setup;
+      const { credential } = yield* auth.issueStartupPairingCredential();
+      const paired = yield* auth.exchangeBootstrapCredentialForAccessToken(
+        credential,
+        undefined,
+        device,
+        { proofKeyThumbprint: "app-key" },
+      );
+      yield* TestClock.adjust(Duration.minutes(50));
+      const renewed = yield* auth.renewAccessToken(paired.access_token, "app-key", Effect.void);
+      yield* TestClock.adjust(Duration.minutes(50));
+      expect(yield* roleOf(yield* sessions.verify(renewed.access_token))).toBe("owner");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("signs out a device whose role could not be saved", () =>
+    Effect.gen(function* () {
+      const { auth, sessions, hostLink, firstOwner } = yield* setup;
+      const sql = yield* SqlClient.SqlClient;
+      const owner = yield* firstOwner;
+      const { credential } = yield* hostLink("controller");
+      yield* sql`CREATE TRIGGER refuse_roles BEFORE INSERT ON workspace_owner_sessions
+        BEGIN SELECT RAISE(ABORT, 'refused'); END`;
+      expect(yield* auth.createBrowserSession(credential, device).pipe(Effect.flip)).toMatchObject({
+        _tag: "ServerAuthWorkspaceRoleError",
       });
-      yield* openInBrowser(connect.credential);
-      expect(yield* owners.isClaimed).toBe(false);
+      expect((yield* sessions.listActive()).map((session) => session.sessionId)).toEqual([
+        owner.sessionId,
+      ]);
     }).pipe(Effect.provide(layerTest)),
   );
 

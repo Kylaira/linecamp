@@ -525,7 +525,7 @@ export class ServerAuthPairingRoleRefusedError extends Schema.TaggedError<Server
       case "owner_required":
         return "Only an owner can choose the role of a new device.";
       case "no_owner_yet":
-        return "This server has no owner yet. Pair the owner's device first, with the role owner.";
+        return "This server has no owner yet. Pair or choose the owner's device first. Once there is an owner, devices without a role can only read.";
       case "owner_permissions":
         return "An owner needs permission to manage access and to run tasks. Leave the permissions at their default.";
     }
@@ -1074,29 +1074,36 @@ export const make = Effect.gen(function* () {
 
   /** A device has its role before its client hears it is paired, or it is not paired at all. */
   const admitPaired =
-    (grant: ResolvedBootstrapGrant) =>
+    (grant: ResolvedBootstrapGrant, replacedSessionId?: AuthSessionId) =>
     <E>(issue: Effect.Effect<SessionStore.IssuedSession, E>) =>
-      issue.pipe(
-        Effect.tap((session) =>
-          workspaceOwner
-            .admitPairedSession({
-              session,
-              roleGrant: grant.workspaceRole,
-              mayOwnNewServer:
-                grant.method === "one-time-token" &&
-                grant.audience === "client" &&
-                (grant.subject === PAIRING_LINK_SUBJECT ||
-                  grant.subject === INTERNAL_ADMINISTRATIVE_BOOTSTRAP_SUBJECT),
-            })
-            .pipe(
-              Effect.tapError(() =>
-                sessions.revoke(session.sessionId).pipe(Effect.ignore({ log: true })),
-              ),
-              Effect.mapError((cause) => new ServerAuthWorkspaceRoleError({ cause })),
+      Effect.gen(function* () {
+        // Read before the new session replaces it: a session ended meanwhile passes nothing on.
+        const replacesLive =
+          replacedSessionId !== undefined &&
+          (yield* sessions.verifyActive(replacedSessionId).pipe(
+            Effect.as(true),
+            Effect.orElseSucceed(() => false),
+          ));
+        const session = yield* issue;
+        yield* workspaceOwner
+          .admitPairedSession({
+            session,
+            roleGrant: grant.workspaceRole,
+            replacedSessionId: replacesLive ? replacedSessionId : undefined,
+            mayOwnServer:
+              grant.method === "one-time-token" &&
+              grant.audience === "client" &&
+              (grant.subject === PAIRING_LINK_SUBJECT ||
+                grant.subject === INTERNAL_ADMINISTRATIVE_BOOTSTRAP_SUBJECT),
+          })
+          .pipe(
+            Effect.tapError(() =>
+              sessions.revoke(session.sessionId).pipe(Effect.ignore({ log: true })),
             ),
-        ),
-        Effect.uninterruptible,
-      );
+            Effect.mapError((cause) => new ServerAuthWorkspaceRoleError({ cause })),
+          );
+        return session;
+      }).pipe(Effect.uninterruptible);
 
   const createBrowserSession: EnvironmentAuth["Service"]["createBrowserSession"] = Effect.fn(
     "EnvironmentAuth.createBrowserSession",
@@ -1151,7 +1158,12 @@ export const make = Effect.gen(function* () {
         })
         .pipe(
           Effect.mapError((cause) => new ServerAuthAuthenticatedSessionIssueError({ cause })),
-          admitPaired(grant),
+          admitPaired(
+            grant,
+            previousSession?.method === "browser-session-cookie"
+              ? previousSession.sessionId
+              : undefined,
+          ),
         ),
     );
     return {
@@ -1290,12 +1302,13 @@ export const make = Effect.gen(function* () {
               if (grantedScopes.length === 0) {
                 return yield* new ServerAuthScopeNotGrantedError({});
               }
-              // Only plain pairing links renew. LineCamp Connect, CLI, desktop and peer sessions keep
+              // Only pairing links renew, the startup one included. LineCamp Connect, CLI, desktop and peer sessions keep
               // their own lifetimes, so unlinking Connect or rotating a credential still cuts off.
               const renewable =
                 input?.proofKeyThumbprint !== undefined &&
                 grant.method === "one-time-token" &&
-                grant.subject === PAIRING_LINK_SUBJECT;
+                (grant.subject === PAIRING_LINK_SUBJECT ||
+                  grant.subject === INTERNAL_ADMINISTRATIVE_BOOTSTRAP_SUBJECT);
               if (renewable && input?.consumeProof !== undefined) {
                 yield* input.consumeProof;
               }
@@ -1365,7 +1378,9 @@ export const make = Effect.gen(function* () {
     }
     const workspaceRoleError = (cause: unknown) => new ServerAuthWorkspaceRoleError({ cause });
     if (input.callerSessionId === undefined) {
-      const claimed = yield* workspaceOwner.isClaimed.pipe(Effect.mapError(workspaceRoleError));
+      const { claimed } = yield* workspaceOwner.pairingOutlook.pipe(
+        Effect.mapError(workspaceRoleError),
+      );
       if (!claimed && role !== "owner") {
         return yield* new ServerAuthPairingRoleRefusedError({ reason: "no_owner_yet" });
       }

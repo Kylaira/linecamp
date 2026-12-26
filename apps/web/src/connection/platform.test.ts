@@ -60,6 +60,7 @@ function makeBridge(
     readonly failDescriptor?: boolean;
     readonly savedTokenRejected?: boolean;
     readonly savedTokenPermissions?: ReadonlyArray<string>;
+    readonly savedTokenRoleLimited?: boolean;
   },
 ): DesktopBridge {
   return {
@@ -89,6 +90,9 @@ function makeBridge(
       return {
         authenticated: options?.savedTokenRejected !== true,
         permissions: options?.savedTokenPermissions ?? AuthStandardClientScopes,
+        ...(options?.savedTokenRoleLimited
+          ? { coordinatorBootstrap: { ownerClaimed: true, currentSessionIsOwner: false } }
+          : {}),
       };
     },
     fetchSshEnvironmentDescriptor: async () => {
@@ -311,6 +315,27 @@ describe("desktop SSH pairing", () => {
 
       expect(prepared.bearerToken).toBe("bearer-token");
       expect(calls).toEqual(["ensure", "descriptor", "session", "ensure", "descriptor", "token"]);
+    }),
+  );
+
+  it.effect("keeps a saved token whose role holds back standard scopes", () =>
+    Effect.gen(function* () {
+      const calls: string[] = [];
+
+      const prepared = yield* prepareDesktopSshEnvironment(
+        makeBridge(calls, {
+          savedTokenPermissions: ["orchestration:read", "orchestration:operate"],
+          savedTokenRoleLimited: true,
+        }),
+        {
+          target: TARGET,
+          expectedEnvironmentId: EnvironmentId.make("environment-ssh"),
+          bearerToken: "saved-token",
+        },
+      );
+
+      expect(prepared.bearerToken).toBe("saved-token");
+      expect(calls).toEqual(["ensure", "descriptor", "session"]);
     }),
   );
 

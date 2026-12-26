@@ -231,6 +231,7 @@ export const make = Effect.gen(function* () {
       verifiedTasks: true,
       workspaceOwner: true,
       agentProfiles: true,
+      pairingRoles: true,
       liveAgents: true,
       liveAgentInvites: true,
       agentAssignments: true,

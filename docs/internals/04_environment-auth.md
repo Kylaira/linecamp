@@ -66,10 +66,13 @@ owner's code is checked again when it is spent: if that session is no longer an 
 device pairs without a role. A role caps the session as usual, so an Owner code needs the permissions
 an owner acts with. A Controller or Viewer code approves an outside agent for reading only.
 
-A code without a role gives none, with one exception: on a server with no owner, a plain code or the
-startup link makes its device the Owner when no other client session is active. With other devices
-active nothing is claimed, because an owner would take their full control away. Codes from linked
-servers, LineCamp Connect and the desktop app's own sign-in never claim.
+A code without a role gives none, with one exception: a plain code or the startup link makes its
+device the Owner when no other client session is active, on a new server and on one whose only owner's
+session has ended. With other devices active it does not, because an owner nobody chose would take
+their control away. Codes from linked servers, LineCamp Connect and the desktop app's own sign-in
+never do this. A browser that opens another code keeps the role of the live session it replaces if
+that is the higher one, so opening a link cannot cost a server its last owner. Startup codes renew
+like pairing codes, since the session they make can own the server.
 
 Legacy sessions without an audience remain denied until paired again, unless a host-local administrator
 explicitly confirms that exact historical session with `auth owner recover --confirm-legacy-client`.

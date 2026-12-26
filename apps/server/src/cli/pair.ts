@@ -151,6 +151,15 @@ export class TailscaleServeFailedError extends Schema.TaggedError<TailscaleServe
   }
 }
 
+export class PairingRolesUnsupportedError extends Schema.TaggedError<PairingRolesUnsupportedError>()(
+  "PairingRolesUnsupportedError",
+  { serverVersion: Schema.String },
+) {
+  override get message(): string {
+    return `The running server (${this.serverVersion}) cannot give a device a role when it pairs. Restart or update it, then try again.`;
+  }
+}
+
 export class TailscaleOperatorRequiredError extends Schema.TaggedError<TailscaleOperatorRequiredError>()(
   "TailscaleOperatorRequiredError",
   { cause: Schema.Defect() },
@@ -487,6 +496,21 @@ const resolveTailscalePairingBase = Effect.fn("pair.resolveTailscalePairingBase"
   },
 );
 
+/** Says what the role, or going without one, means for the devices involved. */
+export const pairingRoleNote = (
+  outlook: { readonly claimed: boolean; readonly nextDeviceOwns: boolean },
+  role: WorkspaceRole | undefined,
+): string | undefined => {
+  if (outlook.nextDeviceOwns) return undefined;
+  if (role === undefined && outlook.claimed) {
+    return "This device will have no role, so it can only read until an owner gives it one. To choose now, run this again with --role owner, --role controller or --role viewer.";
+  }
+  if (role === "owner" && !outlook.claimed) {
+    return "This device becomes the server's owner. Your devices that are already paired can then only read, until you give them a role in Settings → Agents and rooms → Device access.";
+  }
+  return undefined;
+};
+
 const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
   readonly config: ServerConfig.ServerConfig["Service"];
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
@@ -503,8 +527,8 @@ const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
       ...(Option.isSome(input.ttl) ? { ttl: input.ttl.value } : {}),
       ...(Option.isSome(input.role) ? { workspaceRole: input.role.value } : {}),
     });
-    const hasOwner = yield* (yield* WorkspaceOwner.WorkspaceOwner).isClaimed;
-    return { ...issued, needsRole: hasOwner && Option.isNone(input.role) };
+    const outlook = yield* (yield* WorkspaceOwner.WorkspaceOwner).pairingOutlook;
+    return { ...issued, note: pairingRoleNote(outlook, Option.getOrUndefined(input.role)) };
   }).pipe(
     Effect.provide(
       EnvironmentAuth.layerRuntime.pipe(
@@ -528,9 +552,9 @@ const labelFlag = Flag.String("label").pipe(
   Flag.optional,
 );
 
-const roleFlag = Flag.Literals("role", WorkspaceRole.literals).pipe(
+export const roleFlag = Flag.Literals("role", WorkspaceRole.literals).pipe(
   Flag.withDescription(
-    "What the paired device may do: owner, controller or viewer. Without it, a device paired after the first can only read until an owner gives it a role.",
+    "What the paired device may do. Without it, the first device becomes the owner and later ones can only read until an owner gives them a role.",
   ),
   Flag.optional,
 );
@@ -586,6 +610,12 @@ export const pairCommand = Command.make("pair", {
         });
       }
 
+      if (Option.isSome(flags.role) && target.descriptor.capabilities.pairingRoles !== true) {
+        return yield* new PairingRolesUnsupportedError({
+          serverVersion: target.descriptor.serverVersion,
+        });
+      }
+
       const notes: Array<string> = [];
       let pairingBaseUrl: string;
       if (flags.tailscale) {
@@ -635,11 +665,7 @@ export const pairCommand = Command.make("pair", {
         label: flags.label,
         role: flags.role,
       });
-      if (issued.needsRole) {
-        notes.push(
-          "This device will have no role, so it can read at most. To choose what it may do, run this again with --role owner, --role controller or --role viewer.",
-        );
-      }
+      if (issued.note !== undefined) notes.push(issued.note);
       const pairingUrl = buildPairingUrl(pairingBaseUrl, issued.credential);
 
       yield* Console.log(
