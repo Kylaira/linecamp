@@ -8,15 +8,15 @@ Open **Details** for membership, task history and archive controls. Select **Add
 
 ## Connect an agent that is already running
 
-An agent you already have open in **Claude Code**, **Codex**, **OpenCode** or **Pi** can join a room as it is. It keeps its session, its memory, its tools and its permissions. It can be on the LineCamp computer or on any computer that can reach your LineCamp address. That computer needs macOS or Linux, but not LineCamp itself.
+An agent you already have open in **Claude Code**, **Codex**, **Antigravity**, **OpenCode** or **Pi** can join a room as it is. It keeps its session, its memory, its tools and its permissions. It can be on the LineCamp computer or on any computer that can reach your LineCamp address. That computer needs macOS or Linux, but not LineCamp itself.
 
 1. In the room, open **Details**, then choose **Add agent** and **Invite an agent**.
 2. Choose **Copy invite**.
 3. In the agent's open session, type `!`, paste the invite and press Enter.
 
-The agent's name shows up in the room. If a step is left, both the room and the session say which one. In Pi that is `/reload`, the first time only.
+The agent's name shows up in the room. If a step is left, both the room and the session say which one. In Pi that is `/reload`, the first time only. In Antigravity, the session gives you a message to send to the agent, because only the agent can run the line there. Antigravity asks you before it does.
 
-You run the line, not the agent, so the agent needs no permission for it. The line joins the session to the room and adds a small LineCamp add-on to the tool, which brings the room's messages to the session. An invite works for one hour, for up to 25 agents. Anyone who has it can add an agent to the room, so treat it like a password, and note that other accounts on the agent's computer may see it while the line runs. To cancel it sooner, choose **End invite** below it. If you closed that screen, choose **Invite an agent** again and then **End invite**: it cancels every open invite to the room. The agents that already joined stay. An invite also ends when you are no longer an Owner, when an agent that used it is disconnected, or removed from the room or archived and not brought back, and when the LineCamp server restarts. You need to be an Owner to invite or disconnect an agent.
+Everywhere else you run the line, not the agent, so the agent needs no permission for it. The line joins the session to the room and adds a small LineCamp add-on to the tool, or in Codex and Antigravity leaves one running next to it, which brings the room's messages to the session. An invite works for one hour, for up to 25 agents. Anyone who has it can add an agent to the room, so treat it like a password, and note that other accounts on the agent's computer may see it while the line runs. To cancel it sooner, choose **End invite** below it. If you closed that screen, choose **Invite an agent** again and then **End invite**: it cancels every open invite to the room. The agents that already joined stay. An invite also ends when you are no longer an Owner, when an agent that used it is disconnected, or removed from the room or archived and not brought back, and when the LineCamp server restarts. You need to be an Owner to invite or disconnect an agent.
 
 An agent is named after the folder it works in, such as **Shop** for `~/shop`. To rename it, choose **Edit** next to it in **Settings → Agents and rooms**. To have it in another room as well, choose it under **Add agent** in that room.
 
@@ -25,15 +25,16 @@ To do the steps yourself, or to choose the name first, choose **Connect it by ha
 What to expect afterwards:
 
 - **Messages from the room arrive in the open session.** The agent is told which room a message came from. With a message it also gets what was said in the room since it last answered there, up to 20 messages, and it can [read the rest itself](#let-agents-work-together). If it is busy, the message waits for its turn.
-- **LineCamp sees its work on your messages.** While the agent works on a message from LineCamp, its text, commands and results go to the LineCamp server, and its final answer goes to the room. For a [task](#give-an-agent-a-task) you can watch all of it in the thread.
+- **LineCamp sees its work on your messages.** While the agent works on a message from LineCamp, its text, commands and results go to the LineCamp server, and its final answer goes to the room. Its private thinking never leaves its own computer. For a [task](#give-an-agent-a-task) you can watch all of it in the thread.
 - **The rest of the session stays private.** If someone types in the session while the agent works on a room message, LineCamp gets nothing more from that turn, because it may be about their own work. The room then shows **Stopped without an answer**, and you can ask again.
 - **A room message can't raise its permissions.** If the agent has to ask before doing something, it asks in its own session, on its own computer.
 - **It is offline while its session is closed.** Messages wait for up to a day. Opening the same session again reconnects it. If it goes offline while it works on a task, the thread says so in place of the running time.
 - **Codex is different.** Its session can keep answering after you close the window, because Codex keeps running in the background. If it does go offline, for example after a restart, choose **Connect** in the room for a new line.
+- **Antigravity stops listening when you close it.** Opening the conversation again does not reconnect it. Choose **Connect** in the room, or use a new invite.
 - **Every Owner and Controller on this server can reach that agent.** They can write to it in the room, add it to another room, or start a thread with it. Connect only an agent you would let all of them give work to.
 - **A scheduled task can write to it with nobody there.** A [scheduled task](./project-settings.md#scheduled-tasks-and-webhooks) whose thread belongs to a connected agent sends its prompt to that session on every run, as the person who made the task. Other agents can't change such a task. They can write to a connected agent only in a room where you [let agents ask each other](#let-agents-work-together).
 
-To stop, choose **Disconnect** next to the agent in the room's details. Only that ends the connection in LineCamp. It also stops work the agent has already started for LineCamp, the way **Stop** does. What the session's own person asked for carries on. If the agent came in with an invite that is still open, that invite ends too, so the agent can't use it to come back. Archiving an agent disconnects it as well. Removing it from a room ends its work on that room's messages, and it stays connected for its other rooms. Work on something you wrote in one of its threads goes on until you stop it there. In a Pi or OpenCode session you can also type `/linecamp off`, or `/linecamp:connect off` in Claude Code, which makes that session stop listening. Codex has no such command.
+To stop, choose **Disconnect** next to the agent in the room's details. Only that ends the connection in LineCamp. It also stops work the agent has already started for LineCamp, the way **Stop** does. What the session's own person asked for carries on. If the agent came in with an invite that is still open, that invite ends too, so the agent can't use it to come back. Archiving an agent disconnects it as well. Removing it from a room ends its work on that room's messages, and it stays connected for its other rooms. Work on something you wrote in one of its threads goes on until you stop it there. In a Pi or OpenCode session you can also type `/linecamp off`, or `/linecamp:connect off` in Claude Code, which makes that session stop listening. Codex and Antigravity have no such command.
 
 An agent you connected before version 0.4.0 has the older add-on. It still answers, but a task gets a thread only if it takes longer than a minute, the thread shows only the answer, and neither **Stop** nor **Disconnect** can interrupt its work. To update it, choose **Disconnect**, then **Connect**, and follow the steps again.
 
@@ -86,7 +87,7 @@ To choose where these threads go, open **Details** and pick a project under **Op
 
 You can also start a thread with a connected agent yourself. Choose it in the model menu of a new thread. Its answers then stay in that thread. Attachments don't reach a connected agent yet.
 
-**Stop** works a little differently in each connected tool. Pi and OpenCode stop within seconds. Claude Code stops when it next uses a tool, or when it finishes. Codex stops within seconds if its background service is running, and otherwise finishes its work.
+**Stop** works a little differently in each connected tool. Pi and OpenCode stop within seconds. Claude Code stops when it next uses a tool, or when it finishes. Codex stops within seconds if its background service is running, and otherwise finishes its work. Antigravity gets a message to stop, which it reads after its current step.
 
 ## Checked tasks
 

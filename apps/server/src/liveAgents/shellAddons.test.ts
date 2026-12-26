@@ -13,7 +13,14 @@ import * as Effect from "effect/Effect";
 import { address, layerHttp, replyTo, setup, until, workOn } from "./LiveAgents.testkit.ts";
 import * as LiveAgentTurns from "./LiveAgentTurns.ts";
 
-const prepare = (tool: "codex" | "claude" | "invite") =>
+const CURL = `#!/bin/sh
+for option in "$@"; do
+  case $option in log@* | event@*) cat "\${option#*@}" >>"$HOME/sent" ;; esac
+done
+exec /usr/bin/curl "$@"
+`;
+
+const prepare = (tool: "antigravity" | "codex" | "claude" | "invite") =>
   Effect.gen(function* () {
     const base = yield* address;
     const folder = yield* Effect.acquireRelease(
@@ -25,7 +32,21 @@ const prepare = (tool: "codex" | "claude" | "invite") =>
     yield* Effect.promise(async () =>
       NodeFSP.writeFile(script, await (await fetch(`${base}/api/live-agents/${tool}.sh`)).text()),
     );
-    return { base, folder, script, saved: NodePath.join(folder, ".config/linecamp/live") };
+    // Stands in front of curl, and keeps what the add-on sends from the session's own file.
+    const bin = NodePath.join(folder, "bin");
+    const sent = NodePath.join(folder, "sent");
+    yield* Effect.promise(async () => {
+      await NodeFSP.mkdir(bin);
+      await NodeFSP.writeFile(NodePath.join(bin, "curl"), CURL, { mode: 0o755 });
+    });
+    return {
+      base,
+      folder,
+      bin,
+      script,
+      saved: NodePath.join(folder, ".config/linecamp/live"),
+      leftTheSession: Effect.sync(() => NodeFS.readFileSync(sent, "utf8")),
+    };
   });
 /** Runs a command to its end, or until the test does. */
 const start = (
@@ -88,7 +109,8 @@ case $5 in
     item '{"type":"CommandExecution","id":"c1","command":["/bin/zsh","-lc","ls"],"status":"failed","aggregated_output":"no \\"files\\""}'
     item '{"type":"FileChange","id":"f1","status":"completed","changes":{"/a b.txt":{"type":"update","unified_diff":"-1\\n+2"}}}'
     printf '{"type":"event_msg","payload":{"type":"item_comp' >>"$file"
-    (sleep 3; printf 'leted","item":{"type":"Reasoning","id":"r1","summary_text":["Thinking"]}}}\\n' >>"$file") >/dev/null 2>&1 &
+    (sleep 3; printf 'leted","item":{"type":"Reasoning","id":"r1","summary_text":["A thought"]}}}\\n' >>"$file"
+      item '{"type":"AgentMessage","id":"m3","content":[{"type":"Text","text":"Found it."}]}') >/dev/null 2>&1 &
     exit ;;
   *private*) printf '{"payload":{"item":{"type":"UserMessage","text":"my own work"}}}\\n' >>"$file" ;;
 esac
@@ -98,11 +120,9 @@ printf '{"type":"event_msg","payload":{"type":"task_complete","last_agent_messag
 /** A room, and a Codex session that the add-on can be pasted into. */
 const openCodex = Effect.gen(function* () {
   const room = yield* setup;
-  const { base, folder, script, saved } = yield* prepare("codex");
-  const bin = NodePath.join(folder, "bin");
+  const { base, folder, bin, script, saved, leftTheSession } = yield* prepare("codex");
   const session = NodePath.join(folder, "codex");
   yield* Effect.promise(async () => {
-    await NodeFSP.mkdir(bin);
     await NodeFSP.mkdir(NodePath.join(folder, ".codex/sessions"), { recursive: true });
     await NodeFSP.writeFile(NodePath.join(folder, ".codex/sessions/rollout-thread-1.jsonl"), "");
     await NodeFSP.writeFile(NodePath.join(bin, "codex"), FAKE_CODEX, { mode: 0o755 });
@@ -119,12 +139,12 @@ const openCodex = Effect.gen(function* () {
     const code = yield* room.add("ava", "Ava");
     yield* start(session, ["-c", `sh "${script}" "${base}" "${code}"; read -r _`], env, null);
   });
-  return { room, base, folder, script, saved, env, connect };
+  return { room, base, folder, script, saved, leftTheSession, env, connect };
 });
 
 it.live("answers from an open Codex session", () =>
   Effect.gen(function* () {
-    const { room, base, folder, script, saved, env, connect } = yield* openCodex;
+    const { room, base, folder, script, saved, leftTheSession, env, connect } = yield* openCodex;
     const { live, caller, post, messages, statuses, taskThread } = room;
     const outside = yield* start("sh", [script, base, "code"], { ...env, CODEX_THREAD_ID: "" }, "");
     expect((yield* outside.ended).stdout).toContain("into the Codex session");
@@ -154,9 +174,10 @@ it.live("answers from an open Codex session", () =>
         input: '{"path":"/a b.txt","diff":"-1\\n+2"}',
         text: "",
       },
-      { kind: "reasoning", status: "completed", text: "Thinking" },
+      { kind: "text", status: "completed", text: "Found it." },
     ];
     expect(yield* workOn("c:ava", (turn) => turn.items.length === 4)).toEqual(steps);
+    expect(yield* leftTheSession).not.toContain("A thought");
     expect(yield* taskThread("c")).not.toBeNull();
     yield* (yield* LiveAgentTurns.LiveAgentTurns).stop("c:ava");
     // It takes the next message only once the stopped turn has ended, and Codex then holds it.
@@ -209,6 +230,152 @@ it.live("ends a Codex session's work when it is disconnected", () =>
 );
 
 /**
+ * Stands in for Antigravity's sender: records the message and the turn it starts the way Antigravity
+ * does. It leaves the command for the first message running, and works on "fix" until the agent is told
+ * to stop. Then the session's own person starts a turn.
+ */
+const FAKE_SENDER = `#!/bin/sh
+[ "$1 $2 $3" = "agentapi send-message conversation-1" ] || exit 1
+line() { printf '{"step_index":%s,"source":"%s","type":"%s","status":"DONE",%s}\\n' "$@" >>"$ANTIGRAVITY_LOG"; }
+before=$(tail -n 1 "$ANTIGRAVITY_LOG")
+line 1 SYSTEM SYSTEM_MESSAGE "\\"content\\":\\"$(printf '%s' "$4" | head -n 1)\\""
+case $4 in
+  *"pressed Stop"*)
+    line 5 MODEL PLANNER_RESPONSE '"content":"Stopped."'
+    line 6 USER_EXPLICIT USER_INPUT '"content":"my own work"'
+    ;;
+  *Fourth*)
+    case $before in
+      *USER_INPUT*) line 8 MODEL PLANNER_RESPONSE '"content":"Too early"' ;;
+      *) line 8 MODEL PLANNER_RESPONSE '"content":"Fourth done"' ;;
+    esac
+    ;;
+  *"fix it"*)
+    line 2 MODEL PLANNER_RESPONSE '"thinking":"A \\"thought\\"","content":"TASK: Fix it\\n\\nLooking.","tool_calls":[{"name":"run_command","args":{"CommandLine":"\\"ls\\"","toolSummary":"\\"List\\""}},{"name":"read_file","args":{"Path":"\\"/a b.txt\\""}}]'
+    line 3 MODEL GENERIC '"exit_code":1,"content":"Created At: now\\nCompleted At: now\\nno \\"files\\""'
+    ;;
+  *private*)
+    line 2 USER_EXPLICIT USER_INPUT '"content":"my own work"'
+    line 3 MODEL PLANNER_RESPONSE '"content":"About my own work"'
+    ;;
+  *)
+    line 2 MODEL PLANNER_RESPONSE '"tool_calls":[{"name":"run_command","args":{"CommandLine":"make"}}]'
+    printf '{"step_index":3,"source":"MODEL","type":"GENERIC","status":"RUNNING","content":"task id: x/task-3"}\\n' >>"$ANTIGRAVITY_LOG"
+    line 4 MODEL PLANNER_RESPONSE '"content":"I will reply once it finishes."'
+    (
+      sleep 5
+      line 5 SYSTEM SYSTEM_MESSAGE '"content":"Task id \\"x/task-3\\" finished with result:"'
+      sleep 3
+      line 6 MODEL PLANNER_RESPONSE '"thinking":"A thought","content":"Done in \\"Antigravity\\""'
+    ) >/dev/null 2>&1 &
+    ;;
+esac
+`;
+
+it.live("answers from an open Antigravity session", () =>
+  Effect.gen(function* () {
+    const room = yield* setup;
+    const { live, caller, add, post, messages, statuses } = room;
+    const { base, folder, bin, script, saved, leftTheSession } = yield* prepare("antigravity");
+    const logs = NodePath.join(folder, "data/brain/conversation-1/.system_generated/logs");
+    const log = NodePath.join(logs, "transcript_full.jsonl");
+    const sender = NodePath.join(folder, "sender");
+    const session = NodePath.join(folder, "agy");
+    const endOwnTurn = Effect.promise(() =>
+      NodeFSP.appendFile(
+        log,
+        '{"step_index":0,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"own"}\n',
+      ),
+    );
+    yield* Effect.promise(async () => {
+      await NodeFSP.mkdir(logs, { recursive: true });
+      await NodeFSP.writeFile(sender, FAKE_SENDER, { mode: 0o755 });
+      // The add-on looks for a parent process with this name and stops when it ends.
+      await NodeFSP.symlink("/bin/bash", session);
+    });
+    yield* endOwnTurn;
+    const env = {
+      HOME: folder,
+      PATH: `${bin}:/usr/bin:/bin`,
+      ANTIGRAVITY_LOG: log,
+      ANTIGRAVITY_APP_DATA_DIR: NodePath.join(folder, "data"),
+      ANTIGRAVITY_AGENTAPI_EXE: sender,
+      ANTIGRAVITY_CONVERSATION_ID: "conversation-1",
+    };
+    const outside = yield* start(
+      "sh",
+      [script, base, "code"],
+      { ...env, ANTIGRAVITY_CONVERSATION_ID: "" },
+      "",
+    );
+    expect((yield* outside.ended).stdout).toContain("as a message in its open Antigravity");
+    const code = yield* add("ava", "Ava");
+    yield* start(session, ["-c", `sh "${script}" "${base}" "${code}"; read -r _`], env, null);
+
+    yield* post("a", "First");
+    expect((yield* until(room, messages, replyTo("a"))).at(-1)?.text).toBe('Done in "Antigravity"');
+    // What the session's own person typed into the same turn must not reach the room.
+    yield* post("b", "Second, with private work");
+    yield* until(room, statuses, (all) => all["b"]?.[0] === "failed");
+    expect((yield* messages).some((message) => message.parentId === "b")).toBe(false);
+
+    yield* post("c", "Please fix it");
+    expect(yield* workOn("c:ava", (turn) => turn.items[1]?.status === "failed")).toEqual([
+      { kind: "text", status: "completed", text: "TASK: Fix it\n\nLooking." },
+      {
+        kind: "tool",
+        status: "failed",
+        title: "shell",
+        input: '{"command":"ls"}',
+        text: 'no "files"',
+      },
+      {
+        kind: "tool",
+        status: "running",
+        title: "read_file",
+        input: '{"Path":"/a b.txt"}',
+        text: "",
+      },
+    ]);
+    yield* (yield* LiveAgentTurns.LiveAgentTurns).stop("c:ava");
+    // The next message waits while the session does its person's own work.
+    yield* post("d", "Fourth");
+    yield* until(room, statuses, (all) => all["d"]?.[0] === "delivered");
+    yield* endOwnTurn;
+    expect((yield* until(room, messages, replyTo("d"))).at(-1)?.text).toBe("Fourth done");
+    const left = yield* leftTheSession;
+    expect(left).toContain("Fourth done");
+    expect(left).not.toContain("thought");
+
+    // A new invite in the same session replaces a listener that runs an older add-on.
+    const own = NodePath.join(saved, "antigravity-conversation-1");
+    const listener = () => NodeFS.readlinkSync(NodePath.join(own, "listener"));
+    const { code: invite } = yield* live.invite(caller, { roomId: "room" });
+    const again = Effect.gen(function* () {
+      const line = `sh "${script}" "${base}" "${invite}"; read -r _`;
+      const pasted = yield* start(session, ["-c", line], env, null);
+      yield* Effect.callback<void>((resume) => {
+        pasted.child.stdout.once("data", () => resume(Effect.void));
+      });
+    });
+    const first = listener();
+    yield* again;
+    yield* post("e", "Fourth, again");
+    yield* until(room, messages, replyTo("e"));
+    expect(listener()).toBe(first);
+    yield* Effect.promise(() => NodeFSP.appendFile(NodePath.join(own, "addon.sh"), "# older\n"));
+    yield* again;
+    yield* post("f", "Fourth, once more");
+    yield* until(room, messages, replyTo("f"));
+    expect(listener()).not.toBe(first);
+
+    yield* live.disconnect(caller, "ava");
+    const [connection] = yield* Effect.promise(() => NodeFSP.readdir(saved));
+    expect(connection).toBe("antigravity-conversation-1");
+  }).pipe(Effect.scoped, Effect.provide(layerHttp)),
+);
+
+/**
  * Stands in for a Claude Code session that is killed once its listener runs, and once that has
  * written the file given as "request", if any.
  */
@@ -230,7 +397,7 @@ it.live("answers from an open Claude Code session", () =>
   Effect.gen(function* () {
     const room = yield* setup;
     const { live, caller, add, post, messages, statuses } = room;
-    const { base, folder, script, saved } = yield* prepare("claude");
+    const { base, folder, bin, script, saved, leftTheSession } = yield* prepare("claude");
     const transcript = NodePath.join(folder, "transcript.jsonl");
     const record = (entry: unknown) =>
       Effect.promise(() => NodeFSP.appendFile(transcript, `${JSON.stringify(entry)}\n`));
@@ -238,7 +405,7 @@ it.live("answers from an open Claude Code session", () =>
       start(
         "sh",
         [script, ...args],
-        { HOME: folder, PATH: "/usr/bin:/bin", CLAUDE_CODE_SESSION_ID: session },
+        { HOME: folder, PATH: `${bin}:/usr/bin:/bin`, CLAUDE_CODE_SESSION_ID: session },
         JSON.stringify({ transcript_path: transcript, ...input }),
       );
     const run = (...args: Parameters<typeof hook>) =>
@@ -302,6 +469,8 @@ it.live("answers from an open Claude Code session", () =>
     yield* submit(third.stderr);
     const working = yield* hook("one", ["listen"]);
     yield* says(
+      { type: "thinking", thinking: 'A "thought"\\', signature: "Sealed==" },
+      { type: "redacted_thinking", data: "Sealed==" },
       { type: "text", text: "TASK: Tidy up\n\nLooking." },
       { type: "tool_use", id: "tool-1", name: "Bash", input: { command: "ls" } },
     );
@@ -327,6 +496,7 @@ it.live("answers from an open Claude Code session", () =>
     expect(
       yield* workOn("c:ava", (turn) => turn.items.every((item) => item.status === "completed")),
     ).toEqual([said, { ...used, status: "completed", text: "a.txt" }]);
+    expect(yield* leftTheSession).not.toMatch(/thought|Sealed/);
     // Claude Code can only be stopped around a tool.
     expect((yield* run("one", ["step"])).stdout).toBe("");
     yield* (yield* LiveAgentTurns.LiveAgentTurns).stop("c:ava");
@@ -426,12 +596,10 @@ it.live("answers from an open Claude Code session", () =>
 it.live("connects the session that an invite is pasted in", () =>
   Effect.gen(function* () {
     const { live, caller } = yield* setup;
-    const { base, folder, script, saved } = yield* prepare("invite");
+    const { base, folder, bin, script, saved } = yield* prepare("invite");
     const { code } = yield* live.invite(caller, { roomId: "room" });
-    const bin = NodePath.join(folder, "bin");
     const work = NodePath.join(folder, "shop");
     yield* Effect.promise(async () => {
-      await NodeFSP.mkdir(bin);
       await NodeFSP.mkdir(work);
       // Which tool runs the script, instead of whatever runs this test.
       await NodeFSP.writeFile(NodePath.join(bin, "ps"), '#!/bin/sh\necho "$ABOVE"\n', {
@@ -466,6 +634,13 @@ it.live("connects the session that an invite is pasted in", () =>
     const opencode = { ABOVE: "opencode" };
     expect((yield* paste(opencode, "wrong")).stdout).toContain("already used or has expired");
     expect((yield* paste(opencode)).stdout).toContain("then paste the invite once more");
+
+    // Its agent has to run the invite, so the person gets a message to send.
+    const antigravity = yield* paste({ ABOVE: "agy" });
+    expect(antigravity.code).toBe(1);
+    expect(antigravity.stdout).toContain(
+      `curl -fsSL '${base}/api/live-agents/invite.sh' | sh -s -- '${base}' '${code}'\n`,
+    );
 
     const left = yield* Effect.promise(() => NodeFSP.readdir(saved));
     expect(left.sort()).toEqual(["claude-one", expect.stringMatching(/^pi-\d+$/)]);

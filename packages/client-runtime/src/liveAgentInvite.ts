@@ -1,11 +1,11 @@
 import type { LiveAgent } from "@linecamp/contracts";
 import { msg, type M } from "gt-i18n";
 
-import { liveAgentAddress, liveAgentToolNames } from "./liveAgents.ts";
+import { liveAgentAddress, liveAgentToolName } from "./liveAgents.ts";
 
 /**
  * The line someone pastes in their agent after typing !, which Claude Code, Codex, OpenCode and Pi all
- * take as a command from that person. It starts with a ! of its own for whoever forgets to type one: a
+ * take as a command from that person. In Antigravity it answers with a message for the agent. It starts with a ! of its own for whoever forgets to type one: a
  * shell reads "! command" as that command.
  */
 export function liveAgentInvite(httpBaseUrl: string, code: string) {
@@ -21,7 +21,7 @@ export function liveAgentInvite(httpBaseUrl: string, code: string) {
 /** What the person who sent an invite sees about an agent that came in with it. */
 export function invitedAgentStatus(agent: LiveAgent, resolve: M) {
   const { name } = agent;
-  const tool = (agent.tool && liveAgentToolNames[agent.tool]) || "LineCamp";
+  const tool = liveAgentToolName(agent) ?? "LineCamp";
   if (agent.status === "online") return resolve(msg`${{ name }} is in the room.`);
   if (agent.lastSeenAt !== null || agent.status !== "offline")
     return resolve(

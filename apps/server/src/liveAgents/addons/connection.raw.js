@@ -177,10 +177,13 @@ const linecampPause = (milliseconds, signal) =>
 
 const linecampCut = (text, limit) =>
   text.length > limit ? `${text.slice(0, limit)}\n\n[The rest did not fit.]` : text;
-/** One step of the agent's work: something it wrote, or a tool it used. */
-const linecampTextStep = (key, kind, text, done) => ({
+/**
+ * One step of the agent's work: something it wrote, or a tool it used. What it only thought never
+ * leaves its session.
+ */
+const linecampTextStep = (key, text, done) => ({
   key,
-  kind,
+  kind: "text",
   status: done ? "completed" : "running",
   text: linecampCut(text, linecampReplyLimit),
 });

@@ -34,12 +34,17 @@ The client tracks owner authority changes separately from room content generatio
 
 A live agent is an agent profile whose answers come from a session someone already has open, instead of a thread this server starts. `liveAgents/LiveAgents.ts` owns the one-time code, the token (both stored as hashes), and one delivery row per message and agent. `Rooms.post` inserts deliveries in the message transaction; the agent's side only ever calls `join`, `poll` and `report` under `/api/live-agents`, so it needs no open port. A poll waits up to 25 seconds, and it is also the sign of life behind Online and Offline. A busy agent polls with `busy`, which claims nothing. A claimed message that is never confirmed is handed out again after two minutes; one that was confirmed and then forgotten becomes failed at the next idle poll.
 
-`liveAgents/addons` holds what the agent's computer downloads: JavaScript for Pi and OpenCode, and POSIX shell for Codex and Claude Code, which can't count on Node. The shell scripts send forms and ask for `text/plain`, because a shell can't safely write or read JSON, and hand over the tool's own JSON record for the server to read the answer from. Rules that every add-on keeps:
+`liveAgents/addons` holds what the agent's computer downloads: JavaScript for Pi and OpenCode, and POSIX shell for Codex, Antigravity and Claude Code, which can't count on Node. The shell scripts send forms and ask for `text/plain`, because a shell can't safely write or read JSON, and hand over the tool's own JSON record for the server to read the answer from. Rules that every add-on keeps:
 
 - One message at a time per session, and one listener per connection. Claude Code can start the same background hook twice.
 - The answer is matched by the message number in the first line of the prompt, never by "the last thing the agent said".
 - If the session's own person wrote in the same turn, report `failed` without text and send no more steps. Their work must not reach the room or a thread.
 - Steps go to `activity`, whose answer says whether someone pressed Stop. The shell add-ons send new lines of the tool's own session file, and `toolLog.ts` reads the steps from them.
+- What an agent only thought never leaves its computer, not even for the server to drop. `activity` still drops it, for add-ons from 0.4.5 and before.
+
+Antigravity has no hook in an open session, but it gives each command of its agent a sender (`agentapi send-message`) with a key for that conversation. The listener inherits both and never writes the key to disk. A message sent during a turn joins that turn, so it waits for the log to show that the last turn is over. A turn that is interrupted before its first word leaves nothing in the log, hence the ten minutes of silence in `turn_over`.
+
+`LiveAgent.tool` is a closed list in apps up to 0.4.5, which refuse the whole snapshot over a name they don't know. A new tool is therefore listed as `other`, with its name in `toolName`.
 
 The provider driver `live` makes these agents ordinary threads. `LiveAgentThreads` opens a thread once a delivery is a task, and `LiveAgentAdapter` replays the steps `LiveAgentTurns` holds for it. A thread's run and the room's delivery are the same row, so an answer is never asked for twice. Only people can start a turn on this driver.
 

@@ -16,7 +16,8 @@ export const LIVE_AGENT_MODEL_SELECTION = {
 };
 export const LIVE_AGENT_REPLY_MAX_LENGTH = 100_000;
 
-export const LiveAgentTool = Schema.Literals(["pi", "opencode", "codex", "claude", "other"]);
+const LISTED_TOOLS = ["pi", "opencode", "codex", "claude", "other"] as const;
+export const LiveAgentTool = Schema.Literals([...LISTED_TOOLS, "antigravity"]);
 export type LiveAgentTool = typeof LiveAgentTool.Type;
 
 export const LiveAgentStatus = Schema.Literals(["waiting", "online", "offline", "disconnected"]);
@@ -26,7 +27,10 @@ export const LiveAgent = Schema.Struct({
   name: Schema.String,
   /** `waiting` until a code is used, `disconnected` after an owner cuts the connection. */
   status: LiveAgentStatus,
-  tool: Schema.NullOr(LiveAgentTool),
+  /** Apps up to 0.4.5 refuse the whole list if it names a tool they don't know. */
+  tool: Schema.NullOr(Schema.Literals(LISTED_TOOLS)),
+  /** What to call a tool that is listed as `other`. */
+  toolName: Schema.optionalKey(Schema.String),
   host: Schema.NullOr(Schema.String),
   session: Schema.NullOr(Schema.String),
   /** Null until an agent that came in with an invite first asks for messages. */
@@ -127,6 +131,7 @@ const ActivityText = Schema.String.check(Schema.isMaxLength(LIVE_AGENT_REPLY_MAX
 /** One step of an agent's work. Sending the same key again replaces it. */
 export const LiveAgentActivityItem = Schema.Struct({
   key: Label,
+  /** Only add-ons from 0.4.5 and before send `reasoning`, and the server drops it. */
   kind: Schema.Literals(["text", "reasoning", "tool"]),
   status: Schema.Literals(["running", "completed", "failed"]),
   /** What the agent wrote, or what a tool returned. */

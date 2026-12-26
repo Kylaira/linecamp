@@ -1,5 +1,6 @@
 # A person runs this in the session of an agent, by typing ! and pasting a LineCamp invite there. It
-# connects that session to the room and adds the LineCamp add-on to the agent's tool.
+# connects that session to the room and adds the LineCamp add-on to the agent's tool. In Antigravity
+# the agent runs it.
 fail() {
   echo "$1"
   exit 1
@@ -9,6 +10,7 @@ session_of() {
   case $1 in
     claude) echo "${CLAUDE_CODE_SESSION_ID:-}" ;;
     codex) echo "${CODEX_THREAD_ID:-}" ;;
+    antigravity) echo "${ANTIGRAVITY_CONVERSATION_ID:-}" ;;
     opencode) echo "${OPENCODE_SESSION_ID:-}" ;;
     pi) echo "${PI_SESSION_ID:-${LINECAMP_PI_SESSION:-}}" ;;
   esac
@@ -22,19 +24,20 @@ find_tool() {
     case ${command##*/} in
       *claude*) tool=claude ;;
       *codex*) tool=codex ;;
+      agy) tool=antigravity ;;
       *opencode*) tool=opencode ;;
       pi) tool=pi ;;
       node* | bun | MainThread) tool=${PI_CODING_AGENT:+pi} ;;
       *) tool= ;;
     esac
     case $tool in
-      # These two do not name the session to a command that a person runs.
-      opencode | pi) return 0 ;;
+      # These do not name the session to a command that a person runs.
+      antigravity | opencode | pi) return 0 ;;
     esac
     [ -z "$tool" ] || [ -z "$(session_of "$tool")" ] || return 0
     process=$(ps -o ppid= -p "$process" 2>/dev/null | tr -d ' ')
   done
-  for tool in claude codex opencode pi; do
+  for tool in claude codex antigravity opencode pi; do
     [ -z "$(session_of "$tool")" ] || return 0
   done
   return 1
@@ -106,10 +109,15 @@ accept() {
   address=${address%/}
   name=${3:-$(folder_name)}
   find_tool ||
-    fail "Run this inside your agent: open it in Claude Code, Codex, OpenCode or Pi, type ! and paste the invite there."
+    fail "Run this inside your agent: open it in Claude Code, Codex, Antigravity, OpenCode or Pi, type ! and paste the invite there."
   session=$(session_of "$tool")
-  if [ "$tool" = codex ]; then
-    run codex.sh "$address" "${2:-}" "$name"
+  if [ "$tool" = antigravity ] && [ -z "$session" ]; then
+    echo "One step is left: Antigravity only tells its agent which conversation this is. Send the agent this message, without a ! in front:"
+    echo
+    fail "Please run this command, so you can answer in my LineCamp room: curl -fsSL '$address/api/live-agents/invite.sh' | sh -s -- '$address' '${2:-}'${3:+ '$3'}"
+  fi
+  if [ "$tool" = codex ] || [ "$tool" = antigravity ]; then
+    run "$tool.sh" "$address" "${2:-}" "$name"
     exit
   fi
   if [ "$tool" = opencode ] && [ -z "$session" ]; then

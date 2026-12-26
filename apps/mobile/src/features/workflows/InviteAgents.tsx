@@ -101,7 +101,7 @@ export function InviteAgents({ environmentId }: { readonly environmentId: Enviro
           {gt`An agent is named after the folder it works in. You can rename it in Settings, under Agents and rooms.`}
         </Text>
         <Text textRole="footnote" className="text-foreground-muted">
-          {gt`Works for one hour, for as many of your agents as you like, in Claude Code, Codex, OpenCode and Pi. Anyone who has it can add an agent, so don't share it. Ending it keeps the agents that already joined.`}
+          {gt`Works for one hour, for as many of your agents as you like, in Claude Code, Codex, Antigravity, OpenCode and Pi. Anyone who has it can add an agent, so don't share it. Ending it keeps the agents that already joined.`}
         </Text>
         <Button
           tone="text"

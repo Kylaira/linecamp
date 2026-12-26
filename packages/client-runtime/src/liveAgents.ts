@@ -8,7 +8,7 @@ import {
 } from "@linecamp/contracts";
 import { msg, type M } from "gt-i18n";
 
-export const CONNECTABLE_TOOLS = ["claude", "codex", "opencode", "pi"] as const;
+export const CONNECTABLE_TOOLS = ["claude", "codex", "antigravity", "opencode", "pi"] as const;
 export type ConnectableTool = (typeof CONNECTABLE_TOOLS)[number];
 
 /** The server's address as the lines people paste need it. */
@@ -43,18 +43,22 @@ export function liveAgentCommands(httpBaseUrl: string, code: string, tool: Conne
   const command = {
     claude: "/linecamp:connect",
     codex: `!curl -fsSL ${download("codex.sh")} | sh -s --`,
+    // Its agent runs this, because Antigravity does not tell a ! command which session it is in.
+    antigravity: `Please run this command, so you can answer in my LineCamp room: curl -fsSL ${download("antigravity.sh")} | sh -s --`,
     opencode: "/linecamp",
     pi: "/linecamp",
   }[tool];
+  const runsInSession = tool === "codex" || tool === "antigravity";
   return {
-    /** Codex can run the add-on from its session, so nothing is installed. */
-    install:
-      tool === "codex"
-        ? null
-        : `curl -fsSL ${download("install.sh")} | sh -s -- ${quotedOrigin} ${tool}`,
+    /** Null for a tool that runs the add-on from its session, so nothing is installed. */
+    install: runsInSession
+      ? null
+      : `curl -fsSL ${download("install.sh")} | sh -s -- ${quotedOrigin} ${tool}`,
     /** Makes a session that was open during the install load the add-on. */
     reload: tool === "claude" ? "/reload-plugins" : tool === "pi" ? "/reload" : null,
-    connect: `${command} ${tool === "codex" ? quotedOrigin : origin} ${code}`,
+    connect: `${command} ${runsInSession ? quotedOrigin : origin} ${code}`,
+    /** The person sends `connect` to the agent as a message. Otherwise they type it themselves. */
+    connectIsMessage: tool === "antigravity",
     thisComputerOnly,
     unencrypted,
   };
@@ -65,13 +69,14 @@ export const liveAgentToolNames = {
   opencode: "OpenCode",
   codex: "Codex",
   claude: "Claude Code",
+  antigravity: "Antigravity",
   other: null,
 } satisfies Record<LiveAgentTool, string | null>;
+export const liveAgentToolName = (agent: LiveAgent) =>
+  agent.toolName ?? (agent.tool === null ? null : liveAgentToolNames[agent.tool]);
 /** Which session answers, such as "Pi on ava". */
 export function liveAgentPlace(agent: LiveAgent) {
-  return [agent.tool === null ? null : liveAgentToolNames[agent.tool], agent.host, agent.session]
-    .filter(Boolean)
-    .join(" · ");
+  return [liveAgentToolName(agent), agent.host, agent.session].filter(Boolean).join(" · ");
 }
 
 /** The connected agent that this model stands for. */

@@ -68,14 +68,16 @@ const decodeEvent = Schema.decodeUnknownOption(
       payload: Schema.optionalKey(
         Schema.Struct({ last_agent_message: Schema.optionalKey(Schema.NullOr(Schema.String)) }),
       ),
+      content: Schema.optionalKey(Schema.String),
     }),
   ),
 );
-/** Claude Code and Codex record a finished answer as JSON, which a shell add-on passes on unread. */
+/** These tools record a finished answer as JSON, which a shell add-on passes on unread. */
 const answerIn = (event: string) =>
   Option.match(decodeEvent(event), {
     onNone: () => "",
-    onSome: (value) => value.last_assistant_message ?? value.payload?.last_agent_message ?? "",
+    onSome: (value) =>
+      value.last_assistant_message ?? value.payload?.last_agent_message ?? value.content ?? "",
   }).slice(0, LIVE_AGENT_REPLY_MAX_LENGTH);
 
 /** Shell add-ons send forms, because a shell cannot safely write JSON. */
@@ -202,12 +204,14 @@ const script = (tool: "pi" | "opencode") => () =>
       ? rawAsset("liveAgents/addons/pi.raw.js")
       : rawAsset("liveAgents/addons/opencode.raw.js"),
   );
-const shell = (tool: "codex" | "claude") => () =>
+const shell = (tool: "antigravity" | "codex" | "claude") => () =>
   joined(
     rawAsset("liveAgents/addons/connection.raw.sh"),
     tool === "codex"
       ? rawAsset("liveAgents/addons/codex.raw.sh")
-      : rawAsset("liveAgents/addons/claude.raw.sh"),
+      : tool === "claude"
+        ? rawAsset("liveAgents/addons/claude.raw.sh")
+        : rawAsset("liveAgents/addons/antigravity.raw.sh"),
   );
 const JAVASCRIPT = "text/javascript; charset=utf-8";
 const SHELL = "text/x-shellscript; charset=utf-8";
@@ -229,5 +233,6 @@ export const layer = Layer.mergeAll(
     ),
   ),
   download("codex.sh", SHELL, shell("codex")),
+  download("antigravity.sh", SHELL, shell("antigravity")),
   download("claude.sh", SHELL, shell("claude")),
 );

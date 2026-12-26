@@ -19,7 +19,6 @@ const Texts = Schema.Union([
 const ClaudePart = Schema.Struct({
   type: Schema.String,
   text: optional(Schema.String),
-  thinking: optional(Schema.String),
   id: optional(Schema.String),
   name: optional(Schema.String),
   input: optional(Values),
@@ -39,11 +38,6 @@ const decodeClaude = Schema.decodeUnknownOption(
 );
 const CodexItem = Schema.Union([
   Schema.Struct({ type: Schema.Literal("AgentMessage"), id: Schema.String, content: Texts }),
-  Schema.Struct({
-    type: Schema.Literal("Reasoning"),
-    id: Schema.String,
-    summary_text: Schema.Array(Schema.String),
-  }),
   Schema.Struct({
     type: Schema.Literal("CommandExecution"),
     id: Schema.String,
@@ -81,6 +75,17 @@ const decodeCodex = Schema.decodeUnknownOption(
     }),
   ),
 );
+const AntigravityStep = Schema.Struct({
+  step_index: Schema.Int,
+  source: Schema.Literal("MODEL"),
+  type: Schema.String,
+  status: Schema.String,
+  content: optional(Schema.String),
+  exit_code: optional(Schema.Int),
+  tool_calls: optional(Schema.Array(Schema.Struct({ name: Schema.String, args: Values }))),
+});
+const decodeAntigravity = Schema.decodeUnknownOption(Schema.fromJsonString(AntigravityStep));
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 const encodeValues = Schema.encodeSync(Schema.fromJsonString(Values));
 const plain = (content: typeof Texts.Type | undefined) =>
@@ -96,13 +101,13 @@ const toolInput = (values: typeof Values.Type) => {
   );
   return input.length > LIVE_AGENT_REPLY_MAX_LENGTH ? {} : { input };
 };
-const written = (key: string, kind: "text" | "reasoning", text: string) =>
+const written = (key: string, text: string) =>
   text.trim() === ""
     ? []
     : [
         {
           key,
-          kind,
+          kind: "text" as const,
           status: "completed" as const,
           text: text.slice(0, LIVE_AGENT_REPLY_MAX_LENGTH),
         },
@@ -137,8 +142,7 @@ function claudeSteps(line: string): ReadonlyArray<LiveAgentActivityItem> {
       ];
     if (entry.type === "user") return [];
     const key = `${entry.uuid}.${index}`;
-    if (part.type === "text") return written(key, "text", part.text ?? "");
-    if (part.type === "thinking") return written(key, "reasoning", part.thinking ?? "");
+    if (part.type === "text") return written(key, part.text ?? "");
     return part.type === "tool_use" && part.id
       ? [used(part.id, part.name ?? "tool", "running", part.input ?? {})]
       : [];
@@ -150,9 +154,7 @@ function codexSteps(line: string): ReadonlyArray<LiveAgentActivityItem> {
     case undefined:
       return [];
     case "AgentMessage":
-      return written(item.id, "text", plain(item.content));
-    case "Reasoning":
-      return written(item.id, "reasoning", item.summary_text.join("\n\n"));
+      return written(item.id, plain(item.content));
     case "CommandExecution":
       return [
         used(
@@ -189,10 +191,49 @@ function codexSteps(line: string): ReadonlyArray<LiveAgentActivityItem> {
   }
 }
 
-/** The steps in lines that a shell add-on copied from Claude Code's or Codex's own session file. */
+/** Antigravity writes each argument as JSON inside a string. */
+function antigravityInput({ toolSummary: _, ...args }: typeof Values.Type) {
+  const { CommandLine, ...values } = Object.fromEntries(
+    Object.entries(args).map(([name, value]) => [
+      name,
+      Option.getOrElse(decodeJson(value), () => value),
+    ]),
+  );
+  return CommandLine === undefined ? values : { command: CommandLine };
+}
+function antigravitySteps(line: string): ReadonlyArray<LiveAgentActivityItem> {
+  const step = Option.getOrUndefined(decodeAntigravity(line));
+  if (!step) return [];
+  const { step_index: index, content = "" } = step;
+  if (step.type !== "PLANNER_RESPONSE")
+    return [
+      {
+        key: `${index}`,
+        kind: "tool",
+        status: step.status === "CANCELED" || (step.exit_code ?? 0) !== 0 ? "failed" : "completed",
+        text: content
+          .replace(/^Created At: .*\nCompleted At: .*\n\s*/, "")
+          .slice(0, MAX_STEP_LENGTH),
+      },
+    ];
+  return [
+    ...written(`${index}.text`, content),
+    // The results of a step's tools are the steps that follow it, in the same order.
+    ...(step.tool_calls ?? []).map(({ name, args }, offset) =>
+      used(
+        `${index + offset + 1}`,
+        name === "run_command" ? "shell" : name,
+        "running",
+        antigravityInput(args),
+      ),
+    ),
+  ];
+}
+
+/** The steps in lines that a shell add-on copied from the tool's own session file. */
 export const stepsInToolLog = (log: string): ReadonlyArray<LiveAgentActivityItem> =>
   log
     .split("\n", MAX_LOG_LINES)
-    .flatMap((line) => [...claudeSteps(line), ...codexSteps(line)])
+    .flatMap((line) => [...claudeSteps(line), ...codexSteps(line), ...antigravitySteps(line)])
     .map((item) => ({ ...item, key: item.key.slice(0, 200) }))
     .slice(0, LIVE_AGENT_ACTIVITY_MAX_ITEMS);

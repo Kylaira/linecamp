@@ -24,6 +24,7 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -292,7 +293,7 @@ const make = Effect.gen(function* () {
       WHERE p.owner_principal_id = ${authority.principalId} AND p.archived_at IS NULL
       ORDER BY p.created_at, p.id`.pipe(Effect.mapError(storage));
     const agents = rows.map((row): LiveAgent => {
-      const tool = decodeTool(row.tool);
+      const tool = Option.getOrNull(decodeTool(row.tool));
       const inviteId = invites.usedBy(row.profileId);
       return {
         ...(inviteId === undefined ? {} : { inviteId }),
@@ -306,7 +307,7 @@ const make = Effect.gen(function* () {
             : row.connectedAt === null
               ? "waiting"
               : "disconnected",
-        tool: tool._tag === "Some" ? tool.value : null,
+        ...(tool === "antigravity" ? { tool: "other", toolName: "Antigravity" } : { tool }),
         host: row.host,
         session: row.session,
         lastSeenAt: row.lastSeenAt,
@@ -633,7 +634,11 @@ const make = Effect.gen(function* () {
     const delivery = rows[0];
     if (!delivery) return yield* new LiveAgentError({ reason: "not_found" });
     if (delivery.status !== "delivered") return { stop: delivery.status === "cancelled" };
-    yield* turns.record(input.id, input.items);
+    // An add-on from 0.4.5 or before also sends what the agent only thought, which stays private.
+    yield* turns.record(
+      input.id,
+      input.items.filter((item) => item.kind !== "reasoning"),
+    );
     if (delivery.threadId === null)
       for (const item of input.items) {
         const task =

@@ -260,9 +260,7 @@ export const makeLiveAgentAdapter = Effect.fn("makeLiveAgentAdapter")(function* 
         };
         yield* emit({ type: "message.updated", driver, message });
         turnItem = { ...base, type: "assistant_message", messageId: message.id, text, streaming };
-      } else if (item.kind === "reasoning")
-        turnItem = { ...base, type: "reasoning", text, streaming };
-      else turnItem = { ...base, ...liveAgentToolItem(item) };
+      } else turnItem = { ...base, ...liveAgentToolItem(item) };
       yield* emit({
         type: "node.updated",
         driver,
@@ -272,12 +270,7 @@ export const makeLiveAgentAdapter = Effect.fn("makeLiveAgentAdapter")(function* 
           runId: base.runId,
           parentNodeId: turn.input.rootNodeId,
           rootNodeId: turn.input.rootNodeId,
-          kind:
-            item.kind === "text"
-              ? "assistant_message"
-              : item.kind === "reasoning"
-                ? "reasoning"
-                : "tool_call",
+          kind: item.kind === "text" ? "assistant_message" : "tool_call",
           status,
           countsForRun: false,
           providerThreadId: base.providerThreadId,

@@ -53,6 +53,19 @@ const betweenRequests = Effect.acquireRelease(
   }),
   (real) => Effect.sync(() => void (globalThis.fetch = real)),
 );
+/** Everything the add-on sends from here on. */
+const keepRequests = Effect.acquireRelease(
+  Effect.sync(() => {
+    const real = globalThis.fetch;
+    const bodies: string[] = [];
+    globalThis.fetch = (input, init) => {
+      bodies.push(String(init?.body));
+      return real(input, init);
+    };
+    return { real, bodies };
+  }),
+  ({ real }) => Effect.sync(() => void (globalThis.fetch = real)),
+);
 /** Holds back the add-on's answer until `release`, the way a server that restarts does. */
 const holdAnswer = Effect.acquireRelease(
   Effect.sync(() => {
@@ -135,7 +148,11 @@ it.live("runs the Pi add-on inside an open session", () =>
             };
             say(
               "assistant",
-              [{ type: "thinking", thinking: "Hm" }, { type: "text", text: "TASK: Fix it" }, call],
+              [
+                { type: "thinking", thinking: "A thought" },
+                { type: "text", text: "TASK: Fix it" },
+                call,
+              ],
               "toolUse",
             );
             entries.push({
@@ -230,11 +247,14 @@ it.live("runs the Pi add-on inside an open session", () =>
     );
     expect(read.stdout).toContain("> Answer from one");
 
+    const requests = yield* keepRequests;
     busy = true;
     yield* post("task", "Fix the build");
-    const work = yield* workOn("task:ava", (turn) => turn.items.length === 4);
+    const work = yield* workOn("task:ava", (turn) => turn.items.length === 3);
+    // What the agent only thought stays in its session.
+    expect(requests.bodies.join()).toContain("TASK: Fix it");
+    expect(requests.bodies.join()).not.toContain("A thought");
     expect(work).toEqual([
-      { kind: "reasoning", status: "completed", text: "Hm" },
       { kind: "text", status: "completed", text: "TASK: Fix it" },
       {
         kind: "tool",
@@ -262,7 +282,7 @@ it.live("runs the Pi add-on inside an open session", () =>
     busy = true;
     yield* betweenRequests;
     yield* post("last", "Keep going");
-    yield* workOn("last:ava", (turn) => turn.items.length === 4);
+    yield* workOn("last:ava", (turn) => turn.items.length === 3);
     yield* live.disconnect(caller, "ava");
     const message = { role: "assistant", timestamp: -1, content: [{ type: "text", text: "Near" }] };
     yield* fresh.emit("message_update", { message });
@@ -317,7 +337,7 @@ it.live("runs the OpenCode add-on inside an open session", () =>
                   content: [{ type: "text", text: "built" }],
                 },
               },
-              { type: "reasoning", text: "So" },
+              { type: "reasoning", text: "A thought" },
             ];
             log.push({ id: `${id}a`, type: "assistant", content });
             return { id };
@@ -362,8 +382,9 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     }).pipe(Effect.scoped);
 
     busy = true;
+    const requests = yield* keepRequests;
     yield* post("task", "Fix the build");
-    expect(yield* workOn("task:ava", (turn) => turn.items.length === 3)).toEqual([
+    expect(yield* workOn("task:ava", (turn) => turn.items.length === 2)).toEqual([
       { kind: "text", status: "completed", text: "TASK: Fix it" },
       {
         kind: "tool",
@@ -372,8 +393,9 @@ it.live("runs the OpenCode add-on inside an open session", () =>
         input: '{"command":"make"}',
         text: "built",
       },
-      { kind: "reasoning", status: "running", text: "So" },
     ]);
+    expect(requests.bodies.join()).toContain("TASK: Fix it");
+    expect(requests.bodies.join()).not.toContain("A thought");
     // OpenCode can load the add-on again for the very message that is being worked on.
     const loaded = yield* Effect.promise(() => addon.setup(ctx) as Promise<() => void>);
     loaded();
@@ -406,7 +428,7 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     interrupted = Promise.withResolvers<void>();
     yield* betweenRequests;
     yield* post("last", "Keep going");
-    yield* workOn("last:ava", (turn) => turn.items.length === 3);
+    yield* workOn("last:ava", (turn) => turn.items.length === 2);
     yield* live.disconnect(caller, "ava");
     log.push({ id: "more", type: "assistant", content: [{ type: "text", text: "More" }] });
     yield* Effect.promise(() => interrupted.promise).pipe(Effect.timeout("10 seconds"));
