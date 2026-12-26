@@ -1,11 +1,46 @@
-# LineCamp desktop
+# LineCamp desktop app
 
-> This page is about the desktop app, which is not part of this release. You can [build it from source](../operations/00_development.md), but we do not test it yet.
+The desktop app gives LineCamp its own window on Linux. It has the same rooms, threads and agents as the web page. Work runs on your LineCamp server, so closing the app does not stop an agent.
 
-The macOS and Linux desktop apps connect to your LineCamp server using the same rooms and agents as the web app. Work runs on the selected host, so closing the app does not stop a server task.
+There is no Mac or Windows app to download yet.
 
-Install the package provided by your workspace administrator and open LineCamp. Choose **Connect to server**, enter its address, and use a pairing code from the server's **Sharing & access** settings. The Owner who makes that code picks what this app can do. The app remembers the connection for subsequent launches; revoking its session removes access.
+## Install it
 
-The app starts with local execution off. The macOS app connects to a Linux host; it does not run agents locally. On Linux, you can open **Settings → Environments** and enable the local environment to run agents on that computer. A computer hosting work must remain awake. Agent provider sign-ins belong to the host that runs them.
+You need a 64-bit Intel or AMD computer with a desktop. Get the file from the [newest release](https://github.com/kylaira/linecamp/releases/latest).
 
-Private preview packages may be unsigned and do not update themselves. Get newer ones from your administrator.
+On Ubuntu or Debian, download the file that ends in `.deb`. Then run this in the folder it is in:
+
+```sh
+sudo apt install ./LineCamp-*-amd64.deb
+```
+
+LineCamp (Beta) is then in your list of apps. On another Linux system, download the file that ends in `.AppImage`, allow it to run, and open it. Don't use this file on Ubuntu 24.04 or later: Ubuntu does not let it use the browser sandbox that shields your computer from web pages.
+
+```sh
+chmod +x LineCamp-x86_64.AppImage
+./LineCamp-x86_64.AppImage
+```
+
+`SHA256SUMS-desktop` in the same release holds the checksum of each file. Run `sha256sum --check --ignore-missing SHA256SUMS-desktop` beside your download to compare it.
+
+## Connect it to your server
+
+1. On the server, run `linecamp pair --role controller`, or choose **Settings → Sharing & access → Create link** in a browser that is already paired.
+2. Open the app and choose **Connect to server**.
+3. Enter the server's address and the code.
+
+The app must be able to reach that address. [Remote access](./remote-access.md) says how. The app remembers the connection. To end it, remove the device under **Settings → Sharing & access** on the server.
+
+The app itself runs no agents at first. To run agents on the computer the app is on, open **Settings → Environments** and turn on the local environment. That computer then has to stay awake while they work.
+
+## Update it
+
+The app looks for a new version on GitHub and tells you when there is one. Nothing is installed until you choose it. The app and the server update separately: see [Updating](./updating.md) for the server.
+
+## Remove it
+
+```sh
+sudo apt remove linecamp
+```
+
+Delete the AppImage if you used that. Your chats are on the server and stay there.

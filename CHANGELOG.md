@@ -2,6 +2,16 @@
 
 What changed in each version of LineCamp, newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a new middle number can change how something works, and this page will say so.
 
+## 0.4.7
+
+### Added
+
+- **LineCamp has a desktop app for Linux.** It is the same workspace in its own window, and it connects to your LineCamp server. There is a `.deb` for Ubuntu and Debian and an AppImage for other systems. The app tells you when there is a new version and installs it when you say so. See the [desktop app guide](docs/user/desktop.md).
+
+### Fixed
+
+- **The installer can replace a test version with its release.** It took a version such as 0.4.6-room.1 for a newer one than 0.4.6 and refused.
+
 ## 0.4.6
 
 ### Added

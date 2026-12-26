@@ -1,6 +1,6 @@
 # Updating LineCamp
 
-LineCamp never updates itself. You choose when.
+LineCamp never updates itself. You choose when. The [desktop app](./desktop.md#update-it) tells you about a new version and waits for you to install it.
 
 ## Update the server
 

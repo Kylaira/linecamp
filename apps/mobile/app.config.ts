@@ -344,6 +344,9 @@ const config: ExpoConfig = {
   plugins: [
     // Mods run in reverse order, so the first plugin has the last word on entitlements.
     ...(isIosPersonalTeamBuild ? ["./plugins/withoutIosPersonalTeamCapabilities.cjs"] : []),
+    ...(APP_VARIANT === "production" ? ["./plugins/withoutDevLauncherBonjour.cjs"] : []),
+    // The store app has no developer menu to open through a link of its own.
+    ["expo-dev-client", { addGeneratedScheme: APP_VARIANT !== "production" }],
     "expo-asset",
     [
       "expo-font",
@@ -388,7 +391,8 @@ const config: ExpoConfig = {
         },
       },
     ],
-    "expo-secure-store",
+    // The app never asks for Face ID.
+    ["expo-secure-store", { faceIDPermission: false }],
     "expo-sqlite",
     ...(isIosPersonalTeamBuild
       ? [sharingPlugin]

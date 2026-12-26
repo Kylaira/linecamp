@@ -31,7 +31,7 @@ It has to stay on while agents work. A spare PC, a home server or a rented Linux
 - **Space:** about 1 GB of disk, plus your projects. The server uses about 450 MB of memory when idle. Agents need more, so 4 GB is a better start than 2.
 - **Git**, and an account with at least one agent provider, such as Claude or ChatGPT.
 
-There is no server for Mac, Windows or ARM yet, and no phone or desktop app to download. You use LineCamp in a web browser, on any computer or phone.
+There is no server for Mac, Windows or ARM yet. You use LineCamp in a web browser, on any computer or phone. On Linux there is also a [desktop app](docs/user/desktop.md). A Mac app and phone apps are not ready yet.
 
 ### 2. Install
 
@@ -45,7 +45,7 @@ It checks the download, starts LineCamp, and starts it again whenever the comput
 
 ### 3. Open it in your browser
 
-LineCamp is a web page that your own server hands out, so there is nothing to install on your laptop or phone. A new install answers only on its own computer. Choose the row that fits:
+LineCamp is a web page that your own server hands out, so there is nothing you have to install on your laptop or phone. A new install answers only on its own computer. Choose the row that fits:
 
 | Where you want to open it                                 | What to do                                                                                                                                |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |

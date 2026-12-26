@@ -2,7 +2,7 @@
 
 LineCamp runs on your own Linux computer and drives the coding agents you have there, such as Claude Code and Codex. You use it from a web browser, on that computer or on any other device.
 
-Some pages mention a desktop or phone app. This release has neither: use the web page for everything.
+On Linux you can also use the [desktop app](./desktop.md). Some pages mention a Mac, Windows or phone app. This release has none of those: use the web page there.
 
 ![Browsers connect to the LineCamp server on your computer, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
 
@@ -98,7 +98,7 @@ The server has to stay on and awake while agents work.
 - [Managed policy](./managed-policy.md): Machine-wide enterprise configuration via JSON.
 - [Open source licenses](./open-source-licenses.md): Viewing third-party license notices in the app.
 
-### Desktop app (not in this release)
+### Desktop app (Linux)
 
 - [Desktop app](./desktop.md)
 - [Import browser sessions](./browser-import.md)
