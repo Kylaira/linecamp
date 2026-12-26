@@ -14,9 +14,11 @@ export const RoomConversationAdmission = Context.Reference<{ readonly commit: Co
 );
 export const RoomConversationStarter = Context.Reference<{
   readonly start: (messageId: string, commit: Commit) => Effect.Effect<void, RoomError>;
+  readonly cancel: (runId: string) => Effect.Effect<void>;
 }>("linecamp/rooms/RoomConversationStarter", {
   defaultValue: () => ({
     start: () => Effect.fail(new RoomError({ reason: "execution_unavailable" })),
+    cancel: () => Effect.void,
   }),
 });
 export const layer = Layer.effect(
@@ -32,6 +34,9 @@ export const layer = Layer.effect(
             Effect.mapError((cause) => new RoomError({ reason: "execution_unavailable", cause })),
             Effect.asVoid,
           ),
+      ),
+      cancel: Effect.fn("RoomConversationStarter.cancel")((runId: string) =>
+        workflows.cancel(runId).pipe(Effect.ignore({ log: true })),
       ),
     };
   }),

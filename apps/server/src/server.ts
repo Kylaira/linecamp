@@ -5,6 +5,7 @@ import * as CoordinatorAuthorization from "./auth/CoordinatorAuthorization.ts";
 import * as CoordinatorPolicy from "./auth/CoordinatorPolicy.ts";
 import * as WorkspaceOwner from "./auth/WorkspaceOwner.ts";
 import * as Rooms from "./rooms/Rooms.ts";
+import * as RoomHandoffs from "./rooms/RoomHandoffs.ts";
 import * as LiveAgentThreads from "./liveAgents/LiveAgentThreads.ts";
 import * as LiveAgents from "./liveAgents/LiveAgents.ts";
 import * as LiveAgentsHttp from "./liveAgents/http.ts";
@@ -740,6 +741,8 @@ const layerOrchestrationApplication = Layer.merge(
   NativeChildWorkQuery.layer,
 ).pipe(Layer.provideMerge(layerCheckpointStore), Layer.provideMerge(layerOrchestrationV2Runtime));
 
+const layerRoomHandoffs = RoomHandoffs.layerLoop.pipe(Layer.provideMerge(RoomHandoffs.layer));
+
 const layerThreadSettlementWorker = Layer.effectDiscard(
   ThreadSettlementService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(layerPullRequestService), Layer.provide(ProjectionStoreV2.layer));
@@ -891,7 +894,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
         layerOrchestrationApplication,
         RuntimeLayer.layerAgentProfiles,
         LiveAgents.layer,
-        Rooms.layer.pipe(
+        Layer.merge(Rooms.layer, layerRoomHandoffs).pipe(
           Layer.provide(
             RoomConversationAdmission.layer.pipe(Layer.provide(layerOrchestrationApplication)),
           ),

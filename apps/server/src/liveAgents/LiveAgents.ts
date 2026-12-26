@@ -33,6 +33,7 @@ import type { SqlError } from "effect/sql/SqlError";
 
 import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { roomAgents } from "../rooms/roomReceipt.ts";
 import { parseRoomTask, withoutRoomTask } from "../rooms/roomTask.ts";
 import * as LiveAgentChanges from "./LiveAgentChanges.ts";
 import { freeName, invitedName, makeLiveAgentInvites } from "./liveAgentInvites.ts";
@@ -482,11 +483,17 @@ const make = Effect.gen(function* () {
           text: string;
           sequence: number;
           parentText: string | null;
+          from: string | null;
+          request: string | null;
+          passes: number;
         }>`SELECT d.id, d.room_id AS "roomId", COALESCE(r.title, d.task_title) AS title,
-            COALESCE(m.text, d.prompt) AS text, m.sequence, parent.text AS "parentText"
+            COALESCE(m.text, d.prompt) AS text, m.sequence, parent.text AS "parentText",
+            json_extract(m.agent_reply, '$.profileName') AS "from", origin.text AS request,
+            COALESCE(m.chain_hop < r.agent_handoffs, 0) AS passes
           FROM live_agent_deliveries d LEFT JOIN room_messages m ON m.id = d.message_id
           LEFT JOIN rooms r ON r.id = d.room_id
           LEFT JOIN room_messages parent ON parent.id = m.parent_id
+          LEFT JOIN room_messages origin ON origin.id = m.chain_id
           WHERE d.profile_id = ${agent.profileId}
             AND (d.status = 'queued' OR (d.status = 'sent' AND d.claimed_at <= ${claimedBefore}))
           ORDER BY d.created_at, m.sequence LIMIT 1`;
@@ -518,6 +525,7 @@ const make = Effect.gen(function* () {
                 AND d.status IN ('delivered','replied','failed') AND d.id <> ${next.id}), 0)
             AND COALESCE(json_extract(m.agent_reply, '$.profileId'), '') <> ${agent.profileId}
           ORDER BY m.sequence DESC LIMIT ${CONTEXT_MESSAGES}`;
+        const agents = next.passes ? yield* roomAgents(sql, next.roomId) : [];
         return delivery(
           liveAgentPrompt({
             reference,
@@ -525,6 +533,8 @@ const make = Effect.gen(function* () {
             name: agent.name,
             text: next.text,
             replyingTo: next.parentText,
+            from: next.from === null ? undefined : { name: next.from, request: next.request ?? "" },
+            agents: agents.map((other) => other.name),
             recent: recent
               .toReversed()
               .map((message) => ({ ...message, connected: message.connected === 1 })),

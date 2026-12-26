@@ -76,8 +76,10 @@ export const layer = Layer.effectDiscard(
         title: string;
         threadId: string;
         text: string;
+        fromAgent: number;
         projectId: string | null;
       }>`SELECT d.id, d.profile_id AS "profileId", d.task_title AS title, d.thread_id AS "threadId", m.text,
+          m.agent_reply IS NOT NULL AS "fromAgent",
           (SELECT p.project_id FROM projection_projects p WHERE p.project_id = r.task_project_id
             AND p.deleted_at IS NULL AND p.archived_at IS NULL) AS "projectId"
         FROM live_agent_deliveries d JOIN room_messages m ON m.id = d.message_id JOIN rooms r ON r.id = d.room_id
@@ -112,8 +114,8 @@ export const layer = Layer.effectDiscard(
               text: task.text,
               attachments: [],
             },
-            createdBy: "user",
-            creationSource: "web",
+            createdBy: task.fromAgent ? "system" : "user",
+            creationSource: task.fromAgent ? "server" : "web",
           });
           // The thread's turn takes the message from here, which can be a moment later.
           attempts.set(task.id, { count: MAX_ATTEMPTS, retryAt: 0 });

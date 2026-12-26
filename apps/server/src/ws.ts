@@ -1,6 +1,7 @@
 import { coordinatorSetupRpcHandlers } from "./auth/coordinatorSetupRpc.ts";
 import * as AgentAssignments from "./agents/AgentAssignments.ts";
 import * as Rooms from "./rooms/Rooms.ts";
+import * as RoomHandoffs from "./rooms/RoomHandoffs.ts";
 import * as LiveAgents from "./liveAgents/LiveAgents.ts";
 import * as CoordinatorAuthorization from "./auth/CoordinatorAuthorization.ts";
 import { CoordinatorTransportError } from "@linecamp/contracts";
@@ -3381,6 +3382,7 @@ const layerWsRpc = (
         const workspaceOwner = yield* WorkspaceOwner.WorkspaceOwner;
         const setupHandlers = yield* coordinatorSetupRpcHandlers(currentSession);
         const rooms = yield* Rooms.Rooms;
+        const handoffs = yield* RoomHandoffs.RoomHandoffs;
         const agentProfiles = yield* AgentProfiles.AgentProfiles;
         const liveAgents = yield* LiveAgents.LiveAgents;
         const assignments = yield* AgentAssignments.AgentAssignments;
@@ -3998,6 +4000,9 @@ const layerWsRpc = (
           [WS_METHODS.roomsSetArchived]: (input) => rooms.setArchived(currentSession, input),
           [WS_METHODS.roomsSetTaskProject]: (input) => rooms.setTaskProject(currentSession, input),
           [WS_METHODS.roomsSetMember]: (input) => rooms.setMember(currentSession, input),
+          [WS_METHODS.roomsSetAgentHandoffs]: (input) => handoffs.setLimit(currentSession, input),
+          [WS_METHODS.roomsResumeHandoff]: (input) => handoffs.resume(currentSession, input),
+          [WS_METHODS.roomsStopHandoffs]: (input) => handoffs.stop(currentSession, input),
           [WS_METHODS.agentAssignmentsAccept]: (input) => assignments.accept(currentSession, input),
           [WS_METHODS.agentAssignmentsGet]: (input) => assignments.get(currentSession, input.id),
           [WS_METHODS.agentAssignmentsList]: (input) => assignments.list(currentSession, input),

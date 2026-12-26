@@ -1,4 +1,5 @@
 import { RoomCreate, RoomPost, type RoomMessage, type RoomTask } from "@linecamp/contracts";
+import { namedAgents } from "@linecamp/shared/room-mentions";
 import * as Schema from "effect/Schema";
 import { msg, type M } from "gt-i18n";
 const decodeCreate = Schema.decodeSync(RoomCreate);
@@ -100,19 +101,8 @@ export function roomRecipients(
   agents: readonly { readonly id: string; readonly name: string }[],
 ) {
   const found = new Set(mentions.map((mention) => mention.profileId));
-  for (const { index } of text.matchAll(/(?<=^|\s)@/g)) {
-    if (mentions.some((mention) => mention.start === index)) continue;
-    const named = agents.filter((agent) => {
-      const end = index + 1 + agent.name.length;
-      return (
-        text.slice(index + 1, end).toLocaleLowerCase() === agent.name.toLocaleLowerCase() &&
-        !/^[\p{L}\p{N}_-]/u.test(text.slice(end))
-      );
-    });
-    // "@Nova Two" is not a message to Nova.
-    const longest = Math.max(...named.map((agent) => agent.name.length));
-    for (const agent of named) if (agent.name.length === longest) found.add(agent.id);
-  }
+  for (const { id, index } of namedAgents(text, agents))
+    if (!mentions.some((mention) => mention.start === index)) found.add(id);
   return [...found].sort();
 }
 

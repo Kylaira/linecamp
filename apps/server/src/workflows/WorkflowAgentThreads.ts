@@ -436,7 +436,7 @@ const make = Effect.gen(function* () {
             launch: { ...input.launch, runtimeMode: room.runtimeMode },
           }),
         ).pipe(
-          Effect.provideService(RoomHumanTurn, !room.remote),
+          Effect.provideService(RoomHumanTurn, room.humanTurn),
           Effect.provideService(RoomTaskThread, room.task),
           Effect.provideService(DispatchModeLimit, {
             runtimeMode: room.runtimeMode,

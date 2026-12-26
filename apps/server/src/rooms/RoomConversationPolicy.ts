@@ -99,7 +99,13 @@ export const roomConversationDispatch = Effect.fn("RoomConversationPolicy.dispat
       return yield* new WorkflowAgentError({
         reason: UNAVAILABLE[ready.reason],
       });
-    return { profile, runtimeMode, remote, task: match![1] === "task" };
+    return {
+      profile,
+      runtimeMode,
+      // Only what a person wrote counts as a person's turn, and another machine never hears of one.
+      humanTurn: !remote && receipt.from === undefined,
+      task: match![1] === "task",
+    };
   },
   Effect.mapError((error) =>
     isAgentError(error)

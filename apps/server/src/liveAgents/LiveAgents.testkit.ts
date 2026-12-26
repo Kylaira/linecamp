@@ -8,33 +8,54 @@ import * as Stream from "effect/Stream";
 import { HttpRouter, HttpServer } from "effect/http";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
+import * as RoomConversationAdmission from "../rooms/RoomConversationAdmission.ts";
+import * as RoomHandoffs from "../rooms/RoomHandoffs.ts";
 import * as Rooms from "../rooms/Rooms.ts";
+import * as Workflows from "../workflows/Workflows.ts";
 import * as LiveAgentsHttp from "./http.ts";
 import * as LiveAgentChanges from "./LiveAgentChanges.ts";
 import * as LiveAgents from "./LiveAgents.ts";
 import * as LiveAgentTurns from "./LiveAgentTurns.ts";
 
-export const layerServices = Layer.mergeAll(
+const layerRooms = Layer.mergeAll(
   Rooms.layer,
+  RoomHandoffs.layer,
   LiveAgents.layer,
   LiveAgentTurns.layer,
   LiveAgentChanges.layer,
-).pipe(
-  Layer.provideMerge(WorkspaceOwner.layer),
+);
+const layerBase = WorkspaceOwner.layer.pipe(
+  Layer.merge(CoordinatorPolicy.layer),
   Layer.provideMerge(SessionStore.layer),
   Layer.provideMerge(Sqlite.layerMemory),
   Layer.provide(ServerSecretStore.layer),
-  Layer.provide(ServerEnvironment.layerIdentity),
+  Layer.provideMerge(ServerEnvironment.layerIdentity),
   Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "lc-live-agents-test-" })),
   Layer.provideMerge(NodeServices.layer),
   Layer.provideMerge(NodeCrypto.layer),
 );
+export const layerServices = layerRooms.pipe(Layer.provideMerge(layerBase));
+/** The same with `engine`, so that rooms can also start agents themselves. */
+export const layerWithEngine = <E>(
+  engine: Layer.Layer<
+    Workflows.Workflows,
+    E,
+    Layer.Success<typeof layerBase> | LiveAgentChanges.LiveAgentChanges
+  >,
+) =>
+  layerRooms.pipe(
+    Layer.provide(RoomConversationAdmission.layer),
+    Layer.provideMerge(engine),
+    Layer.provideMerge(LiveAgentChanges.layer),
+    Layer.provideMerge(layerBase),
+  );
 /** An owner with one room that agents can be added to. */
 export const setup = Effect.gen(function* () {
   const sessions = yield* SessionStore.SessionStore;

@@ -238,6 +238,7 @@ export const make = Effect.gen(function* () {
       rooms: true,
       roomMentions: true,
       roomTasks: true,
+      roomHandoffs: true,
       repositoryIdentity: true,
       connectionProbe: true,
       attachmentUploads: true,

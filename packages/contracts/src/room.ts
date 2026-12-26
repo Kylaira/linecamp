@@ -13,6 +13,8 @@ export const Room = Schema.Struct({
   createdAt: Schema.String,
   /** The project that tasks from this room run in. Null or absent means no project. */
   taskProjectId: Schema.optionalKey(Schema.NullOr(ProjectId)),
+  /** How many times in a row agents may pass work to each other here. 0 or absent means never. */
+  agentHandoffs: Schema.optionalKey(Schema.Int),
 });
 export type Room = typeof Room.Type;
 export const RoomCreate = Schema.Struct({ id: RoomId, title: Room.fields.title });
@@ -45,6 +47,13 @@ export const RoomAgentReply = Schema.Struct({
   /** The title of the task this is the result of. */
   taskTitle: Schema.optional(Schema.NullOr(Schema.String)),
 });
+/** What became of an agent's message that names other agents. */
+export const RoomHandoff = Schema.Struct({
+  /** `limit` and `failed` wait for a person, who can still send it. */
+  status: Schema.Literals(["none", "sent", "limit", "failed", "stopped"]),
+  to: Schema.Array(Schema.Struct({ profileId: AgentProfileId, profileName: Schema.String })),
+});
+export type RoomHandoff = typeof RoomHandoff.Type;
 export const RoomAgentRequest = Schema.Struct({
   workflowRunId: Schema.String,
   status: WorkflowRunStatus,
@@ -73,6 +82,10 @@ export const RoomMessage = Schema.Struct({
       }),
     ),
   ),
+  /** On an agent's message: which agents it asked for something. */
+  handoff: Schema.optional(Schema.NullOr(RoomHandoff)),
+  /** The person's message that work between agents goes back to. */
+  chainId: Schema.optional(Schema.NullOr(MessageId)),
   id: MessageId,
   assignment: Schema.optional(Schema.NullOr(RoomAssignmentResult)),
   roomId: RoomId,
@@ -118,6 +131,20 @@ export const RoomSetTaskProject = Schema.Struct({
   projectId: Schema.NullOr(ProjectId),
 });
 export type RoomSetTaskProject = typeof RoomSetTaskProject.Type;
+export const ROOM_AGENT_HANDOFFS_MAX = 6;
+/** What the apps offer first when an Owner turns this on. */
+export const ROOM_AGENT_HANDOFFS_DEFAULT = 3;
+export const RoomSetAgentHandoffs = Schema.Struct({
+  roomId: RoomId,
+  limit: Schema.Int.check(
+    Schema.isGreaterThanOrEqualTo(0),
+    Schema.isLessThanOrEqualTo(ROOM_AGENT_HANDOFFS_MAX),
+  ),
+});
+export type RoomSetAgentHandoffs = typeof RoomSetAgentHandoffs.Type;
+/** One message in work that agents pass to each other. */
+export const RoomHandoffTarget = Schema.Struct({ roomId: RoomId, messageId: MessageId });
+export type RoomHandoffTarget = typeof RoomHandoffTarget.Type;
 export const RoomSetMember = Schema.Struct({
   roomId: RoomId,
   profileId: AgentProfileId,

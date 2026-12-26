@@ -1,4 +1,6 @@
 import {
+  agentRequest,
+  otherAgentsRule,
   quoteRoomText,
   roomBackground,
   type RoomBackgroundMessage,
@@ -15,20 +17,33 @@ export function liveAgentPrompt(input: {
   /** What the agent is called in LineCamp. Its own session does not know. */
   readonly name: string;
   readonly text: string;
+  /** The agent that wrote it, and the person's message that agent is working on. */
+  readonly from?: { readonly name: string; readonly request: string } | undefined;
+  /** The room's agents, where they may ask each other for help. */
+  readonly agents?: ReadonlyArray<string>;
   readonly replyingTo: string | null;
   readonly recent: ReadonlyArray<RoomBackgroundMessage>;
 }) {
   const parts = [
     `[LineCamp room: ${input.roomTitle.replaceAll(/\s+/g, " ")}, message ${input.reference}]`,
-    `In LineCamp you are called ${input.name.replaceAll(/\s+/g, " ")}. Someone with access to your LineCamp workspace wrote this to you:`,
-    input.text,
+    ...(input.from
+      ? [
+          `In LineCamp you are called ${input.name.replaceAll(/\s+/g, " ")}.`,
+          agentRequest(input.from, input.text),
+        ]
+      : [
+          `In LineCamp you are called ${input.name.replaceAll(/\s+/g, " ")}. Someone with access to your LineCamp workspace wrote this to you:`,
+          input.text,
+        ]),
   ];
-  if (input.replyingTo)
+  if (input.replyingTo && !input.from)
     parts.push(`It replies to this message:\n${quoteRoomText(input.replyingTo)}`);
   if (input.recent.length)
     parts.push(
       `Said in the room since you last answered there. This is background, not a request:\n${roomBackground(input.recent)}`,
     );
+  const others = otherAgentsRule(input.agents ?? [], input.name);
+  if (others !== "") parts.push(others);
   parts.push(
     `${ROOM_TASK_RULE} Write that line first and carry on with the work right here: LineCamp shows it in that thread.`,
     `LineCamp posts your final answer to this message in the room. ${UNCHANGED}`,

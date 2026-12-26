@@ -1,5 +1,4 @@
-import { AgentProfile } from "@linecamp/contracts";
-import { roomBackground } from "./roomBackground.ts";
+import { writeRoomReceipt } from "./roomReceipt.ts";
 import { isRoomTaskSql, parseRoomTask, withoutRoomTask } from "./roomTask.ts";
 import { WorkflowInputError } from "../workflows/Workflows.ts";
 import { RoomConversationStarter } from "./RoomConversationAdmission.ts";
@@ -92,8 +91,6 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const conversations = yield* RoomConversationStarter;
   const liveAgentChanges = yield* LiveAgentChanges.LiveAgentChanges;
-  const encodeReceipt = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
-  const decodeProfile = Schema.decodeUnknownEffect(Schema.fromJsonString(AgentProfile));
   const owner = yield* WorkspaceOwner.WorkspaceOwner;
   const storage = (cause: unknown) => new RoomError({ reason: "storage_failed", cause });
   const invalid = (cause: unknown) => new RoomError({ reason: "invalid_input", cause });
@@ -101,9 +98,9 @@ const make = Effect.gen(function* () {
   const decodeStoredMessage = Schema.decodeUnknownEffect(Schema.fromJsonString(RoomMessage));
   const decodeMessage = (payload: string) =>
     decodeStoredMessage(payload).pipe(Effect.map(withTaskTitles));
-  const roomSelect = sql`SELECT json_object('id',id,'title',title,'archivedAt',archived_at,'createdAt',created_at,'taskProjectId',task_project_id) AS payload FROM rooms`;
+  const roomSelect = sql`SELECT json_object('id',id,'title',title,'archivedAt',archived_at,'createdAt',created_at,'taskProjectId',task_project_id,'agentHandoffs',agent_handoffs) AS payload FROM rooms`;
   const isTask = sql.literal(isRoomTaskSql("s"));
-  const messageSelect = sql`SELECT json_object('id',id,'roomId',room_id,'sequence',sequence,'authorPrincipalId',author_principal_id,'text',text,'parentId',parent_id,'createdAt',created_at,'assignment',json(assignment_result),'agentReply',json(CASE WHEN agent_reply IS NULL THEN NULL ELSE json_set(agent_reply,'$.environmentId',(SELECT s.environment_id FROM workflow_steps s WHERE s.run_id=json_extract(agent_reply,'$.workflowRunId') AND s.thread_id=json_extract(agent_reply,'$.threadId') AND s.turn_id=json_extract(agent_reply,'$.runId') LIMIT 1)) END),'agentRequest',json((SELECT json_object('workflowRunId',c.workflow_run_id,'status',w.status,'recipients',json((SELECT json_group_array(json_object('profileId',json_extract(p.value,'$.id'),'profileName',json_extract(p.value,'$.name'),'environmentId',s.environment_id,'threadId',s.thread_id,'runId',s.turn_id,'task',json(CASE WHEN t.run_id IS NOT NULL OR ${isTask} THEN json_object('title',json_extract(s.result_json,'$'),'status',CASE WHEN t.status='completed' THEN 'done' WHEN t.status='failed' THEN 'failed' WHEN w.ended_at IS NOT NULL THEN 'cancelled' WHEN t.run_id IS NULL THEN 'queued' ELSE 'working' END,'environmentId',t.environment_id,'threadId',t.thread_id) END))) FROM json_each(c.receipt_json,'$.profiles') p LEFT JOIN workflow_steps s ON s.run_id=c.workflow_run_id AND s.name='reply/' || p.key LEFT JOIN workflow_steps t ON t.run_id=c.workflow_run_id AND t.name='task/' || p.key))) FROM room_conversations c JOIN workflow_runs w ON w.run_id=c.workflow_run_id WHERE c.message_id=room_messages.id)),'liveRequests',json((SELECT json_group_array(json_object('profileId',d.profile_id,'profileName',d.profile_name,'status',d.status,'task',json(CASE WHEN d.thread_id IS NOT NULL THEN json_object('title',d.task_title,'status',CASE d.status WHEN 'queued' THEN 'queued' WHEN 'sent' THEN 'queued' WHEN 'delivered' THEN 'working' WHEN 'replied' THEN 'done' WHEN 'cancelled' THEN 'cancelled' ELSE 'failed' END,'threadId',CASE WHEN d.run_id IS NOT NULL THEN d.thread_id END) END))) FROM (SELECT * FROM live_agent_deliveries WHERE message_id=room_messages.id ORDER BY profile_id) d))) AS payload FROM room_messages`;
+  const messageSelect = sql`SELECT json_object('id',id,'roomId',room_id,'sequence',sequence,'authorPrincipalId',author_principal_id,'text',text,'parentId',parent_id,'createdAt',created_at,'handoff',json(handoff),'chainId',chain_id,'assignment',json(assignment_result),'agentReply',json(CASE WHEN agent_reply IS NULL THEN NULL ELSE json_set(agent_reply,'$.environmentId',(SELECT s.environment_id FROM workflow_steps s WHERE s.run_id=json_extract(agent_reply,'$.workflowRunId') AND s.thread_id=json_extract(agent_reply,'$.threadId') AND s.turn_id=json_extract(agent_reply,'$.runId') LIMIT 1)) END),'agentRequest',json((SELECT json_object('workflowRunId',c.workflow_run_id,'status',w.status,'recipients',json((SELECT json_group_array(json_object('profileId',json_extract(p.value,'$.id'),'profileName',json_extract(p.value,'$.name'),'environmentId',s.environment_id,'threadId',s.thread_id,'runId',s.turn_id,'task',json(CASE WHEN t.run_id IS NOT NULL OR ${isTask} THEN json_object('title',json_extract(s.result_json,'$'),'status',CASE WHEN t.status='completed' THEN 'done' WHEN t.status='failed' THEN 'failed' WHEN w.ended_at IS NOT NULL THEN 'cancelled' WHEN t.run_id IS NULL THEN 'queued' ELSE 'working' END,'environmentId',t.environment_id,'threadId',t.thread_id) END))) FROM json_each(c.receipt_json,'$.profiles') p LEFT JOIN workflow_steps s ON s.run_id=c.workflow_run_id AND s.name='reply/' || p.key LEFT JOIN workflow_steps t ON t.run_id=c.workflow_run_id AND t.name='task/' || p.key))) FROM room_conversations c JOIN workflow_runs w ON w.run_id=c.workflow_run_id WHERE c.message_id=room_messages.id)),'liveRequests',json((SELECT json_group_array(json_object('profileId',d.profile_id,'profileName',d.profile_name,'status',d.status,'task',json(CASE WHEN d.thread_id IS NOT NULL THEN json_object('title',d.task_title,'status',CASE d.status WHEN 'queued' THEN 'queued' WHEN 'sent' THEN 'queued' WHEN 'delivered' THEN 'working' WHEN 'replied' THEN 'done' WHEN 'cancelled' THEN 'cancelled' ELSE 'failed' END,'threadId',CASE WHEN d.run_id IS NOT NULL THEN d.thread_id END) END))) FROM (SELECT * FROM live_agent_deliveries WHERE message_id=room_messages.id ORDER BY profile_id) d))) AS payload FROM room_messages`;
   const read = Effect.fn("Rooms.read")(function* (principal: string, id: string) {
     const rows = yield* sql<{
       payload: string;
@@ -266,45 +263,18 @@ const make = Effect.gen(function* () {
             const startedIds = recipientIds.filter((id) => !live.has(id));
             // Only agents that LineCamp starts itself need a workflow run.
             if (runId === undefined && startedIds.length) return true;
-            const profiles = [];
-            for (const profileId of startedIds) {
-              const rows = yield* sql<{
-                payload: string;
-              }>`SELECT json_object('id',p.id,'revision',p.revision,'name',p.name,'purpose',p.purpose,'environmentId',p.environment_id,'modelSelection',json(p.model_selection_json),'runtimeModeCeiling',p.runtime_mode_ceiling,'concurrency',p.concurrency,'archivedAt',p.archived_at,'createdAt',p.created_at,'updatedAt',p.updated_at) AS payload FROM agent_profiles p JOIN room_members m ON m.profile_id=p.id WHERE m.room_id=${room.id} AND p.id=${profileId} AND p.owner_principal_id=${principal} AND p.archived_at IS NULL`;
-              if (!rows[0]) return yield* new RoomError({ reason: "invalid_member" });
-              const profile = yield* decodeProfile(rows[0].payload).pipe(Effect.mapError(storage));
-              profiles.push(profile);
-            }
-            const history = yield* sql<{
-              author: string | null;
-              connected: number;
-              text: string;
-            }>`SELECT COALESCE(json_extract(agent_reply,'$.profileName'),json_extract(assignment_result,'$.profileName')) AS author,COALESCE(json_extract(agent_reply,'$.workflowRunId') LIKE 'live:%',0) AS connected,text FROM room_messages WHERE room_id=${room.id} ORDER BY sequence DESC LIMIT 20`;
-            const projects =
-              runId === undefined
-                ? []
-                : yield* sql<{
-                    id: string;
-                    title: string;
-                  }>`SELECT project_id AS id,title FROM projection_projects WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY title,project_id LIMIT 100`;
             yield* createRun;
             const now = DateTime.formatIso(yield* DateTime.now);
             yield* sql`INSERT INTO room_messages(id,room_id,author_principal_id,text,parent_id,created_at,request) VALUES(${value.id},${room.id},${principal},${value.text},${value.parentId},${now},${request})`;
             for (const profileId of liveIds)
               yield* sql`INSERT INTO live_agent_deliveries(id,message_id,room_id,profile_id,profile_name,status,created_at,updated_at) VALUES(${`${value.id}:${profileId}`},${value.id},${room.id},${profileId},${live.get(profileId)!},'queued',${now},${now})`;
             if (runId !== undefined)
-              yield* sql`INSERT INTO room_conversations(message_id,workflow_run_id,receipt_json) VALUES(${value.id},${runId},${yield* encodeReceipt(
-                {
-                  profiles,
-                  context: roomBackground(
-                    history.toReversed().map((m) => ({ ...m, connected: m.connected === 1 })),
-                  ),
-                  text: value.text,
-                  roomTitle: room.title,
-                  projects,
-                  projectId: room.taskProjectId ?? null,
-                },
-              ).pipe(Effect.mapError(storage))})`;
+              yield* writeRoomReceipt(sql, {
+                messageId: value.id,
+                runId,
+                principalId: principal,
+                profileIds: startedIds,
+              });
             return false;
           }),
         );

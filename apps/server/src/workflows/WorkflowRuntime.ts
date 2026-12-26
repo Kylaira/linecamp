@@ -1,4 +1,5 @@
 import * as RemoteAssignment from "../agents/RemoteAssignment.ts";
+import * as LiveAgentChanges from "../liveAgents/LiveAgentChanges.ts";
 import * as RoomConversationWorkflow from "../rooms/RoomConversationWorkflow.ts";
 import * as WorkflowPoolChanges from "./WorkflowPoolChanges.ts";
 import * as AgentAssignmentWorkflow from "../agents/AgentAssignmentWorkflow.ts";
@@ -1143,4 +1144,4 @@ export const layer = Layer.effectContext(
     );
     return gated.context;
   }),
-);
+).pipe(Layer.provide(LiveAgentChanges.layer));

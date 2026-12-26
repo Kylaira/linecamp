@@ -25,6 +25,8 @@ import {
   RoomHistory,
   RoomSetArchived,
   RoomSetTaskProject,
+  RoomSetAgentHandoffs,
+  RoomHandoffTarget,
   RoomSetMember,
   RoomError,
 } from "./room.ts";
@@ -734,6 +736,9 @@ export const WS_METHODS = {
   roomsSetArchived: "rooms.setArchived",
   roomsSetTaskProject: "rooms.setTaskProject",
   roomsSetMember: "rooms.setMember",
+  roomsSetAgentHandoffs: "rooms.setAgentHandoffs",
+  roomsResumeHandoff: "rooms.resumeHandoff",
+  roomsStopHandoffs: "rooms.stopHandoffs",
   agentAssignmentsAccept: "agentAssignments.accept",
   agentAssignmentsGet: "agentAssignments.get",
   agentAssignmentsList: "agentAssignments.list",
@@ -1254,6 +1259,18 @@ const WsRoomsSetArchivedRpc = Rpc.make(WS_METHODS.roomsSetArchived, {
 const WsRoomsSetTaskProjectRpc = Rpc.make(WS_METHODS.roomsSetTaskProject, {
   payload: RoomSetTaskProject,
   success: Room,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsRoomsSetAgentHandoffsRpc = Rpc.make(WS_METHODS.roomsSetAgentHandoffs, {
+  payload: RoomSetAgentHandoffs,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsRoomsResumeHandoffRpc = Rpc.make(WS_METHODS.roomsResumeHandoff, {
+  payload: RoomHandoffTarget,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsRoomsStopHandoffsRpc = Rpc.make(WS_METHODS.roomsStopHandoffs, {
+  payload: RoomHandoffTarget,
   error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
 });
 const WsRoomsSetMemberRpc = Rpc.make(WS_METHODS.roomsSetMember, {
@@ -3150,6 +3167,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsRoomsSetArchivedRpc,
   WsRoomsSetTaskProjectRpc,
   WsRoomsSetMemberRpc,
+  WsRoomsSetAgentHandoffsRpc,
+  WsRoomsResumeHandoffRpc,
+  WsRoomsStopHandoffsRpc,
   WsAgentAssignmentsAcceptRpc,
   WsAgentAssignmentsGetRpc,
   WsAgentAssignmentsListRpc,
