@@ -14831,5 +14831,8 @@
   "4c036a30f07c7caf": ["Last connected at ", ["time"]],
   "d75af7c96f52731b": "Make Owner",
   "6c845b11c32ee24a": "Make Controller",
-  "fc583f905953386d": "Make Viewer"
+  "fc583f905953386d": "Make Viewer",
+  "107ae63991ba6943": "Runs tasks and commands. Can't change access or settings.",
+  "a801e572583ee322": "Can only read.",
+  "cf109fd132211338": "Can do everything, including adding and removing devices."
 }

@@ -11,6 +11,7 @@ import type {
   ServerAuthSessionMethod,
   AuthSessionId,
   AuthSessionState,
+  WorkspaceRole,
 } from "@linecamp/contracts";
 import { EnvironmentHttpCommonError, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@linecamp/contracts";
 import type { EnvironmentHttpCommonError as EnvironmentHttpCommonErrorType } from "@linecamp/contracts";
@@ -133,6 +134,7 @@ export interface ServerPairingLinkRecord {
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly subject: string;
   readonly label?: string;
+  readonly workspaceRole?: WorkspaceRole;
   readonly createdAt: string;
   readonly expiresAt: string;
   readonly connectDeviceRequest?: AuthConnectDeviceRequest;

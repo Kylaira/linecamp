@@ -40,6 +40,8 @@ export interface BootstrapGrant {
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly subject: string;
   readonly audience: SessionAudience;
+  /** The role the paired device gets. Its code is otherwise a plain pairing code. */
+  readonly workspaceRole?: AuthPairingLinks.PairingRoleGrant;
   readonly label?: string;
   readonly proofKeyThumbprint?: string;
   readonly expiresAt: DateTime.DateTime;
@@ -259,6 +261,8 @@ export class PairingGrantStore extends Context.Service<
       readonly purpose?: "startup";
       /** Issues a hidden `<LEVEL>-` code that only an agent sign-in at this level can spend. */
       readonly mcpApproval?: AuthMcpClientAccess;
+      /** Gives the device that spends the code this role. Replaces `subject`. */
+      readonly workspaceRole?: AuthPairingLinks.PairingRoleGrant;
       /** Spendable only after someone trusts `proofKeyThumbprint` as a LineCamp Connect device. */
       readonly requiresConnectApproval?: boolean;
     }) => Effect.Effect<IssuedBootstrapCredential, BootstrapCredentialInternalError>;
@@ -306,6 +310,8 @@ export class PairingGrantStore extends Context.Service<
         /** All scopes must be granted; requestedScopes only requires an overlap for OAuth. */
         readonly requiredScopes?: ReadonlyArray<AuthEnvironmentScope>;
         readonly allowedSubject?: string;
+        /** Refuses, unspent, a code that would pair a device with a role below owner. */
+        readonly requiresOwnerRole?: boolean;
       },
     ) => Effect.Effect<BootstrapGrant, BootstrapCredentialError>;
   }
@@ -328,22 +334,34 @@ type ConsumeResult =
 
 const DEFAULT_ONE_TIME_TOKEN_TTL_MINUTES = Duration.minutes(5);
 
-const toPairingLink = (row: AuthPairingLinks.AuthPairingLinkRecord): AuthPairingLink => ({
-  id: row.id,
-  scopes: row.scopes,
-  subject: row.subject,
-  ...(row.label ? { label: row.label } : {}),
-  createdAt: row.createdAt,
-  expiresAt: row.expiresAt,
-  ...(row.requiresConnectApproval === 1 && row.proofKeyThumbprint
-    ? {
-        connectDeviceRequest: {
-          verificationCode: connectDeviceVerificationCode(row.proofKeyThumbprint),
-          ...(row.requestedClient ? { client: row.requestedClient } : {}),
-        },
-      }
-    : {}),
-});
+const PLAIN_SUBJECT = "one-time-token";
+
+/** A code that carries a role is a plain pairing code to everything but the role. */
+const readSubject = (stored: string) => {
+  const workspaceRole = AuthPairingLinks.parsePairingRoleSubject(stored);
+  return workspaceRole ? { subject: PLAIN_SUBJECT, workspaceRole } : { subject: stored };
+};
+
+const toPairingLink = (row: AuthPairingLinks.AuthPairingLinkRecord): AuthPairingLink => {
+  const { subject, workspaceRole } = readSubject(row.subject);
+  return {
+    id: row.id,
+    scopes: row.scopes,
+    subject,
+    ...(workspaceRole ? { workspaceRole: workspaceRole.role } : {}),
+    ...(row.label ? { label: row.label } : {}),
+    createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
+    ...(row.requiresConnectApproval === 1 && row.proofKeyThumbprint
+      ? {
+          connectDeviceRequest: {
+            verificationCode: connectDeviceVerificationCode(row.proofKeyThumbprint),
+            ...(row.requestedClient ? { client: row.requestedClient } : {}),
+          },
+        }
+      : {}),
+  };
+};
 const DESKTOP_BOOTSTRAP_TTL_HOURS = Duration.hours(24);
 const DEV_STARTUP_TTL_HOURS = Duration.hours(24);
 const PAIRING_TOKEN_REJECTION_LIMIT =
@@ -488,7 +506,9 @@ const make = Effect.gen(function* () {
     };
     const subject = mcpApproval
       ? `${AuthPairingLinks.MCP_APPROVAL_SUBJECT_PREFIX}${mcpApproval}`
-      : (input?.subject ?? "one-time-token");
+      : input?.workspaceRole
+        ? AuthPairingLinks.pairingRoleSubject(input.workspaceRole)
+        : (input?.subject ?? PLAIN_SUBJECT);
     yield* pairingLinks
       .create({
         id,
@@ -519,7 +539,8 @@ const make = Effect.gen(function* () {
       yield* emitUpsert({
         id,
         scopes: input?.scopes ?? AuthStandardClientScopes,
-        subject,
+        subject: readSubject(subject).subject,
+        ...(input?.workspaceRole ? { workspaceRole: input.workspaceRole.role } : {}),
         ...(input?.label ? { label: input.label } : {}),
         createdAt: now,
         expiresAt,
@@ -660,6 +681,7 @@ const make = Effect.gen(function* () {
             : {}),
           ...(input?.requiredScopes !== undefined ? { requiredScopes: input.requiredScopes } : {}),
           ...(input?.allowedSubject ? { allowedSubject: input.allowedSubject } : {}),
+          ...(input?.requiresOwnerRole ? { requiresOwnerRole: true } : {}),
           consumedAt: now,
           now,
         })
@@ -672,7 +694,7 @@ const make = Effect.gen(function* () {
         return {
           method: consumed.value.method,
           scopes: consumed.value.scopes,
-          subject: consumed.value.subject,
+          ...readSubject(consumed.value.subject),
           audience: consumed.value.audience,
           ...(consumed.value.label ? { label: consumed.value.label } : {}),
           ...(consumed.value.proofKeyThumbprint
@@ -712,7 +734,9 @@ const make = Effect.gen(function* () {
         (input?.requestedScopes !== undefined &&
           !input.requestedScopes.some((scope) => matching.value.scopes.includes(scope))) ||
         (input?.requiredScopes !== undefined &&
-          !input.requiredScopes.every((scope) => matching.value.scopes.includes(scope)))
+          !input.requiredScopes.every((scope) => matching.value.scopes.includes(scope))) ||
+        (input?.requiresOwnerRole === true &&
+          (readSubject(matching.value.subject).workspaceRole?.role ?? "owner") !== "owner")
       ) {
         return yield* new BootstrapCredentialScopeNotGrantedError({});
       }

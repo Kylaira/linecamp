@@ -114,6 +114,29 @@ const roleActions = [
   { role: "viewer", label: msg("Make Viewer") },
 ] as const;
 
+/** What an owner can pick for a device they are about to pair, safest useful choice first. */
+export const pairingRoleOptions = [
+  {
+    role: "controller",
+    label: workspaceRoleCopy.controller,
+    description: msg("Runs tasks and commands. Can't change access or settings."),
+  },
+  {
+    role: "viewer",
+    label: workspaceRoleCopy.viewer,
+    description: msg("Can only read."),
+  },
+  {
+    role: "owner",
+    label: workspaceRoleCopy.owner,
+    description: msg("Can do everything, including adding and removing devices."),
+  },
+] as const satisfies readonly {
+  readonly role: WorkspaceRole;
+  readonly label: Msg | string;
+  readonly description: Msg | string;
+}[];
+
 export function currentWorkspaceRole(status: WorkspaceOwnerStatus) {
   return status.currentRole ?? (status.currentSessionIsOwner ? "owner" : "none");
 }

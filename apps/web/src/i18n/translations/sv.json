@@ -16090,6 +16090,7 @@
   "78664316c3e044ca": "Kunde inte skapa parkopplings-URL",
   "dd875ef79956ae6a": "Återkalla andra",
   "7a561a33e7334fdb": "t.ex. iPad i vardagsrummet",
+  "6f402c01f609fad4": "Vad den här enheten kan göra",
   "d8b7199edb364a4e": "Standard",
   "b9a29a7513949379": "Terminalkommandon kan läsa eller ändra filer inom serverkontots behörigheter.",
   "cd904b1454c70227": "Den här klienten kan ändra vem som får utfärda parkopplingsuppgifter.",
@@ -16109,6 +16110,8 @@
   "1565dfce5dec4b82": "Skapa parkopplingslänk",
   "b40e476b23c85e10": "Generera en engångslänk som en annan enhet kan använda för att parkoppla med den här backenden som auktoriserad klient.",
   "f9688fef8cc2ff10": "Klientetikett (valfritt)",
+  "1758ceef8b4a0782": "Vad den här enheten kan göra",
+  "f279368c9b421562": "Enheten kan börja användas så snart den är parkopplad. Du kan ändra detta senare i Inställningar → Agenter och rum → Enhetsåtkomst.",
   "f65d50129cd76fd7": "Begränsa vad den parkopplade klienten kan göra.",
   "4e3d361728cb9b37": "Endast läsning",
   "e9b142be5c4b1e9a": "Välj minst en behörighet.",
@@ -24093,6 +24096,22 @@
   "4e058980ec3d93fa": "Öppna uppgiften för att granska, återuppta eller avbryta",
   "05ab1448713db16d": "Nästa rum",
   "ef9862d00807c995": "Rum är inte tillgängliga. Uppdatera för att försöka igen.",
+  "c2c8b082339a391f": [
+    "Allt på den här sidan gäller servern ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Om du vill konfigurera en annan väljer du den på raden högst upp."
+  ],
+  "d2004e2c05b2600d": [
+    "Allt på den här sidan gäller servern ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "05f91c2a0a9d957e": "Läser in rum…",
   "36da1567147be5e6": "Stäng rum",
   "e2fc4f2b733e5dd2": "Agenter kan inte svara här medan Arbetsflöden är avstängt i Inställningar → Labs.",
@@ -24131,5 +24150,8 @@
   "4a13faf9059c88a7": "Återkalla åtkomst",
   "d75af7c96f52731b": "Gör till ägare",
   "6c845b11c32ee24a": "Gör till operatör",
-  "fc583f905953386d": "Gör till läsare"
+  "fc583f905953386d": "Gör till läsare",
+  "107ae63991ba6943": "Kör uppgifter och kommandon. Kan inte ändra åtkomst eller inställningar.",
+  "a801e572583ee322": "Kan bara läsa.",
+  "cf109fd132211338": "Kan göra allt, även lägga till och ta bort enheter."
 }

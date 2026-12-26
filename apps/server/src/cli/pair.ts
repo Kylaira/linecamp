@@ -6,6 +6,7 @@ import {
   ExecutionEnvironmentDescriptor,
   ORCHESTRATION_PROTOCOL_VERSION,
   PortSchema,
+  WorkspaceRole,
 } from "@linecamp/contracts";
 import { resolveWorktreeLCHome } from "@linecamp/shared/devHome";
 import * as HostProcess from "@linecamp/shared/HostProcess";
@@ -33,6 +34,7 @@ import { Command, Flag, GlobalFlag } from "effect/cli";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
@@ -490,15 +492,19 @@ const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly ttl: Option.Option<Duration.Duration>;
   readonly label: Option.Option<string>;
+  readonly role: Option.Option<WorkspaceRole>;
 }) {
   return yield* Effect.gen(function* () {
     const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
-    return yield* environmentAuth.createPairingLink({
+    const issued = yield* environmentAuth.createPairingLink({
       scopes: input.scopes,
       subject: "one-time-token",
       label: Option.getOrElse(input.label, () => `${CLI_NAME} pair`),
       ...(Option.isSome(input.ttl) ? { ttl: input.ttl.value } : {}),
+      ...(Option.isSome(input.role) ? { workspaceRole: input.role.value } : {}),
     });
+    const hasOwner = yield* (yield* WorkspaceOwner.WorkspaceOwner).isClaimed;
+    return { ...issued, needsRole: hasOwner && Option.isNone(input.role) };
   }).pipe(
     Effect.provide(
       EnvironmentAuth.layerRuntime.pipe(
@@ -522,6 +528,13 @@ const labelFlag = Flag.String("label").pipe(
   Flag.optional,
 );
 
+const roleFlag = Flag.Literals("role", WorkspaceRole.literals).pipe(
+  Flag.withDescription(
+    "What the paired device may do: owner, controller or viewer. Without it, a device paired after the first can only read until an owner gives it a role.",
+  ),
+  Flag.optional,
+);
+
 const tailscaleFlag = Flag.Boolean("tailscale").pipe(
   Flag.withDescription(
     "Publish the server over Tailscale Serve HTTPS and pair through the tailnet URL.",
@@ -540,6 +553,7 @@ export const pairCommand = Command.make("pair", {
   scopes: authScopesFlag(AuthStandardClientScopes),
   ttl: ttlFlag,
   label: labelFlag,
+  role: roleFlag,
   tailscale: tailscaleFlag,
   tailscaleServePort: tailscaleServePortFlag,
 }).pipe(
@@ -619,7 +633,13 @@ export const pairCommand = Command.make("pair", {
         scopes: flags.scopes,
         ttl: flags.ttl,
         label: flags.label,
+        role: flags.role,
       });
+      if (issued.needsRole) {
+        notes.push(
+          "This device will have no role, so it can read at most. To choose what it may do, run this again with --role owner, --role controller or --role viewer.",
+        );
+      }
       const pairingUrl = buildPairingUrl(pairingBaseUrl, issued.credential);
 
       yield* Console.log(

@@ -15116,5 +15116,8 @@
   "4c036a30f07c7caf": ["Dernière connexion à ", ["time"]],
   "d75af7c96f52731b": "Définir comme propriétaire",
   "6c845b11c32ee24a": "Définir comme contrôleur",
-  "fc583f905953386d": "Définir comme lecteur"
+  "fc583f905953386d": "Définir comme lecteur",
+  "107ae63991ba6943": "Exécute des tâches et des commandes. Ne peut pas modifier l'accès ni les réglages.",
+  "a801e572583ee322": "Peut seulement lire.",
+  "cf109fd132211338": "Peut tout faire, y compris ajouter et retirer des appareils."
 }

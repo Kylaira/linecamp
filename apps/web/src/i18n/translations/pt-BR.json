@@ -16197,6 +16197,7 @@
   "78664316c3e044ca": "Não foi possível criar a URL de pareamento",
   "dd875ef79956ae6a": "Revogar os outros",
   "7a561a33e7334fdb": "ex.: iPad da sala",
+  "6f402c01f609fad4": "O que este dispositivo pode fazer",
   "d8b7199edb364a4e": "Padrão",
   "b9a29a7513949379": "Os comandos do terminal podem ler ou alterar arquivos conforme as permissões da conta do servidor.",
   "cd904b1454c70227": "Este cliente pode alterar quem pode emitir credenciais de pareamento.",
@@ -16216,6 +16217,8 @@
   "1565dfce5dec4b82": "Criar link de pareamento",
   "b40e476b23c85e10": "Gera um link de uso único que outro dispositivo pode usar para parear com este backend como cliente autorizado.",
   "f9688fef8cc2ff10": "Rótulo do cliente (opcional)",
+  "1758ceef8b4a0782": "O que este dispositivo pode fazer",
+  "f279368c9b421562": "O dispositivo pode começar assim que for pareado. Você pode mudar isso depois em Configurações → Agentes e salas → Acesso dos dispositivos.",
   "f65d50129cd76fd7": "Limite o que o cliente pareado pode fazer.",
   "4e3d361728cb9b37": "Somente leitura",
   "e9b142be5c4b1e9a": "Selecione pelo menos uma permissão.",
@@ -24260,6 +24263,22 @@
   "4e058980ec3d93fa": "Abra a tarefa para revisar, retomar ou cancelar",
   "05ab1448713db16d": "Próximas salas",
   "ef9862d00807c995": "Salas indisponíveis. Atualize para tentar novamente.",
+  "c2c8b082339a391f": [
+    "Tudo nesta página é para o servidor ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Para configurar outro, escolha-o na linha de cima."
+  ],
+  "d2004e2c05b2600d": [
+    "Tudo nesta página é para o servidor ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "05f91c2a0a9d957e": "Carregando salas…",
   "36da1567147be5e6": "Fechar sala",
   "e2fc4f2b733e5dd2": "Os agentes não podem responder aqui enquanto Workflows estiver desativado em Configurações → Labs.",
@@ -24298,5 +24317,8 @@
   "4a13faf9059c88a7": "Revogar acesso",
   "d75af7c96f52731b": "Definir como Proprietário",
   "6c845b11c32ee24a": "Definir como Controlador",
-  "fc583f905953386d": "Definir como Leitor"
+  "fc583f905953386d": "Definir como Leitor",
+  "107ae63991ba6943": "Executa tarefas e comandos. Não pode alterar o acesso nem as configurações.",
+  "a801e572583ee322": "Só pode ler.",
+  "cf109fd132211338": "Pode fazer tudo, inclusive adicionar e remover dispositivos."
 }

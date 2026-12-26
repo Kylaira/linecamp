@@ -8,7 +8,12 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
-import { AuthClientMetadata, AuthEnvironmentScopes } from "@linecamp/contracts";
+import {
+  AuthClientMetadata,
+  AuthEnvironmentScopes,
+  AuthSessionId,
+  WorkspaceRole,
+} from "@linecamp/contracts";
 
 import {
   type AuthPairingLinkRepositoryError,
@@ -23,6 +28,29 @@ import {
  */
 export const MCP_APPROVAL_SUBJECT_PREFIX = "mcp-approval:";
 export const PEER_LINK_PAIRING_SUBJECT_PREFIX = `${MCP_APPROVAL_SUBJECT_PREFIX}peer-link:`;
+
+/** Codes that give the device they pair a workspace role: `workspace-role:<role>:<granter>`. */
+export const WORKSPACE_ROLE_SUBJECT_PREFIX = "workspace-role:";
+const HOST_GRANTER = "host";
+
+/** The role a pairing code gives its device, and the owner session that chose it. */
+export interface PairingRoleGrant {
+  readonly role: WorkspaceRole;
+  /** Null when someone on the server's own command line chose it. */
+  readonly grantedBy: AuthSessionId | null;
+}
+
+export const pairingRoleSubject = (grant: PairingRoleGrant): string =>
+  `${WORKSPACE_ROLE_SUBJECT_PREFIX}${grant.role}:${grant.grantedBy ?? HOST_GRANTER}`;
+
+const isWorkspaceRole = Schema.is(WorkspaceRole);
+
+export const parsePairingRoleSubject = (subject: string): PairingRoleGrant | undefined => {
+  if (!subject.startsWith(WORKSPACE_ROLE_SUBJECT_PREFIX)) return undefined;
+  const [role, grantedBy] = subject.slice(WORKSPACE_ROLE_SUBJECT_PREFIX.length).split(":");
+  if (!isWorkspaceRole(role) || !grantedBy) return undefined;
+  return { role, grantedBy: grantedBy === HOST_GRANTER ? null : AuthSessionId.make(grantedBy) };
+};
 
 const SqliteFlag = Schema.Literals([0, 1]);
 
@@ -68,6 +96,8 @@ export const ConsumeAuthPairingLinkInput = Schema.Struct({
   requiredScopes: Schema.optionalKey(AuthEnvironmentScopes),
   /** Allow a purpose-bound code only when its subject matches the request. */
   allowedSubject: Schema.optionalKey(Schema.String),
+  /** Leave a code unspent when it carries a role below owner. */
+  requiresOwnerRole: Schema.optionalKey(Schema.Boolean),
   consumedAt: Schema.DateTimeUtcFromString,
   now: Schema.DateTimeUtcFromString,
 });
@@ -239,6 +269,7 @@ export const make = Effect.gen(function* () {
       requestedScopes,
       requiredScopes,
       allowedSubject,
+      requiresOwnerRole,
       consumedAt,
       now,
     }) =>
@@ -252,6 +283,11 @@ export const make = Effect.gen(function* () {
           AND (
             subject NOT LIKE ${`${MCP_APPROVAL_SUBJECT_PREFIX}%`}
             OR subject = ${allowedSubject ?? null}
+          )
+          AND (
+            ${requiresOwnerRole === true ? 1 : 0} = 0
+            OR subject NOT LIKE ${`${WORKSPACE_ROLE_SUBJECT_PREFIX}%`}
+            OR subject LIKE ${`${WORKSPACE_ROLE_SUBJECT_PREFIX}owner:%`}
           )
           AND (
             proof_key_thumbprint IS NULL

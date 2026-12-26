@@ -19,6 +19,7 @@ import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
+import type { PairingRoleGrant } from "../persistence/AuthPairingLinks.ts";
 import * as AuthSessions from "../persistence/AuthSessions.ts";
 import type { AuthenticatedSession } from "./EnvironmentAuth.ts";
 import * as HostLocalAdmin from "./HostLocalAdmin.ts";
@@ -76,6 +77,17 @@ export class WorkspaceOwner extends Context.Service<
       role?: WorkspaceRole,
       confirmLegacyClient?: boolean,
     ) => Effect.Effect<void, WorkspaceOwnerError | HostLocalAdmin.HostLocalAdminRequiredError>;
+    readonly isClaimed: Effect.Effect<boolean, WorkspaceOwnerError>;
+    /**
+     * Gives a device that just paired its role: the one its code carries, or owner when it is the
+     * first device of a server nobody owns. Any other device stays without one.
+     */
+    readonly admitPairedSession: (input: {
+      readonly session: Caller;
+      readonly roleGrant?: PairingRoleGrant | undefined;
+      /** The code was plain and made by the server or one of its own clients. */
+      readonly mayOwnNewServer: boolean;
+    }) => Effect.Effect<void, WorkspaceOwnerError>;
     readonly unbindSession: (
       caller: Caller,
       sessionId: AuthSessionId,
@@ -192,6 +204,15 @@ const make = Effect.gen(function* () {
       currentRole,
     };
   });
+  const isClaimed = readOwner.pipe(Effect.map((owner) => owner.length > 0));
+  /** Call inside a transaction that found no owner. */
+  const createOwner = Effect.fn("WorkspaceOwner.createOwner")(function* (sessionId: AuthSessionId) {
+    const principalId = yield* random.uuidV4().pipe(Effect.mapError(storageError));
+    const now = DateTime.formatIso(yield* DateTime.now);
+    yield* sql`INSERT INTO workspace_owner (singleton, principal_id, created_at) VALUES (1, ${principalId}, ${now})`;
+    yield* sql`INSERT INTO workspace_owner_sessions (session_id, principal_id, bound_at, bound_by_session_id)
+        VALUES (${sessionId}, ${principalId}, ${now}, ${sessionId})`;
+  });
   const claim = Effect.fn("WorkspaceOwner.claim")(function* (caller: Caller) {
     const result = yield* sql
       .withTransaction(
@@ -204,11 +225,7 @@ const make = Effect.gen(function* () {
               return yield* new WorkspaceOwnerError({ reason: "already_claimed" });
             return state;
           }
-          const principalId = yield* random.uuidV4().pipe(Effect.mapError(storageError));
-          const now = DateTime.formatIso(yield* DateTime.now);
-          yield* sql`INSERT INTO workspace_owner (singleton, principal_id, created_at) VALUES (1, ${principalId}, ${now})`;
-          yield* sql`INSERT INTO workspace_owner_sessions (session_id, principal_id, bound_at, bound_by_session_id)
-        VALUES (${caller.sessionId}, ${principalId}, ${now}, ${caller.sessionId})`;
+          yield* createOwner(caller.sessionId);
           return { claimed: true, currentSessionIsOwner: true, currentRole: "owner" as const };
         }),
       )
@@ -303,6 +320,54 @@ const make = Effect.gen(function* () {
         )
         .pipe(Effect.catchTags({ SqlError: storageError }));
       yield* PubSub.publish(changes, undefined);
+    },
+    Effect.asVoid,
+    Effect.uninterruptible,
+  );
+  const admitPairedSession = Effect.fn("WorkspaceOwner.admitPairedSession")(
+    function* ({
+      session,
+      roleGrant,
+      mayOwnNewServer,
+    }: Parameters<WorkspaceOwner["Service"]["admitPairedSession"]>[0]) {
+      const canOwn = writes.every((scope) => session.scopes.includes(scope));
+      const admitted = yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const owner = (yield* readOwner)[0];
+            const now = DateTime.formatIso(yield* DateTime.now);
+            if (owner === undefined) {
+              if (!canOwn) return false;
+              if (roleGrant === undefined) {
+                if (!mayOwnNewServer) return false;
+                // Devices already in use share full control, and an owner would take it from them.
+                const others = yield* sql`SELECT session_id FROM auth_sessions
+                  WHERE session_id != ${session.sessionId} AND audience IN ('client', 'unknown')
+                  AND revoked_at IS NULL AND expires_at > ${now} LIMIT 1`;
+                if (others.length > 0) return false;
+              } else if (roleGrant.role !== "owner" || roleGrant.grantedBy !== null) {
+                return false;
+              }
+              yield* createOwner(session.sessionId);
+              return true;
+            }
+            if (roleGrant === undefined || (roleGrant.role === "owner" && !canOwn)) return false;
+            if (roleGrant.grantedBy !== null) {
+              // The code is worth what the device that made it may still do.
+              const granters = yield* sql`SELECT b.session_id FROM workspace_owner_sessions b
+                JOIN auth_sessions s ON s.session_id = b.session_id
+                WHERE b.session_id = ${roleGrant.grantedBy} AND b.principal_id = ${owner.principalId}
+                AND b.role = 'owner' AND b.revoked_at IS NULL
+                AND s.revoked_at IS NULL AND s.expires_at > ${now} AND s.audience = 'client'`;
+              if (granters.length === 0) return false;
+            }
+            yield* sql`INSERT INTO workspace_owner_sessions (session_id, principal_id, bound_at, bound_by_session_id, role)
+              VALUES (${session.sessionId}, ${owner.principalId}, ${now}, ${roleGrant.grantedBy ?? session.sessionId}, ${roleGrant.role})`;
+            return true;
+          }),
+        )
+        .pipe(Effect.catchTags({ SqlError: storageError }));
+      if (admitted) yield* PubSub.publish(changes, undefined);
     },
     Effect.asVoid,
     Effect.uninterruptible,
@@ -481,6 +546,8 @@ const make = Effect.gen(function* () {
     awaitWorkspaceInvalidation,
     awaitWorkspaceBinding,
     claim,
+    isClaimed,
+    admitPairedSession,
     listBindings,
     listClients,
     bindSession,

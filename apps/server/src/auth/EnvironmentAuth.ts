@@ -21,6 +21,7 @@ import {
   authScopeResponse,
   type ServerAuthDescriptor,
   type ServerAuthSessionMethod,
+  type WorkspaceRole,
   type AuthWebSocketTicketResult,
   type AuthWebSocketTicketUse,
   DpopFailureReason,
@@ -50,6 +51,7 @@ import * as EnvironmentAuthPolicy from "./EnvironmentAuthPolicy.ts";
 import * as PairingGrantStore from "./PairingGrantStore.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
 import * as HostLocalAdmin from "./HostLocalAdmin.ts";
+import * as WorkspaceOwner from "./WorkspaceOwner.ts";
 import * as SessionStore from "./SessionStore.ts";
 import { REUSABLE_DEV_SESSION_EXPIRES_AT, resolveReusableDevAuth } from "./ReusableDevAuth.ts";
 import { verifyRequestDpopProof } from "./dpop.ts";
@@ -60,6 +62,7 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import {
   MCP_APPROVAL_SUBJECT_PREFIX,
   PEER_LINK_PAIRING_SUBJECT_PREFIX,
+  type PairingRoleGrant,
 } from "../persistence/AuthPairingLinks.ts";
 import { requestUrl } from "../requestUrl.ts";
 
@@ -377,7 +380,19 @@ export class ServerAuthConnectDevicesError extends Schema.TaggedError<ServerAuth
   }
 }
 
+export class ServerAuthWorkspaceRoleError extends Schema.TaggedError<ServerAuthWorkspaceRoleError>()(
+  "ServerAuthWorkspaceRoleError",
+  {
+    ...serverAuthInternalErrorContext,
+  },
+) {
+  override get message(): string {
+    return "Failed to give the paired device its role.";
+  }
+}
+
 export const ServerAuthInternalError = Schema.Union([
+  ServerAuthWorkspaceRoleError,
   ServerAuthBootstrapCredentialValidationError,
   ServerAuthSessionCredentialValidationError,
   ServerAuthAuthenticatedSessionIssueError,
@@ -501,6 +516,22 @@ export class ServerAuthMcpApprovalCodeError extends Schema.TaggedError<ServerAut
   }
 }
 
+export class ServerAuthPairingRoleRefusedError extends Schema.TaggedError<ServerAuthPairingRoleRefusedError>()(
+  "ServerAuthPairingRoleRefusedError",
+  { reason: Schema.Literals(["owner_required", "no_owner_yet", "owner_permissions"]) },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "owner_required":
+        return "Only an owner can choose the role of a new device.";
+      case "no_owner_yet":
+        return "This server has no owner yet. Pair the owner's device first, with the role owner.";
+      case "owner_permissions":
+        return "An owner needs permission to manage access and to run tasks. Leave the permissions at their default.";
+    }
+  }
+}
+
 export class ServerAuthForbiddenOperationError extends Schema.TaggedError<ServerAuthForbiddenOperationError>()(
   "ServerAuthForbiddenOperationError",
   {},
@@ -567,8 +598,11 @@ export class EnvironmentAuth extends Context.Service<
       readonly purpose?: "startup";
       readonly mcpApproval?: AuthMcpClientAccess;
       readonly requiresConnectApproval?: boolean;
+      /** The role the paired device gets. A caller has to be an owner to choose one. */
+      readonly workspaceRole?: WorkspaceRole;
     }) => Effect.Effect<
       IssuedPairingLink,
+      | ServerAuthPairingRoleRefusedError
       | ServerAuthInvalidCredentialError
       | ServerAuthInternalError
       | ManagedLimits.ManagedPolicyRefusedError
@@ -610,7 +644,9 @@ export class EnvironmentAuth extends Context.Service<
         proofKeyThumbprint?: string,
       ): Effect.Effect<
         AuthPairingCredentialResult,
-        ServerAuthInternalError | ManagedLimits.ManagedPolicyRefusedError
+        | ServerAuthPairingRoleRefusedError
+        | ServerAuthInternalError
+        | ManagedLimits.ManagedPolicyRefusedError
       >;
       (
         input: AuthCreatePairingCredentialInput | undefined,
@@ -619,6 +655,7 @@ export class EnvironmentAuth extends Context.Service<
         callerSessionId: AuthSessionId,
       ): Effect.Effect<
         AuthPairingCredentialResult,
+        | ServerAuthPairingRoleRefusedError
         | ServerAuthInvalidCredentialError
         | ServerAuthInternalError
         | ManagedLimits.ManagedPolicyRefusedError
@@ -885,6 +922,7 @@ export const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
   const devAuth = resolveReusableDevAuth(config);
+  const workspaceOwner = yield* WorkspaceOwner.WorkspaceOwner;
 
   const authenticateToken = (
     token: string,
@@ -1034,6 +1072,32 @@ export const make = Effect.gen(function* () {
       connectTrustLock.withPermits(1),
     );
 
+  /** A device has its role before its client hears it is paired, or it is not paired at all. */
+  const admitPaired =
+    (grant: ResolvedBootstrapGrant) =>
+    <E>(issue: Effect.Effect<SessionStore.IssuedSession, E>) =>
+      issue.pipe(
+        Effect.tap((session) =>
+          workspaceOwner
+            .admitPairedSession({
+              session,
+              roleGrant: grant.workspaceRole,
+              mayOwnNewServer:
+                grant.method === "one-time-token" &&
+                grant.audience === "client" &&
+                (grant.subject === PAIRING_LINK_SUBJECT ||
+                  grant.subject === INTERNAL_ADMINISTRATIVE_BOOTSTRAP_SUBJECT),
+            })
+            .pipe(
+              Effect.tapError(() =>
+                sessions.revoke(session.sessionId).pipe(Effect.ignore({ log: true })),
+              ),
+              Effect.mapError((cause) => new ServerAuthWorkspaceRoleError({ cause })),
+            ),
+        ),
+        Effect.uninterruptible,
+      );
+
   const createBrowserSession: EnvironmentAuth["Service"]["createBrowserSession"] = Effect.fn(
     "EnvironmentAuth.createBrowserSession",
   )(function* (credential, requestMetadata, previousSessionToken) {
@@ -1085,7 +1149,10 @@ export const make = Effect.gen(function* () {
             ...(grant.label ? { label: grant.label } : {}),
           },
         })
-        .pipe(Effect.mapError((cause) => new ServerAuthAuthenticatedSessionIssueError({ cause }))),
+        .pipe(
+          Effect.mapError((cause) => new ServerAuthAuthenticatedSessionIssueError({ cause })),
+          admitPaired(grant),
+        ),
     );
     return {
       response: {
@@ -1100,7 +1167,7 @@ export const make = Effect.gen(function* () {
 
   type ResolvedBootstrapGrant = Pick<
     PairingGrantStore.BootstrapGrant,
-    "scopes" | "subject" | "label" | "audience"
+    "scopes" | "subject" | "label" | "audience" | "workspaceRole"
   > & {
     readonly method: PairingGrantStore.BootstrapGrant["method"] | "reusable-dev-token";
   };
@@ -1111,6 +1178,7 @@ export const make = Effect.gen(function* () {
       readonly requestedScopes?: ReadonlyArray<AuthEnvironmentScope>;
       readonly requiredScopes?: ReadonlyArray<AuthEnvironmentScope>;
       readonly allowedSubject?: string;
+      readonly requiresOwnerRole?: boolean;
       /** Shown to approvers when the credential waits on LineCamp Connect device approval. */
       readonly requestMetadata?: AuthClientMetadata;
     },
@@ -1254,6 +1322,7 @@ export const make = Effect.gen(function* () {
                   Effect.mapError(
                     (cause) => new ServerAuthAuthenticatedAccessTokenIssueError({ cause }),
                   ),
+                  admitPaired(grant),
                 );
               // A proof-key exchange holds the lock from before it spends its credential.
               return yield* input?.proofKeyThumbprint
@@ -1278,8 +1347,45 @@ export const make = Effect.gen(function* () {
     expiresAt: issued.expiresAt,
   });
 
+  type PairingLinkInput = NonNullable<
+    Parameters<EnvironmentAuth["Service"]["createPairingLink"]>[0]
+  > & { readonly roleGrant?: PairingRoleGrant };
+
+  /** Checks that whoever asks may hand out the role, and records who did. */
+  const resolveRoleGrant = Effect.fnUntraced(function* (
+    role: WorkspaceRole,
+    input: PairingLinkInput,
+  ) {
+    const scopes = input.scopes ?? AuthStandardClientScopes;
+    if (
+      role === "owner" &&
+      !(scopes.includes(AuthAccessWriteScope) && scopes.includes(AuthOrchestrationOperateScope))
+    ) {
+      return yield* new ServerAuthPairingRoleRefusedError({ reason: "owner_permissions" });
+    }
+    const workspaceRoleError = (cause: unknown) => new ServerAuthWorkspaceRoleError({ cause });
+    if (input.callerSessionId === undefined) {
+      const claimed = yield* workspaceOwner.isClaimed.pipe(Effect.mapError(workspaceRoleError));
+      if (!claimed && role !== "owner") {
+        return yield* new ServerAuthPairingRoleRefusedError({ reason: "no_owner_yet" });
+      }
+      return { role, grantedBy: null } satisfies PairingRoleGrant;
+    }
+    const caller = { sessionId: input.callerSessionId, scopes: [AuthAccessWriteScope] };
+    yield* workspaceOwner
+      .requireOwner(caller, [AuthAccessWriteScope])
+      .pipe(
+        Effect.mapError((error) =>
+          error.reason === "storage_failed"
+            ? workspaceRoleError(error)
+            : new ServerAuthPairingRoleRefusedError({ reason: "owner_required" }),
+        ),
+      );
+    return { role, grantedBy: input.callerSessionId } satisfies PairingRoleGrant;
+  });
+
   const issuePairingLink = Effect.fn("EnvironmentAuth.issuePairingLink")(
-    function* (input: Parameters<EnvironmentAuth["Service"]["createPairingLink"]>[0]) {
+    function* (input: PairingLinkInput | undefined) {
       const createdAt = yield* DateTime.now;
       const issued = yield* bootstrapCredentials.issueOneTimeToken({
         audience: input?.audience ?? "client",
@@ -1291,6 +1397,7 @@ export const make = Effect.gen(function* () {
         ...(input?.purpose ? { purpose: input.purpose } : {}),
         ...(input?.mcpApproval ? { mcpApproval: input.mcpApproval } : {}),
         ...(input?.requiresConnectApproval ? { requiresConnectApproval: true } : {}),
+        ...(input?.roleGrant ? { workspaceRole: input.roleGrant } : {}),
       });
       return {
         id: issued.id,
@@ -1306,7 +1413,7 @@ export const make = Effect.gen(function* () {
   );
 
   const createPairingLinkLocked = Effect.fnUntraced(function* (
-    input: Parameters<EnvironmentAuth["Service"]["createPairingLink"]>[0],
+    input: PairingLinkInput | undefined,
   ) {
     // The startup link is for a browser on this machine; every other link lets a device pair.
     if (input?.purpose !== "startup" && !ManagedLimits.allowsRemoteClients(managedPolicy)) {
@@ -1320,7 +1427,10 @@ export const make = Effect.gen(function* () {
 
   const createPairingLink: EnvironmentAuth["Service"]["createPairingLink"] = Effect.fn(
     "EnvironmentAuth.createPairingLink",
-  )(function* (input) {
+  )(function* (request) {
+    const input: PairingLinkInput | undefined = request?.workspaceRole
+      ? { ...request, roleGrant: yield* resolveRoleGrant(request.workspaceRole, request) }
+      : request;
     if (input?.callerSessionId !== undefined) {
       yield* sessions.verifyActive(input.callerSessionId).pipe(mapSessionVerificationErrors);
       const caller = yield* sessionRows
@@ -1532,6 +1642,9 @@ export const make = Effect.gen(function* () {
           ? `${PEER_LINK_PAIRING_SUBJECT_PREFIX}${input.access}`
           : "one-time-token",
       ...(input?.label ? { label: input.label } : {}),
+      ...(input?.purpose !== "peer-link" && !input?.access && input?.workspaceRole
+        ? { workspaceRole: input.workspaceRole }
+        : {}),
       ...(input?.access && input.purpose !== "peer-link" ? { mcpApproval: input.access } : {}),
     });
     return {
@@ -1837,6 +1950,8 @@ export const make = Effect.gen(function* () {
   ) =>
     resolveBootstrapGrant(code.trim(), {
       requiredScopes: mcpClientScopes(access),
+      // A code made for a controller or viewer device cannot let an agent do more than read.
+      requiresOwnerRole: access !== "read-only",
       allowedSubject: `${peerLink ? PEER_LINK_PAIRING_SUBJECT_PREFIX : MCP_APPROVAL_SUBJECT_PREFIX}${access}`,
     }).pipe(
       Effect.catchTags({
@@ -1959,6 +2074,7 @@ const revokePairedClientsThePolicyDisallows = Effect.fn(
 });
 
 export const layer = Layer.effect(EnvironmentAuth, make).pipe(
+  Layer.provideMerge(WorkspaceOwner.layer),
   Layer.provideMerge(PairingGrantStore.layer),
   Layer.provideMerge(SessionStore.layer),
   Layer.provideMerge(EnvironmentAuthPolicy.layer),

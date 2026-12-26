@@ -16257,5 +16257,8 @@
   "4c036a30f07c7caf": ["Ostatnio połączono ", ["time"]],
   "d75af7c96f52731b": "Nadaj rolę właściciela",
   "6c845b11c32ee24a": "Nadaj rolę operatora",
-  "fc583f905953386d": "Nadaj rolę czytelnika"
+  "fc583f905953386d": "Nadaj rolę czytelnika",
+  "107ae63991ba6943": "Uruchamia zadania i polecenia. Nie może zmieniać dostępu ani ustawień.",
+  "a801e572583ee322": "Może tylko czytać.",
+  "cf109fd132211338": "Może wszystko, także dodawać i usuwać urządzenia."
 }

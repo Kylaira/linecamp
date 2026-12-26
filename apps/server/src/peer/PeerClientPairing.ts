@@ -126,7 +126,12 @@ const makeIssuer = Effect.gen(function* () {
           undefined,
           caller.sessionId,
         )
-        .pipe(Effect.catchTags({ ManagedPolicyRefusedError: refusedByPolicy }));
+        .pipe(
+          Effect.catchTags({
+            ManagedPolicyRefusedError: refusedByPolicy,
+            ServerAuthPairingRoleRefusedError: refusedByPolicy,
+          }),
+        );
       return { credential: issued.credential, expiresAt: issued.expiresAt };
     }
     // Never more than the client holds where it asked, nor more than a pairing code grants.
@@ -146,7 +151,12 @@ const makeIssuer = Effect.gen(function* () {
         ttl: CLIENT_PAIRING_TTL,
         label: `${clientLabel} · via ${via}`,
       })
-      .pipe(Effect.catchTags({ ManagedPolicyRefusedError: refusedByPolicy }));
+      .pipe(
+        Effect.catchTags({
+          ManagedPolicyRefusedError: refusedByPolicy,
+          ServerAuthPairingRoleRefusedError: refusedByPolicy,
+        }),
+      );
     return { credential: issued.credential, expiresAt: issued.expiresAt };
   });
 

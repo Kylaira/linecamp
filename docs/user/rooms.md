@@ -1,6 +1,6 @@
 # Rooms and named agents
 
-The first time you open **Rooms**, choose **Set up workspace owner**. That makes the device you are on the owner. Your other paired devices become Viewers, which can only read, until you give them more access in **Settings → Agents and rooms**.
+The first device you pair with a new server is its owner. If your server has no owner yet, **Rooms** offers **Set up workspace owner**. That makes the device you are on the owner. Your other paired devices become Viewers, which can only read, until you give them more access in **Settings → Agents and rooms**.
 
 Choose **+** beside **Rooms** in the sidebar, name the room, select its agents and create it. The room appears beneath Rooms and opens directly into its conversation. On a phone, open the sidebar to switch rooms. The message composer stays beneath the scrolling history.
 

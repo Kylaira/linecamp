@@ -745,6 +745,10 @@ export const layer = HttpApiBuilder.group(
               session.sessionId,
             );
           },
+          Effect.catchTags({
+            ServerAuthPairingRoleRefusedError: (error) =>
+              Effect.fail(new EnvironmentHttpForbiddenError({ message: error.message })),
+          }),
           Effect.catchIf(EnvironmentAuth.isServerAuthCredentialError, (error) =>
             failEnvironmentAuthInvalid(
               EnvironmentAuth.serverAuthCredentialReason(error),

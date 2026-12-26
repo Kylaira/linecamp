@@ -2,6 +2,17 @@
 
 What changed in each version of LineCamp, newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a new middle number can change how something works, and this page will say so.
 
+## Unreleased
+
+### Added
+
+- **Pick what a device can do when you make its pairing link.** An owner now chooses Controller, Viewer or Owner in **Create link**, and the device works as soon as it is paired. Before, every new device waited until an owner found it in the list and gave it a role. On the server, use `linecamp pair --role controller`.
+
+### Changed
+
+- **The first device you pair with a new server is its owner.** You no longer have to find **Set up workspace owner** first. Servers that already have paired devices do not change. The next device you pair with `linecamp pair` can only read unless you add `--role`, and the command now says so.
+- **Agents and rooms says which server you are setting up.** The server's name is at the top of the page.
+
 ## 0.4.4
 
 ### Fixed

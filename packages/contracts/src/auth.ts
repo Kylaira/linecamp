@@ -10,6 +10,7 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
+import { WorkspaceRole } from "./workspaceRole.ts";
 
 export const ServerAuthPolicy = Schema.Literals([
   "desktop-managed-local",
@@ -373,6 +374,8 @@ export const AuthPairingLink = Schema.Struct({
   ...authScopeResponseFields,
   subject: TrimmedNonEmptyString,
   label: Schema.optionalKey(TrimmedNonEmptyString),
+  /** The role the device that spends this link gets. Older servers omit it. */
+  workspaceRole: Schema.optionalKey(WorkspaceRole),
   createdAt: Schema.DateTimeUtc,
   expiresAt: Schema.DateTimeUtc,
   /** Set while a LineCamp Connect device waits for approval. Older servers never send it. */
@@ -527,6 +530,8 @@ export const AuthCreatePairingCredentialInput = Schema.Union([
      * read off a plain-HTTP network is useless to anyone else. Hosts advertise `sessionKeyPairing`.
      */
     bindToSessionKey: Schema.optionalKey(Schema.Literal(true)),
+    /** Gives the paired device this role. Only an owner may ask. Older servers ignore it. */
+    workspaceRole: Schema.optionalKey(WorkspaceRole),
   }),
   Schema.Struct({
     ...pairingCredentialFields,

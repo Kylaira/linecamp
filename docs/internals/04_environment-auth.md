@@ -56,8 +56,21 @@ agent or unknown credential cannot become a client by exchanging another pairing
 ## Workspace device roles
 
 Workspace access binds an exact live client session to the workspace principal and an Owner,
-Controller or Viewer role. Existing bindings migrate as Owner; a new pairing or proof-key successor
-inherits no role. Only an Owner (or the explicit host-local owner recovery path) can change roles.
+Controller or Viewer role. Existing bindings migrate as Owner; a proof-key successor inherits no
+role. Only an Owner (or someone at the host's command line) can choose or change roles.
+
+A pairing code can carry a role, stored in its subject as `workspace-role:<role>:<granter>`, where
+the granter is the owner session that made it or `host`. Both exchange paths give the new session its
+role before they answer (`WorkspaceOwner.admitPairedSession`), and end the session if that fails. An
+owner's code is checked again when it is spent: if that session is no longer an active owner, the
+device pairs without a role. A role caps the session as usual, so an Owner code needs the permissions
+an owner acts with. A Controller or Viewer code approves an outside agent for reading only.
+
+A code without a role gives none, with one exception: on a server with no owner, a plain code or the
+startup link makes its device the Owner when no other client session is active. With other devices
+active nothing is claimed, because an owner would take their full control away. Codes from linked
+servers, LineCamp Connect and the desktop app's own sign-in never claim.
+
 Legacy sessions without an audience remain denied until paired again, unless a host-local administrator
 explicitly confirms that exact historical session with `auth owner recover --confirm-legacy-client`.
 That attestation adopts only the named active session as a client, transactionally with its role grant;

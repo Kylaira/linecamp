@@ -15055,5 +15055,8 @@
   "4c036a30f07c7caf": ["Última conexão às ", ["time"]],
   "d75af7c96f52731b": "Definir como Proprietário",
   "6c845b11c32ee24a": "Definir como Controlador",
-  "fc583f905953386d": "Definir como Leitor"
+  "fc583f905953386d": "Definir como Leitor",
+  "107ae63991ba6943": "Executa tarefas e comandos. Não pode alterar o acesso nem as configurações.",
+  "a801e572583ee322": "Só pode ler.",
+  "cf109fd132211338": "Pode fazer tudo, inclusive adicionar e remover dispositivos."
 }

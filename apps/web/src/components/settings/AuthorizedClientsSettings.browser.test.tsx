@@ -20,6 +20,7 @@ const serviceId = EnvironmentId.make("service");
 const state = vi.hoisted(() => ({
   primaryEnvironmentId: null as string | null,
   policiesAtom: null as unknown,
+  ownerStatusAtom: null as unknown,
   createPairingCredential: vi.fn(),
 }));
 
@@ -31,10 +32,13 @@ vi.mock(import("../../state/server"), async (original) => {
   const [actual, { Atom }] = await Promise.all([original(), import("effect/reactivity")]);
   const policiesAtom = Atom.make<ReadonlyMap<string, ManagedPolicySummary>>(new Map());
   state.policiesAtom = policiesAtom;
+  const ownerStatusAtom = Atom.make<unknown>({ _tag: "Initial", waiting: true });
+  state.ownerStatusAtom = ownerStatusAtom;
   return {
     ...actual,
     serverEnvironment: {
       ...actual.serverEnvironment,
+      workspaceOwnerStatus: (() => ownerStatusAtom) as never,
       configValueAtom: Atom.family((environmentId: EnvironmentId) =>
         Atom.make((get) => {
           const managedPolicy = get(policiesAtom).get(environmentId);
@@ -116,6 +120,68 @@ describe("AuthorizedClientsHeaderAction", () => {
     await vi.waitFor(() => expect(state.createPairingCredential).toHaveBeenCalledTimes(1));
     expect(state.createPairingCredential).toHaveBeenCalledWith(
       expect.objectContaining({ input: expect.objectContaining({ label: "iPad" }) }),
+    );
+  });
+});
+
+describe("choosing a new device's role", () => {
+  const openDialog = async (currentSessionIsOwner: boolean) => {
+    setup([]);
+    appAtomRegistry.set(state.ownerStatusAtom as Atom.Writable<unknown>, {
+      _tag: "Success",
+      value: { claimed: currentSessionIsOwner, currentSessionIsOwner },
+    });
+    state.createPairingCredential.mockReset();
+    state.createPairingCredential.mockReturnValue(new Promise(() => {}));
+    const screen = await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <AuthorizedClientsHeaderAction
+          environmentId={localId}
+          onPairingLinkCreated={() => {}}
+          clientSessions={null}
+          isRevokingOtherClients={false}
+          onRevokeOtherClients={() => {}}
+          delegatableScopes={[...AuthStandardClientScopes]}
+        />
+      </RegistryContext.Provider>,
+    );
+    await screen.getByRole("button", { name: "Create link" }).click();
+    return screen;
+  };
+  const create = (screen: Awaited<ReturnType<typeof openDialog>>) =>
+    screen.getByRole("dialog").getByRole("button", { name: "Create link" }).click();
+
+  it("sends the role an owner picks, and Controller when they pick none", async () => {
+    await using screen = await openDialog(true);
+    await expect.element(screen.getByRole("radio", { name: /^Controller/ })).toBeChecked();
+    await expect.element(screen.getByRole("checkbox").first()).not.toBeInTheDocument();
+    await create(screen);
+    await vi.waitFor(() => expect(state.createPairingCredential).toHaveBeenCalledTimes(1));
+    expect(state.createPairingCredential).toHaveBeenCalledWith({
+      environmentId: localId,
+      input: { scopes: [...AuthStandardClientScopes], workspaceRole: "controller" },
+    });
+  });
+
+  it("sends Viewer when the owner picks it", async () => {
+    await using screen = await openDialog(true);
+    await screen.getByRole("radio", { name: /^Viewer/ }).click();
+    await create(screen);
+    await vi.waitFor(() =>
+      expect(state.createPairingCredential).toHaveBeenCalledWith(
+        expect.objectContaining({ input: expect.objectContaining({ workspaceRole: "viewer" }) }),
+      ),
+    );
+  });
+
+  it("keeps the permission list, and sends no role, on a server without an owner", async () => {
+    await using screen = await openDialog(false);
+    await expect.element(screen.getByRole("radio").first()).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("checkbox").first()).toBeVisible();
+    await create(screen);
+    await vi.waitFor(() => expect(state.createPairingCredential).toHaveBeenCalledTimes(1));
+    expect(state.createPairingCredential.mock.calls[0]![0].input).not.toHaveProperty(
+      "workspaceRole",
     );
   });
 });

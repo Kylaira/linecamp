@@ -1,9 +1,10 @@
 import * as Schema from "effect/Schema";
 import { AuthClientMetadataDeviceType } from "./auth.ts";
 import { AuthSessionId } from "./baseSchemas.ts";
+import { WorkspaceRole } from "./workspaceRole.ts";
 
-export const WorkspaceRole = Schema.Literals(["owner", "controller", "viewer"]);
-export type WorkspaceRole = typeof WorkspaceRole.Type;
+export { WorkspaceRole };
+
 export const workspaceRoleAllowsScope = (role: WorkspaceRole, scope: string): boolean =>
   role === "owner" ||
   ["orchestration:read", "filesystem:read", "terminal:read"].includes(scope) ||

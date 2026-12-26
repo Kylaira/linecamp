@@ -15068,5 +15068,8 @@
   "4c036a30f07c7caf": ["Última conexión a las ", ["time"]],
   "d75af7c96f52731b": "Asignar Propietario",
   "6c845b11c32ee24a": "Asignar Controlador",
-  "fc583f905953386d": "Asignar Lector"
+  "fc583f905953386d": "Asignar Lector",
+  "107ae63991ba6943": "Ejecuta tareas y comandos. No puede cambiar el acceso ni los ajustes.",
+  "a801e572583ee322": "Solo puede leer.",
+  "cf109fd132211338": "Puede hacer todo, incluso añadir y quitar dispositivos."
 }

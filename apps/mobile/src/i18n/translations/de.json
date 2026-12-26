@@ -15110,5 +15110,8 @@
   "4c036a30f07c7caf": ["Zuletzt verbunden um ", ["time"]],
   "d75af7c96f52731b": "Zum Eigentümer machen",
   "6c845b11c32ee24a": "Steuerung erlauben",
-  "fc583f905953386d": "Lesezugriff erlauben"
+  "fc583f905953386d": "Lesezugriff erlauben",
+  "107ae63991ba6943": "Führt Aufgaben und Befehle aus. Kann Zugriff und Einstellungen nicht ändern.",
+  "a801e572583ee322": "Kann nur lesen.",
+  "cf109fd132211338": "Kann alles, auch Geräte hinzufügen und entfernen."
 }

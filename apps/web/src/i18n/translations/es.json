@@ -16165,6 +16165,7 @@
   "78664316c3e044ca": "No se pudo crear la URL de emparejamiento",
   "dd875ef79956ae6a": "Revocar los demás",
   "7a561a33e7334fdb": "p. ej., iPad del salón",
+  "6f402c01f609fad4": "Qué puede hacer este dispositivo",
   "d8b7199edb364a4e": "Estándar",
   "b9a29a7513949379": "Los comandos de terminal pueden leer o modificar archivos según los permisos de la cuenta del servidor.",
   "cd904b1454c70227": "Este cliente puede cambiar quién puede emitir credenciales de emparejamiento.",
@@ -16184,6 +16185,8 @@
   "1565dfce5dec4b82": "Crear enlace de emparejamiento",
   "b40e476b23c85e10": "Genera un enlace de un solo uso que otro dispositivo puede usar para emparejarse con este backend como cliente autorizado.",
   "f9688fef8cc2ff10": "Etiqueta del cliente (opcional)",
+  "1758ceef8b4a0782": "Qué puede hacer este dispositivo",
+  "f279368c9b421562": "El dispositivo puede empezar en cuanto se empareje. Puedes cambiarlo más tarde en Ajustes → Agentes y salas → Acceso de dispositivos.",
   "f65d50129cd76fd7": "Limita lo que puede hacer el cliente emparejado.",
   "4e3d361728cb9b37": "Solo lectura",
   "e9b142be5c4b1e9a": "Selecciona al menos un permiso.",
@@ -24259,6 +24262,22 @@
   "4e058980ec3d93fa": "Abre la tarea para revisar, reanudar o cancelar",
   "05ab1448713db16d": "Siguientes salas",
   "ef9862d00807c995": "Salas no disponibles. Actualiza para reintentar.",
+  "c2c8b082339a391f": [
+    "Todo en esta página es para el servidor ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Para configurar otro, elígelo en la línea de arriba."
+  ],
+  "d2004e2c05b2600d": [
+    "Todo en esta página es para el servidor ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "05f91c2a0a9d957e": "Cargando salas…",
   "36da1567147be5e6": "Cerrar sala",
   "e2fc4f2b733e5dd2": "Los agentes no pueden responder aquí mientras Flujos de trabajo esté desactivado en Ajustes → Experimentos.",
@@ -24297,5 +24316,8 @@
   "4a13faf9059c88a7": "Revocar acceso",
   "d75af7c96f52731b": "Asignar Propietario",
   "6c845b11c32ee24a": "Asignar Controlador",
-  "fc583f905953386d": "Asignar Lector"
+  "fc583f905953386d": "Asignar Lector",
+  "107ae63991ba6943": "Ejecuta tareas y comandos. No puede cambiar el acceso ni los ajustes.",
+  "a801e572583ee322": "Solo puede leer.",
+  "cf109fd132211338": "Puede hacer todo, incluso añadir y quitar dispositivos."
 }

@@ -790,9 +790,20 @@ it.effect(
     }),
 );
 
+/** Leaves a device in use, as on a server set up before its first device became its owner. */
+const pairDeviceBeforeOwner = (auth: EnvironmentAuth.EnvironmentAuth["Service"]) =>
+  auth
+    .createPairingLink({ scopes: ["orchestration:read"] })
+    .pipe(
+      Effect.flatMap(({ credential }) =>
+        auth.createBrowserSession(credential, { deviceType: "desktop" }),
+      ),
+    );
+
 it.effect("one-click approves only access the browser session holds the scopes for", () =>
   withRoutes((handler, auth) =>
     Effect.gen(function* () {
+      yield* pairDeviceBeforeOwner(auth);
       const clientId = yield* registeredClientId(handler);
       const params = authorizeParams(clientId);
       const browserCookie = (scopes: NonNullable<AuthCreatePairingCredentialInput["scopes"]>) =>
@@ -922,6 +933,7 @@ it.effect("one-click approves only access the browser session holds the scopes f
 it.effect("one-click approves nothing a device's role does not allow", () =>
   withRoutes((handler, auth, workspace) =>
     Effect.gen(function* () {
+      yield* pairDeviceBeforeOwner(auth);
       const params = authorizeParams(yield* registeredClientId(handler));
       const scopes = [...AuthStandardClientScopes];
       const pair = Effect.gen(function* () {

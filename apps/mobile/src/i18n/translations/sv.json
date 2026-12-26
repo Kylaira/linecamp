@@ -14910,5 +14910,8 @@
   "4c036a30f07c7caf": ["Senast ansluten ", ["time"]],
   "d75af7c96f52731b": "Gör till ägare",
   "6c845b11c32ee24a": "Gör till operatör",
-  "fc583f905953386d": "Gör till läsare"
+  "fc583f905953386d": "Gör till läsare",
+  "107ae63991ba6943": "Kör uppgifter och kommandon. Kan inte ändra åtkomst eller inställningar.",
+  "a801e572583ee322": "Kan bara läsa.",
+  "cf109fd132211338": "Kan göra allt, även lägga till och ta bort enheter."
 }

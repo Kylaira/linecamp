@@ -15972,6 +15972,7 @@
   "78664316c3e044ca": "Could not create pairing URL",
   "dd875ef79956ae6a": "Revoke others",
   "7a561a33e7334fdb": "e.g. Living room iPad",
+  "6f402c01f609fad4": "What this device can do",
   "d8b7199edb364a4e": "Standard",
   "b9a29a7513949379": "Terminal commands can read or change files within the server account’s permissions.",
   "cd904b1454c70227": "This client can change who can issue pairing credentials.",
@@ -15991,6 +15992,8 @@
   "1565dfce5dec4b82": "Create pairing link",
   "b40e476b23c85e10": "Generate a one-time link that another device can use to pair with this backend as an authorized client.",
   "f9688fef8cc2ff10": "Client label (optional)",
+  "1758ceef8b4a0782": "What this device can do",
+  "f279368c9b421562": "The device can start as soon as it is paired. You can change this later in Settings → Agents and rooms → Device access.",
   "f65d50129cd76fd7": "Limit what the paired client can do.",
   "4e3d361728cb9b37": "Read only",
   "e9b142be5c4b1e9a": "Select at least one permission.",
@@ -23956,6 +23959,22 @@
   "4e058980ec3d93fa": "Open task to review, resume or cancel",
   "05ab1448713db16d": "Next rooms",
   "ef9862d00807c995": "Rooms unavailable. Refresh to retry.",
+  "c2c8b082339a391f": [
+    "Everything on this page is for the server ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". To set up another one, pick it in the line at the top."
+  ],
+  "d2004e2c05b2600d": [
+    "Everything on this page is for the server ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "05f91c2a0a9d957e": "Loading rooms…",
   "36da1567147be5e6": "Close room",
   "e2fc4f2b733e5dd2": "Agents can't answer here while Workflows is off in Settings → Labs.",
@@ -23994,5 +24013,8 @@
   "4a13faf9059c88a7": "Revoke access",
   "d75af7c96f52731b": "Make Owner",
   "6c845b11c32ee24a": "Make Controller",
-  "fc583f905953386d": "Make Viewer"
+  "fc583f905953386d": "Make Viewer",
+  "107ae63991ba6943": "Runs tasks and commands. Can't change access or settings.",
+  "a801e572583ee322": "Can only read.",
+  "cf109fd132211338": "Can do everything, including adding and removing devices."
 }

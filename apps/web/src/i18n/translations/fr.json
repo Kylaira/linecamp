@@ -16234,6 +16234,7 @@
   "78664316c3e044ca": "Impossible de créer l’URL d’appairage",
   "dd875ef79956ae6a": "Révoquer les autres",
   "7a561a33e7334fdb": "ex. iPad du salon",
+  "6f402c01f609fad4": "Ce que cet appareil peut faire",
   "d8b7199edb364a4e": "Standard",
   "b9a29a7513949379": "Les commandes du terminal peuvent lire ou modifier des fichiers selon les autorisations du compte serveur.",
   "cd904b1454c70227": "Ce client peut modifier les personnes autorisées à émettre des identifiants d’appairage.",
@@ -16253,6 +16254,8 @@
   "1565dfce5dec4b82": "Créer un lien d’appairage",
   "b40e476b23c85e10": "Générez un lien à usage unique qu’un autre appareil peut utiliser pour s’appairer avec ce backend en tant que client autorisé.",
   "f9688fef8cc2ff10": "Libellé du client (facultatif)",
+  "1758ceef8b4a0782": "Ce que cet appareil peut faire",
+  "f279368c9b421562": "L'appareil peut commencer dès qu'il est associé. Vous pourrez changer cela plus tard dans Paramètres → Agents et salons → Accès des appareils.",
   "f65d50129cd76fd7": "Limitez ce que le client appairé peut faire.",
   "4e3d361728cb9b37": "Lecture seule",
   "e9b142be5c4b1e9a": "Sélectionnez au moins une autorisation.",
@@ -24356,6 +24359,22 @@
   "4e058980ec3d93fa": "Ouvrir la tâche pour examiner, reprendre ou annuler",
   "05ab1448713db16d": "Salons suivants",
   "ef9862d00807c995": "Salons indisponibles. Actualisez pour réessayer.",
+  "c2c8b082339a391f": [
+    "Tout sur cette page concerne le serveur ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Pour en configurer un autre, choisissez-le dans la ligne du haut."
+  ],
+  "d2004e2c05b2600d": [
+    "Tout sur cette page concerne le serveur ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "05f91c2a0a9d957e": "Chargement des salons…",
   "36da1567147be5e6": "Fermer le salon",
   "e2fc4f2b733e5dd2": "Les agents ne peuvent pas répondre ici tant que Workflows est désactivé dans Paramètres → Labs.",
@@ -24394,5 +24413,8 @@
   "4a13faf9059c88a7": "Révoquer l’accès",
   "d75af7c96f52731b": "Définir comme propriétaire",
   "6c845b11c32ee24a": "Définir comme contrôleur",
-  "fc583f905953386d": "Définir comme lecteur"
+  "fc583f905953386d": "Définir comme lecteur",
+  "107ae63991ba6943": "Exécute des tâches et des commandes. Ne peut pas modifier l'accès ni les réglages.",
+  "a801e572583ee322": "Peut seulement lire.",
+  "cf109fd132211338": "Peut tout faire, y compris ajouter et retirer des appareils."
 }

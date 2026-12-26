@@ -16222,6 +16222,7 @@
   "78664316c3e044ca": "Kopplungs-URL konnte nicht erstellt werden",
   "dd875ef79956ae6a": "Andere widerrufen",
   "7a561a33e7334fdb": "z. B. iPad im Wohnzimmer",
+  "6f402c01f609fad4": "Was dieses Gerät tun kann",
   "d8b7199edb364a4e": "Standard",
   "b9a29a7513949379": "Terminalbefehle können Dateien im Rahmen der Berechtigungen des Serverkontos lesen oder ändern.",
   "cd904b1454c70227": "Dieser Client kann ändern, wer Kopplungsdaten ausstellen darf.",
@@ -16241,6 +16242,8 @@
   "1565dfce5dec4b82": "Kopplungslink erstellen",
   "b40e476b23c85e10": "Einen Einmal-Link erzeugen, mit dem sich ein anderes Gerät als autorisierter Client mit diesem Backend koppeln kann.",
   "f9688fef8cc2ff10": "Client-Bezeichnung (optional)",
+  "1758ceef8b4a0782": "Was dieses Gerät tun kann",
+  "f279368c9b421562": "Das Gerät kann loslegen, sobald es gekoppelt ist. Du kannst das später unter Einstellungen → Agenten und Räume → Gerätezugriff ändern.",
   "f65d50129cd76fd7": "Einschränken, was der gekoppelte Client tun darf.",
   "4e3d361728cb9b37": "Nur lesen",
   "e9b142be5c4b1e9a": "Wähle mindestens eine Berechtigung.",
@@ -24318,6 +24321,22 @@
   "4e058980ec3d93fa": "Aufgabe zum Prüfen, Fortsetzen oder Abbrechen öffnen",
   "05ab1448713db16d": "Weitere Räume",
   "ef9862d00807c995": "Räume nicht verfügbar. Zum Wiederholen aktualisieren.",
+  "c2c8b082339a391f": [
+    "Alles auf dieser Seite gilt für den Server ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Um einen anderen einzurichten, wähle ihn in der Zeile oben aus."
+  ],
+  "d2004e2c05b2600d": [
+    "Alles auf dieser Seite gilt für den Server ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "05f91c2a0a9d957e": "Räume werden geladen…",
   "36da1567147be5e6": "Raum schließen",
   "e2fc4f2b733e5dd2": "Agenten können hier nicht antworten, solange „Workflows“ unter „Einstellungen → Labs“ ausgeschaltet ist.",
@@ -24356,5 +24375,8 @@
   "4a13faf9059c88a7": "Zugriff entziehen",
   "d75af7c96f52731b": "Zum Eigentümer machen",
   "6c845b11c32ee24a": "Steuerung erlauben",
-  "fc583f905953386d": "Lesezugriff erlauben"
+  "fc583f905953386d": "Lesezugriff erlauben",
+  "107ae63991ba6943": "Führt Aufgaben und Befehle aus. Kann Zugriff und Einstellungen nicht ändern.",
+  "a801e572583ee322": "Kann nur lesen.",
+  "cf109fd132211338": "Kann alles, auch Geräte hinzufügen und entfernen."
 }

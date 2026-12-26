@@ -17549,6 +17549,7 @@
   "78664316c3e044ca": "Nie udało się utworzyć adresu URL parowania",
   "dd875ef79956ae6a": "Unieważnij pozostałe",
   "7a561a33e7334fdb": "np. iPad w salonie",
+  "6f402c01f609fad4": "Co może robić to urządzenie",
   "d8b7199edb364a4e": "Standardowe",
   "b9a29a7513949379": "Polecenia terminala mogą odczytywać lub zmieniać pliki w ramach uprawnień konta serwera.",
   "cd904b1454c70227": "Ten klient może zmieniać, kto może wystawiać dane parowania.",
@@ -17568,6 +17569,8 @@
   "1565dfce5dec4b82": "Utwórz link parowania",
   "b40e476b23c85e10": "Wygeneruj jednorazowy link, którego inne urządzenie może użyć do sparowania z tym backendem jako autoryzowany klient.",
   "f9688fef8cc2ff10": "Etykieta klienta (opcjonalnie)",
+  "1758ceef8b4a0782": "Co może robić to urządzenie",
+  "f279368c9b421562": "Urządzenie może działać od razu po sparowaniu. Możesz to później zmienić w Ustawienia → Agenci i pokoje → Dostęp urządzeń.",
   "f65d50129cd76fd7": "Ogranicz, co sparowany klient może robić.",
   "4e3d361728cb9b37": "Tylko odczyt",
   "e9b142be5c4b1e9a": "Wybierz co najmniej jedno uprawnienie.",
@@ -25957,6 +25960,22 @@
   "4e058980ec3d93fa": "Otwórz zadanie, aby sprawdzić, wznowić lub anulować",
   "05ab1448713db16d": "Następne pokoje",
   "ef9862d00807c995": "Pokoje niedostępne. Odśwież, aby ponowić.",
+  "c2c8b082339a391f": [
+    "Wszystko na tej stronie dotyczy serwera ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Aby skonfigurować inny, wybierz go w wierszu u góry."
+  ],
+  "d2004e2c05b2600d": [
+    "Wszystko na tej stronie dotyczy serwera ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "05f91c2a0a9d957e": "Ładowanie pokoi…",
   "36da1567147be5e6": "Zamknij pokój",
   "e2fc4f2b733e5dd2": "Agenci nie mogą tu odpowiadać, dopóki opcja „Workflowy” jest wyłączona w sekcji Ustawienia → Laboratorium.",
@@ -25995,5 +26014,8 @@
   "4a13faf9059c88a7": "Odbierz dostęp",
   "d75af7c96f52731b": "Nadaj rolę właściciela",
   "6c845b11c32ee24a": "Nadaj rolę operatora",
-  "fc583f905953386d": "Nadaj rolę czytelnika"
+  "fc583f905953386d": "Nadaj rolę czytelnika",
+  "107ae63991ba6943": "Uruchamia zadania i polecenia. Nie może zmieniać dostępu ani ustawień.",
+  "a801e572583ee322": "Może tylko czytać.",
+  "cf109fd132211338": "Może wszystko, także dodawać i usuwać urządzenia."
 }
