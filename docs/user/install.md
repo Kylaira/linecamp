@@ -10,7 +10,7 @@ Install LineCamp on the Linux computer where your agents will work. You then use
 - `curl` or `wget`
 - At least one coding agent account, such as Claude or ChatGPT
 
-LineCamp is in beta. There is no Mac, Windows or ARM server in this release, and no Mac, Windows or phone app. Linux has a [desktop app](./desktop.md) that connects to this server.
+LineCamp is in beta. There is no Mac, Windows or ARM server in this release, and no Windows or phone app. Mac and Linux have a [desktop app](./desktop.md) that connects to this server.
 
 ## Install
 

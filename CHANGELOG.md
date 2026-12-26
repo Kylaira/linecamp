@@ -6,7 +6,7 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ### Added
 
-- **LineCamp has a desktop app for Linux.** It is the same workspace in its own window, and it connects to your LineCamp server. There is a `.deb` for Ubuntu and Debian and an AppImage for other systems. The app tells you when there is a new version and installs it when you say so. See the [desktop app guide](docs/user/desktop.md).
+- **LineCamp has a desktop app for Mac and Linux.** It is the same workspace in its own window, and it connects to your LineCamp server. There is a `.dmg` for Macs with an Apple chip, signed by Kylaira and checked by Apple, a `.deb` for Ubuntu and Debian, and an AppImage for other Linux systems. The app tells you when there is a new version and installs it when you say so. See the [desktop app guide](docs/user/desktop.md).
 
 ### Fixed
 
