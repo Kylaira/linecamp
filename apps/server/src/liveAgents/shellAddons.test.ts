@@ -175,6 +175,10 @@ it.live("answers from an open Codex session", () =>
       Effect.promise(async () => (await NodeFSP.stat(path)).mode & 0o777);
     expect(yield* mode(NodePath.join(saved, connection!))).toBe(0o700);
     expect(yield* mode(NodePath.join(saved, connection!, "token"))).toBe(0o600);
+    const roomFile = NodePath.join(saved, connection!, "room");
+    expect(yield* mode(roomFile)).toBe(0o600);
+    const read = yield* start("curl", ["-K", roomFile, "-d", "search=fix it"], env, null);
+    expect((yield* read.ended).stdout).toMatch(/^Room: Operations\n[^]*> Please fix it/);
     yield* live.disconnect(caller, "ava");
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),
 );

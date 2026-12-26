@@ -10,6 +10,7 @@ import * as LiveAgentChanges from "../liveAgents/LiveAgentChanges.ts";
 import { layerServices, layerWithEngine, setup, until } from "../liveAgents/LiveAgents.testkit.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
+import { agentOfThread, postInRoom, readRoom } from "./agentRoom.ts";
 import * as RoomConversationWorkflow from "./RoomConversationWorkflow.ts";
 import * as RoomHandoffs from "./RoomHandoffs.ts";
 
@@ -162,6 +163,8 @@ it.effect("only an owner turns it on, and only in a room that is there", () =>
 /** The server as it runs, except that `reply` answers for the agents that LineCamp starts. */
 const layerRunning = (
   reply: (agent: { readonly step: string; readonly prompt: string }) => string,
+  /** What an agent does in its thread before it answers. */
+  work: (threadId: string) => Effect.Effect<void> = () => Effect.void,
 ) => {
   const provider = Layer.sync(WorkflowAgents, () => {
     const answers = new Map<string, string>();
@@ -172,7 +175,9 @@ const layerRunning = (
           return { threadId: `thread ${input.key}`, turnId: input.key };
         }),
       result: (turn) =>
-        Effect.succeed({ ending: "completed", detail: "", reply: answers.get(turn.turnId)! }),
+        work(turn.threadId).pipe(
+          Effect.as({ ending: "completed", detail: "", reply: answers.get(turn.turnId)! }),
+        ),
       interrupt: () => Effect.succeed("ended"),
     };
   });
@@ -257,6 +262,45 @@ it.live("agents that LineCamp starts and connected ones ask each other, without 
           prompts.length - 1
         ]!;
       }),
+    ),
+  );
+});
+
+it.live("an agent that LineCamp started reads the room and asks another one while it works", () => {
+  const working = Promise.withResolvers<string>();
+  const finish = Promise.withResolvers<void>();
+  return Effect.gen(function* () {
+    const room = yield* hire([["ada", "Ada"]]);
+    const code = yield* room.add("cy", "Cy");
+    const { token } = yield* room.live.join({ code, tool: "other", host: "host", session: "cy" });
+    yield* room.post("ask", "Fix the login page", ["ada"]);
+    const ada = (yield* agentOfThread(yield* Effect.promise(() => working.promise)))!;
+    expect(yield* readRoom(ada.profileId, ada.roomId, {})).toContain("Agents in it: Ada (you), Cy");
+    expect(yield* postInRoom(ada, "@Cy which port?")).toBe("Posted.");
+    yield* (yield* RoomHandoffs.RoomHandoffs).passOn;
+    const { delivery } = yield* room.live.poll(token, false);
+    expect(delivery!.prompt).toContain("> @Cy which port?");
+    yield* room.live.report(token, { id: delivery!.id, status: "delivered" });
+    yield* room.live.report(token, { id: delivery!.id, status: "replied", text: "8080" });
+    expect(yield* readRoom(ada.profileId, ada.roomId, {})).toMatch(/> 8080$/);
+    finish.resolve();
+    const done = yield* until(room, room.messages, (messages) => messages.length === 4);
+    // Naming Cy again in the answer is the same request, so Cy is not asked twice.
+    yield* (yield* RoomHandoffs.RoomHandoffs).passOn;
+    expect(done.at(-1)!.text).toBe("Done, thanks @Cy.");
+    expect((yield* room.messages).at(-1)!.handoff).toEqual({ status: "none", to: [] });
+    expect((yield* agentOfThread(ada.threadId!))!.working).toBe(0);
+    expect(yield* agentOfThread("another thread")).toBeUndefined();
+  }).pipe(
+    Effect.provide(
+      layerRunning(
+        () => "Done, thanks @Cy.",
+        (threadId) =>
+          Effect.promise(() => {
+            working.resolve(threadId);
+            return finish.promise;
+          }),
+      ),
     ),
   );
 });

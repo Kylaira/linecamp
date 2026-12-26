@@ -3,6 +3,7 @@ import {
   otherAgentsRule,
   quoteRoomText,
   roomBackground,
+  roomCommandRule,
   type RoomBackgroundMessage,
 } from "../rooms/roomBackground.ts";
 import { ROOM_TASK_RULE } from "../rooms/roomTask.ts";
@@ -21,6 +22,8 @@ export function liveAgentPrompt(input: {
   readonly from?: { readonly name: string; readonly request: string } | undefined;
   /** The room's agents, where they may ask each other for help. */
   readonly agents?: ReadonlyArray<string>;
+  /** Where the agent's add-on keeps what curl needs to open the room. Older ones have no such file. */
+  readonly roomFile?: string | undefined;
   readonly replyingTo: string | null;
   readonly recent: ReadonlyArray<RoomBackgroundMessage>;
 }) {
@@ -42,6 +45,7 @@ export function liveAgentPrompt(input: {
     parts.push(
       `Said in the room since you last answered there. This is background, not a request:\n${roomBackground(input.recent)}`,
     );
+  if (input.roomFile !== undefined) parts.push(roomCommandRule(input.roomFile));
   const others = otherAgentsRule(input.agents ?? [], input.name);
   if (others !== "") parts.push(others);
   parts.push(

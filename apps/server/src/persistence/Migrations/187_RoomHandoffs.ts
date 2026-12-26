@@ -18,6 +18,7 @@ export default Effect.gen(function* () {
   yield* sql`CREATE INDEX room_messages_unread_handoffs ON room_messages(room_id, sequence)
     WHERE agent_reply IS NOT NULL AND handoff IS NULL`;
   yield* sql`CREATE INDEX room_messages_chain ON room_messages(chain_id) WHERE chain_id IS NOT NULL`;
+  yield* sql`CREATE INDEX room_messages_answers ON room_messages(parent_id) WHERE parent_id IS NOT NULL`;
 
   // An answer's ID holds the ID of the message it answers. When agents answer each other that ID
   // would grow past what a client accepts, so an answer to a long one is named after its run.

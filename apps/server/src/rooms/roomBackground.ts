@@ -22,16 +22,16 @@ export const quoteRoomText = (text: string, limit = MAX_CONTEXT_CHARACTERS) =>
     .join("\n");
 
 /** An invited agent picks its own name, so the name must stay on the line it is written in. */
-const oneLine = (name: string) => name.replaceAll(/[\s\u0085]+/g, " ");
+export const oneLine = (name: string) => name.replaceAll(/[\s\u0085]+/g, " ");
 
-const authorLine = ({ author, connected }: RoomBackgroundMessage) =>
+export const roomAuthor = ({ author, connected }: Omit<RoomBackgroundMessage, "text">) =>
   author === null
     ? "A person"
     : `Agent ${oneLine(author)}${connected ? " (runs outside LineCamp)" : ""}`;
 
 /** Earlier messages for an agent's prompt: who wrote each one, with every line of it quoted. */
 export const roomBackground = (messages: ReadonlyArray<RoomBackgroundMessage>) =>
-  messages.map((message) => `${authorLine(message)}:\n${quoteRoomText(message.text)}`).join("\n");
+  messages.map((message) => `${roomAuthor(message)}:\n${quoteRoomText(message.text)}`).join("\n");
 
 /** A message from another agent. It carries nobody's authority, and says so before its words. */
 export const agentRequest = (
@@ -51,3 +51,12 @@ export const otherAgentsRule = (names: ReadonlyArray<string>, self: string) => {
     ? ""
     : `Other agents in this room: ${others.join(", ")}. When the work needs one of them, or you are asked to involve one, write @ and its full name in your answer, as in @${others[0]}, and say what you need. LineCamp sends that agent your whole answer, and what it answers goes to the room. Never write @ before a name for another reason, such as to thank or to mention an agent.`;
 };
+
+/** Tells an agent that LineCamp runs how it reads and writes in the room while it works. */
+export const ROOM_TOOLS_RULE =
+  "The lc_room_read tool shows everything said in this room and who is in it, and lc_room_post writes there while you work. Your answer is posted by itself.";
+
+/** The same for a connected agent. `file` is on its computer and holds the address and the token. */
+export const roomCommandRule = (file: string) =>
+  `To read everything said in this room and who is in it, run: curl -K '${file}'
+Add -d before=NUMBER for earlier messages, --data-urlencode search='WORDS' to search, or -d message=NUMBER for all of a long one. To write there while you work, add --data-urlencode post='TEXT'. Your answer is posted by itself.`;

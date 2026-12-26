@@ -113,16 +113,25 @@ stop_listener() {
 session_alive() {
   :
 }
+# With this file, "curl -K" lets the agent read its rooms and write there, and the token stays out of
+# what it types.
+save_room_file() {
+  {
+    printf 'url = "%s/api/live-agents/room"\nheader = "%s"\n' "$address" "$(cat "$folder/token")"
+    printf 'header = "accept: text/plain"\nrequest = "POST"\nsilent\nshow-error\nmax-time = 45\n'
+  } >"$folder/room"
+}
 # next: waits for a message. Fails when LineCamp no longer accepts this agent, or this process is no
 # longer its listener.
 next() {
   wait_time=1
+  [ -f "$folder/room" ] || save_room_file
   while is_listener; do
     if ! session_alive; then
       : >"$folder/message"
       return 0
     fi
-    (replace_shell=exec && send_as_agent poll "$folder/message" -X POST) >"$folder/status" &
+    (replace_shell=exec && send_as_agent poll "$folder/message" --data-urlencode "roomFile=$folder/room") >"$folder/status" &
     request=$!
     identity "$request" >"$folder/request"
     wait "$request"

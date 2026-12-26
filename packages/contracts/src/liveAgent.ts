@@ -105,6 +105,8 @@ export const LiveAgentPollRequest = Schema.Struct({
   busy: Schema.optionalKey(Schema.Boolean),
   /** The message being worked on. The server then holds a busy request until someone stops it. */
   id: Schema.optionalKey(DeliveryId),
+  /** A file on the agent's computer with which curl can open the agent's rooms. */
+  roomFile: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(1000))),
 });
 export type LiveAgentPollRequest = typeof LiveAgentPollRequest.Type;
 export const LiveAgentPollResult = Schema.Struct({

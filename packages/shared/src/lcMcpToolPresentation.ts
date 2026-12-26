@@ -449,6 +449,8 @@ const LINECAMP_MCP_TOOL_DEFINITIONS = {
   ),
   lc_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   lc_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
+  lc_room_read: tool(["Read", "Reading", "Read", "the room"], "thread-read"),
+  lc_room_post: tool(["Write", "Writing", "Wrote", "in the room"], "thread-send"),
   lc_widget_set: tool(["Set", "Setting", "Set", "a Home Screen widget"], "widget-set"),
   lc_widget_list: tool(["List", "Listing", "Listed", "Home Screen widgets"], "widget-list"),
   lc_widget_delete: tool(

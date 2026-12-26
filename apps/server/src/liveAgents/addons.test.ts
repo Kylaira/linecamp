@@ -211,14 +211,24 @@ it.live("runs the Pi add-on inside an open session", () =>
     expect(session.notices[0]).toContain("Copy the /linecamp line");
     expect(session.notices[1]).toContain("already used or has expired");
     expect(session.notices[2]).toContain("Connected to LineCamp as Ava");
-    const [file] = yield* Effect.promise(() => NodeFSP.readdir(saved));
-    expect(
-      (yield* Effect.promise(() => NodeFSP.stat(NodePath.join(saved, file!)))).mode & 0o777,
-    ).toBe(0o600);
 
     yield* post("a", "First");
     const history = yield* until(room, messages, replyTo("a"));
     expect(history.at(-1)?.text).toBe("Answer from one");
+    const files = yield* Effect.promise(() => NodeFSP.readdir(saved));
+    expect(files.map((name) => NodePath.extname(name)).toSorted()).toEqual([".json", ".room"]);
+    for (const name of files)
+      expect(
+        (yield* Effect.promise(() => NodeFSP.stat(NodePath.join(saved, name)))).mode & 0o777,
+      ).toBe(0o600);
+    const roomFile = NodePath.join(
+      saved,
+      files.find((name) => name.endsWith(".room"))!,
+    );
+    const read = yield* Effect.promise(() =>
+      NodeUtil.promisify(NodeChildProcess.execFile)("curl", ["-K", roomFile]),
+    );
+    expect(read.stdout).toContain("> Answer from one");
 
     busy = true;
     yield* post("task", "Fix the build");

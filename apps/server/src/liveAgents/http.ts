@@ -17,6 +17,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 
 import { rawAsset } from "../rawAsset.ts";
+import { RoomRead } from "../rooms/agentRoom.ts";
 import { LiveAgents } from "./LiveAgents.ts";
 import { stepsInToolLog } from "./toolLog.ts";
 
@@ -28,6 +29,15 @@ const decodeInviteCheck = Schema.decodeUnknownEffect(LiveAgentInviteCheck);
 const decodeJoin = Schema.decodeUnknownEffect(LiveAgentJoinRequest);
 const decodePoll = Schema.decodeUnknownEffect(LiveAgentPollRequest);
 const decodeActivity = Schema.decodeUnknownEffect(LiveAgentActivity);
+// curl sends every field as text.
+const decodeRoom = Schema.decodeUnknownEffect(
+  Schema.Struct({
+    ...RoomRead.fields,
+    before: Schema.optionalKey(Schema.NumberFromString.check(Schema.isInt())),
+    message: Schema.optionalKey(Schema.NumberFromString.check(Schema.isInt())),
+    post: Schema.optionalKey(Schema.String),
+  }),
+);
 const decodeReport = Schema.decodeUnknownEffect(LiveAgentReport);
 
 const STATUS = {
@@ -139,7 +149,7 @@ const pollRoute = api(
   Effect.gen(function* () {
     const token = yield* bearer;
     const input = yield* readInput.pipe(Effect.flatMap(decodePoll), Effect.mapError(invalid));
-    return yield* (yield* LiveAgents).poll(token, input.busy === true, input.id);
+    return yield* (yield* LiveAgents).poll(token, input.busy === true, input.id, input.roomFile);
   }),
   ({ delivery }) => (delivery ? [delivery.id, delivery.prompt, ""] : []),
 );
@@ -151,6 +161,15 @@ const activityRoute = api(
     return yield* (yield* LiveAgents).activity(token, input);
   }),
   ({ stop }) => (stop ? ["stop", ""] : []),
+);
+const roomRoute = api(
+  "room",
+  Effect.gen(function* () {
+    const token = yield* bearer;
+    const input = yield* readInput.pipe(Effect.flatMap(decodeRoom), Effect.mapError(invalid));
+    return { text: yield* (yield* LiveAgents).room(token, input) };
+  }),
+  ({ text }) => [text, ""],
 );
 const reportRoute = api(
   "report",
@@ -198,6 +217,7 @@ export const layer = Layer.mergeAll(
   checkInviteRoute,
   pollRoute,
   activityRoute,
+  roomRoute,
   reportRoute,
   download("install.sh", SHELL, () => rawAsset("liveAgents/addons/install.raw.sh")),
   download("pi.js", JAVASCRIPT, script("pi")),

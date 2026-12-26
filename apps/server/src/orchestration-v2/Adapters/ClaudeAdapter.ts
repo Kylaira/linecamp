@@ -3152,6 +3152,8 @@ export const CLAUDE_READ_ONLY_LINECAMP_MCP_ALLOWED_TOOLS: ReadonlyArray<string> 
   "mcp__linecamp__lc_mcp_servers_read",
   "mcp__linecamp__lc_theme_read",
   "mcp__linecamp__lc_widget_list",
+  "mcp__linecamp__lc_room_read",
+  "mcp__linecamp__lc_room_post",
   "mcp__linecamp__html_preview",
   "mcp__linecamp__html_render",
   "mcp__linecamp__send_to_user",

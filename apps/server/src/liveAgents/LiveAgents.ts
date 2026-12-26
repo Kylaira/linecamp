@@ -33,6 +33,13 @@ import type { SqlError } from "effect/sql/SqlError";
 
 import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import {
+  type AgentInRoom,
+  NOT_WORKING,
+  postInRoom,
+  readRoom,
+  type RoomRead,
+} from "../rooms/agentRoom.ts";
 import { roomAgents } from "../rooms/roomReceipt.ts";
 import { parseRoomTask, withoutRoomTask } from "../rooms/roomTask.ts";
 import * as LiveAgentChanges from "./LiveAgentChanges.ts";
@@ -54,6 +61,8 @@ const EXPIRY_CHECK = Duration.minutes(10);
 const POLL_WAIT = Duration.seconds(25);
 const STATUS_REFRESH = Duration.seconds(20);
 const CONTEXT_MESSAGES = 20;
+/** No character that could end the quotes around it, or its line. */
+const ROOM_FILE = /^[^\p{Cc}'"]+$/u;
 /** Longer than any message ID a client may choose, so no client can take a reply's ID first. */
 const REPLY_ID_PREFIX = `room-reply:${"0".repeat(128)}:live:`;
 
@@ -90,12 +99,19 @@ export class LiveAgents extends Context.Service<
       busy: boolean,
       /** With `busy`, the message whose stop the agent waits for. */
       working?: string,
+      /** What curl on the agent's computer opens its rooms with. */
+      roomFile?: string,
     ) => Effect.Effect<LiveAgentPollResult, LiveAgentError>;
     /** What the agent did so far on its message. Answers whether someone stopped it. */
     readonly activity: (
       token: string,
       input: LiveAgentActivity,
     ) => Effect.Effect<{ readonly stop: boolean }, LiveAgentError>;
+    /** What the agent reads or writes in a room by itself, as text. */
+    readonly room: (
+      token: string,
+      input: RoomRead & { readonly post?: string },
+    ) => Effect.Effect<string, LiveAgentError>;
     readonly report: (token: string, input: LiveAgentReport) => Effect.Effect<void, LiveAgentError>;
   }
 >()("linecamp/liveAgents/LiveAgents") {}
@@ -457,6 +473,7 @@ const make = Effect.gen(function* () {
     token: string,
     busy: boolean,
     again: boolean,
+    roomFile?: string,
   ) {
     return yield* transaction(
       Effect.gen(function* () {
@@ -535,6 +552,8 @@ const make = Effect.gen(function* () {
             replyingTo: next.parentText,
             from: next.from === null ? undefined : { name: next.from, request: next.request ?? "" },
             agents: agents.map((other) => other.name),
+            // The prompt puts it in a command.
+            roomFile: roomFile && ROOM_FILE.test(roomFile) ? roomFile : undefined,
             recent: recent
               .toReversed()
               .map((message) => ({ ...message, connected: message.connected === 1 })),
@@ -556,6 +575,7 @@ const make = Effect.gen(function* () {
     token: string,
     busy: boolean,
     working?: string,
+    roomFile?: string,
   ) {
     return yield* Effect.scoped(
       Effect.gen(function* () {
@@ -569,7 +589,7 @@ const make = Effect.gen(function* () {
                 if (asking.get(token) === request) asking.delete(token);
               }),
           );
-        const first = yield* claim(token, busy, true);
+        const first = yield* claim(token, busy, true, roomFile);
         if (busy && working !== undefined) {
           const waitForStop = Effect.gen(function* () {
             while (!(yield* stopped(first.profileId, working))) yield* PubSub.take(subscription);
@@ -588,7 +608,7 @@ const make = Effect.gen(function* () {
             yield* PubSub.take(subscription);
             if (asking.get(token) !== request) continue;
             // Every wake rechecks the token, so a disconnect also ends a waiting request.
-            const result = yield* claim(token, false, false);
+            const result = yield* claim(token, false, false, roomFile);
             if (result.delivery) return { delivery: result.delivery };
           }
         });
@@ -679,7 +699,27 @@ const make = Effect.gen(function* () {
     yield* changes.notify;
   });
 
+  const room: LiveAgents["Service"]["room"] = Effect.fn("LiveAgents.room")(
+    function* (token, { post, ...input }) {
+      const { profileId, name: profileName } = yield* authenticate(token);
+      const [current] = yield* sql<Omit<AgentInRoom, "profileId" | "profileName">>`
+        SELECT message_id AS "messageId", room_id AS "roomId", 'live:' || id AS "workflowRunId",
+          thread_id AS "threadId", run_id AS "runId", status = 'delivered' AS working
+        FROM live_agent_deliveries WHERE profile_id = ${profileId} AND room_id IS NOT NULL
+        ORDER BY status = 'delivered' DESC, updated_at DESC LIMIT 1`;
+      if (post === undefined) return yield* readRoom(profileId, current?.roomId, input);
+      if (!current) return NOT_WORKING;
+      const answer = yield* postInRoom({ ...current, profileId, profileName }, post);
+      yield* changes.notify;
+      return answer;
+    },
+    Effect.provideService(SqlClient.SqlClient, sql),
+    Effect.provideService(SecureRandom.SecureRandom, random),
+    Effect.catchTags({ SqlError: storage, SchemaError: storage }),
+  );
+
   return LiveAgents.of({
+    room,
     create,
     renewCode,
     invite,
