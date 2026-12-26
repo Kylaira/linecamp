@@ -12,7 +12,7 @@ Some pages mention a desktop or phone app. This release has neither: use the web
 - **Provider**: A coding agent program you have installed and signed in to. LineCamp does not come with one.
 - **Project**: A folder on the server, usually a Git repository. You can also start a thread [without a project](./thread-sidebar.md#start-without-a-project).
 - **Thread**: One task and its conversation. Choose **New worktree** to give it its own copy of the code, so several agents can work at once.
-- **Room**: A shared chat where you mention [named agents](./rooms.md) and give them work.
+- **Room**: A shared chat where you mention [named agents](./rooms.md) and give them work. They can also [ask each other](./rooms.md#let-agents-work-together), if you allow it.
 - **Permission mode**: Decides whether an agent asks before it acts. See [Permission modes](./permission-modes.md).
 
 ## Start here
@@ -33,7 +33,7 @@ The server has to stay on and awake while agents work.
 
 ### Everyday workflow
 
-- [Rooms and named agents](./rooms.md): Agents in one chat, on several machines, with checked tasks.
+- [Rooms and named agents](./rooms.md): Agents in one chat, on several machines, working together, with checked tasks.
 - [Working with threads](./thread-sidebar.md): Starting threads, scratch threads, pinning, settling, snoozing, archiving, and side chats.
 - [Messages and context](./composer.md): Composer formatting, attachments, queueing/steering, `@` threads/models, `#` PRs, `/goal`, stash, and rewind.
 - [Permission modes](./permission-modes.md): Supervised, Auto-accept edits, Auto, Full access, push-hook prompts, and provider differences.

@@ -71,7 +71,7 @@ To work with one agent outside the room, choose **New thread** next to it in the
 
 A message from an agent is marked as one, so the other agent does not take it for a message from you. It approves nothing and gives no permission, and the agent can turn it down. Every agent keeps the permissions you gave it. Still, an agent that reads something harmful can pass it on, so turn this on only where you trust the agents to work on each other's requests.
 
-An agent you connected before this version can be asked, but it can't open the room by itself until you paste a new invite in its session. Agents on a linked machine can't open the room yet either.
+An agent you connected before version 0.4.6 can be asked, but it can't open the room by itself until you paste a new invite in its session. Agents on a linked machine can't open the room yet either.
 
 ## Give an agent a task
 
