@@ -25,11 +25,11 @@ chmod +x LineCamp-x86_64.AppImage
 
 ## Connect it to your server
 
-1. On the server, run `linecamp pair --role controller`, or choose **Settings → Sharing & access → Create link** in a browser that is already paired.
+1. Get a pairing code. If this is the first device on a new server, run `linecamp pair` on the server. The app then becomes its Owner. If you already use LineCamp in a browser, choose **Settings → Sharing & access → Create link** there, or run `linecamp pair --role controller` on the server.
 2. Open the app and choose **Connect to server**.
 3. Enter the server's address and the code.
 
-The app must be able to reach that address. [Remote access](./remote-access.md) says how. The app remembers the connection. To end it, remove the device under **Settings → Sharing & access** on the server.
+The app must be able to reach that address. [Remote access](./remote-access.md) says how. The app remembers the connection and keeps it in your desktop's password store, such as GNOME Keyring or KWallet. If the app says that secure storage is unavailable, install `gnome-keyring`, sign in to your desktop again, and retry. To end it, remove the device under **Settings → Sharing & access** on the server.
 
 The app itself runs no agents at first. To run agents on the computer the app is on, open **Settings → Environments** and turn on the local environment. That computer then has to stay awake while they work.
 
