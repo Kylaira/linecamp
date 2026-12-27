@@ -445,7 +445,7 @@ describe("LineCamp's own migrations", () => {
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* makeLegacyDatabase(LineCampMigrations.LEGACY_HEAD);
-      yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (189, 'SomeoneElse')`;
+      yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (99999, 'SomeoneElse')`;
       const before = yield* history;
 
       const exit = yield* Effect.exit(runMigrations());
