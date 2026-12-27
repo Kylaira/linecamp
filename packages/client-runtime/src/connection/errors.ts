@@ -240,7 +240,7 @@ function mapEnvironmentAuthInvalidError(
   error: EnvironmentAuthInvalidError,
   via: "relay" | "direct",
   dpop: boolean,
-): ConnectionBlockedError {
+): ConnectionAttemptError {
   if (error.reason === "missing_credential") {
     return new ConnectionBlockedError({
       reason: "authentication",
@@ -269,6 +269,19 @@ function mapEnvironmentAuthInvalidError(
       hop: "server",
       via,
       failureCause: "session_revoked",
+    });
+  }
+  // Chromium sends a request again when its connection resets, and each proof works once. The
+  // refusal is about that copy, not about this device.
+  if (error.dpopFailureReason === "replay") {
+    return new ConnectionTransientError({
+      reason: "transport",
+      ...translatableDetail(
+        ...dpopFailureText(msg("The environment credential is invalid."), error.dpopFailureReason),
+      ),
+      traceId: error.traceId,
+      hop: "server",
+      via,
     });
   }
   const failureCause =

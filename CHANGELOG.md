@@ -6,7 +6,11 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ### Changed
 
-- **Coming back to LineCamp on your iPhone is faster.** Your threads stay on screen while the app reconnects. They used to disappear behind "Checking LineCamp access" each time. The app also makes fewer trips to the server before it is connected, which matters most on a cellular connection. This is also true when the app was fully closed, for up to ten seconds while it checks. A device whose access was taken away still loses sight of the threads at once.
+- **Coming back to LineCamp is faster.** On your phone, your computer and in a browser, your threads stay on screen while the app reconnects. They used to disappear behind "Checking LineCamp access" each time. The app also makes fewer trips to the server before it is connected, which matters most on a cellular connection. On the phone this is also true when the app was fully closed, for up to ten seconds while it checks. A device whose access was taken away still loses sight of the threads at once.
+
+### Fixed
+
+- **A dropped connection no longer leaves the app stuck.** If the network failed while the app was signing in again, it could say that your credential is invalid or that it could not verify access, and wait until you pressed **Retry**. It now tries again by itself.
 
 ## 0.4.7
 
