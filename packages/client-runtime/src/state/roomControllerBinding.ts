@@ -1,13 +1,14 @@
 import * as Cause from "effect/Cause";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type { WorkspaceOwnerAccess } from "@linecamp/contracts/workspaceOwner";
+import type { SupervisorConnectionState } from "../connection/model.ts";
 import type * as EnvironmentRegistry from "../connection/registry.ts";
 import { environmentConnectionAtom } from "./runtime.ts";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { RoomController } from "../roomController.ts";
-export type RoomConnectionGate = "allowed" | "checking" | "ended";
+export type RoomConnectionGate = "allowed" | "checking" | "refused" | "ended";
 /** Gate transport independently of cached access: old success must never undo a disconnect. */
 export function bindRoomController<E>(
   registry: AtomRegistry.AtomRegistry,
@@ -50,7 +51,7 @@ export function bindRoomController<E>(
       stopAccess?.();
       stopAccess = undefined;
       if (next === "ended") controller.clear();
-      else controller.checking();
+      else controller.checking(next === "refused");
       if (next === "allowed") {
         stopAccess = listen();
         registry.refresh(access);
@@ -83,26 +84,35 @@ export function ownerBoundControllerAtoms<
   );
 }
 
+/** What a connection says about the rooms behind it. */
+export function roomConnectionGate(state: SupervisorConnectionState): RoomConnectionGate {
+  if (
+    !state.desired ||
+    state.coordinatorAccess?.status === "blocked" ||
+    ["session_revoked", "session_expired", "missing_credential", "not_linked"].includes(
+      state.lastFailure?.failureCause ?? "",
+    )
+  )
+    return "ended";
+  if (
+    state.phase === "blocked" &&
+    (state.lastFailure?.reason === "authentication" || state.lastFailure?.reason === "permission")
+  )
+    return "refused";
+  return state.phase === "connected" &&
+    (!state.coordinatorAccess || state.coordinatorAccess.status === "allowed")
+    ? "allowed"
+    : "checking";
+}
+
 export function workspaceOwnerConnectionAtom<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | R, E>,
   environmentId: EnvironmentId,
 ) {
-  return Atom.make((read) => {
+  return Atom.make((read): RoomConnectionGate => {
     const result = read(environmentConnectionAtom(runtime, environmentId));
-    if (result._tag !== "Success") return "checking" as RoomConnectionGate;
-    if (result.value === null) return "ended" as RoomConnectionGate;
-    const state = result.value[0];
-    if (
-      !state.desired ||
-      state.coordinatorAccess?.status === "blocked" ||
-      ["session_revoked", "session_expired", "missing_credential", "not_linked"].includes(
-        state.lastFailure?.failureCause ?? "",
-      )
-    )
-      return "ended" as RoomConnectionGate;
-    return state.phase === "connected" &&
-      (!state.coordinatorAccess || state.coordinatorAccess.status === "allowed")
-      ? "allowed"
-      : "checking";
+    if (result._tag !== "Success") return "checking";
+    if (result.value === null) return "ended";
+    return roomConnectionGate(result.value[0]);
   });
 }

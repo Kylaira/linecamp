@@ -850,8 +850,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const saveLetIn = (value: boolean) =>
     Effect.suspend(() => {
       if (!remembersLetIn || savedLetIn === value) return Effect.void;
-      savedLetIn = value;
-      return coordinatorStore.save(target.environmentId, letInKey, value ? "true" : "false");
+      // Unknown until the write is through: one that was interrupted must not hide a later refusal.
+      savedLetIn = undefined;
+      return coordinatorStore
+        .save(target.environmentId, letInKey, value ? "true" : "false")
+        .pipe(Effect.andThen(Effect.sync(() => void (savedLetIn = value))));
     });
   const refuse = Effect.suspend(() => {
     letIn = undefined;
@@ -1931,6 +1934,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       yield* followServerLabel(options.followLabel, connectedLease).pipe(Effect.forkScoped);
     }
     if (active.lease.coordinatorAccess !== undefined) {
+      // The saves below take a moment, in which the timer would hide a device that was just let in.
+      yield* stopRecheckTimer;
       coordinatorAccess =
         active.lease.coordinatorAccess.enforcement === "off"
           ? undefined
