@@ -2,6 +2,7 @@ import { CommandId, MessageId, ThreadId, type ProjectId } from "@linecamp/contra
 import type { ChatAttachment } from "@linecamp/contracts/chatAttachment";
 import type { OrchestrationMessageContext } from "@linecamp/contracts/composerContext";
 import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import type { ThreadGroup } from "@linecamp/contracts/orchestrationV2";
 import type { ProviderInteractionMode, RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import {
   deriveThreadTitleSeed,
@@ -34,6 +35,8 @@ export interface ProjectThreadStartTurnSpec {
   readonly startFromOrigin: boolean;
   /** Tracked repositories a new worktree takes, by path; absent leaves the choice to the server. */
   readonly worktreeRepositories?: ReadonlyArray<string>;
+  /** The group the new thread starts in. */
+  readonly group?: ThreadGroup;
 }
 
 export function buildProjectThreadStartTurnInput(
@@ -70,6 +73,7 @@ export function buildProjectThreadStartTurnInput(
         branch: spec.branch,
         worktreePath: isWorktree ? null : spec.worktreePath,
         createdAt: spec.createdAt,
+        ...(spec.group ? { group: spec.group } : {}),
       },
       ...(isWorktree
         ? {

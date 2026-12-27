@@ -17,10 +17,12 @@ import type {
   ToolActivityIcon,
   ToolActivitySource,
 } from "@linecamp/contracts/providerRuntime";
+import { systemNoticeLabel } from "@linecamp/client-runtime/contract-labels";
 import { extractToolActivityPresentation } from "@linecamp/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@linecamp/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@linecamp/shared/toolActivityCopy";
 import type { HtmlRenderReference } from "@linecamp/shared/htmlRender";
+import { nodesKeepAttempts } from "@linecamp/client-runtime/work-log/attempt-nodes";
 import { turnItemDetailRevision } from "@linecamp/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@linecamp/shared/mcpApp";
 import {
@@ -463,7 +465,7 @@ function projectedWorkEntry(
     case "system_notice":
       return {
         ...common,
-        label: item.message,
+        label: systemNoticeLabel(item.message, resolve),
         ...(item.level === "info" ? {} : { sourceActivityKind: "runtime.warning" }),
       };
     case "error": {
@@ -1007,7 +1009,7 @@ function reuseTimelineEntries(
     !shallow(input.anchoredMessages, before.anchoredMessages) ||
     !shallow(input.attachmentUrlById, before.attachmentUrlById) ||
     !shallow(input.attempts, before.attempts) ||
-    !shallow(input.nodes, before.nodes) ||
+    !nodesKeepAttempts(before.nodes, input.nodes, before.visibleTurnItems) ||
     !samePlanStatuses(input.plans, before.plans) ||
     input.resolve !== before.resolve
   ) {

@@ -74,7 +74,7 @@ Threads on a machine with an older server cannot join a group until you update i
 
 ### Group threads by project (beta)
 
-Enable **Settings → Labs → Boring sidebar (group by project)** (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works). drop a thread on another project's folder to open **Move to project…** with that project chosen.
+Enable **Settings → Labs → Boring sidebar (group by project)** (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works). Drop a thread on another project's folder to open **Move to project…** with that project first.
 
 set **Settings → General → Project order** to **Manual**, then drag a project heading onto another heading to move the folder and its threads. Pinned projects stay above unpinned projects.
 

@@ -11,6 +11,7 @@ import type { EnvironmentId, ProjectId, TurnItemId } from "@linecamp/contracts/b
 import type { ScopedThreadRef } from "@linecamp/contracts/environment";
 import type { ThreadHandoffProjectChoice } from "@linecamp/contracts/rpc";
 import { withoutRemoteUrlCredentials } from "@linecamp/shared/cloneUrl";
+import { projectsWithRepository } from "@linecamp/shared/repositoryProjects";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
@@ -103,10 +104,7 @@ export function useHandoffProject(
         ]
       : synced;
   const key = source?.repositoryIdentity?.canonicalKey;
-  const matches =
-    key && !projectChoices
-      ? synced.filter((project) => project.repositoryIdentity?.canonicalKey === key)
-      : [];
+  const matches = key && !projectChoices ? projectsWithRepository(synced, key) : [];
   const project =
     candidates.find(
       (candidate) => picked?.environmentId === targetId && picked?.projectId === candidate.id,

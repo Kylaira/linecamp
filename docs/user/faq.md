@@ -42,7 +42,7 @@ You can add a separate work and personal account ([Codex](./providers-codex.md#u
 
 ## Why is my provider not showing up?
 
-Usually its program is not installed, not signed in, or not on the `PATH` of the computer that runs the server. Sign in there first, for example with `codex login` or `claude auth login`. If it still doesn't show, set **Binary path** in **Settings → Providers**.
+Usually its program is not installed, not signed in, or not on the `PATH` of the computer that runs the server. Sign in there first, for example with `codex login` or `claude auth login`. If it still doesn't show, set **Command** in **Settings → Providers**.
 
 ## Old worktrees fill my disk. How do I clean them up?
 

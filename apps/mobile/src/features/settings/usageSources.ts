@@ -1,10 +1,10 @@
-import { type addUsageSourceTo } from "@linecamp/client-runtime/usage-sources";
+import type { saveUsageSource } from "@linecamp/client-runtime/usage-sources";
 import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
 
-export const updateUsageSources: Parameters<typeof addUsageSourceTo>[3] = (environmentId, patch) =>
+export const updateUsageSources: Parameters<typeof saveUsageSource>[4] = (environmentId, patch) =>
   runAtomCommand(
     appAtomRegistry,
     serverEnvironment.updateSettings,

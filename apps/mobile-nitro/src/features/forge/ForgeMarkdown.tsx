@@ -2,7 +2,7 @@ import { videoMimeType } from "@linecamp/shared/video";
 import { useAtomValue } from "@effect/atom-react";
 import { mediaReferenceFileName } from "@linecamp/client-runtime/media-reference";
 import {
-  expandGithubEmojiAliases,
+  expandGithubEmojiAliasesInMarkdown,
   makePullRequestMediaKindAtom,
   splitPullRequestBody,
   type PullRequestBodySegment,
@@ -338,7 +338,7 @@ export const ForgeMarkdown = memo(function ForgeMarkdown(props: {
     [navigation, environmentId, projectId, props.artifactUrl, resolveUrl],
   );
 
-  const expanded = useMemo(() => expandGithubEmojiAliases(props.text), [props.text]);
+  const expanded = useMemo(() => expandGithubEmojiAliasesInMarkdown(props.text), [props.text]);
   const segments = useMemo(
     () => splitPullRequestBody(expanded, findMarkdownReferenceDefinitions, resolveUrl),
     [expanded, resolveUrl],

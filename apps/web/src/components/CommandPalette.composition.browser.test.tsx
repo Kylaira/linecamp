@@ -8,7 +8,7 @@ import type { ServerProvider } from "@linecamp/contracts/server";
 import { scopeProjectRef } from "@linecamp/client-runtime/environment";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
 import { act, render, stubGlobal } from "../../test/render";
-import { CommandPalette } from "./CommandPalette";
+import { CommandPalette } from "./CommandPaletteHost";
 import { toastManager } from "./ui/toast";
 import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId } from "../composerDraftStore";

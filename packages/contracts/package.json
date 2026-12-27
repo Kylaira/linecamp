@@ -101,7 +101,8 @@
     "./workspaceOwner": "./src/workspaceOwner.ts",
     "./workspaceRole": "./src/workspaceRole.ts",
     "./worktreeMcp": "./src/worktreeMcp.ts",
-    "./worktreeSetup": "./src/worktreeSetup.ts"
+    "./worktreeSetup": "./src/worktreeSetup.ts",
+    "./wrapped": "./src/wrapped.ts"
   },
   "dependencies": {
     "effect": "catalog:"

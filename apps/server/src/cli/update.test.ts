@@ -252,13 +252,14 @@ it.layer(NodeServices.layer)("linecamp update under a managed policy", (it) => {
 
 it.layer(NodeServices.layer)("linecamp update launcher", (it) => {
   it.effect.each([
-    { home: "the physical LineCamp home", symlinked: false },
-    { home: "a symlink to the LineCamp home", symlinked: true },
-  ])("updates the version a legacy symlink runs using $home", ({ symlinked }) =>
+    { via: "the physical LineCamp home", symlinked: false },
+    { via: "a symlink to the LineCamp home", symlinked: true },
+    { via: "an alias to the launcher", symlinked: false, throughAlias: true },
+  ])("updates the version a legacy symlink runs using $via", ({ symlinked, throughAlias }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "lc-update-" });
+      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "lc-update-" }));
       const home = path.join(root, "home");
       const alias = path.join(root, "home-link");
       const baseDir = symlinked ? alias : home;
@@ -273,17 +274,20 @@ it.layer(NodeServices.layer)("linecamp update launcher", (it) => {
       }
       yield* fs.makeDirectory(path.dirname(launcher), { recursive: true });
       yield* fs.symlink(oldExe, launcher);
+      const command = throughAlias ? path.join(root, "linecamp") : launcher;
+      if (throughAlias) yield* fs.symlink("bin/linecamp", command);
       const script = path.join(root, "bin/lc-script");
       yield* fs.writeFileString(script, posixLauncherScript(oldExe), { mode: 0o755 });
       yield* fs.writeFileString(path.join(home, "runtime/launchers"), `${script}\n`);
 
       const repointed = yield* repointLauncher({
-        launchedAs: launcher,
+        launchedAs: command,
         baseDir,
         targetEntryPath: newExe,
       });
 
       assert.deepStrictEqual(Option.getOrUndefined(repointed), launcher);
+      if (throughAlias) assert.equal(yield* fs.readLink(command), "bin/linecamp");
       for (const file of [launcher, script]) {
         assert.equal(yield* fs.readFileString(file), posixLauncherScript(newExe));
       }

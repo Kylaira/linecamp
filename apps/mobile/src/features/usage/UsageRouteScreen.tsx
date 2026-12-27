@@ -1,10 +1,11 @@
 import { useEnvironmentSymbol } from "../../state/environmentSymbol";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { ChatGptUsageSummary } from "./ChatGptUsageSummary";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@linecamp/contracts/usage";
-import { type RouteProp, useIsFocused, useRoute } from "@react-navigation/native";
+import { type RouteProp, useIsFocused, useNavigation, useRoute } from "@react-navigation/native";
 import { toggleUsageProvider } from "@linecamp/client-runtime/state/usage";
 import { isAllUsageDenied } from "@linecamp/client-runtime/state/usage-selection";
 import {
@@ -45,7 +46,7 @@ import {
   type Msg,
 } from "gt-react-native";
 import { use, useRef, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -61,6 +62,7 @@ import type { MessageResolver } from "../../i18n/messages";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
+import { useWrappedUnopened } from "../../state/wrapped-notice";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { usageAxisDayLabel, usageAxisHourLabel } from "./usageAxisLabels";
 import type { UsageAccessPrompt } from "@linecamp/client-runtime/state/usage-access";
@@ -134,6 +136,8 @@ function UsageScreen(props: {
   readonly tabParam: string | undefined;
 }) {
   const gt = useGT();
+  const isWrappedUnopened = useWrappedUnopened();
+  const navigation = useNavigation();
   const m = useMessages();
   const viewOptions = VIEW_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
   const windowOptions = WINDOW_OPTIONS.map((option) => ({
@@ -328,6 +332,31 @@ function UsageScreen(props: {
           }
         >
           <View className="w-full gap-4 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Open Wrapped 2026`}
+              onPress={() =>
+                (navigation as { navigate: (name: string) => void }).navigate("Wrapped")
+              }
+              className="flex-row items-center justify-between rounded-[24px] border-continuous bg-grouped-card px-4 py-3.5 active:opacity-80"
+            >
+              <View className="flex-1 gap-0.5 pr-3">
+                <View className="flex-row items-center gap-1.5">
+                  <Text className="text-xs font-lc-semibold text-primary">
+                    <T>Wrapped 2026</T>
+                  </Text>
+                  {isWrappedUnopened ? <View className="size-2 rounded-full bg-primary" /> : null}
+                </View>
+                <Text className="text-base font-lc-medium text-foreground">
+                  <T>See your year across connected machines</T>
+                </Text>
+              </View>
+              <SymbolView
+                name="chevron.right"
+                size={13}
+                tintColorClassName="accent-foreground-tertiary"
+              />
+            </Pressable>
             {wide ? (
               <View className="flex-row items-center gap-3">
                 {showingLimits ? (

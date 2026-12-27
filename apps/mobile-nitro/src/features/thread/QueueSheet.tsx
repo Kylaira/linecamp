@@ -4,6 +4,7 @@ import {
   composerModelMentionsToPlainText,
 } from "@linecamp/client-runtime/composer-model-mentions";
 import { queuedRunEditBlockedReason } from "@linecamp/client-runtime/queued-run-edit";
+import { atomCommandFailureMessage } from "@linecamp/client-runtime/state/runtime";
 import { queuedRunMoves } from "@linecamp/client-runtime/state/thread-workflows";
 import {
   resolveUserMessagePresentation,
@@ -29,7 +30,6 @@ import {
 } from "@linecamp/shared/composerInlineTokens";
 import { markdownMathRanges } from "@linecamp/shared/markdownMath";
 import { LCUIKit } from "app-lcuikit";
-import * as Cause from "effect/Cause";
 import * as Atom from "effect/reactivity/Atom";
 import { msg, plural, part } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
@@ -188,7 +188,7 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
           : await sendQueuedRunNow(target, runId);
     setBusyRunId(null);
     if (action !== "remove" && result?._tag === "Failure") {
-      const reason = Cause.pretty(result.cause).split("\n")[0] ?? mNow(msg("Try again."));
+      const reason = atomCommandFailureMessage(result, mNow);
       setFailure({ reason, move: beforeRunId !== undefined });
     }
   };
@@ -209,8 +209,7 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
               void resumeQueue(target).then((result) => {
                 setResuming(false);
                 if (result._tag === "Failure") {
-                  const reason =
-                    Cause.pretty(result.cause).split("\n")[0] ?? mNow(msg("Try again."));
+                  const reason = atomCommandFailureMessage(result, mNow);
                   setFailure({ reason });
                 }
               });
