@@ -47,6 +47,7 @@ describe("parseAppLink", () => {
     expect(parseAppLink("lcnitro://rooms")).toEqual({ kind: "rooms" });
     expect(parseAppLink("https://app.linecamp.invalid/rooms")).toEqual({ kind: "rooms" });
     expect(parseAppLink("lcnitro://rooms/extra")).toBeNull();
+    expect(parseAppLink("lcnitro://wrapped")).toEqual({ kind: "wrapped" });
     expect(parseAppLink("lcnitro://workflows")).toEqual({ kind: "workflows" });
     expect(parseAppLink("lcnitro://workflows/env/run")).toEqual({
       kind: "workflow-run",

@@ -10,6 +10,7 @@ import type { ServerSettingsPage, SettingsRoutes } from "../routes.ts";
 export type AppLink =
   | { readonly kind: "chats" }
   | { readonly kind: "usage" }
+  | { readonly kind: "wrapped" }
   | { readonly kind: "workflows" }
   | { readonly kind: "rooms" }
   | { readonly kind: "workflow-run"; readonly environmentId: string; readonly runId: string }
@@ -258,6 +259,8 @@ export function parseAppLink(href: string): AppLink | null {
     }
     case "rooms":
       return segments.length === 1 ? { kind: "rooms" } : null;
+    case "wrapped":
+      return segments.length === 1 ? { kind: "wrapped" } : null;
     case "workflows": {
       if (segments.length === 1) return { kind: "workflows" };
       const environmentId = decode(segments[1]);

@@ -18,6 +18,8 @@ export const LINECAMP_MCP_BEARER_ENV = "LINECAMP_MCP_BEARER_TOKEN";
 export const LINECAMP_PI_RUNTIME_MODE_ENV = "LINECAMP_PI_RUNTIME_MODE";
 export const LINECAMP_PI_MCP_EXTENSION_PATH_ENV = "LINECAMP_PI_MCP_EXTENSION_PATH";
 export const PI_LINECAMP_SERVICE_TIER_COMMAND = "lc-service-tier";
+// Tells the extension how much of the next prompt is handed-off history: "<history length> <prompt length>".
+export const PI_LINECAMP_INLINE_CONTEXT_COMMAND = "lc-inline-context";
 export const PI_LINECAMP_PREPARED_COMPACTION_COMMAND = "lc-prepared-compaction";
 // Pi reports no compaction settings over RPC, so the extension reports its model's compaction
 // point as this status whenever a turn starts or the model changes.
@@ -110,6 +112,7 @@ export const piMcpConfig = {
   DELEGATE_ONLY_INSTRUCTIONS: lineCampOrchestrationSections(false).join("\n\n"),
   PULL_REQUEST_LINKING_INSTRUCTIONS,
   SERVICE_TIER_COMMAND: PI_LINECAMP_SERVICE_TIER_COMMAND,
+  INLINE_CONTEXT_COMMAND: PI_LINECAMP_INLINE_CONTEXT_COMMAND,
   PREPARED_COMPACTION_COMMAND: PI_LINECAMP_PREPARED_COMPACTION_COMMAND,
   COMPACTION_POINT_STATUS: PI_LINECAMP_COMPACTION_POINT_STATUS,
   COMPACTION_POINT_COMMAND: PI_LINECAMP_COMPACTION_POINT_COMMAND,

@@ -16,6 +16,10 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 - **New servers give each thread its own worktree.** On a newly installed server, a thread in a Git project starts on its own branch in its own folder, so several agents can work at once without stepping on each other. Servers that already have projects keep starting threads in the project folder. Change it in **Settings → Threads → Workspace**.
 - **Imported chats go back 90 days and hold more.** It was 30 days. An import now keeps up to 1,000 messages instead of 200, and the commands and file changes between them. Import a project again to fill in chats you imported before.
 
+### Fixed
+
+- **Another day of T3 Code's fixes, about 90 of them.** Stop now reaches running helper agents on threads with many finished tasks. Send delivers a held message while an agent's turn is still running. Saving works again after the database writer stops. Notices that a started thread finished survive a restart. OpenCode's own helper agents now get LineCamp's instructions.
+
 ## 0.4.9 (2026-12-26)
 
 This version brings in five days of work on T3 Code: about 1,140 fixes, 200 speed-ups and the changes below. It also adds a script that makes the next such update much less work.
