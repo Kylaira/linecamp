@@ -4,6 +4,8 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+## 0.4.10 (2026-12-27)
+
 ### Added
 
 - **Agent map.** One page shows every thread that is working, waiting for you or done, with each helper agent drawn under the thread that started it. Approve a request, mark finished work as seen and check your provider limits without opening each thread. Open it from the map icon at the bottom of the sidebar or with **Open agent map** in `Cmd/Ctrl+K`. See [Agent map](docs/user/agent-map.md).
