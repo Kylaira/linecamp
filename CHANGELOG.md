@@ -25,19 +25,20 @@ This version brings in five days of work on T3 Code: about 1,100 fixes, 200 spee
 
 ### Changed
 
-- **Coming back to LineCamp on your iPhone is faster.** Your threads stay on screen while the app reconnects. They used to disappear behind "Checking LineCamp access" each time. The app also makes fewer trips to the server before it is connected, which matters most on a cellular connection. This is also true when the app was fully closed, for up to ten seconds while it checks. A device whose access was taken away still loses sight of the threads at once.
+- **Coming back to LineCamp is faster.** On your phone, your computer and in a browser, your threads and rooms stay on screen while the app reconnects. They used to disappear behind "Checking LineCamp access" each time. The app also makes fewer trips to the server before it is connected, which matters most on a cellular connection. On the phone this is also true when the app was fully closed, for up to ten seconds while it checks. A device whose access was taken away still loses sight of the threads at once.
 - **Long threads are faster.** Stopping, forking, snoozing and switching agents no longer read a thread's whole history.
 - **Agents read pull requests and issues faster**, and opening a pull request takes about a second less.
 - **Cursor uses its SDK 1.7.0**, and a run can be cancelled while it starts.
 - **Settings has a Telemetry row, and it says Off.** T3 Code added levels of usage reports. LineCamp still sends nothing, so the row is locked at Off. See [What leaves your computer](docs/user/telemetry.md).
-- **Your database is upgraded the first time this version starts, and 0.4.0 can no longer open it.** Nothing is lost. LineCamp's own database changes are now counted apart from T3 Code's, so that later updates cannot collide with them. Going back to an older version was never supported; [make a backup](docs/user/updating.md#back-up-and-move) first if you may want to.
+- **Your database is upgraded the first time this version starts, and 0.4.7 and older can no longer open it.** Nothing is lost. LineCamp's own database changes are now counted apart from T3 Code's, so that later updates cannot collide with them. Going back to an older version was never supported; [make a backup](docs/user/updating.md#back-up-and-move) first if you may want to.
 
 ### Fixed
 
+- **A dropped connection no longer leaves the app stuck.** If the network failed while the app was signing in again, it could say that your credential is invalid or that it could not verify access, and wait until you pressed **Retry**. It now tries again by itself.
 - **A workflow step on a linked computer that drops off is tried again** before the run pauses.
 - **Read aloud can download its engine and sample voices again.** 0.4.0 asked for a file name that does not exist.
 
-These changes come from T3 Code, except the last two under Changed and the fix.
+These changes come from T3 Code, except the phone and database changes and the fixes.
 
 ## 0.4.7
 

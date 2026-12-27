@@ -93,6 +93,7 @@ export const RemembersAccess = Context.Reference<boolean>(
 );
 
 const isAuthSessionState = Schema.is(AuthSessionState);
+const isConnectionBlockedError = Schema.is(ConnectionBlockedError);
 
 const ROUTE_CHECK_TIMEOUT_MS = 2_500;
 // Preferred direct routes share one head start, so a relay connection does not
@@ -523,6 +524,14 @@ export const make = Effect.gen(function* () {
                   hop: "server",
                   ...translatableDetail(msg("Sign in to continue.")),
                 });
+              }
+              // Nobody answered, so nobody refused. The retry asks again before showing anything.
+              if (
+                error._tag === "RemoteEnvironmentAuthTimeoutError" ||
+                (error._tag === "RemoteEnvironmentAuthFetchError" &&
+                  !isConnectionBlockedError(error.cause))
+              ) {
+                return mapRemoteEnvironmentError(error);
               }
               return new ConnectionBlockedError({
                 reason: "permission",

@@ -1886,10 +1886,67 @@ describe("Coordinator bootstrap", () => {
     );
   });
 
-  for (const response of ["missing", "malformed", "forbidden", "timeout"] as const) {
+  it.effect("keeps asking, and shows nothing, while nobody answers the bootstrap", () => {
+    const host = protectedHost("coordinator-timeout");
+    let answers = false;
+    return Story.make({ name: "coordinator-timeout", hosts: [host] })(
+      Story.do("never answer", (state) => {
+        const fake = state.host(host);
+        fake.setHttpHandler("/api/auth/session", () =>
+          answers
+            ? Effect.succeed(sessionResponse(fake.serverConfig.auth, "enabled"))
+            : Effect.never,
+        );
+      }),
+      Story.Client.registerBearer(host),
+      Story.settle(),
+      Story.advance("6 seconds"),
+      Story.Client.awaitPhase(host, "backoff"),
+      Connection.expectTransport(host, { socketCount: 0 }),
+      Story.do("nothing is shown yet", (state) =>
+        Effect.gen(function* () {
+          expect((yield* state.currentState(host.environmentId))?.coordinatorAccess?.status).toBe(
+            "checking",
+          );
+          answers = true;
+        }),
+      ),
+      Story.advance("5 seconds"),
+      Story.Client.awaitConnected(host),
+    );
+  });
+
+  it.effect("tries again when the server refuses a proof the browser sent twice", () => {
+    const host = protectedHost("coordinator-replay");
+    const replay = { status: 401, dpopFailureReason: "replay", once: true } as const;
+    return Story.make({ name: "coordinator-replay", hosts: [host] })(
+      Story.do("let this device in", (state) => {
+        const fake = state.host(host);
+        fake.setHttpHandler("/api/auth/session", () =>
+          Effect.succeed(sessionResponse(fake.serverConfig.auth, "enabled")),
+        );
+      }),
+      Story.Client.registerBearer(host),
+      Story.Client.awaitConnected(host),
+      Auth.seedDirectDpop(host, { accessToken: "desktop-token", expiresInMs: 3_600_000 }),
+      Auth.setHostFault(host, { wsTicket: replay }),
+      Story.Host.dropSockets(host, { code: 1006 }),
+      Story.advance("1 second"),
+      Story.Client.awaitConnected(host, { minGeneration: 2 }),
+      Auth.setHostFault(host, { wsTicket: { ...replay, once: false } }),
+      Story.advance("31 seconds"),
+      Story.Host.dropSockets(host, { code: 1006 }),
+      Story.advance("1 second"),
+      Story.Client.awaitPhase(host, "backoff"),
+      Auth.setHostFault(host, { wsTicket: null }),
+      Story.advance("20 seconds"),
+      Story.Client.awaitConnected(host, { minGeneration: 3 }),
+    );
+  });
+
+  for (const response of ["missing", "malformed", "forbidden"] as const) {
     it.effect(`fails closed for ${response} bootstrap`, () =>
       Effect.gen(function* () {
-        const started = yield* Deferred.make<void>();
         const host = Story.Host.define(`env-coordinator-${response}`, {
           label: "Coordinator",
           httpBaseUrl: "https://coordinator.test",
@@ -1899,29 +1956,21 @@ describe("Coordinator bootstrap", () => {
           Story.do("configure invalid response", (state) => {
             const fake = state.host(host);
             fake.setHttpHandler("/api/auth/session", () =>
-              response === "timeout"
-                ? Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never))
-                : Effect.succeed(
-                    Response.json(
-                      {
-                        authenticated: true,
-                        auth: fake.serverConfig.auth,
-                        ...(response === "malformed"
-                          ? { coordinatorBootstrap: { accessAllowed: true } }
-                          : {}),
-                      },
-                      { status: response === "forbidden" ? 403 : 200 },
-                    ),
-                  ),
+              Effect.succeed(
+                Response.json(
+                  {
+                    authenticated: true,
+                    auth: fake.serverConfig.auth,
+                    ...(response === "malformed"
+                      ? { coordinatorBootstrap: { accessAllowed: true } }
+                      : {}),
+                  },
+                  { status: response === "forbidden" ? 403 : 200 },
+                ),
+              ),
             );
           }),
           Story.Client.registerBearer(host),
-          ...(response === "timeout"
-            ? [
-                Story.do("await bootstrap request", () => Deferred.await(started)),
-                Story.advance("6 seconds"),
-              ]
-            : []),
           Story.Client.awaitPhase(host, "blocked"),
           Connection.expectTransport(host, { socketCount: 0 }),
         );

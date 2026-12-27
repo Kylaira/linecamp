@@ -39,8 +39,8 @@ export function RoomsPanel({
   const [creating, setCreating] = useState(createInitially);
   // A room opened from this list goes back to it. One opened from the chat list leaves the screen.
   const [openedFromList, setOpenedFromList] = useState(false);
-  const { access, selected } = view;
-  if (access === "allowed" && creating)
+  const { shown, selected } = view;
+  if (shown && creating)
     return (
       <CreateRoom
         environmentId={environmentId}
@@ -52,7 +52,7 @@ export function RoomsPanel({
         }}
       />
     );
-  if (access === "allowed" && selected)
+  if (shown && selected)
     return (
       <RoomConversation
         key={selected}
@@ -92,7 +92,7 @@ function RoomList({
   const m = useMessages();
   const insets = useSafeAreaInsets();
   const { controller, view, refresh } = useRooms(environmentId);
-  const { access, after, rooms, busy, error } = view;
+  const { access, shown, after, rooms, busy, error } = view;
   const pull = usePullToRefresh(refresh);
   const permitted = useAtomValue(serverEnvironment.roomsCreate.permissionAtom(environmentId));
   const canCreate = access === "allowed" && permitted;
@@ -161,7 +161,7 @@ function RoomList({
                 onAction={pull.onRefresh}
               />
             </View>
-          ) : access === "checking" || rooms._tag !== "Success" ? (
+          ) : !shown || rooms._tag !== "Success" ? (
             <View className="grow items-center justify-center">
               <AppActivityIndicator colorClassName="accent-icon" />
             </View>

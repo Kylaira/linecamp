@@ -65,7 +65,7 @@ export function RoomsPanel({
   const m = useMessages();
   const registry = useContext(RegistryContext);
   const controller = serverEnvironment.roomController(registry, environmentId, randomUUID);
-  const { selected, busy, access } = useSyncExternalStore(
+  const { selected, busy, access, shown } = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
   );
@@ -79,7 +79,7 @@ export function RoomsPanel({
     serverEnvironment.refreshRoomAccess(registry, environmentId);
     void controller.refresh();
   };
-  if (access !== "allowed") {
+  if (!shown) {
     const waiting = (
       <>
         <p>

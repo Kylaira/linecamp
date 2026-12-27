@@ -732,6 +732,13 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
         }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient), Effect.result);
       let credential = yield* directDpopToken(connection);
       let socket = yield* openSocket(credential);
+      if (
+        Result.isFailure(socket) &&
+        socket.failure._tag === "EnvironmentAuthInvalidError" &&
+        socket.failure.dpopFailureReason === "replay"
+      ) {
+        socket = yield* openSocket(credential);
+      }
       // A token the host refuses before its expiry, such as after a clock jump, renews once.
       if (
         Result.isFailure(socket) &&
