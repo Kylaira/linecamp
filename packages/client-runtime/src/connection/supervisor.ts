@@ -85,6 +85,7 @@ const RESUME_REPLACEMENT_AFTER = "150 millis";
 const RESUME_HOST_CHECK_EVERY = Duration.millis(300);
 const RESUME_HOST_CHECKS = 3;
 const RESUME_HOST_CHECK_LIMIT = "1 second";
+const FRESH_ATTEMPT_MS = 2_000;
 const RESUME_HOST_CHECK_SHARED = "500 millis";
 const SILENT_SOCKET_RECHECK_EVERY = "1 second";
 const FRAME_CHECK_EVERY = "100 millis";
@@ -1285,6 +1286,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
   let wokeDuringSetup = false;
   const waitForEstablishmentInterrupt = Effect.fnUntraced(function* (ignoreOffline: boolean) {
+    const startedAt = yield* Clock.currentTimeMillis;
     // A primary attempt keeps running through an offline report, so the
     // network returning restarts it in case it stalled meanwhile.
     let deviceOffline = (yield* connectivity.status) === "offline";
@@ -1315,8 +1317,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         case "BetterRouteAvailable":
           break;
         case "Wakeup":
-          // An attempt that ran into a long suspension is likely stuck.
-          if (next.reason === "application-active-long") {
+          // An attempt that ran into a long suspension is likely stuck. One this young began after
+          // it: the closed socket is often noticed just before the app counts as active.
+          if (
+            next.reason === "application-active-long" &&
+            (yield* Clock.currentTimeMillis) - startedAt > FRESH_ATTEMPT_MS
+          ) {
             return true;
           }
           // Let a slow setup finish. If it fails on the old path, remember the wake it consumed.

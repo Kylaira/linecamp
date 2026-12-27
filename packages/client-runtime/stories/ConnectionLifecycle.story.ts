@@ -1094,11 +1094,17 @@ describe("Coordinator bootstrap", () => {
     readonly noCloseEvent?: boolean;
     readonly enforcement?: "enabled" | "off";
     readonly signedOut?: boolean;
+    /** How long after noticing the closed socket the app is told it is active again. */
+    readonly wakesAfterMs?: number;
   }) {
     const host = protectedHost("coordinator-resume");
     const seen: Array<{ readonly access: string; readonly atMs: number }> = [];
     const ticketCount = (requests: ReadonlyArray<{ readonly pathname: string }>) =>
       requests.filter(({ pathname }) => pathname.startsWith("/api/auth/websocket-ticket")).length;
+    const descriptorCount = (requests: ReadonlyArray<{ readonly pathname: string }>) =>
+      requests.filter(({ pathname }) => pathname.startsWith("/.well-known/")).length;
+    let descriptorsBefore = 0;
+    let descriptors = 0;
     let ticketsBefore = 0;
     let tickets = 0;
     let connectedAfterMs: number | undefined;
@@ -1128,6 +1134,7 @@ describe("Coordinator bootstrap", () => {
         allowed = options.allowed ?? true;
         back = true;
         ticketsBefore = ticketCount(state.host(host).httpRequests);
+        descriptorsBefore = descriptorCount(state.host(host).httpRequests);
       }),
       Connection.setEndpoint(host, {
         httpDelay: "118 millis",
@@ -1138,7 +1145,12 @@ describe("Coordinator bootstrap", () => {
       options.noCloseEvent === true
         ? Story.Host.setProbeBehavior(host, { mode: "silent" })
         : Story.Host.dropSockets(host, { code: 1006 }),
-      Story.Network.wakeup("application-active-long"),
+      ...(options.wakesAfterMs === undefined
+        ? [Story.Network.wakeup("application-active-long")]
+        : [
+            Story.advance(`${options.wakesAfterMs} millis`),
+            Story.Network.wakeup("application-active-long"),
+          ]),
       Story.do("watch what the screen is told", (state) =>
         Effect.gen(function* () {
           const startedAt = yield* Clock.currentTimeMillis;
@@ -1150,11 +1162,12 @@ describe("Coordinator bootstrap", () => {
               connectedAfterMs ??= (yield* Clock.currentTimeMillis) - startedAt;
             yield* TestClock.adjust("10 millis");
           }
+          descriptors = descriptorCount(state.host(host).httpRequests) - descriptorsBefore;
           tickets = ticketCount(state.host(host).httpRequests) - ticketsBefore;
         }),
       ),
     );
-    return { seen, connectedAfterMs, tickets };
+    return { seen, connectedAfterMs, tickets, descriptors };
   });
 
   it.effect(
@@ -1181,6 +1194,14 @@ describe("Coordinator bootstrap", () => {
       const back = yield* comeBack({ signs: "taken", noCloseEvent: true });
       expect(back.seen.map(({ access }) => access)).toEqual(["allowed"]);
       expect(back.tickets).toBe(0);
+      expect(back.connectedAfterMs).toBeLessThan(420);
+    }),
+  );
+
+  it.effect("keeps a reconnect that had just begun when the app became active", () =>
+    Effect.gen(function* () {
+      const back = yield* comeBack({ signs: "taken", wakesAfterMs: 400 });
+      expect(back.descriptors).toBe(1);
       expect(back.connectedAfterMs).toBeLessThan(420);
     }),
   );
