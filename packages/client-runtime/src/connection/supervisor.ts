@@ -95,6 +95,9 @@ const UNANSWERED_REQUEST_CHECK_NANOS = Duration.toNanosUnsafe("1 second");
 // before QUICK_CONNECTION_PROBE_TIMEOUT so a resume replaces a silent socket
 // instead of timing out.
 const REMOTE_SILENT_SOCKET_AFTER = "2500 millis";
+// A device that was let in a moment ago keeps what is on its screen while it is asked about again.
+// Only a refusal, or no answer for this long, hides it.
+const ACCESS_RECHECK_GRACE_MS = 10_000;
 const BACKOFF_RESET_AFTER_MS = 30_000;
 const BETTER_ROUTE_CHECK_INTERVAL_MS = 60_000;
 // Each check of a dead route can wait out the full probe timeout, so a route
@@ -842,12 +845,53 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   let confirmedResumes = 0;
   // These and `reportProgress` are untraced: they run per event inside the attempt's span, and
   // a traced call captures a stack each time.
+  // Set while this device was let in since the app started and has not been refused or gone
+  // unanswered since. A restart asks before it shows anything.
+  let letIn: CoordinatorAccessState | undefined;
+  const recheckTimer = yield* Ref.make<Option.Option<Fiber.Fiber<void>>>(Option.none());
+  const stopRecheckTimer = Ref.getAndSet(recheckTimer, Option.none()).pipe(
+    Effect.flatMap((timer) =>
+      Option.isSome(timer) ? Fiber.interrupt(timer.value).pipe(Effect.asVoid) : Effect.void,
+    ),
+  );
+  const startRecheckTimer = Effect.gen(function* () {
+    if (letIn === undefined || Option.isSome(yield* Ref.get(recheckTimer))) return;
+    const wait = Effect.gen(function* () {
+      while (true) {
+        const startedAt = yield* Clock.currentTimeMillis;
+        yield* Effect.sleep(ACCESS_RECHECK_GRACE_MS);
+        // A suspended app's timer fires late, before it could ask anyone. It gets its time again.
+        if ((yield* Clock.currentTimeMillis) - startedAt < ACCESS_RECHECK_GRACE_MS * 1.5) break;
+      }
+      yield* Ref.set(recheckTimer, Option.none());
+      letIn = undefined;
+      if (coordinatorAccess?.status !== "allowed") return;
+      coordinatorAccess = { status: "checking" };
+      yield* SubscriptionRef.update(state, (current) => ({
+        ...current,
+        coordinatorAccess: coordinatorAccess!,
+      }));
+    });
+    yield* Ref.set(recheckTimer, Option.some(yield* Effect.forkIn(wait, supervisorScope)));
+  });
+  const askedAgain = (): CoordinatorAccessState => letIn ?? { status: "checking" };
+
   const setState = Effect.fnUntraced(function* (next: SupervisorConnectionState) {
+    if (next.phase === "connected") {
+      letIn = coordinatorAccess?.status === "allowed" ? coordinatorAccess : undefined;
+      yield* stopRecheckTimer;
+    } else if (next.phase === "available") {
+      letIn = undefined;
+      yield* stopRecheckTimer;
+    } else {
+      yield* startRecheckTimer;
+    }
     if (
       (next.phase === "blocked" || next.phase === "backoff") &&
       next.lastFailure?.failureCause === "coordinator"
     ) {
       coordinatorAccess = { ...coordinatorAccess, status: "blocked" };
+      letIn = undefined;
       if (coordinatorStore !== null)
         yield* coordinatorStore.save(target.environmentId, coordinatorKey, "true");
     }
@@ -856,7 +900,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       next.phase !== "connected" &&
       next.phase !== "connecting"
     ) {
-      coordinatorAccess = { status: "checking" };
+      coordinatorAccess = askedAgain();
     }
     yield* setIfChanged(
       state,
@@ -909,13 +953,16 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     progress: ConnectionDriver.ConnectionDriverProgress,
   ) {
     if (progress.stage === "preparing" && progress.coordinatorAccess !== undefined) {
+      if (progress.coordinatorAccess.status === "blocked") letIn = undefined;
       // Authenticated off-mode proof survives a later socket or initial-config failure.
       coordinatorAccess =
         progress.coordinatorAccess.status === "allowed"
           ? progress.coordinatorAccess.enforcement === "off"
             ? undefined
-            : { status: "checking" }
-          : progress.coordinatorAccess;
+            : askedAgain()
+          : progress.coordinatorAccess.status === "checking"
+            ? askedAgain()
+            : progress.coordinatorAccess;
       if (coordinatorStore !== null)
         yield* coordinatorStore.save(
           target.environmentId,
@@ -923,7 +970,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           coordinatorAccess === undefined ? "false" : "true",
         );
     } else if (progress.stage === "preparing" && coordinatorAccess !== undefined) {
-      coordinatorAccess = { status: "checking" };
+      coordinatorAccess = askedAgain();
     }
     if ("prepared" in progress && progress.prepared !== undefined) {
       yield* setLease(prepared, Option.some(progress.prepared));
@@ -957,6 +1004,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         ).pipe(Effect.andThen(reportProgress(attempt, nextGeneration, lastFailure, progress))),
       {
         ...(coordinatorAccess === undefined ? {} : { coordinatorProtected: true }),
+        ...(letIn === undefined ? {} : { coordinatorAllowedBefore: true }),
         ...(plan.cooledDownRouteIds === undefined
           ? {}
           : { cooledDownRouteIds: plan.cooledDownRouteIds }),
@@ -1118,7 +1166,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
             ? undefined
             : access?.status === "blocked"
               ? access
-              : { status: "checking" };
+              : askedAgain();
+        if (access?.status === "blocked") letIn = undefined;
         yield* SubscriptionRef.update(state, ({ coordinatorAccess: _previous, ...current }) => ({
           ...current,
           ...(coordinatorAccess === undefined ? {} : { coordinatorAccess }),
@@ -1143,6 +1192,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           if (coordinatorAccess === undefined && error.failureCause !== "coordinator") return;
           if (error.failureCause !== "coordinator" && error.reason !== "authentication") return;
           coordinatorAccess = { ...coordinatorAccess, status: "blocked" };
+          letIn = undefined;
           yield* SubscriptionRef.update(state, (current) => ({
             ...current,
             lastFailure: error,

@@ -2,6 +2,12 @@
 
 What changed in each version of LineCamp, newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a new middle number can change how something works, and this page will say so.
 
+## Unreleased
+
+### Changed
+
+- **Coming back to LineCamp on your iPhone is faster.** Your threads stay on screen while the app reconnects. They used to disappear behind "Checking LineCamp access" each time. The app also makes fewer trips to the server before it is connected, which matters most on a cellular connection. A device whose access was taken away still loses sight of the threads at once.
+
 ## 0.4.7
 
 ### Added

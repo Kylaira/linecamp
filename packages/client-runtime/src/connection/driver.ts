@@ -92,6 +92,11 @@ const ROUTE_CHECK_HEAD_START_MS = 500;
 
 export interface ConnectionConnectOptions {
   readonly coordinatorProtected?: boolean;
+  /**
+   * This device was let in a moment ago, so its access is asked about while the socket opens and
+   * not before. The server asks too, and closes a socket it would refuse.
+   */
+  readonly coordinatorAllowedBefore?: boolean;
   /** Cooled-down routes attempted only after every non-cooled route fails. */
   readonly cooledDownRouteIds?: ReadonlySet<string>;
   /** Zero-based retry offset rotating silent fallback attempts so no silent route starves. */
@@ -457,10 +462,9 @@ export const make = Effect.gen(function* () {
       Effect.fnUntraced(function* (route) {
         yield* reportProgress({ stage: "preparing" });
         const prepared = yield* resolver.prepare(routeEntry(entry, route));
-        let coordinatorAccess: CoordinatorAccessState | undefined;
         requiresBootstrap ||= prepared.descriptor?.capabilities.coordinatorBootstrap === true;
-        if (requiresBootstrap) {
-          yield* reportProgress({ stage: "preparing", coordinatorAccess: { status: "checking" } });
+        const beside = requiresBootstrap && options?.coordinatorAllowedBefore === true;
+        const checkAccess = Effect.gen(function* () {
           const status = yield* executeAuthenticatedEnvironmentHttpRequest({
             prepared,
             signer,
@@ -506,14 +510,15 @@ export const make = Effect.gen(function* () {
           const allowed =
             status.coordinatorBootstrap?.accessAllowed === true &&
             status.coordinatorBootstrap.enforcement !== "pending";
-          coordinatorAccess = {
+          const access: CoordinatorAccessState = {
             status: allowed ? "allowed" : "blocked",
             ...(status.coordinatorBootstrap === undefined
               ? {}
               : { enforcement: status.coordinatorBootstrap.enforcement }),
             ...(status.sessionId === undefined ? {} : { sessionId: status.sessionId }),
           };
-          yield* reportProgress({ stage: "preparing", coordinatorAccess, prepared });
+          if (!allowed || !beside)
+            yield* reportProgress({ stage: "preparing", coordinatorAccess: access, prepared });
           if (!allowed)
             return yield* new ConnectionBlockedError({
               reason: "permission",
@@ -523,35 +528,62 @@ export const make = Effect.gen(function* () {
                 msg("Waiting for a LineCamp owner to grant this device access."),
               ),
             });
+          return access;
+        });
+        let coordinatorAccess: CoordinatorAccessState | undefined;
+        if (requiresBootstrap && !beside) {
+          yield* reportProgress({ stage: "preparing", coordinatorAccess: { status: "checking" } });
+          coordinatorAccess = yield* checkAccess;
         }
         const directBearerToken =
           prepared.socketHeaders !== undefined && prepared.httpAuthorization?._tag === "Bearer"
             ? prepared.httpAuthorization.token
             : undefined;
-        const session = yield* Effect.gen(function* () {
+        const openWith = Effect.fnUntraced(function* (prepared: PreparedConnection) {
           yield* reportProgress({ stage: "opening", prepared });
           const opened = yield* sessions.connect(prepared);
           yield* reportProgress({ stage: "synchronizing", prepared, session: opened });
           yield* opened.ready;
-          return opened;
-        }).pipe(
+          return { prepared, session: opened };
+        });
+        const signsUpgrade =
+          prepared.socketHeaders !== undefined && prepared.httpAuthorization?._tag === "Dpop";
+        const openSession = openWith(prepared).pipe(
           Effect.catchIf(
             (error) =>
-              directBearerToken !== undefined &&
+              (directBearerToken !== undefined || signsUpgrade) &&
               error._tag === "ConnectionTransientError" &&
               error.reason === "transport",
             (transportError) =>
-              probeDirectBearerHandshakeFailure(prepared, directBearerToken!, transportError),
+              directBearerToken !== undefined
+                ? probeDirectBearerHandshakeFailure(prepared, directBearerToken, transportError)
+                : // A refused upgrade only looks like a lost one. The ticket says which, renews a
+                  // token the server no longer takes, and connects where headers get stripped.
+                  resolver
+                    .prepare(routeEntry(entry, route), { withTicket: true })
+                    .pipe(Effect.flatMap(openWith)),
           ),
         );
+        let opened: Effect.Success<typeof openSession>;
+        if (beside) {
+          const checking = yield* Effect.forkScoped(checkAccess);
+          const answer = Fiber.join(checking);
+          // A refused device's socket fails too, with less to say than the check has.
+          [coordinatorAccess, opened] = yield* Effect.all(
+            [answer, openSession.pipe(Effect.tapError(() => answer))],
+            { concurrency: "unbounded" },
+          );
+        } else {
+          opened = yield* openSession;
+        }
         // The server closes a socket when its session expires, unless the same key renewed it.
-        if (prepared.httpAuthorization?._tag === "Dpop") {
+        if (opened.prepared.httpAuthorization?._tag === "Dpop") {
           yield* remote
             .renewDpopBeforeExpiry({
-              expectedEnvironmentId: prepared.environmentId,
-              expiresAtEpochMs: prepared.httpAuthorization.expiresAtEpochMs,
-              ...(prepared.httpAuthorization.directConnection
-                ? { directConnection: prepared.httpAuthorization.directConnection }
+              expectedEnvironmentId: opened.prepared.environmentId,
+              expiresAtEpochMs: opened.prepared.httpAuthorization.expiresAtEpochMs,
+              ...(opened.prepared.httpAuthorization.directConnection
+                ? { directConnection: opened.prepared.httpAuthorization.directConnection }
                 : {}),
             })
             .pipe(
@@ -562,8 +594,7 @@ export const make = Effect.gen(function* () {
             );
         }
         return {
-          prepared,
-          session,
+          ...opened,
           ...(coordinatorAccess === undefined ? {} : { coordinatorAccess }),
         } satisfies RouteConnection;
       }),

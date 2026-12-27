@@ -18,7 +18,13 @@ interface NativeEvents {
 }
 
 export interface NativeModule {
-  connect(url: string, protocols: ReadonlyArray<string>): number;
+  /** Absent on a dev client built before the module took headers. */
+  readonly supportsHeaders?: boolean;
+  connect(
+    url: string,
+    protocols: ReadonlyArray<string>,
+    headers?: Readonly<Record<string, string>>,
+  ): number;
   sendText(id: number, text: string): void;
   sendBinary(id: number, bytes: Uint8Array): void;
   close(id: number, code: number, reason: string): void;
@@ -47,13 +53,20 @@ export class Connection implements Socket.WebSocketLike {
   readonly #sockets: Sockets;
   readonly #listeners = new Map<EventType, Array<Listener>>();
 
-  constructor(sockets: Sockets, url: string, protocols?: string | ReadonlyArray<string>) {
+  constructor(
+    sockets: Sockets,
+    url: string,
+    protocols?: string | ReadonlyArray<string>,
+    headers?: Readonly<Record<string, string>>,
+  ) {
     this.url = url;
     this.#sockets = sockets;
-    this.#id = sockets.native.connect(
-      url,
-      protocols === undefined ? [] : typeof protocols === "string" ? [protocols] : protocols,
-    );
+    const list =
+      protocols === undefined ? [] : typeof protocols === "string" ? [protocols] : protocols;
+    this.#id =
+      headers === undefined
+        ? sockets.native.connect(url, list)
+        : sockets.native.connect(url, list, headers);
     sockets.register(this.#id, this);
   }
 
@@ -177,10 +190,13 @@ function layerFromModule(native: NativeModule): Layer.Layer<Socket.WebSocketCons
         (sockets) => Effect.sync(() => sockets.dispose()),
       ),
       (sockets) => (url, options) => {
-        if (options !== undefined && typeof options !== "string" && !Array.isArray(options)) {
+        if (options === undefined || typeof options === "string" || Array.isArray(options))
+          return new Connection(sockets, url, options);
+        const { headers } = options as { readonly headers?: Readonly<Record<string, string>> };
+        if (headers === undefined || native.supportsHeaders !== true) {
           throw new TypeError("WebSocket client options are not supported by the native WebSocket");
         }
-        return new Connection(sockets, url, options);
+        return new Connection(sockets, url, undefined, headers);
       },
     ),
   );
@@ -191,3 +207,6 @@ const native = requireOptionalNativeModule<NativeModule>("LCWebSocket");
 // A dev client built before this module shipped still has SocketRocket.
 export const layer: Layer.Layer<Socket.WebSocketConstructor> =
   native === null ? Socket.layerWebSocketConstructorGlobal : layerFromModule(native);
+
+/** Whether a socket can carry its authorization, which saves fetching a ticket first. */
+export const sendsHeaders = native?.supportsHeaders === true;
