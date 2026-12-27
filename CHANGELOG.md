@@ -4,6 +4,8 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+## 0.4.9 (2026-12-26)
+
 This version brings in five days of work on T3 Code: about 1,140 fixes, 200 speed-ups and the changes below. It also adds a script that makes the next such update much less work.
 
 ### Added
@@ -38,7 +40,7 @@ This version brings in five days of work on T3 Code: about 1,140 fixes, 200 spee
 - **A workflow step on a linked computer that drops off is tried again** before the run pauses.
 - **Read aloud can download its engine and sample voices again.** 0.4.0 asked for a file name that does not exist.
 
-These changes come from T3 Code, except the database change and the fixes.
+Most of these changes come from T3 Code.
 
 ## 0.4.8
 
