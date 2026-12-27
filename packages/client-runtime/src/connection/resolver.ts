@@ -186,6 +186,7 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
             wsBaseUrl: profile.wsBaseUrl,
             bearerToken: credential.token,
             connectionMethod: "direct",
+            ...(options?.withTicket === true ? { withTicket: true } : {}),
           });
     return {
       ...authorized,

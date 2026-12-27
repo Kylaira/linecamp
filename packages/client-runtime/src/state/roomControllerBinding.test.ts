@@ -23,10 +23,12 @@ import {
   type RoomPost,
   type WorkspaceOwnerAccess,
 } from "@linecamp/contracts";
+import { ConnectionBlockedError } from "../connection/model.ts";
 import { RoomController, type RoomPort } from "../roomController.ts";
 import {
   bindRoomController,
   ownerBoundControllerAtoms,
+  roomConnectionGate,
   type RoomConnectionGate,
 } from "./roomControllerBinding.ts";
 function makeController() {
@@ -199,6 +201,43 @@ it("keeps rooms shown while access is asked again, for ten seconds or until a re
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("hides rooms at once when the server refuses the device, and keeps the draft", () => {
+  const blocked = (reason: "authentication" | "permission" | "configuration") =>
+    roomConnectionGate({
+      desired: true,
+      network: "online",
+      phase: "blocked",
+      stage: null,
+      attempt: 1,
+      generation: 1,
+      lastFailure: new ConnectionBlockedError({ reason, detail: "Sign in to continue." }),
+      retryAt: null,
+      refusedRouteIds: [],
+    });
+  expect(blocked("configuration")).toBe("checking");
+  const registry = AtomRegistry.make();
+  const access = Atom.make<AsyncResult.AsyncResult<WorkspaceOwnerAccess, unknown>>(
+    AsyncResult.initial(),
+  );
+  for (const reason of ["authentication", "permission"] as const) {
+    const connection = Atom.make<RoomConnectionGate>("allowed");
+    const controller = makeController();
+    const stop = bindRoomController(registry, controller, access, connection);
+    controller.authorize({ sessionId: AuthSessionId.make("session-a"), bindingRevision: "1" });
+    controller.setTitle("private draft");
+    registry.set(connection, "checking");
+    expect(controller.getSnapshot().shown).toBe(true);
+    registry.set(connection, blocked(reason));
+    expect(controller.getSnapshot()).toMatchObject({
+      access: "checking",
+      shown: false,
+      title: "private draft",
+    });
+    stop();
+  }
+  registry.dispose();
 });
 
 const decodeProfile = Schema.decodeSync(AgentProfile);

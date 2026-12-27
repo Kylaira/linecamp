@@ -1090,6 +1090,8 @@ describe("Coordinator bootstrap", () => {
     readonly watchMs?: number;
     /** An iPhone signs the upgrade itself. `stripped` is a proxy that drops the signature. */
     readonly signs?: "taken" | "stripped";
+    /** Paired before phones had keys of their own, so it sends its saved token. */
+    readonly olderPairing?: boolean;
     /** iOS often kills a suspended app's socket without a close event. */
     readonly noCloseEvent?: boolean;
     readonly enforcement?: "enabled" | "off";
@@ -1134,7 +1136,7 @@ describe("Coordinator bootstrap", () => {
       }),
       Story.Client.registerBearer(host),
       Story.Client.awaitConnected(host),
-      ...(options.signs === undefined
+      ...(options.signs === undefined || options.olderPairing === true
         ? []
         : [Auth.seedDirectDpop(host, { accessToken: "phone-token", expiresInMs: 3_600_000 })]),
       Story.do("change what it comes back to", (state) => {
@@ -1306,13 +1308,15 @@ describe("Coordinator bootstrap", () => {
     );
   });
 
-  it.effect("fetches a ticket after all when something on the way drops the signature", () =>
-    Effect.gen(function* () {
-      const back = yield* comeBack({ signs: "stripped" });
-      expect(back.seen.map(({ access }) => access)).toEqual(["allowed"]);
-      expect(back.tickets).toBe(1);
-      expect(back.connectedAfterMs).toBeDefined();
-    }),
+  it.effect.each([false, true])(
+    "fetches a ticket after all when something on the way drops the signature, older pairing %s",
+    (olderPairing) =>
+      Effect.gen(function* () {
+        const back = yield* comeBack({ signs: "stripped", olderPairing });
+        expect(back.seen.map(({ access }) => access)).toEqual(["allowed"]);
+        expect(back.tickets).toBe(1);
+        expect(back.connectedAfterMs).toBeDefined();
+      }),
   );
 
   it.effect("hides them as soon as a device that comes back is refused", () =>
