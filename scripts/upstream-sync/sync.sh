@@ -6,6 +6,8 @@
 #
 # Runs before dependencies exist, so it needs only git, bash and python3.
 set -euo pipefail
+# `sort` and `comm` must agree on the order, whatever language the machine uses.
+export LC_ALL=C
 
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(git -C "$here" rev-parse --show-toplevel)
