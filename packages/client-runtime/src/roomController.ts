@@ -204,7 +204,14 @@ export class RoomController {
     };
     for (const listener of this.listeners) listener();
   }
-  checking() {
+  /** `refused` hides what is shown at once, and keeps the drafts for when it is let in again. */
+  checking(refused = false) {
+    if (refused) {
+      clearTimeout(this.hideTimer);
+      this.load++;
+      this.patch({ access: "checking", shown: false });
+      return;
+    }
     if (this.value.access === "allowed") {
       // What was on its way fails with the connection. Its answer must not replace what is shown.
       this.load++;

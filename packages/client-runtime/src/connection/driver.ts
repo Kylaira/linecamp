@@ -582,8 +582,15 @@ export const make = Effect.gen(function* () {
           yield* reportProgress({ stage: "preparing", coordinatorAccess: { status: "checking" } });
           coordinatorAccess = yield* checkAccess;
         }
+        // A saved address can fetch a ticket instead. An SSH one is only asked why it refused.
+        const signsUpgrade =
+          prepared.socketHeaders !== undefined &&
+          (prepared.httpAuthorization?._tag === "Dpop" ||
+            prepared.target._tag === "BearerConnectionTarget");
         const directBearerToken =
-          prepared.socketHeaders !== undefined && prepared.httpAuthorization?._tag === "Bearer"
+          !signsUpgrade &&
+          prepared.socketHeaders !== undefined &&
+          prepared.httpAuthorization?._tag === "Bearer"
             ? prepared.httpAuthorization.token
             : undefined;
         const openWith = Effect.fnUntraced(function* (prepared: PreparedConnection) {
@@ -593,8 +600,6 @@ export const make = Effect.gen(function* () {
           yield* opened.ready;
           return { prepared, session: opened };
         });
-        const signsUpgrade =
-          prepared.socketHeaders !== undefined && prepared.httpAuthorization?._tag === "Dpop";
         const openSession = openWith(prepared).pipe(
           Effect.catchIf(
             (error) =>

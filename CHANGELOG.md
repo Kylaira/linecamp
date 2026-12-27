@@ -4,12 +4,21 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
-This version brings in five days of work on T3 Code: about 1,100 fixes, 200 speed-ups and the changes below. It also adds a script that makes the next such update much less work.
-
 ### Added
 
 - **Search finds what agents did.** `Cmd/Ctrl+K` and the sidebar search now also find the commands agents ran, the files they changed and their other tool calls. Passwords and keys that LineCamp recognizes are hidden before anything is stored for search. Agents can search the same way. See [Find and reference work](docs/user/thread-sidebar.md#find-and-reference-work).
 - **Search filters.** In `Cmd/Ctrl+K`, narrow a search by agent, date and project, look only in messages, commands or changed files, and include archived threads.
+
+### Changed
+
+- **Imported chats go back 90 days and hold more.** It was 30 days. An import now keeps up to 1,000 messages instead of 200, and the commands and file changes between them. Import a project again to fill in chats you imported before.
+
+## 0.4.9 (2026-12-26)
+
+This version brings in five days of work on T3 Code: about 1,140 fixes, 200 speed-ups and the changes below. It also adds a script that makes the next such update much less work.
+
+### Added
+
 - **Wrapped 2026.** A look back at your year with your agents, from the sidebar. It is worked out on your own server and nothing is sent. The rankings compare you with people who use the original app, T3 Code.
 - **Fold background updates** in **Settings → Labs** hides short subagent and pull request updates once a newer reply replaces them.
 - **GitHub Copilot is a built-in agent.** It runs on your Copilot plan, and the Usage page counts its tokens and cost. It is off until you turn it on. See [GitHub Copilot](docs/user/providers-copilot.md).
@@ -27,21 +36,30 @@ This version brings in five days of work on T3 Code: about 1,100 fixes, 200 spee
 
 ### Changed
 
-- **Imported chats go back 90 days and hold more.** It was 30 days. An import now keeps up to 1,000 messages instead of 200, and the commands and file changes between them. Import a project again to fill in chats you imported before.
-- **Coming back to LineCamp is faster.** On your phone, your computer and in a browser, your threads and rooms stay on screen while the app reconnects. They used to disappear behind "Checking LineCamp access" each time. The app also makes fewer trips to the server before it is connected, which matters most on a cellular connection. On the phone this is also true when the app was fully closed, for up to ten seconds while it checks. A device whose access was taken away still loses sight of the threads at once.
 - **Long threads are faster.** Stopping, forking, snoozing and switching agents no longer read a thread's whole history.
 - **Agents read pull requests and issues faster**, and opening a pull request takes about a second less.
 - **Cursor uses its SDK 1.7.0**, and a run can be cancelled while it starts.
 - **Settings has a Telemetry row, and it says Off.** T3 Code added levels of usage reports. LineCamp still sends nothing, so the row is locked at Off. See [What leaves your computer](docs/user/telemetry.md).
-- **Your database is upgraded the first time this version starts, and 0.4.7 and older can no longer open it.** Nothing is lost. LineCamp's own database changes are now counted apart from T3 Code's, so that later updates cannot collide with them. Going back to an older version was never supported; [make a backup](docs/user/updating.md#back-up-and-move) first if you may want to.
+- **Your database is upgraded the first time this version starts, and 0.4.8 and older can no longer open it.** Nothing is lost. LineCamp's own database changes are now counted apart from T3 Code's, so that later updates cannot collide with them. Going back to an older version was never supported; [make a backup](docs/user/updating.md#back-up-and-move) first if you may want to.
+
+### Fixed
+
+- **Undoing an agent's work is safer.** Undo now works for files whose names start with a letter such as é, and it leaves ignored files alone that a turn added to Git.
+- **Enter in the command menu runs what you typed.**
+- **A workflow step on a linked computer that drops off is tried again** before the run pauses.
+- **Read aloud can download its engine and sample voices again.** 0.4.0 asked for a file name that does not exist.
+
+Most of these changes come from T3 Code.
+
+## 0.4.8
+
+### Changed
+
+- **Coming back to LineCamp is faster.** On your phone, your computer and in a browser, your threads and rooms stay on screen while the app reconnects. They used to disappear behind "Checking LineCamp access" each time. The app also makes fewer trips to the server before it is connected, which matters most on a cellular connection. On the phone this is also true when the app was fully closed, for up to ten seconds while it checks. A device whose access was taken away still loses sight of the threads at once.
 
 ### Fixed
 
 - **A dropped connection no longer leaves the app stuck.** If the network failed while the app was signing in again, it could say that your credential is invalid or that it could not verify access, and wait until you pressed **Retry**. It now tries again by itself.
-- **A workflow step on a linked computer that drops off is tried again** before the run pauses.
-- **Read aloud can download its engine and sample voices again.** 0.4.0 asked for a file name that does not exist.
-
-These changes come from T3 Code, except the phone and database changes and the fixes.
 
 ## 0.4.7
 
