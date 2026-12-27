@@ -1092,6 +1092,8 @@ describe("Coordinator bootstrap", () => {
     readonly signs?: "taken" | "stripped";
     /** iOS often kills a suspended app's socket without a close event. */
     readonly noCloseEvent?: boolean;
+    readonly enforcement?: "enabled" | "off";
+    readonly signedOut?: boolean;
   }) {
     const host = protectedHost("coordinator-resume");
     const seen: Array<{ readonly access: string; readonly atMs: number }> = [];
@@ -1101,6 +1103,7 @@ describe("Coordinator bootstrap", () => {
     let tickets = 0;
     let connectedAfterMs: number | undefined;
     let allowed = true;
+    let back = false;
     yield* Story.make({
       name: "coordinator-resume",
       hosts: [host],
@@ -1109,7 +1112,11 @@ describe("Coordinator bootstrap", () => {
       Story.do("let this device in", (state) => {
         const fake = state.host(host);
         fake.setHttpHandler("/api/auth/session", () =>
-          Effect.succeed(sessionResponse(fake.serverConfig.auth, "enabled", allowed)),
+          Effect.succeed(
+            back && options.signedOut === true
+              ? Response.json({ authenticated: false, auth: fake.serverConfig.auth })
+              : sessionResponse(fake.serverConfig.auth, options.enforcement ?? "enabled", allowed),
+          ),
         );
       }),
       Story.Client.registerBearer(host),
@@ -1119,6 +1126,7 @@ describe("Coordinator bootstrap", () => {
         : [Auth.seedDirectDpop(host, { accessToken: "phone-token", expiresInMs: 3_600_000 })]),
       Story.do("change what it comes back to", (state) => {
         allowed = options.allowed ?? true;
+        back = true;
         ticketsBefore = ticketCount(state.host(host).httpRequests);
       }),
       Connection.setEndpoint(host, {
@@ -1175,6 +1183,27 @@ describe("Coordinator bootstrap", () => {
       expect(back.tickets).toBe(0);
       expect(back.connectedAfterMs).toBeLessThan(420);
     }),
+  );
+
+  it.effect("is as direct on a server that keeps nobody out", () =>
+    Effect.gen(function* () {
+      for (const noCloseEvent of [false, true]) {
+        const back = yield* comeBack({ signs: "taken", enforcement: "off", noCloseEvent });
+        expect(back.seen.map(({ access }) => access)).toEqual(["open"]);
+        expect(back.connectedAfterMs).toBeLessThan(420);
+      }
+    }),
+  );
+
+  it.effect.each(["enabled", "off"] as const)(
+    "hides them at once when it comes back signed out, with protection %s",
+    (enforcement) =>
+      Effect.gen(function* () {
+        const { seen } = yield* comeBack({ signs: "taken", enforcement, signedOut: true });
+        expect(seen.at(-1)?.access).toBe("checking");
+        expect(seen).toHaveLength(2);
+        expect(seen[1]!.atMs).toBeLessThan(900);
+      }),
   );
 
   it.effect("fetches a ticket after all when something on the way drops the signature", () =>

@@ -85,6 +85,7 @@ const RESUME_REPLACEMENT_AFTER = "150 millis";
 const RESUME_HOST_CHECK_EVERY = Duration.millis(300);
 const RESUME_HOST_CHECKS = 3;
 const RESUME_HOST_CHECK_LIMIT = "1 second";
+const RESUME_HOST_CHECK_SHARED = "500 millis";
 const SILENT_SOCKET_RECHECK_EVERY = "1 second";
 const FRAME_CHECK_EVERY = "100 millis";
 // A request no frame has followed for this long checks the socket, which the
@@ -239,6 +240,9 @@ export interface EnvironmentSupervisorOptions {
   /** Records the active route id after connecting so future cold starts skip dead routes. */
   readonly rememberConnectedRoute?: (routeId: string) => Effect.Effect<void>;
 }
+
+const refusesDevice = (failure: ConnectionAttemptError | null) =>
+  failure?.reason === "authentication" || failure?.reason === "permission";
 
 function retryDelayMs(failureCount: number, random: number): number {
   const ceiling = Math.min(RETRY_MAX_DELAY_MS, RETRY_BASE_DELAY_MS * 2 ** (failureCount + 1));
@@ -845,9 +849,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   let confirmedResumes = 0;
   // These and `reportProgress` are untraced: they run per event inside the attempt's span, and
   // a traced call captures a stack each time.
-  // Set while this device was let in since the app started and has not been refused or gone
-  // unanswered since. A restart asks before it shows anything.
-  let letIn: CoordinatorAccessState | undefined;
+
+  // Set from when this device is let in until it is refused or nobody answers. A restart asks
+  // first. `access` is absent where the server keeps nobody out.
+  let letIn: { readonly access: CoordinatorAccessState | undefined } | undefined;
   const recheckTimer = yield* Ref.make<Option.Option<Fiber.Fiber<void>>>(Option.none());
   const stopRecheckTimer = Ref.getAndSet(recheckTimer, Option.none()).pipe(
     Effect.flatMap((timer) =>
@@ -874,7 +879,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     });
     yield* Ref.set(recheckTimer, Option.some(yield* Effect.forkIn(wait, supervisorScope)));
   });
-  const askedAgain = (): CoordinatorAccessState => letIn ?? { status: "checking" };
+  const askedAgain = (): CoordinatorAccessState => letIn?.access ?? { status: "checking" };
   const publishCoordinatorAccess = Effect.suspend(() =>
     SubscriptionRef.update(state, ({ coordinatorAccess: _previous, ...current }) => ({
       ...current,
@@ -884,7 +889,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
   const setState = Effect.fnUntraced(function* (next: SupervisorConnectionState) {
     if (next.phase === "connected") {
-      letIn = coordinatorAccess?.status === "allowed" ? coordinatorAccess : undefined;
       yield* stopRecheckTimer;
     } else if (next.phase === "available") {
       letIn = undefined;
@@ -898,6 +902,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     ) {
       coordinatorAccess = { ...coordinatorAccess, status: "blocked" };
       letIn = undefined;
+      if (coordinatorStore !== null)
+        yield* coordinatorStore.save(target.environmentId, coordinatorKey, "true");
+    }
+    // Signed out is not let in, also where the server keeps nobody out.
+    if (next.phase === "blocked" && letIn !== undefined && refusesDevice(next.lastFailure)) {
+      letIn = undefined;
+      coordinatorAccess = { status: "checking" };
       if (coordinatorStore !== null)
         yield* coordinatorStore.save(target.environmentId, coordinatorKey, "true");
     }
@@ -998,12 +1009,17 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     );
   });
 
+  let hostChecks: Fiber.Fiber<unknown, unknown> | undefined;
   const establishConnection = Effect.fnUntraced(function* (
     attempt: number,
     nextGeneration: number,
     lastFailure: ConnectionAttemptError | null,
     synchronizedRoutes: Ref.Ref<number>,
   ) {
+    // A socket that turns out dead just after a resume already has the host being asked.
+    if (hostChecks !== undefined)
+      yield* Fiber.await(hostChecks).pipe(Effect.timeoutOption(RESUME_HOST_CHECK_SHARED));
+    hostChecks = undefined;
     const plan = yield* attemptPlan;
     return yield* driver.connect(
       plan.entry,
@@ -1159,9 +1175,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     ).pipe(Effect.ignore, Effect.timeoutOption(RESUME_HOST_CHECK_LIMIT));
   const connectReplacement = Effect.fnUntraced(function* (
     lease: ConnectedLease,
-    hostChecks: Fiber.Fiber<unknown, unknown>,
+    checks: Fiber.Fiber<unknown, unknown>,
   ) {
-    yield* Fiber.await(hostChecks);
+    yield* Fiber.await(checks);
     const scope = yield* Scope.make();
     const cooledDownRouteIds = yield* activeCooldownIds;
     const publishCoordinator = Effect.fnUntraced(function* (
@@ -1532,7 +1548,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       });
       yield* armSilentSocketCheck(next);
       let replacementDue: Fiber.Fiber<void> | undefined;
-      let hostChecks: Fiber.Fiber<unknown, unknown> | undefined;
       const armReplacement = Effect.fnUntraced(function* (signal: ConnectedLeaseSignal) {
         if (replacement !== undefined || replacementDue !== undefined) return;
         if (!isResume(signal)) return;
@@ -1844,6 +1859,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         active.lease.coordinatorAccess.enforcement === "off"
           ? undefined
           : active.lease.coordinatorAccess;
+      letIn = { access: coordinatorAccess };
       if (coordinatorStore !== null)
         yield* coordinatorStore.save(
           target.environmentId,
