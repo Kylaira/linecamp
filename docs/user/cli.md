@@ -6,7 +6,7 @@ The `linecamp` command runs on the computer that hosts your server. Run `linecam
 
 | Command            | Description                                                                                                                |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `linecamp pair`    | Print a one-time link and QR code for a new device (`--tailscale`, `--scope <scope>`, `--ttl 1h`).                         |
+| `linecamp pair`    | Print a one-time link and QR code for a new device (`--role controller`, `--tailscale`, `--scope <scope>`, `--ttl 1h`).    |
 | `linecamp status`  | Show how other devices can reach this server (`--json`).                                                                   |
 | `linecamp service` | Look after the background service (`status`, `restart`, `protect`). See [The background service](./background-service.md). |
 | `linecamp serve`   | Run a server in this terminal instead (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`).                    |

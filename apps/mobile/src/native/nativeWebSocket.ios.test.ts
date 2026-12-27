@@ -96,4 +96,13 @@ describe("NativeWebSocket", () => {
       });
     }),
   );
+
+  it("hands the headers of a signed upgrade to the module", () => {
+    const { native, sockets } = setup();
+    const signed = new NativeWebSocket.Connection(sockets, "ws://host/ws", undefined, {
+      dpop: "proof",
+    });
+    expect(signed.readyState).toBe(NativeWebSocket.Connection.CONNECTING);
+    expect(native.connect).toHaveBeenLastCalledWith("ws://host/ws", [], { dpop: "proof" });
+  });
 });

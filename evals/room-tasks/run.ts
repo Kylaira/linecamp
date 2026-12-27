@@ -31,6 +31,7 @@ const prompts = {
       name: "Nova",
       text,
       replyingTo: null,
+      roomFile: "/home/nova/.config/linecamp/live/claude-1/room",
       recent: [{ author: null, text: "Fix the footer" }],
     }),
   hosted: (text: string) =>
@@ -42,6 +43,7 @@ const prompts = {
         typeof replyBrief
       >[1],
       projects,
+      true,
     ),
 };
 const run = NodeUtil.promisify(NodeChildProcess.execFile);

@@ -1,3 +1,5 @@
+import * as Clock from "effect/Clock";
+import * as TestClock from "effect/testing/TestClock";
 import * as Deferred from "effect/Deferred";
 import * as Stream from "effect/Stream";
 import * as Option from "effect/Option";
@@ -1138,6 +1140,260 @@ describe("Coordinator bootstrap", () => {
     );
   }
 
+  const openSockets = (host: {
+    readonly sockets: ReadonlyArray<{ readonly readyState: number }>;
+  }) => host.sockets.flatMap(({ readyState }, index) => (readyState <= 1 ? [index] : []));
+
+  // A phone on cellular: each trip to the server takes 118 ms, and iOS closed its socket.
+  const comeBack = Effect.fnUntraced(function* (options: {
+    readonly allowed?: boolean;
+    readonly silent?: boolean;
+    readonly watchMs?: number;
+    /** An iPhone signs the upgrade itself. `stripped` is a proxy that drops the signature. */
+    readonly signs?: "taken" | "stripped";
+    /** iOS often kills a suspended app's socket without a close event. */
+    readonly noCloseEvent?: boolean;
+    readonly enforcement?: "enabled" | "off";
+    readonly signedOut?: boolean;
+    /** The app was fully closed. Only the phone app remembers that it was let in. */
+    readonly restarted?: "remembers" | "forgets";
+    /** How long after noticing the closed socket the app is told it is active again. */
+    readonly wakesAfterMs?: number;
+  }) {
+    const host = protectedHost("coordinator-resume");
+    const seen: Array<{ readonly access: string; readonly atMs: number }> = [];
+    const ticketCount = (requests: ReadonlyArray<{ readonly pathname: string }>) =>
+      requests.filter(({ pathname }) => pathname.startsWith("/api/auth/websocket-ticket")).length;
+    const descriptorCount = (requests: ReadonlyArray<{ readonly pathname: string }>) =>
+      requests.filter(({ pathname }) => pathname.startsWith("/.well-known/")).length;
+    let descriptorsBefore = 0;
+    let descriptors = 0;
+    let ticketsBefore = 0;
+    let tickets = 0;
+    let connectedAfterMs: number | undefined;
+    let allowed = true;
+    let back = false;
+    yield* Story.make({
+      name: "coordinator-resume",
+      hosts: [host],
+      connection: {
+        ...(options.signs === undefined ? {} : { directWebSocketHeaders: true }),
+        ...(options.restarted === undefined
+          ? {}
+          : { remembersAccess: options.restarted === "remembers" }),
+      },
+    })(
+      Story.do("let this device in", (state) => {
+        const fake = state.host(host);
+        fake.setHttpHandler("/api/auth/session", () =>
+          Effect.succeed(
+            back && options.signedOut === true
+              ? Response.json({ authenticated: false, auth: fake.serverConfig.auth })
+              : sessionResponse(fake.serverConfig.auth, options.enforcement ?? "enabled", allowed),
+          ),
+        );
+      }),
+      Story.Client.registerBearer(host),
+      Story.Client.awaitConnected(host),
+      ...(options.signs === undefined
+        ? []
+        : [Auth.seedDirectDpop(host, { accessToken: "phone-token", expiresInMs: 3_600_000 })]),
+      Story.do("change what it comes back to", (state) => {
+        allowed = options.allowed ?? true;
+        back = true;
+        ticketsBefore = ticketCount(state.host(host).httpRequests);
+        descriptorsBefore = descriptorCount(state.host(host).httpRequests);
+      }),
+      Connection.setEndpoint(host, {
+        httpDelay: "118 millis",
+        socketOpenDelay: "236 millis",
+        httpSilent: options.silent ?? false,
+        refuseSignedUpgrades: options.signs === "stripped",
+      }),
+      ...(options.restarted !== undefined
+        ? [Story.Client.restart()]
+        : [
+            options.noCloseEvent === true
+              ? Story.Host.setProbeBehavior(host, { mode: "silent" })
+              : Story.Host.dropSockets(host, { code: 1006 }),
+            ...(options.wakesAfterMs === undefined
+              ? [Story.Network.wakeup("application-active-long")]
+              : [
+                  Story.advance(`${options.wakesAfterMs} millis`),
+                  Story.Network.wakeup("application-active-long"),
+                ]),
+          ]),
+      Story.do("watch what the screen is told", (state) =>
+        Effect.gen(function* () {
+          const startedAt = yield* Clock.currentTimeMillis;
+          for (let atMs = 0; atMs < (options.watchMs ?? 2_000); atMs += 10) {
+            const now = yield* state.currentState(host.environmentId);
+            const access = now?.coordinatorAccess?.status ?? "open";
+            if (seen.at(-1)?.access !== access) seen.push({ access, atMs });
+            if (
+              now?.phase === "connected" &&
+              now.generation === (options.restarted === undefined ? 2 : 1)
+            )
+              connectedAfterMs ??= (yield* Clock.currentTimeMillis) - startedAt;
+            yield* TestClock.adjust("10 millis");
+          }
+          descriptors = descriptorCount(state.host(host).httpRequests) - descriptorsBefore;
+          tickets = ticketCount(state.host(host).httpRequests) - ticketsBefore;
+        }),
+      ),
+    );
+    return { seen, connectedAfterMs, tickets, descriptors };
+  });
+
+  it.effect(
+    "keeps threads on screen while a device it let in comes back, and is quick about it",
+    () =>
+      Effect.gen(function* () {
+        const back = yield* comeBack({});
+        expect(back.seen.map(({ access }) => access)).toEqual(["allowed"]);
+        expect(back.connectedAfterMs).toBeLessThan(500);
+      }),
+  );
+
+  it.effect("comes back without fetching a ticket when the upgrade can carry the signature", () =>
+    Effect.gen(function* () {
+      const back = yield* comeBack({ signs: "taken" });
+      expect(back.seen.map(({ access }) => access)).toEqual(["allowed"]);
+      expect(back.tickets).toBe(0);
+      expect(back.connectedAfterMs).toBeLessThan(380);
+    }),
+  );
+
+  it.effect("is as direct when the old socket died without saying so", () =>
+    Effect.gen(function* () {
+      const back = yield* comeBack({ signs: "taken", noCloseEvent: true });
+      expect(back.seen.map(({ access }) => access)).toEqual(["allowed"]);
+      expect(back.tickets).toBe(0);
+      expect(back.connectedAfterMs).toBeLessThan(420);
+    }),
+  );
+
+  it.effect("keeps a reconnect that had just begun when the app became active", () =>
+    Effect.gen(function* () {
+      const back = yield* comeBack({ signs: "taken", wakesAfterMs: 400 });
+      expect(back.descriptors).toBe(1);
+      expect(back.connectedAfterMs).toBeLessThan(420);
+    }),
+  );
+
+  it.effect("is as direct on a server that keeps nobody out", () =>
+    Effect.gen(function* () {
+      for (const noCloseEvent of [false, true]) {
+        const back = yield* comeBack({ signs: "taken", enforcement: "off", noCloseEvent });
+        expect(back.seen.map(({ access }) => access)).toEqual(["open"]);
+        expect(back.connectedAfterMs).toBeLessThan(420);
+      }
+    }),
+  );
+
+  it.effect.each(["enabled", "off"] as const)(
+    "hides them at once when it comes back signed out, with protection %s",
+    (enforcement) =>
+      Effect.gen(function* () {
+        const { seen } = yield* comeBack({ signs: "taken", enforcement, signedOut: true });
+        expect(seen.at(-1)?.access).toBe("checking");
+        expect(seen).toHaveLength(2);
+        expect(seen[1]!.atMs).toBeLessThan(900);
+      }),
+  );
+
+  it.effect.each([
+    [
+      "shows threads at once after the phone app was closed",
+      { restarted: "remembers" },
+      ["allowed"],
+    ],
+    ["asks first after a restart elsewhere", { restarted: "forgets" }, ["checking", "allowed"]],
+    [
+      "hides them once a closed phone app is refused",
+      { restarted: "remembers", allowed: false },
+      ["allowed", "blocked"],
+    ],
+    [
+      "hides them once a closed phone app is signed out",
+      { restarted: "remembers", signedOut: true },
+      ["allowed", "checking"],
+    ],
+    [
+      "hides them ten seconds after a closed phone app reaches nobody",
+      { restarted: "remembers", silent: true, watchMs: 12_000 },
+      ["allowed", "checking"],
+    ],
+  ] as const)("%s", ([, options, expected]) =>
+    Effect.gen(function* () {
+      const { seen } = yield* comeBack(options);
+      expect(seen.map(({ access }) => access)).toEqual(expected);
+      if ("allowed" in options || "signedOut" in options) expect(seen[1]!.atMs).toBeLessThan(900);
+    }),
+  );
+
+  it.effect("asks first at the next start of a phone app that was refused", () => {
+    const host = protectedHost("coordinator-refused-restart");
+    let allowed = true;
+    return Story.make({
+      name: "coordinator-refused-restart",
+      hosts: [host],
+      connection: { remembersAccess: true },
+    })(
+      Story.do("let this device in", (state) => {
+        const fake = state.host(host);
+        fake.setHttpHandler("/api/auth/session", () =>
+          Effect.succeed(sessionResponse(fake.serverConfig.auth, "enabled", allowed)),
+        );
+      }),
+      Story.Client.registerBearer(host),
+      Story.Client.awaitConnected(host),
+      Story.do("refuse it", () => {
+        allowed = false;
+      }),
+      Story.Host.dropSockets(host, { code: 1006 }),
+      Story.Client.retryNow(host),
+      Story.Client.awaitPhase(host, "blocked"),
+      Story.Network.setStatus("offline"),
+      Story.Client.restart(),
+      Story.Client.awaitPhase(host, "offline"),
+      Story.do("nothing is shown", (state) =>
+        Effect.gen(function* () {
+          expect((yield* state.currentState(host.environmentId))?.coordinatorAccess?.status).toBe(
+            "checking",
+          );
+        }),
+      ),
+    );
+  });
+
+  it.effect("fetches a ticket after all when something on the way drops the signature", () =>
+    Effect.gen(function* () {
+      const back = yield* comeBack({ signs: "stripped" });
+      expect(back.seen.map(({ access }) => access)).toEqual(["allowed"]);
+      expect(back.tickets).toBe(1);
+      expect(back.connectedAfterMs).toBeDefined();
+    }),
+  );
+
+  it.effect("hides them as soon as a device that comes back is refused", () =>
+    Effect.gen(function* () {
+      const { seen } = yield* comeBack({ allowed: false });
+      expect(seen.map(({ access }) => access)).toEqual(["allowed", "blocked"]);
+      expect(seen[1]!.atMs).toBeLessThan(900);
+    }),
+  );
+
+  it.effect("hides them when nobody has answered for ten seconds", () =>
+    Effect.gen(function* () {
+      const { seen, connectedAfterMs } = yield* comeBack({ silent: true, watchMs: 12_000 });
+      expect(connectedAfterMs).toBeUndefined();
+      expect(seen.map(({ access }) => access)).toEqual(["allowed", "checking"]);
+      expect(seen[1]!.atMs).toBeGreaterThanOrEqual(9_900);
+      expect(seen[1]!.atMs).toBeLessThan(10_200);
+    }),
+  );
+
   it.effect(
     "carries an advertised bootstrap requirement into metadata-absent fallback routes",
     () =>
@@ -1198,7 +1454,7 @@ describe("Coordinator bootstrap", () => {
   );
 
   it.effect(
-    "preflights wake replacements and never resumes cached access from a healthy old socket after denial",
+    "asks again on a wake with threads still on screen, and a denial hides them though the old socket is healthy",
     () =>
       Effect.gen(function* () {
         const started = yield* Deferred.make<void>();
@@ -1226,20 +1482,16 @@ describe("Coordinator bootstrap", () => {
           Story.Host.setProbeBehavior(host, { mode: "ok", delay: "1 second" }),
           Story.Network.wakeup("application-active-probe"),
           Story.advance("200 millis"),
-          Story.do("replacement checking hides cached projection before opening", (state) =>
-            Effect.gen(function* () {
-              yield* Deferred.await(started);
-              expect(
-                (yield* state.currentState(host.environmentId))?.coordinatorAccess?.status,
-              ).toBe("checking");
-              const servers = yield* EnvironmentServers.pipe(
-                Effect.provide(state.runtimeContext()),
-              );
-              expect(yield* Stream.runHead(servers.config(host.environmentId))).toEqual(
-                Option.some(null),
-              );
-              yield* Deferred.succeed(answer, undefined);
-            }),
+          Story.do(
+            "a device that was let in keeps its projection while it is asked about",
+            (state) =>
+              Effect.gen(function* () {
+                yield* Deferred.await(started);
+                expect(
+                  (yield* state.currentState(host.environmentId))?.coordinatorAccess?.status,
+                ).toBe("allowed");
+                yield* Deferred.succeed(answer, undefined);
+              }),
           ),
           Story.settle(),
           Story.do("replacement denial remains masked while old lease is live", (state) =>
@@ -1250,12 +1502,17 @@ describe("Coordinator bootstrap", () => {
                 status: "blocked",
                 sessionId: "own-session",
               });
-              expect(state.host(host).sockets).toHaveLength(1);
+              const servers = yield* EnvironmentServers.pipe(
+                Effect.provide(state.runtimeContext()),
+              );
+              expect(yield* Stream.runHead(servers.config(host.environmentId))).toEqual(
+                Option.some(null),
+              );
+              expect(openSockets(state.host(host))).toEqual([0]);
             }),
           ),
           Story.advance("1 second"),
           Story.Client.awaitPhase(host, "blocked"),
-          Connection.expectTransport(host, { socketCount: 1 }),
           Story.do("allow a fresh retry", (state) => {
             const fake = state.host(host);
             fake.setHttpHandler("/api/auth/session", () =>
@@ -1273,7 +1530,9 @@ describe("Coordinator bootstrap", () => {
               expect(
                 (yield* state.currentState(host.environmentId))?.coordinatorAccess?.status,
               ).toBe("allowed");
-              expect(state.host(host).sockets).toHaveLength(3);
+              // The refused one was already opening, and the server would have closed it.
+              expect(state.host(host).sockets).toHaveLength(4);
+              expect(openSockets(state.host(host))).not.toContain(1);
             }),
           ),
         );
@@ -1416,18 +1675,23 @@ describe("Coordinator bootstrap", () => {
                   );
                 }),
               ]),
-          Story.Client.awaitPhase(host, "blocked"),
-          Story.do("late off result cannot restore access", (state) =>
+          // A socket the server still answers on is one it still lets in: it closes the others.
+          end === "healthy-probe"
+            ? Story.Client.expectConnected(host, { generation: 1 })
+            : Story.Client.awaitPhase(host, "blocked"),
+          Story.do("a late off result changes nothing", (state) =>
             Effect.gen(function* () {
               yield* Deferred.await(cancelled);
               yield* Deferred.succeed(staleResponse, undefined);
               expect(
                 (yield* state.currentState(host.environmentId))?.coordinatorAccess?.status,
-              ).toBe("blocked");
+              ).toBe(end === "healthy-probe" ? "allowed" : "blocked");
               expect(
                 state.storage.queryCache.get(`${host.environmentId}::coordinator-protected`),
               ).toBe("true");
-              expect(state.host(host).sockets).toHaveLength(1);
+              // Only the first can still be open: the obsolete replacement is closed.
+              expect(openSockets(state.host(host)).filter((index) => index > 0)).toEqual([]);
+              if (end === "healthy-probe") return;
               const servers = yield* EnvironmentServers.pipe(
                 Effect.provide(state.runtimeContext()),
               );

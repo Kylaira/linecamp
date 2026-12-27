@@ -13,6 +13,11 @@ it("keeps a server address from running as shell code in the lines people paste"
   expect(liveAgentCommands("http://a'$(id)'.example", "code", "codex").connect).toBe(
     `!curl -fsSL 'http://a'\\''$(id)'\\''.example/api/live-agents/codex.sh' | sh -s -- 'http://a'\\''$(id)'\\''.example' code`,
   );
+  const antigravity = liveAgentCommands("http://[::1]:13773", "code", "antigravity");
+  expect(antigravity).toMatchObject({ install: null, connectIsMessage: true });
+  expect(antigravity.connect).toMatch(
+    / curl -fsSL 'http:\/\/\[::1\]:13773\/api\/live-agents\/antigravity\.sh' \| sh -s -- 'http:\/\/\[::1\]:13773' code$/,
+  );
   // An unquoted [ ] is a file pattern in zsh.
   expect(liveAgentCommands("http://[::1]:13773", "code", "opencode").install).toContain(
     "sh -s -- 'http://[::1]:13773' opencode",

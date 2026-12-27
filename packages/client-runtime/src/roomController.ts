@@ -47,6 +47,9 @@ export interface RoomPort {
   archive(roomId: string, archived: boolean): Promise<Room>;
   member(roomId: string, profileId: string, present: boolean): Promise<RoomDetail>;
   taskProject?(roomId: string, projectId: ProjectId | null): Promise<Room>;
+  agentHandoffs?(roomId: string, limit: number): Promise<unknown>;
+  resumeHandoff?(roomId: string, messageId: string): Promise<unknown>;
+  stopHandoffs?(roomId: string, messageId: string): Promise<unknown>;
   createLive?(input: LiveAgentCreate): Promise<LiveAgentCode>;
   renewLiveCode?(profileId: string): Promise<LiveAgentCode>;
   inviteLive?(roomId: string): Promise<LiveAgentInvite>;
@@ -646,6 +649,26 @@ export class RoomController {
     return this.mutate(
       () => taskProject(selected, projectId),
       (room) => this.patch({ detail: { _tag: "Success", value: { ...detail.value, room } } }),
+    );
+  }
+  /** How many times in a row agents may ask each other in this room. 0 turns it off. */
+  setAgentHandoffs(limit: number) {
+    return this.inSelectedRoom((roomId) => this.port.agentHandoffs?.(roomId, limit));
+  }
+  /** Lets agents go on after they reached the limit. */
+  resumeHandoff(messageId: string) {
+    return this.inSelectedRoom((roomId) => this.port.resumeHandoff?.(roomId, messageId));
+  }
+  /** Ends all work that agents asked of each other for the same message from a person. */
+  stopHandoffs(messageId: string) {
+    return this.inSelectedRoom((roomId) => this.port.stopHandoffs?.(roomId, messageId));
+  }
+  private inSelectedRoom(action: (roomId: string) => Promise<unknown> | undefined) {
+    const { selected } = this.value;
+    if (!selected) return Promise.resolve();
+    return this.mutate(
+      async () => action(selected),
+      () => {},
     );
   }
   setupAgent(agentSetup: RoomView["agentSetup"], agentHost: EnvironmentId | null = null) {

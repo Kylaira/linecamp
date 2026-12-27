@@ -2,6 +2,8 @@
 
 LineCamp runs Google's official Antigravity ACP agent on your selected environment, with a CLI installation and sign-in separate from your terminal or IDE.
 
+To bring an Antigravity session you already have open into a room, [invite it](./rooms.md#connect-an-agent-that-is-already-running). That needs none of the setup below.
+
 ## Set up Antigravity
 
 Click **Set up** next to Antigravity on the Welcome page. It turns Antigravity on, installs Google's Antigravity CLI, then starts Google sign-in. If Google's installer fails or your platform has none, LineCamp downloads its managed runtime instead.

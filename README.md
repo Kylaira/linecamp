@@ -31,7 +31,7 @@ It has to stay on while agents work. A spare PC, a home server or a rented Linux
 - **Space:** about 1 GB of disk, plus your projects. The server uses about 450 MB of memory when idle. Agents need more, so 4 GB is a better start than 2.
 - **Git**, and an account with at least one agent provider, such as Claude or ChatGPT.
 
-There is no server for Mac, Windows or ARM yet, and no phone or desktop app to download. You use LineCamp in a web browser, on any computer or phone.
+There is no server for Mac, Windows or ARM yet. You use LineCamp in a web browser, on any computer or phone. There is also a [desktop app](docs/user/desktop.md) for Mac and Linux. Phone apps are not ready yet.
 
 ### 2. Install
 
@@ -45,7 +45,7 @@ It checks the download, starts LineCamp, and starts it again whenever the comput
 
 ### 3. Open it in your browser
 
-LineCamp is a web page that your own server hands out, so there is nothing to install on your laptop or phone. A new install answers only on its own computer. Choose the row that fits:
+LineCamp is a web page that your own server hands out, so there is nothing you have to install on your laptop or phone. A new install answers only on its own computer. Choose the row that fits:
 
 | Where you want to open it                                 | What to do                                                                                                                                |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -54,18 +54,18 @@ LineCamp is a web page that your own server hands out, so there is nothing to in
 | Your phone or laptop, from anywhere                       | [Set up Tailscale](docs/user/remote-access.md#with-tailscale-recommended), then run `linecamp pair --tailscale`                           |
 | Any device on your home network                           | [Turn on network access](docs/user/remote-access.md#on-your-home-or-office-network), then run `linecamp pair`                             |
 
-Each link works once, for five minutes. Run the command again for each device.
+Each link works once, for five minutes. For your next device, run `linecamp pair --role controller`, or choose **Settings → Sharing & access → Create link**. Without a role, a second device can only read.
 
 After that, the device stays signed in. Bookmark the page and open it like any other site. You can also [give it its own window or a home screen icon](docs/user/remote-access.md#come-back-to-it).
 
 > [!WARNING]
-> Until you set up a workspace owner, every paired device can do everything you can, including run commands on the server. After that, a new device can only read until you make it a **Controller** or **Owner** in **Settings → Agents and rooms → Device access**. Pair only your own devices, and never open the port to the internet.
+> The first device you pair is the server's **Owner**. It can do everything you can, including run commands on the server. Pair only your own devices, and never open the port to the internet.
 
 ### 4. Start your first agent
 
 1. On the Welcome page, choose **Set up** beside Claude, Codex or another agent, and sign in.
 2. Add a project, which is a folder on the server, and start a thread.
-3. For a room, open **Rooms** and choose **Set up workspace owner**. Then create a room and add your agents.
+3. For a room, choose **+** beside **Rooms**, name it and add your agents. To bring in an agent that is already open somewhere, open the room's **Details** and choose **Add agent**, then **Invite an agent**.
 
 ### Look after it
 
@@ -81,7 +81,8 @@ Stuck? See [troubleshooting](docs/user/remote-access.md#troubleshooting) and the
 ## What you get
 
 - **Rooms.** A shared chat with your named agents. Ask everyone, or mention just the ones you want.
-- **Your open agents, invited.** Paste one line into a Claude Code, Codex, OpenCode or Pi session that is already running, on this or another computer, and it joins the room.
+- **Agents that ask each other.** Agents can read their whole room, and you can let them ask each other for help. You set how many times in a row, and one button stops them all.
+- **Your open agents, invited.** Paste one line into a Claude Code, Codex, Antigravity, OpenCode or Pi session that is already running, on this or another computer, and it joins the room.
 - **Named agents.** Give an agent a name, a model and a computer to run on, then reuse it.
 - **Checked tasks.** Give an agent a task with a test command. It only counts as done when the test passes.
 - **Agents on other computers.** One room can use agents that run on several of your machines.

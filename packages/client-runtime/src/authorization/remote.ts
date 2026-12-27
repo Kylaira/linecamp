@@ -324,6 +324,33 @@ export const resolveDirectBearerWebSocketConnection = Effect.fn(
   };
 });
 
+/** Signs the upgrade itself, which saves the trip that fetches a ticket. */
+export const resolveDirectDpopWebSocketConnection = Effect.fn(
+  "clientRuntime.authorization.resolveDirectDpopWebSocketConnection",
+)(function* <E>(input: {
+  readonly wsBaseUrl: string;
+  readonly accessToken: string;
+  readonly createProof: (input: {
+    readonly method: "GET" | "POST";
+    readonly url: string;
+    readonly accessToken: string;
+  }) => Effect.Effect<string, E>;
+  readonly clientMetadata?: AuthClientPresentationMetadata;
+  readonly connectionMethod?: ClientConnectionMethod;
+}) {
+  const url = rpcSocketUrl(input.wsBaseUrl);
+  const dpop = yield* input.createProof({
+    method: "GET",
+    url: `${url.protocol === "wss:" ? "https:" : "http:"}//${url.host}${url.pathname}`,
+    accessToken: input.accessToken,
+  });
+  yield* appendClientAnalyticsParams(url, input.clientMetadata, input.connectionMethod);
+  return {
+    socketUrl: url.toString(),
+    socketHeaders: { authorization: `DPoP ${input.accessToken}`, dpop },
+  };
+});
+
 export const resolveRemoteWebSocketConnectionUrl = Effect.fn(
   "clientRuntime.authorization.resolveRemoteWebSocketConnectionUrl",
 )(function* (input: {

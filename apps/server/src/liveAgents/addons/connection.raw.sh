@@ -113,16 +113,25 @@ stop_listener() {
 session_alive() {
   :
 }
+# With this file, "curl -K" lets the agent read its rooms and write there, and the token stays out of
+# what it types.
+save_room_file() {
+  {
+    printf 'url = "%s/api/live-agents/room"\nheader = "%s"\n' "$address" "$(cat "$folder/token")"
+    printf 'header = "accept: text/plain"\nrequest = "POST"\nsilent\nshow-error\nmax-time = 45\n'
+  } >"$folder/room"
+}
 # next: waits for a message. Fails when LineCamp no longer accepts this agent, or this process is no
 # longer its listener.
 next() {
   wait_time=1
+  [ -f "$folder/room" ] || save_room_file
   while is_listener; do
     if ! session_alive; then
       : >"$folder/message"
       return 0
     fi
-    (replace_shell=exec && send_as_agent poll "$folder/message" -X POST) >"$folder/status" &
+    (replace_shell=exec && send_as_agent poll "$folder/message" --data-urlencode "roomFile=$folder/room") >"$folder/status" &
     request=$!
     identity "$request" >"$folder/request"
     wait "$request"
@@ -175,6 +184,11 @@ report() {
     sleep "$wait_time"
   done
 }
+# In awk, takes what the agent only thought out of a line, because that never leaves its session. Claude
+# Code's signature holds the thought too, encrypted. Quotes inside a text have a \ in front, so text
+# that only looks like this stays.
+without_thoughts='gsub(/"(thinking|signature)":"([^"\\]|\\.)*"/, "\"thinking\":\"\"")
+  gsub(/"type":"redacted_thinking","data":"[^"]*"/, "\"type\":\"redacted_thinking\"")'
 # show LOG START LINES PERSON: sends the agent's new steps, copied from the tool's own session file.
 # START is a byte before our message, and LINES matches the lines with steps. Once the session's own
 # person has written, which PERSON matches, nothing after that leaves the session.
@@ -199,7 +213,9 @@ show() {
       }
       !found { next }
       $0 ~ person { mixed = 1; exit }
-      NR <= shown + 0 || $0 !~ lines || length($0) > 300000 { next }
+      # The second is where Codex writes down a thought.
+      NR <= shown + 0 || $0 !~ lines || /"type":"Reasoning"/ || length($0) > 300000 { next }
+      { '"$without_thoughts"' }
       { size += length($0); if (size > 300000 || ++count > 25) exit; print >steps; last = NR }
       END { print last + 0, mixed + 0 }
     ')
@@ -234,4 +250,66 @@ take() {
   # Every message names itself, so its answer is not mixed up with other work in the session.
   rm -f "$folder/shown"
   sed -n '1s/.*, message \([0-9a-f]*\)\]$/\1/p' "$folder/prompt" >"$folder/marker"
+}
+# Codex and Antigravity let another process write to an open session, so nothing is installed in them.
+# What follows leaves a listener behind that runs as long as the tool does.
+# process_above NAME: the number of the nearest program with this name that started this script.
+process_above() {
+  process=$$
+  while [ "${process:-1}" -gt 1 ]; do
+    command=$(ps -o comm= -p "$process")
+    case ${command##*/} in
+      *"$1"*)
+        echo "$process"
+        return 0
+        ;;
+    esac
+    process=$(ps -o ppid= -p "$process" | tr -d ' ')
+  done
+  return 1
+}
+session_open() {
+  kill -0 "$tool_process" 2>/dev/null
+}
+# These tools end what a command of their agent leaves running, unless that has a process group of its
+# own.
+detach() {
+  if command -v setsid >/dev/null 2>&1; then
+    setsid "$@" </dev/null >/dev/null 2>&1 &
+  else
+    set -m
+    "$@" </dev/null >/dev/null 2>&1 &
+  fi
+}
+# leave_listener TOOL: this script came through a pipe, and the listener needs a file to start from.
+leave_listener() {
+  if ! curl -fsSL "$address/api/live-agents/$1.sh" -o "$folder/addon.new" 2>/dev/null; then
+    echo "This computer cannot reach LineCamp at $address."
+    exit 1
+  fi
+  # An invite keeps the connection. Its listener may still run an older add-on, or belong to a tool
+  # that was closed since and is about to end with it.
+  tool=$(identity "$tool_process")
+  if ! cmp -s "$folder/addon.new" "$folder/addon.sh" ||
+    [ "$(cat "$folder/tool" 2>/dev/null)" != "$tool" ]; then
+    stop_listener
+  fi
+  echo "$tool" >"$folder/tool"
+  mv "$folder/addon.new" "$folder/addon.sh"
+  detach sh "$folder/addon.sh" listen "$folder" "$tool_process"
+}
+# listen TOOL FOLDER PROCESS: the add-on's "answer" works on one message.
+listen() {
+  folder=$2
+  tool_process=$3
+  address=$(cat "$folder/address")
+  trap '' HUP INT
+  start_listener "$1" || return
+  while session_open; do
+    if ! next; then
+      forget
+      return
+    fi
+    [ ! -s "$folder/message" ] || answer
+  done
 }

@@ -46,8 +46,28 @@ async function saveLinecampConnection(tool, connection) {
   await NodeFSP.writeFile(`${file}.new`, JSON.stringify(connection), { mode: 0o600 });
   await NodeFSP.rename(`${file}.new`, file);
 }
-const forgetLinecampConnection = (tool, session) =>
-  NodeFSP.rm(linecampFile(tool, session), { force: true });
+async function forgetLinecampConnection(tool, session) {
+  await NodeFSP.rm(linecampFile(tool, session), { force: true });
+  await NodeFSP.rm(linecampRoomFile(tool, session), { force: true });
+}
+const linecampRoomFile = (tool, session) => linecampFile(tool, session).replace(/json$/, "room");
+/** With this file, `curl -K` lets the agent read its rooms, and the token stays out of what it types. */
+async function saveLinecampRoomFile(tool, { address, session, token }) {
+  const file = linecampRoomFile(tool, session);
+  const options = [
+    `url = "${address}/api/live-agents/room"`,
+    `header = "authorization: Bearer ${token}"`,
+    'header = "accept: text/plain"',
+    'request = "POST"',
+    "silent",
+    "show-error",
+    "max-time = 45",
+  ];
+  await NodeFSP.mkdir(linecampFolder, { recursive: true, mode: 0o700 });
+  await NodeFSP.writeFile(`${file}.new`, `${options.join("\n")}\n`, { mode: 0o600 });
+  await NodeFSP.rename(`${file}.new`, file);
+  return file;
+}
 
 const linecampInviteFolder = (tool, session) => NodePath.join(linecampFolder, `${tool}-${session}`);
 /** Takes over the connection that the invite script left in a folder named after the session. */
@@ -157,10 +177,13 @@ const linecampPause = (milliseconds, signal) =>
 
 const linecampCut = (text, limit) =>
   text.length > limit ? `${text.slice(0, limit)}\n\n[The rest did not fit.]` : text;
-/** One step of the agent's work: something it wrote, or a tool it used. */
-const linecampTextStep = (key, kind, text, done) => ({
+/**
+ * One step of the agent's work: something it wrote, or a tool it used. What it only thought never
+ * leaves its session.
+ */
+const linecampTextStep = (key, text, done) => ({
   key,
-  kind,
+  kind: "text",
   status: done ? "completed" : "running",
   text: linecampCut(text, linecampReplyLimit),
 });
@@ -273,10 +296,12 @@ function runLinecampConnection(connection, { ask, disconnected, working = () => 
     await report(result);
   };
   void (async () => {
+    // Without it, the agent only answers what it is sent.
+    const roomFile = await saveLinecampRoomFile(linecampTool, connection).catch(() => undefined);
     let wait = 1_000;
     while (!signal.aborted) {
       try {
-        const { delivery } = await send("poll", {});
+        const { delivery } = await send("poll", roomFile ? { roomFile } : {});
         wait = 1_000;
         if (!delivery) continue;
         working(true);

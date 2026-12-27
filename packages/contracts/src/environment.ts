@@ -99,6 +99,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   rooms: Schema.optionalKey(Schema.Boolean),
   roomMentions: Schema.optionalKey(Schema.Boolean),
   roomTasks: Schema.optionalKey(Schema.Boolean),
+  roomHandoffs: Schema.optionalKey(Schema.Boolean),
   agentProfiles: Schema.optionalKey(Schema.Boolean),
   /** A pairing code can carry the role its device gets. */
   pairingRoles: Schema.optionalKey(Schema.Boolean),

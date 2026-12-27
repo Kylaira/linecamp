@@ -1,16 +1,3 @@
-codex_process() {
-  process=$$
-  while [ "${process:-1}" -gt 1 ]; do
-    case $(ps -o comm= -p "$process") in
-      *codex*)
-        echo "$process"
-        return 0
-        ;;
-    esac
-    process=$(ps -o ppid= -p "$process" | tr -d ' ')
-  done
-  return 1
-}
 # The line Codex writes when the turn that holds our message ends. Once the session's own person has
 # written in that turn too, its answer can be about their work, so it stays in the session.
 finished_turn() {
@@ -88,7 +75,7 @@ answer() {
   report delivered
   seconds=0
   interrupted=
-  while kill -0 "$codex" 2>/dev/null; do
+  while session_open; do
     sleep 2
     finished_turn >"$folder/finished"
     if [ -s "$folder/finished" ]; then
@@ -105,38 +92,15 @@ answer() {
     [ $((seconds % 20)) -ne 0 ] || still_connected
   done
 }
-listen() {
-  trap '' HUP INT
-  start_listener codex || return
-  while kill -0 "$codex" 2>/dev/null; do
-    if ! next; then
-      forget
-      return
-    fi
-    [ ! -s "$folder/message" ] || answer
-  done
-}
-# Codex ends what a command of its agent leaves running, unless that has a process group of its own.
-detach() {
-  if command -v setsid >/dev/null 2>&1; then
-    setsid "$@" </dev/null >/dev/null 2>&1 &
-  else
-    set -m
-    "$@" </dev/null >/dev/null 2>&1 &
-  fi
-}
 # main ADDRESS CODE [NAME], or main listen FOLDER PROCESS
 main() {
   thread=${CODEX_THREAD_ID:-}
   if [ "$1" = listen ]; then
-    folder=$2
-    codex=$3
-    address=$(cat "$folder/address")
-    listen
+    listen codex "$2" "$3"
     return
   fi
   address=${1%/}
-  if [ -z "$thread" ] || ! codex=$(codex_process); then
+  if [ -z "$thread" ] || ! tool_process=$(process_above codex); then
     echo "Paste this line, with the ! in front, into the Codex session you want to connect."
     exit 1
   fi
@@ -146,13 +110,7 @@ main() {
   fi
   folder=$linecamp_home/codex-$thread
   join codex "${2:-}" "$(basename "$PWD")" "${3:-}" || exit 1
-  # This script came through a pipe, and the listener needs a file to start from.
-  if ! curl -fsSL "$address/api/live-agents/codex.sh" -o "$folder/addon.new" 2>/dev/null; then
-    echo "This computer cannot reach LineCamp at $address."
-    exit 1
-  fi
-  mv "$folder/addon.new" "$folder/addon.sh"
-  detach sh "$folder/addon.sh" listen "$folder" "$codex"
+  leave_listener codex
   echo "Connected to LineCamp as $joined_name. People in its rooms can now write to this session."
 }
 main "$@"

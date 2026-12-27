@@ -36,5 +36,6 @@ it("names the step that is left for an agent that cannot answer yet", () => {
   expect(status({})).toContain("type /reload in");
   expect(status({ tool: "claude" })).toContain("/reload-plugins");
   expect(status({ tool: "opencode" })).toContain("open that session again");
+  expect(status({ tool: "other", toolName: "Antigravity" })).toContain("Antigravity");
   expect(status({ lastSeenAt: "2026-01-01" })).toContain("its session is closed");
 });

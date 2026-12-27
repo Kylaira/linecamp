@@ -181,6 +181,7 @@ const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscoveredEnviron
 export type ConnectionLayerOptions = RpcSession.RpcSessionOptions &
   RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorizationOptions & {
     readonly routeOrder?: ConnectionDriver.RouteOrder;
+    readonly remembersAccess?: boolean;
   };
 
 export function layerWithOptions(options: ConnectionLayerOptions) {
@@ -193,7 +194,14 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
       ),
     ),
   );
-  const layerRegistry = EnvironmentRegistry.layer.pipe(Layer.provide(layerDriver));
+  const layerRegistry = EnvironmentRegistry.layer.pipe(
+    Layer.provide(
+      Layer.merge(
+        layerDriver,
+        Layer.succeed(ConnectionDriver.RemembersAccess, options.remembersAccess === true),
+      ),
+    ),
+  );
   const layerOnboarding = ConnectionOnboarding.layer.pipe(Layer.provide(layerRegistry));
   const layerDiscovery = Layer.effect(
     RelayEnvironmentDiscovery.RelayEnvironmentDiscovery,

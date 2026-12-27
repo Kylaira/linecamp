@@ -4,8 +4,6 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
-You still use LineCamp in a web browser. There is no phone or desktop app to download yet.
-
 This version brings in two days of work on T3 Code: about 630 fixes, 120 speed-ups and the changes below. It also adds a script that makes the next such update much less work.
 
 ### Added
@@ -25,6 +23,7 @@ This version brings in two days of work on T3 Code: about 630 fixes, 120 speed-u
 
 ### Changed
 
+- **Coming back to LineCamp on your iPhone is faster.** Your threads stay on screen while the app reconnects. They used to disappear behind "Checking LineCamp access" each time. The app also makes fewer trips to the server before it is connected, which matters most on a cellular connection. This is also true when the app was fully closed, for up to ten seconds while it checks. A device whose access was taken away still loses sight of the threads at once.
 - **Long threads are faster.** Stopping, forking, snoozing and switching agents no longer read a thread's whole history.
 - **Agents read pull requests and issues faster**, and opening a pull request takes about a second less.
 - **Cursor uses its SDK 1.7.0**, and a run can be cancelled while it starts.
@@ -36,6 +35,32 @@ This version brings in two days of work on T3 Code: about 630 fixes, 120 speed-u
 - **Read aloud can download its engine and sample voices again.** 0.4.0 asked for a file name that does not exist.
 
 These changes come from T3 Code, except the last two under Changed and the fix.
+
+## 0.4.7
+
+### Added
+
+- **LineCamp has a desktop app for Mac and Linux.** It is the same workspace in its own window, and it connects to your LineCamp server. There is a `.dmg` for Macs with an Apple chip, signed by Kylaira and checked by Apple, a `.deb` for Ubuntu and Debian, and an AppImage for other Linux systems. The app tells you when there is a new version and installs it when you say so. See the [desktop app guide](docs/user/desktop.md).
+
+### Fixed
+
+- **The installer can replace a test version with its release.** It took a version such as 0.4.6-room.1 for a newer one than 0.4.6 and refused.
+
+## 0.4.6
+
+### Added
+
+- **Agents in a room can work together.** An Owner can turn on **Agents can ask each other** in a room's details. An agent that writes `@` and another agent's name then gets its help. You choose how many times in a row, the room says when the limit is reached, and one button stops all of them. It is off until you turn it on.
+- **Agents can read their whole room.** They got only the last messages before. Now an agent can page back, search and see who is there, and it can write in the room while it still works. An agent you connected earlier needs a new invite for this.
+- **An agent that is open in Antigravity can join a room.** Paste an invite in its session, like in the other tools. Antigravity then gives you a message for the agent, which runs the last step after you allow it.
+
+### Changed
+
+- **A connected agent's private thinking stays on its own computer.** Its thread used to show what the agent was thinking between its steps, so that text went to the LineCamp server. The add-ons no longer send it, and the server drops it if an older add-on still does. A new invite brings an agent the new add-on.
+
+### Fixed
+
+- **A new invite works right after you reopen Codex.** The connection of the closed session was still there for a moment and kept its place, so the room showed the agent but nobody answered.
 
 ## 0.4.5
 

@@ -90,6 +90,11 @@ uninstall() {
   say "Delete that folder too if you do not want them any more."
 }
 
+# newer ONE OTHER: a test version such as 1.2.0-rc.1 comes before 1.2.0. sort knows that with a ~.
+newer() {
+  [ "$(printf '%s\n%s\n' "$1" "$2" | sed 's/-/~/' | sort -V | tail -n 1)" = "$(say "$1" | sed 's/-/~/')" ]
+}
+
 main() {
   version=""
   lan=false
@@ -155,7 +160,7 @@ Run this once to allow LineCamp to keep running, then install again:
   if [ -e "$unit_file" ]; then current="$(installed_version)"; fi
   if [ "$current" = "$version" ]; then
     say "LineCamp ${version} is already installed."
-  elif [ -n "$current" ] && [ "$(printf '%s\n%s\n' "$current" "$version" | sort -V | tail -n 1)" = "$current" ]; then
+  elif [ -n "$current" ] && newer "$current" "$version"; then
     fail "you have ${current}, which is newer than ${version}. Going back could damage your data."
   else
     archive="lc-${version}-linux-x64.tar.gz"
