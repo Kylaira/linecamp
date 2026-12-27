@@ -8,12 +8,12 @@ import Svg, { Defs, G, LinearGradient, Mask, Path, Rect, Stop } from "react-nati
 /** The LineCamp on its own reflection. */
 export function LCReflection({ width }: { readonly width: number }) {
   const mark = Math.min(300, Math.round(width * 0.74));
-  const height = Math.round((mark * 56.96) / 94.3941);
+  const height = Math.round((mark * 56) / 96);
   const depth = Math.round(height * 0.86);
   return (
     <View>
       <View style={{ paddingHorizontal: 24 }}>
-        <Svg width={mark} height={height} viewBox="15.5309 37 94.3941 56.96">
+        <Svg width={mark} height={height} viewBox="16 37 96 56">
           <Path d={LINECAMP_WORDMARK_PATH} fill={START.accent} />
         </Svg>
       </View>
@@ -27,7 +27,7 @@ export function LCReflection({ width }: { readonly width: number }) {
           overflow: "hidden",
         }}
       >
-        <Svg width={mark} height={height} viewBox="15.5309 37 94.3941 56.96">
+        <Svg width={mark} height={height} viewBox="16 37 96 56">
           <Defs>
             <LinearGradient id="depth" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor="#fff" stopOpacity="0.42" />
@@ -41,7 +41,7 @@ export function LCReflection({ width }: { readonly width: number }) {
             <Path
               d={LINECAMP_WORDMARK_PATH}
               fill={START.accent}
-              transform="translate(0, 130.96) scale(1, -1)"
+              transform="translate(0, 130) scale(1, -1)"
             />
           </G>
         </Svg>

@@ -14,11 +14,10 @@ export interface Mark {
   }>;
 }
 
-/* The T sits on y=93 and is 56 tall; the 3 overshoots that box slightly, as a round glyph should. */
 export const LINECAMP_MARK: Mark = {
-  x: 15.5309,
+  x: 16,
   y: 37,
-  w: 94.3941,
+  w: 96,
   h: 56,
   paths: [{ d: LINECAMP_WORDMARK_PATH }],
 };
