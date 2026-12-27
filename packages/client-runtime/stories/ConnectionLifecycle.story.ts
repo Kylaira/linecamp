@@ -1811,6 +1811,12 @@ describe("Coordinator bootstrap", () => {
     const host = protectedHost("coordinator-replay");
     const replay = { status: 401, dpopFailureReason: "replay", once: true } as const;
     return Story.make({ name: "coordinator-replay", hosts: [host] })(
+      Story.do("let this device in", (state) => {
+        const fake = state.host(host);
+        fake.setHttpHandler("/api/auth/session", () =>
+          Effect.succeed(sessionResponse(fake.serverConfig.auth, "enabled")),
+        );
+      }),
       Story.Client.registerBearer(host),
       Story.Client.awaitConnected(host),
       Auth.seedDirectDpop(host, { accessToken: "desktop-token", expiresInMs: 3_600_000 }),
