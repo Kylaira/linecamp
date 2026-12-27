@@ -7,11 +7,13 @@ import {
   RunId,
   ScheduledTaskId,
   ThreadId,
+  TurnItemId,
 } from "@linecamp/contracts/baseSchemas";
 import { IssueTrackerKind, type ThreadIssueLink } from "@linecamp/contracts/issue";
 import type { OrchestrationV2DomainEvent } from "@linecamp/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import type { ServerProvider } from "@linecamp/contracts/server";
+import type { ThreadSearchFilters } from "@linecamp/contracts/threadSearch";
 import type { ThreadLinkedPullRequest } from "@linecamp/contracts/threadPullRequest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as DateTime from "effect/DateTime";
@@ -191,7 +193,149 @@ const message = (
   },
 });
 
+const step = (
+  threadId: ThreadId,
+  id: string,
+  done:
+    | { readonly type: "command_execution"; readonly input: string; readonly output?: string }
+    | { readonly type: "file_change"; readonly fileName: string }
+    | { readonly type: "dynamic_tool"; readonly toolName: string; readonly input: unknown }
+    | { readonly type: "assistant_message"; readonly text: string },
+  options: { readonly minute?: number; readonly ordinal?: number } = {},
+): OrchestrationV2DomainEvent => {
+  const when = at(options.minute ?? 1);
+  return {
+    id: EventId.make(`step:${id}`),
+    type: "turn-item.updated",
+    threadId,
+    occurredAt: when,
+    payload: {
+      id: TurnItemId.make(id),
+      threadId,
+      runId: null,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: options.ordinal ?? 1,
+      status: "completed",
+      title: null,
+      startedAt: when,
+      completedAt: when,
+      updatedAt: when,
+      ...(done.type === "assistant_message"
+        ? { ...done, messageId: MessageId.make(id), streaming: false }
+        : done),
+    },
+  };
+};
+
 it.layer(layerTest)("ThreadSearch", (it) => {
+  it.effect("saves a step that starts and ends before a search has indexed it", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const search = yield* ThreadSearch.ThreadSearch;
+      const project = ProjectId.make("project:actions-live");
+      const threadId = ThreadId.make("thread:actions-live");
+      yield* createProject(project);
+      yield* projections.apply(thread(threadId, project));
+      const done = step(threadId, "live", { type: "command_execution", input: "ocelot build" });
+      assert(done.type === "turn-item.updated");
+      yield* projections.apply({ ...done, payload: { ...done.payload, status: "running" } });
+      yield* projections.apply(done);
+      const { matches } = yield* search.search({ query: "ocelot", actions: true });
+      assert.deepEqual(
+        matches.map((match) => [match.threadId, match.hits]),
+        [[threadId, 1]],
+      );
+    }),
+  );
+
+  it.effect("finds what agents did, without the secrets in it, only when asked", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const search = yield* ThreadSearch.ThreadSearch;
+      const sql = yield* SqlClient.SqlClient;
+      const project = ProjectId.make("project:actions");
+      const parent = ThreadId.make("thread:actions-parent");
+      const subagent = ThreadId.make("thread:actions-subagent");
+      const archived = ThreadId.make("thread:actions-archived");
+      const deleted = ThreadId.make("thread:actions-deleted");
+      yield* createProject(project);
+      yield* Effect.forEach(
+        [
+          thread(parent, project),
+          step(parent, "reply", {
+            type: "assistant_message",
+            text: "I will restart the **relay**.",
+          }),
+          step(
+            parent,
+            "restart",
+            {
+              type: "command_execution",
+              input: "DB_PASSWORD=hunter2hunter2 systemctl --user restart relay",
+              output: "zebra output",
+            },
+            { ordinal: 2, minute: 3 },
+          ),
+          step(parent, "edit", { type: "file_change", fileName: "src/relayConfig.ts" }),
+          thread(subagent, project, { subagentOf: parent }),
+          step(subagent, "sub", { type: "command_execution", input: "walrus --version" }),
+          thread(archived, project, { archivedAt: at(1) }),
+          message(archived, "old-talk", "user", "the walrus plan"),
+          thread(deleted, project, { deletedAt: at(1) }),
+          step(deleted, "gone", { type: "command_execution", input: "walrus deleted" }),
+        ],
+        projections.apply,
+        { discard: true },
+      );
+      const find = (query: string, filters?: ThreadSearchFilters) =>
+        search
+          .search({ query, actions: true, ...(filters === undefined ? {} : { filters }) })
+          .pipe(Effect.map(({ matches }) => matches));
+
+      assert.deepEqual((yield* search.search({ query: "systemctl" })).matches, []);
+      const [restart, ...rest] = yield* find("systemctl --user");
+      assert.deepEqual(rest, []);
+      assert.equal(restart?.threadId, parent);
+      assert.equal(restart?.snippet, "DB_PASSWORD=**** systemctl --user restart relay");
+      assert.deepEqual(restart?.action, {
+        kind: "command",
+        near: { messageId: MessageId.make("reply"), text: "I will restart the" },
+      });
+      assert.deepEqual(yield* find("hunter2hunter2"), []);
+      assert.deepEqual(yield* find("zebra"), []);
+
+      const ids = (matches: ReadonlyArray<{ readonly threadId: ThreadId }>) =>
+        matches.map((match) => match.threadId);
+      // A subagent's command is found as its parent's; an archived thread only on request.
+      assert.deepEqual(ids(yield* find("walrus")), [parent]);
+      assert.sameMembers(ids(yield* find("walrus", { archived: true })), [parent, archived]);
+      assert.deepEqual(ids(yield* find("relayConfig", { kind: "files" })), [parent]);
+      assert.deepEqual(yield* find("relayConfig", { kind: "commands" }), []);
+      assert.deepEqual(yield* find("relayConfig", { providerInstanceIds: ["claudeAgent"] }), []);
+      const after = DateTime.formatIso(at(2));
+      assert.deepEqual(ids(yield* find("systemctl", { after })), [parent]);
+      assert.deepEqual(yield* find("systemctl", { before: after }), []);
+
+      const { matches } = yield* search.searchThreads({ query: "systemctl" });
+      assert.deepEqual(
+        matches.map((match) => [match.threadId, match.did]),
+        [[parent, "command"]],
+      );
+
+      // Deleting old tool calls takes their text with them at once.
+      yield* sql`DELETE FROM orchestration_v2_projection_turn_items WHERE turn_item_id = 'restart'`;
+      assert.lengthOf(
+        yield* sql`SELECT 1 FROM linecamp_action_search WHERE turn_item_id = 'restart'`,
+        0,
+      );
+      assert.deepEqual(yield* find("systemctl"), []);
+    }),
+  );
+
   it.effect("reads the newest hits without sorting all of them", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

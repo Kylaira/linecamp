@@ -57,6 +57,7 @@ import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
 import { ThreadToolOverrides } from "./agentTools.ts";
 import {
+  ThreadSearchFilters,
   OrchestrationSearchThreadsInput,
   OrchestrationSearchThreadsResult,
 } from "./threadSearch.ts";
@@ -4841,6 +4842,9 @@ export const OrchestrationV2SearchThreadsInput = Schema.Struct({
   environmentLabel: Schema.optionalKey(Schema.String),
   /** Skips message search, for pickers that match titles only. */
   titlesOnly: Schema.optionalKey(Schema.Boolean),
+  /** Also matches the commands agents ran, the files they changed and their other tool calls. */
+  actions: Schema.optionalKey(Schema.Boolean),
+  filters: Schema.optionalKey(ThreadSearchFilters),
 });
 export type OrchestrationV2SearchThreadsInput = typeof OrchestrationV2SearchThreadsInput.Type;
 

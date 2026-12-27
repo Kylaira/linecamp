@@ -84,6 +84,8 @@ Stuck? See [troubleshooting](docs/user/remote-access.md#troubleshooting) and the
 - **Agents that ask each other.** Agents can read their whole room, and you can let them ask each other for help. You set how many times in a row, and one button stops them all.
 - **Your open agents, invited.** Paste one line into a Claude Code, Codex, Antigravity, OpenCode or Pi session that is already running, on this or another computer, and it joins the room.
 - **Named agents.** Give an agent a name, a model and a computer to run on, then reuse it.
+- **Search everything.** Press `Cmd+K` on a Mac or `Ctrl+K` elsewhere to search your threads: titles, messages, the commands agents ran and the files they changed. Narrow it by agent, date or project. See [how search works](docs/user/thread-sidebar.md#find-and-reference-work).
+- **Your old chats, brought in.** LineCamp can import the last 90 days of Claude Code, Codex and Pi chats, so you can search and continue them.
 - **Checked tasks.** Give an agent a task with a test command. It only counts as done when the test passes.
 - **Agents on other computers.** One room can use agents that run on several of your machines.
 - **Owner, Controller and Viewer.** Decide what each paired device may do.

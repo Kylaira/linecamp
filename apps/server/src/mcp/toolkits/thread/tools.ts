@@ -31,6 +31,7 @@ import { ScheduledTask } from "@linecamp/contracts/scheduledTask";
 import {
   OrchestrationSearchThreadsInput,
   OrchestrationThreadSearchMatch,
+  ThreadSearchActionKind,
 } from "@linecamp/contracts/threadSearch";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
@@ -229,11 +230,12 @@ const ThreadTransferTool = Tool.make("lc_thread_transfer", {
 const ThreadSearchTool = Tool.make("lc_thread_search", {
   ...commandTool,
   description:
-    "Search active non-subagent threads by title, branch, PR, project, then messages. `projectId`: one project, else yours, else all outside a thread. Not exhaustive.",
+    "Search active non-subagent threads by title, branch, PR, project, then messages, then what agents did (`did`: commands, changed files, tool calls). `projectId`: one project, else yours, else all outside a thread. Not exhaustive.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...OrchestrationSearchThreadsInput.fields,
     projectId: Schema.optional(ProjectId),
+    archived: Schema.optional(Schema.Boolean),
   }),
   success: Schema.Struct({
     currentThreadId: Schema.optional(Schema.NullOr(ThreadId)),
@@ -245,6 +247,7 @@ const ThreadSearchTool = Tool.make("lc_thread_search", {
         link: Schema.optional(Schema.String),
         source: Schema.Literals(["title", "user", "assistant"]),
         snippet: Schema.optional(OrchestrationThreadSearchMatch.fields.snippet),
+        did: Schema.optional(ThreadSearchActionKind),
         messageCreatedAt: Schema.optional(OrchestrationThreadSearchMatch.fields.messageCreatedAt),
       }),
     ),

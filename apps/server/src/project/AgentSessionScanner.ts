@@ -45,6 +45,7 @@ import { repositoryPathFromRemoteUrl } from "@linecamp/source-control-core/serve
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
+import { transcriptActions, type TranscriptAction } from "./transcriptActions.ts";
 import { CLAUDE_COMPACTION_TITLE } from "../orchestration-v2/Adapters/claudePreparedCompaction.ts";
 import * as ProviderSessionRuntime from "../persistence/ProviderSessionRuntime.ts";
 import { resolveCodexHomeLayout } from "../provider/Drivers/CodexHomeLayout.ts";
@@ -95,13 +96,14 @@ const MAX_METADATA_BYTES_PER_SOURCE = 64 * 1024 * 1024;
 const MAX_METADATA_OPERATIONS_PER_SOURCE = MAX_TRANSCRIPTS_PER_SOURCE * 4;
 const MAX_METADATA_RECORDS_PER_SOURCE = 100_000;
 const MAX_METADATA_RECORDS_PER_TRANSCRIPT = 1_000;
-const RECENT_THREAD_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+const RECENT_THREAD_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
 // Screenshot-heavy transcripts can reach GiB; select fields while streaming to avoid allocating payloads.
 const MAX_IMPORTED_TRANSCRIPT_BYTES = 4 * 1024 * 1024 * 1024;
-const MAX_IMPORTED_MESSAGES = 200;
-const MAX_IMPORT_HISTORY_BYTES = 32 * 1024 * 1024;
+const MAX_IMPORTED_MESSAGES = 1_000;
+const MAX_IMPORTED_ACTIONS = 5_000;
+const MAX_IMPORT_HISTORY_BYTES = 64 * 1024 * 1024;
 const MAX_IMPORT_BYTES = 4 * 1024 * 1024 * 1024;
-const MAX_IMPORT_TRANSCRIPTS = 100;
+const MAX_IMPORT_TRANSCRIPTS = 300;
 const MAX_IMPORT_RECORDS = 100_000;
 
 /**
@@ -122,9 +124,26 @@ const MAX_GIT_FILE_BATCH_BYTES = 4 * MAX_GIT_FILE_BYTES;
 const BLOCKED_GIT_FILE_RETRY_MS = 5 * 60 * 1000;
 const MAX_BLOCKED_GIT_FILE_PATHS = 1024;
 
+/**
+ * What an import keeps of a transcript. Raise it when that grows: a transcript recorded with an
+ * older one is read again, so the threads it made catch up.
+ */
+export const IMPORT_HISTORY_VERSION = 2;
+
+// Only what says what was done. The text a tool wrote is left out, as it can be large.
+const TranscriptToolArguments = Schema.Struct({
+  command: Schema.optional(Schema.Unknown),
+  file_path: Schema.optional(Schema.Unknown),
+  notebook_path: Schema.optional(Schema.Unknown),
+  path: Schema.optional(Schema.Unknown),
+});
+
 const TranscriptContentBlock = Schema.Struct({
   type: Schema.optional(Schema.String),
   text: Schema.optional(Schema.String),
+  name: Schema.optional(Schema.String),
+  input: Schema.optional(TranscriptToolArguments),
+  arguments: Schema.optional(TranscriptToolArguments),
 });
 
 const TranscriptMessage = Schema.Struct({
@@ -171,6 +190,10 @@ const TranscriptRecord = Schema.Struct({
       cwd: Schema.optional(Schema.String),
       history_base: Schema.optional(Schema.Unknown),
       content: Schema.optional(Schema.Array(TranscriptContentBlock)),
+      name: Schema.optional(Schema.Unknown),
+      input: Schema.optional(Schema.Unknown),
+      arguments: Schema.optional(Schema.Unknown),
+      action: Schema.optional(Schema.Unknown),
       internal_chat_message_metadata_passthrough: Schema.optional(Schema.Unknown),
     }),
   ),
@@ -271,7 +294,8 @@ interface AgentSessionTranscriptMetadata {
 }
 
 export interface AgentSessionThreadMessage {
-  readonly role: "user" | "assistant";
+  /** A command holds what ran and a file change the file's path; neither counts as a message. */
+  readonly role: "user" | "assistant" | TranscriptAction["role"];
   readonly text: string;
   readonly createdAt: string;
 }
@@ -375,6 +399,37 @@ function selectMetadataTranscripts(transcripts: ReadonlyArray<TranscriptCandidat
     pending = nextRound;
   }
   return selected;
+}
+
+const isAction = (entry: { readonly role: AgentSessionThreadMessage["role"] }) =>
+  entry.role === "command" || entry.role === "file_change";
+
+/** The newest messages with the commands and file changes between them, each up to its own limit. */
+function createHistoryWindow<T>(isMessage: (entry: T) => boolean) {
+  const entries: T[] = [];
+  let messages = 0;
+  return {
+    entries,
+    push: (entry: T): ReadonlyArray<T> => {
+      entries.push(entry);
+      if (isMessage(entry)) messages += 1;
+      if (messages > MAX_IMPORTED_MESSAGES) {
+        messages -= 1;
+        // Steps older than the oldest message kept go with the message before it.
+        return entries.splice(0, entries.findIndex(isMessage) + 1);
+      }
+      return entries.length - messages > MAX_IMPORTED_ACTIONS
+        ? entries.splice(
+            entries.findIndex((candidate) => !isMessage(candidate)),
+            1,
+          )
+        : [];
+    },
+    removeMessage: (index: number) => {
+      entries.splice(index, 1);
+      messages -= 1;
+    },
+  };
 }
 
 function splitTranscriptRecords(contents: string, limit: number): string[] {
@@ -727,7 +782,10 @@ function parseAgentSessionRecords(
   let hasClaudeSyntheticReply = false;
   let hasClaudeModelReply = false;
   let hasCodexSessionId = false;
-  const messages: Array<AgentSessionThreadMessage & { readonly codexResponseUser: boolean }> = [];
+  const history = createHistoryWindow<
+    AgentSessionThreadMessage & { readonly codexResponseUser: boolean }
+  >((entry) => !isAction(entry));
+  const messages = history.entries;
   let firstUserMessage:
     | (AgentSessionThreadMessage & { readonly codexResponseUser: boolean })
     | undefined;
@@ -798,8 +856,17 @@ function parseAgentSessionRecords(
     }
     hasAssistantMessage ||= message.role === "assistant";
     conversationMessageCount += 1;
-    messages.push(message);
-    if (messages.length > MAX_IMPORTED_MESSAGES) messages.shift();
+    history.push(message);
+  };
+  const retainActions = (record: DecodedTranscriptRecord) => {
+    for (const { role, text } of transcriptActions(input.source, record)) {
+      history.push({
+        role,
+        text,
+        createdAt: normalizeTimestamp(record.timestamp, fallbackTimestamp),
+        codexResponseUser: false,
+      });
+    }
   };
 
   const hasMatchingCodexEventInTurn = (text: string) => {
@@ -824,20 +891,25 @@ function parseAgentSessionRecords(
     if (input.source === "pi") {
       if (!isPiConversationRecord(record)) continue;
       const text = extractText(record.message.content);
-      if (text.length === 0) continue;
-      retainMessage({
-        role: record.message.role,
-        text,
-        createdAt: normalizeTimestamp(record.timestamp, fallbackTimestamp),
-        codexResponseUser: false,
-      });
+      if (text.length > 0) {
+        retainMessage({
+          role: record.message.role,
+          text,
+          createdAt: normalizeTimestamp(record.timestamp, fallbackTimestamp),
+          codexResponseUser: false,
+        });
+      }
+      retainActions(record);
       continue;
     }
     if (input.source === "claudeAgent") {
       const role = claudeRole(record);
       if (isHiddenClaudeRecord(record) || role === undefined) continue;
       const { text, titleText } = claudeVisibleText(record);
-      if (text.length === 0) continue;
+      if (text.length === 0) {
+        retainActions(record);
+        continue;
+      }
       if (role === "assistant") {
         if (record.message?.model?.trim() === CLAUDE_SYNTHETIC_MODEL)
           hasClaudeSyntheticReply = true;
@@ -852,6 +924,7 @@ function parseAgentSessionRecords(
         },
         titleText,
       );
+      retainActions(record);
       continue;
     }
 
@@ -876,7 +949,7 @@ function parseAgentSessionRecords(
         if (message?.role === "assistant") break;
         if (message?.codexResponseUser === true && message.text.trim() === text.trim()) {
           if (firstUserMessage === message) firstUserMessage = undefined;
-          messages.splice(index, 1);
+          history.removeMessage(index);
           conversationMessageCount -= 1;
           break;
         }
@@ -889,6 +962,7 @@ function parseAgentSessionRecords(
       });
       continue;
     }
+    retainActions(record);
     if (
       record.type !== "response_item" ||
       record.payload?.type !== "message" ||
@@ -932,9 +1006,18 @@ function parseAgentSessionRecords(
   }
   const firstUserMessageRetained = messages.includes(firstUserMessage);
   const { codexResponseUser: _codexResponseUser, ...visibleFirstUserMessage } = firstUserMessage;
+  const visibleCount = visibleMessages.filter((entry) => !isAction(entry)).length;
   const retainedMessages = firstUserMessageRetained
     ? visibleMessages
-    : [visibleFirstUserMessage, ...visibleMessages.slice(-(MAX_IMPORTED_MESSAGES - 1))];
+    : [
+        visibleFirstUserMessage,
+        ...visibleMessages.slice(
+          visibleCount < MAX_IMPORTED_MESSAGES
+            ? 0
+            : visibleMessages.findIndex((entry) => !isAction(entry)) + 1,
+        ),
+      ];
+  const retainedCount = retainedMessages.filter((entry) => !isAction(entry)).length;
 
   return {
     source: input.source,
@@ -946,7 +1029,7 @@ function parseAgentSessionRecords(
     createdAt: retainedMessages[0]?.createdAt ?? fallbackTimestamp,
     updatedAt: fallbackTimestamp,
     messages: retainedMessages,
-    omittedMessageCount: conversationMessageCount + droppedMessageCount - retainedMessages.length,
+    omittedMessageCount: conversationMessageCount + droppedMessageCount - retainedCount,
   };
 }
 
@@ -969,7 +1052,9 @@ function shouldRetainDecodedRecord(
       return false;
     }
     // Same rule as the parser, so Claude Code's own output never takes a history window slot.
-    return claudeVisibleText(record).text.length > 0;
+    return (
+      claudeVisibleText(record).text.length > 0 || transcriptActions(source, record).length > 0
+    );
   }
   if (extractDecodedCwd(record) !== null) return true;
   return (
@@ -978,26 +1063,32 @@ function shouldRetainDecodedRecord(
     (record.type === "event_msg" && record.payload?.type === "user_message") ||
     (record.type === "response_item" &&
       record.payload?.type === "message" &&
-      (record.payload.role === "user" || record.payload.role === "assistant"))
+      (record.payload.role === "user" || record.payload.role === "assistant")) ||
+    transcriptActions(source, record).length > 0
   );
 }
 
 // The import shows only the first user message and the latest messages, so a
 // long Claude session holds just those and counts the rest as dropped.
 function createClaudeHistoryWindow() {
-  const recent: Array<{ readonly record: DecodedTranscriptRecord; readonly bytes: number }> = [];
+  const history = createHistoryWindow<{
+    readonly record: DecodedTranscriptRecord;
+    readonly bytes: number;
+  }>(({ record }) => claudeVisibleText(record).text.length > 0);
+  const recent = history.entries;
   let firstUser: DecodedTranscriptRecord | undefined;
   let droppedMessageCount = 0;
   return {
     // Takes a record shouldRetainDecodedRecord kept; returns the bytes it released.
     push: (record: DecodedTranscriptRecord, bytes: number): number => {
       if (firstUser === undefined && claudeRole(record) === "user") firstUser = record;
-      recent.push({ record, bytes });
-      if (recent.length <= MAX_IMPORTED_MESSAGES) return 0;
-      const evicted = recent.shift();
-      if (evicted === undefined || evicted.record === firstUser) return 0;
-      droppedMessageCount += 1;
-      return evicted.bytes;
+      let released = 0;
+      for (const evicted of history.push({ record, bytes })) {
+        if (evicted.record === firstUser) continue;
+        if (claudeVisibleText(evicted.record).text.length > 0) droppedMessageCount += 1;
+        released += evicted.bytes;
+      }
+      return released;
     },
     records: () => {
       const held = recent.map((entry) => entry.record);
@@ -1696,7 +1787,7 @@ export const make = Effect.gen(function* () {
               recordBytes += bytes;
               if (historyBytes + recordBytes > MAX_IMPORT_HISTORY_BYTES) {
                 throw new TranscriptJsonLimitError({
-                  message: "Transcript selected history exceeds the 32 MiB memory budget",
+                  message: "Transcript selected history exceeds the 64 MiB memory budget",
                 });
               }
             };
@@ -2789,7 +2880,9 @@ export const make = Effect.gen(function* () {
           const identity = transcriptIdentity(transcript.filePath, stats.value);
           const completedSource = completed?.find(
             (source) =>
-              source.provider === candidate.source && sameTranscriptIdentity(source, identity),
+              source.history === IMPORT_HISTORY_VERSION &&
+              source.provider === candidate.source &&
+              sameTranscriptIdentity(source, identity),
           );
           if (completedSource !== undefined) {
             const sessionKey = `${completedSource.providerInstanceId}\0${completedSource.providerSessionId}`;
@@ -2899,6 +2992,7 @@ export const make = Effect.gen(function* () {
             provider: parsedThread.source,
             providerInstanceId: parsedThread.providerInstanceId,
             providerSessionId: parsedThread.providerSessionId,
+            history: IMPORT_HISTORY_VERSION,
           };
           const sessionKey = `${parsedThread.providerInstanceId}\0${parsedThread.providerSessionId}`;
           if (importedSessions.has(sessionKey)) {

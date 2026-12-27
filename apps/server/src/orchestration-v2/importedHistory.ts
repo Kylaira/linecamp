@@ -21,9 +21,11 @@ export function importedMessageEvents(input: {
   readonly prefix: string;
   readonly threadId: ThreadId;
   readonly index: number;
+  /** Its place in the thread, when the thread also holds what the agent did. */
+  readonly ordinal?: number;
   readonly message: ImportedHistoryMessage;
 }): ReadonlyArray<OrchestrationV2DomainEvent> {
-  const ordinal = input.index + 1;
+  const ordinal = input.ordinal ?? input.index + 1;
   const suffix = String(input.index).padStart(6, "0");
   const messageId = MessageId.make(`${input.threadId}:${suffix}`);
   const turnItemId = TurnItemId.make(`${input.prefix}:turn-item:${input.threadId}:${suffix}`);
@@ -99,4 +101,46 @@ export function importedMessageEvents(input: {
     },
     turnItemEvent(turnItem),
   ];
+}
+
+/** The run-less event for a command or a file change from before its thread ran here. */
+export function importedActionEvent(input: {
+  readonly prefix: string;
+  readonly threadId: ThreadId;
+  /** Its number among the thread's imported actions, which names it. */
+  readonly index: number;
+  readonly ordinal: number;
+  readonly action: {
+    readonly role: "command" | "file_change";
+    readonly text: string;
+    readonly createdAt: string;
+  };
+}): OrchestrationV2DomainEvent {
+  const id = `${input.prefix}:action:${input.threadId}:${String(input.index).padStart(6, "0")}`;
+  const at = DateTime.makeUnsafe(input.action.createdAt);
+  return {
+    id: EventId.make(id),
+    type: "turn-item.updated",
+    threadId: input.threadId,
+    occurredAt: at,
+    payload: {
+      id: TurnItemId.make(id),
+      threadId: input.threadId,
+      runId: null,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: input.ordinal,
+      status: "completed",
+      title: null,
+      startedAt: at,
+      completedAt: at,
+      updatedAt: at,
+      ...(input.action.role === "command"
+        ? { type: "command_execution", input: input.action.text }
+        : { type: "file_change", fileName: input.action.text }),
+    },
+  };
 }

@@ -726,6 +726,45 @@ it.effect("re-import brings back an import thread deleted with its previous proj
   }).pipe(Effect.scoped, Effect.provide(persistence)),
 );
 
+it.effect("fills an earlier, shorter import in with the rest of its transcript, in order", () =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const short = candidate(CLAUDE_MODEL_SELECTION, "5f0c1c2e-7d0c-4b1e-9b59-0d8f3f1f2a77");
+    const threadId = importId(short);
+    yield* (yield* makeImporter([short])).run;
+
+    const full = candidate(CLAUDE_MODEL_SELECTION, short.source.providerSessionId);
+    const source = { ...full.source, history: AgentSessionScanner.IMPORT_HISTORY_VERSION };
+    const step = (role: "command" | "file_change", text: string) => ({
+      role,
+      text,
+      createdAt: timestamp,
+    });
+    const messages = [
+      full.thread.messages[0]!,
+      { role: "assistant" as const, text: "Looking", createdAt: timestamp },
+      step("command", "git status"),
+      step("file_change", "src/a.ts"),
+      full.thread.messages[1]!,
+    ];
+    yield* (yield* makeImporter([{ ...full, source, thread: { ...full.thread, messages } }])).run;
+
+    const records = yield* projections.getThreadRecords(threadId, ["messages", "turnItems"]);
+    expect(records.messages.map((message) => message.text)).toEqual(["Fix it", "Looking", "Fixed"]);
+    expect(
+      records.turnItems.map((item) =>
+        item.type === "command_execution"
+          ? item.input
+          : item.type === "file_change"
+            ? item.fileName
+            : "text" in item
+              ? item.text
+              : item.type,
+      ),
+    ).toEqual(["Fix it", "Looking", "git status", "src/a.ts", "Fixed"]);
+  }).pipe(Effect.scoped, Effect.provide(persistence)),
+);
+
 it.effect("re-import leaves an import thread that has runs at its stored messages", () =>
   Effect.gen(function* () {
     const projections = yield* ProjectionStore.ProjectionStoreV2;

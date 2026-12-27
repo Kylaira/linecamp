@@ -166,6 +166,10 @@ vi.mock("../state/entities", async (original) => ({
   useProjectOrganizationEnvironmentIds: () => new Set(),
   waitForProject: scopes.waitForProject,
 }));
+vi.mock("../lib/archivedThreadsState", async (original) => ({
+  ...(await original<typeof import("../lib/archivedThreadsState")>()),
+  useArchivedThreadSnapshots: () => ({ snapshots: [], error: null, isLoading: false }),
+}));
 vi.mock("../state/queries", async (original) => ({
   ...(await original<typeof import("../state/queries")>()),
   useThreadSearch: (_environmentIds: unknown, query: string) => ({

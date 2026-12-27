@@ -71,7 +71,7 @@ import {
   type ShownOrder,
 } from "@linecamp/client-runtime/state/thread-search";
 import { foldSearchQuery, rankMessageMatches } from "@linecamp/shared/paletteSearch";
-import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
+import { openSearchMatch } from "~/lib/openSearchMatch";
 import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
@@ -1391,6 +1391,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         )
       : undefined;
   const threadSearch = useThreadSearch(connectedEnvironmentIds, threadSearchQuery, {
+    actions: true,
     ...(scopedProjectGroups.length === 0
       ? {}
       : { projectIdsByEnvironment: groupProjectIdsByEnvironment(scopedProjectRefs) }),
@@ -1810,7 +1811,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     );
     const query = threadSearch.query;
     navigateToThread(ref);
-    if (match) openThreadFindOnQuery(scopedThreadKey(ref), findForMessageMatch(match, query));
+    if (match) openSearchMatch(router.navigate, match, query);
   });
   const handleThreadSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;

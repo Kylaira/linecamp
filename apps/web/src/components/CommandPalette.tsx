@@ -247,6 +247,11 @@ import {
   type SearchOverlayMode,
 } from "./CommandPalette.logic";
 import { resolveEnvironmentOptionLabel } from "./BranchToolbar.logic";
+import { CommandPaletteSearchFilters } from "./CommandPaletteSearchFilters";
+import {
+  hasThreadSearchFilters,
+  NO_THREAD_SEARCH_FILTERS,
+} from "@linecamp/client-runtime/state/thread-search-filters";
 import { CommandPaletteContent, type PendingInputSelection } from "./CommandPaletteContent";
 import {
   selectCommandPaletteClientSettings,
@@ -606,6 +611,8 @@ function OpenCommandPaletteDialog(props: {
   });
   const currentView = viewStack.at(-1)?.view ?? null;
   const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
+  const [searchFilters, setSearchFilters] = useState(NO_THREAD_SEARCH_FILTERS);
+  const isSearchFiltered = currentView === null && hasThreadSearchFilters(searchFilters);
   const [previousThreadSearchQuery, setPreviousThreadSearchQuery] = useState(threadSearchQuery);
   if (previousThreadSearchQuery !== threadSearchQuery) {
     setPreviousThreadSearchQuery(threadSearchQuery);
@@ -1118,6 +1125,7 @@ function OpenCommandPaletteDialog(props: {
     isSearchFailed: isThreadSearchFailed,
   } = useCommandPaletteThreadItems({
     activeThread: activeThread ?? null,
+    filters: searchFilters,
     threadSearchQuery,
     hasInteractedWithResults:
       threadSearchQuery.length > 0 && interactedSearchQuery === threadSearchQuery,
@@ -1134,7 +1142,7 @@ function OpenCommandPaletteDialog(props: {
         (right.threadSearch ? threadRecentUse(right.threadSearch) : 0) -
         (left.threadSearch ? threadRecentUse(left.threadSearch) : 0),
     )
-    .slice(0, RECENT_THREAD_LIMIT);
+    .slice(0, isSearchFiltered ? allThreadItems.length : RECENT_THREAD_LIMIT);
 
   const pushPaletteView = useStableCallback((view: CommandPaletteView): void => {
     viewGeneration.current += 1;
@@ -2164,7 +2172,11 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  const rootGroups = buildRootGroups({ actionItems, recentThreadItems }, messages);
+  const rootGroups = buildRootGroups(
+    // Filters are about threads, so they leave nothing else in the list.
+    { actionItems: isSearchFiltered ? [] : actionItems, recentThreadItems },
+    messages,
+  );
   const sourceSelectionViewValue =
     addProjectEnvironmentId === null ? null : `sources:${addProjectEnvironmentId}`;
   const activeGroups =
@@ -2207,12 +2219,14 @@ function OpenCommandPaletteDialog(props: {
         ? {
             allOptions: {
               rootGroups,
-              nestedItems: buildNestedSearchItems(actionItems, deferredQuery),
+              nestedItems: isSearchFiltered
+                ? []
+                : buildNestedSearchItems(actionItems, deferredQuery),
             },
           }
         : {}),
-      projectSearchItems: projectSearchItems,
-      settingsSearchItems,
+      projectSearchItems: isSearchFiltered ? [] : projectSearchItems,
+      settingsSearchItems: isSearchFiltered ? [] : settingsSearchItems,
       threadSearchItems:
         isLinkedThreadSearch && linkedThreadSearch?.linkedThreads
           ? buildLinkedThreadActionItems(
@@ -3694,6 +3708,13 @@ function OpenCommandPaletteDialog(props: {
       showBackHint={isSubmenu}
       value={query}
     >
+      {currentView === null &&
+      !isBrowsing &&
+      !isActionsOnly &&
+      !isLinkedThreadSearch &&
+      (isSearchFiltered || threadSearchQuery.trim().length > 0) ? (
+        <CommandPaletteSearchFilters value={searchFilters} onChange={setSearchFilters} />
+      ) : null}
       {newProjectPathPreview !== null ? (
         <NewProjectSummary
           name={newProjectName}

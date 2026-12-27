@@ -8,6 +8,8 @@ This version brings in five days of work on T3 Code: about 1,100 fixes, 200 spee
 
 ### Added
 
+- **Search finds what agents did.** `Cmd/Ctrl+K` and the sidebar search now also find the commands agents ran, the files they changed and their other tool calls. Passwords and keys that LineCamp recognizes are hidden before anything is stored for search. Agents can search the same way. See [Find and reference work](docs/user/thread-sidebar.md#find-and-reference-work).
+- **Search filters.** In `Cmd/Ctrl+K`, narrow a search by agent, date and project, look only in messages, commands or changed files, and include archived threads.
 - **Wrapped 2026.** A look back at your year with your agents, from the sidebar. It is worked out on your own server and nothing is sent. The rankings compare you with people who use the original app, T3 Code.
 - **Fold background updates** in **Settings → Labs** hides short subagent and pull request updates once a newer reply replaces them.
 - **GitHub Copilot is a built-in agent.** It runs on your Copilot plan, and the Usage page counts its tokens and cost. It is off until you turn it on. See [GitHub Copilot](docs/user/providers-copilot.md).
@@ -25,6 +27,7 @@ This version brings in five days of work on T3 Code: about 1,100 fixes, 200 spee
 
 ### Changed
 
+- **Imported chats go back 90 days and hold more.** It was 30 days. An import now keeps up to 1,000 messages instead of 200, and the commands and file changes between them. Import a project again to fill in chats you imported before.
 - **Coming back to LineCamp is faster.** On your phone, your computer and in a browser, your threads and rooms stay on screen while the app reconnects. They used to disappear behind "Checking LineCamp access" each time. The app also makes fewer trips to the server before it is connected, which matters most on a cellular connection. On the phone this is also true when the app was fully closed, for up to ten seconds while it checks. A device whose access was taken away still loses sight of the threads at once.
 - **Long threads are faster.** Stopping, forking, snoozing and switching agents no longer read a thread's whole history.
 - **Agents read pull requests and issues faster**, and opening a pull request takes about a second less.

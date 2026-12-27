@@ -1208,7 +1208,7 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
         yield* writeTranscript({
           filePath: path.join(claudeHomePath, "projects", "-selected", "claude-old.jsonl"),
           contents: claudeTranscript(workspace, "claude-old"),
-          mtimeMs: nowMs - 31 * 24 * 60 * 60 * 1000,
+          mtimeMs: nowMs - 91 * 24 * 60 * 60 * 1000,
         });
         yield* writeTranscript({
           filePath: path.join(claudeHomePath, "projects", "-other", "claude-other.jsonl"),
@@ -2220,7 +2220,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")(
 );
 
 describe("parseAgentSessionTranscript", () => {
-  it.each([200, 201])(
+  it.each([1_000, 1_001])(
     "counts only omitted conversation messages for a %s-message Claude transcript",
     (count) => {
       const thread = AgentSessionScanner.parseAgentSessionTranscript({
@@ -2255,12 +2255,93 @@ describe("parseAgentSessionTranscript", () => {
         lastActiveAtMs: Date.parse("2026-08-24T12:00:00.000Z"),
       });
 
-      expect(thread?.omittedMessageCount).toBe(Math.max(0, count - 200));
-      expect(thread?.messages).toHaveLength(Math.min(200, count));
+      expect(thread?.omittedMessageCount).toBe(Math.max(0, count - 1_000));
+      expect(thread?.messages).toHaveLength(Math.min(1_000, count));
       expect(thread?.messages[0]?.text).toBe("Message 0");
       expect(thread?.messages.at(-1)?.text).toBe(`Message ${count - 1}`);
     },
   );
+
+  it("keeps the commands and file changes between messages, for each agent", () => {
+    const parse = (
+      source: "claudeAgent" | "codex" | "pi",
+      records: ReadonlyArray<Record<string, unknown>>,
+    ) =>
+      AgentSessionScanner.parseAgentSessionTranscript({
+        contents: records.map((record) => encodeTranscriptRecord(record)).join("\n"),
+        source,
+        providerInstanceId: ProviderInstanceId.make(source),
+        fallbackSessionId: "fallback",
+        lastActiveAtMs: Date.parse("2026-08-24T12:00:00.000Z"),
+      })?.messages.map(({ role, text }) => [role, text]);
+    const tool = (name: string, input: unknown) => ({
+      type: "assistant",
+      message: { content: [{ type: "tool_use", name, input }] },
+    });
+    expect(
+      parse("claudeAgent", [
+        { type: "user", sessionId: "s", message: { content: "Ship it" } },
+        tool("Bash", { command: "git push", description: "Push" }),
+        tool("Edit", { file_path: "/a.ts", old_string: "x", new_string: "y" }),
+        tool("Read", { file_path: "/b.ts" }),
+        { type: "assistant", message: { content: "Done" } },
+      ]),
+    ).toEqual([
+      ["user", "Ship it"],
+      ["command", "git push"],
+      ["file_change", "/a.ts"],
+      ["assistant", "Done"],
+    ]);
+    const item = (payload: unknown) => ({ type: "response_item", payload });
+    expect(
+      parse("codex", [
+        { type: "session_meta", payload: { id: "s" } },
+        item({ type: "message", role: "user", content: [{ type: "input_text", text: "Ship it" }] }),
+        item({
+          type: "function_call",
+          name: "shell",
+          arguments: JSON.stringify({ command: ["bash", "-lc", "git push"] }),
+        }),
+        item({
+          type: "custom_tool_call",
+          name: "exec",
+          input: 'text(await tools.exec_command({cmd:"rg \\"a b\\" src"}))',
+        }),
+        item({
+          type: "custom_tool_call",
+          name: "apply_patch",
+          input: "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-x\n+y\n*** End Patch",
+        }),
+      ]),
+    ).toEqual([
+      ["user", "Ship it"],
+      ["command", "git push"],
+      ["command", 'rg "a b" src'],
+      ["file_change", "src/a.ts"],
+    ]);
+    expect(
+      parse("pi", [
+        { type: "session", id: "s" },
+        { type: "message", id: "1", parentId: null, message: { role: "user", content: "Ship it" } },
+        {
+          type: "message",
+          id: "2",
+          parentId: "1",
+          message: {
+            role: "assistant",
+            content: [
+              { type: "text", text: "Pushing" },
+              { type: "toolCall", name: "bash", arguments: { command: "git push" } },
+            ],
+          },
+        },
+      ]),
+    ).toEqual([
+      ["user", "Ship it"],
+      ["assistant", "Pushing"],
+      ["command", "git push"],
+    ]);
+  });
 
   it("omits the Claude Desktop scratch workspace reminder from imported user text", () => {
     const reminder =
