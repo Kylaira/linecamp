@@ -14,7 +14,12 @@ import {
 /** What a box on the map asks of the user, from most to least urgent. */
 export type AgentMapTone = "attention" | "failed" | "review" | "working" | "idle";
 
-export type AgentMapStatus = Exclude<ThreadListStatus, "ready"> | "plan" | "review" | "idle";
+export type AgentMapStatus =
+  | Exclude<ThreadListStatus, "ready">
+  | "plan"
+  | "review"
+  | "done"
+  | "idle";
 
 export type AgentMapThread = ThreadListRowStatusInput &
   Pick<
@@ -73,6 +78,7 @@ export const AGENT_MAP_STATUS_LABELS: Record<AgentMapStatus, string | Msg> = {
   reconnecting: msg("Reconnecting"),
   offline: msg("Offline"),
   review: msg({ context: "an agent finished its work" })`Done`,
+  done: msg({ context: "an agent finished its work" })`Done`,
   idle: msg({ context: "an agent has nothing to do" })`Idle`,
 };
 
@@ -99,14 +105,30 @@ const TONE_BY_STATUS: Record<AgentMapStatus, AgentMapTone> = {
   reconnecting: "idle",
   offline: "idle",
   review: "review",
+  done: "idle",
   idle: "idle",
 };
 
-export function resolveAgentMapStatus(thread: AgentMapThread): AgentMapStatus {
+/** Families the user has to act on come first, then finished work, then work under way. */
+const TONE_RANK: Record<AgentMapTone, number> = {
+  attention: 0,
+  failed: 0,
+  review: 1,
+  working: 2,
+  idle: 3,
+};
+
+const isSettled = (thread: AgentMapThread) =>
+  thread.settledOverride === "settled" ||
+  (thread.settledOverride === null && thread.settledAt !== null);
+
+function resolveAgentMapStatus(thread: AgentMapThread): AgentMapStatus {
   const status = resolveThreadListRowStatus(thread);
   if (status !== "ready") return status;
   if (thread.interactionMode === "plan" && thread.hasActionableProposedPlan) return "plan";
-  return hasUnseenCompletion(thread) ? "review" : "idle";
+  // Settling a thread puts its result away, so it no longer waits for a review.
+  if (hasUnseenCompletion(thread) && !isSettled(thread)) return "review";
+  return thread.latestRun?.status === "completed" ? "done" : "idle";
 }
 
 function resolveSince(thread: AgentMapThread, status: AgentMapStatus): string | null {
@@ -126,10 +148,6 @@ function resolveSince(thread: AgentMapThread, status: AgentMapStatus): string | 
       return thread.latestRun?.completedAt ?? null;
   }
 }
-
-const isSettled = (thread: AgentMapThread) =>
-  thread.settledOverride === "settled" ||
-  (thread.settledOverride === null && thread.settledAt !== null);
 
 /**
  * The thread that started this one: a subagent's or side chat's parent, or the thread in a
@@ -179,7 +197,7 @@ export function buildAgentMap<T extends AgentMapThread>(
     else childKeys.set(parent, [key]);
   }
 
-  // Creation order keeps every box in place while its state changes.
+  // Creation order keeps a family's boxes in place while their states change.
   const byCreation = (left: string, right: string) => {
     const a = byKey.get(left)!;
     const b = byKey.get(right)!;
@@ -187,13 +205,15 @@ export function buildAgentMap<T extends AgentMapThread>(
   };
 
   const counts = { attention: 0, review: 0, working: 0 };
-  const build = (key: string, depth: number): { node: AgentMapNode<T>; live: boolean } => {
+  const build = (key: string, depth: number): { node: AgentMapNode<T>; rank: number } => {
     const thread = byKey.get(key)!;
     const status = resolveAgentMapStatus(thread);
     const tone = TONE_BY_STATUS[status];
+    // Finished helpers stay while their parent works, as its progress, and go once it stops.
     const built = (childKeys.get(key) ?? [])
       .sort(byCreation)
-      .map((child) => build(child, depth + 1));
+      .map((child) => build(child, depth + 1))
+      .filter((child) => child.rank < TONE_RANK.idle || tone === "working" || options.showIdle);
     return {
       node: {
         key,
@@ -202,13 +222,11 @@ export function buildAgentMap<T extends AgentMapThread>(
         tone,
         since: resolveSince(thread, status),
         canMarkSeen:
-          hasUnseenCompletion(thread) ||
-          hasUnseenRunFailure(thread) ||
-          hasUnseenPermissionDenial(thread),
+          status === "review" || hasUnseenRunFailure(thread) || hasUnseenPermissionDenial(thread),
         depth,
         children: built.map((child) => child.node),
       },
-      live: tone !== "idle" || built.some((child) => child.live),
+      rank: Math.min(TONE_RANK[tone], ...built.map((child) => child.rank)),
     };
   };
   const count = (node: AgentMapNode<T>) => {
@@ -218,21 +236,23 @@ export function buildAgentMap<T extends AgentMapThread>(
     node.children.forEach(count);
   };
 
-  const roots: AgentMapNode<T>[] = [];
+  const families: Array<{ node: AgentMapNode<T>; rank: number }> = [];
   let hiddenIdleCount = 0;
-  for (const key of rootKeys.sort(byCreation)) {
-    const { node, live } = build(key, 0);
-    if (live) {
-      roots.push(node);
-      count(node);
-    } else if (isSettled(node.thread)) {
+  // Newest first within a rank, so a family moves only when what it asks of the user changes.
+  for (const key of rootKeys.sort(byCreation).reverse()) {
+    const family = build(key, 0);
+    if (family.rank < TONE_RANK.idle) {
+      families.push(family);
+      count(family.node);
+    } else if (isSettled(family.node.thread)) {
       continue;
     } else if (options.showIdle) {
-      roots.push(node);
+      families.push(family);
     } else {
       hiddenIdleCount += 1;
     }
   }
+  const roots = families.sort((left, right) => left.rank - right.rank).map(({ node }) => node);
   return { roots, counts, hiddenIdleCount };
 }
 
@@ -287,7 +307,8 @@ export function layoutAgentMap<T extends AgentMapThread>(
     const children = node.children.map(placeColumn);
     let y = cursor;
     if (children.length === 0) cursor += nodeHeight + rowGap;
-    else y = (children[0]!.y + children.at(-1)!.y) / 2;
+    // Centered on its first few children, so a long family's parent stays near the top.
+    else y = (children[0]!.y + children[Math.min(children.length, 5) - 1]!.y) / 2;
     const box = { node, x, y, width: nodeWidth, height: nodeHeight };
     boxes.push(box);
     width = Math.max(width, x + nodeWidth);

@@ -79,6 +79,8 @@ describe("buildAgentMap", () => {
       thread("lead"),
       thread("worker", { parent: "lead", ...running }),
       thread("asking", { parent: "lead", hasPendingApprovals: true }),
+      thread("resting", { parent: "lead" }),
+      thread("resting-under-worker", { parent: "worker" }),
       thread("finished", { parent: "worker", ...done }),
       thread("quiet-root"),
       thread("cleared", { settledOverride: "settled" }),
@@ -92,7 +94,14 @@ describe("buildAgentMap", () => {
         "lead",
         "idle",
         [
-          ["worker", "working", [["finished", "review", []]]],
+          [
+            "worker",
+            "working",
+            [
+              ["resting-under-worker", "idle", []],
+              ["finished", "review", []],
+            ],
+          ],
           ["asking", "attention", []],
         ],
       ],
@@ -100,11 +109,25 @@ describe("buildAgentMap", () => {
     ]);
     expect(map.counts).toEqual({ attention: 1, review: 1, working: 2 });
     expect(map.hiddenIdleCount).toBe(1);
-    expect(map.roots[0]!.children[0]!.children[0]!.canMarkSeen).toBe(true);
+    expect(map.roots[0]!.children[0]!.children[1]!.canMarkSeen).toBe(true);
 
     const withIdle = buildAgentMap(threads, { showIdle: true });
-    expect(withIdle.roots.map((node) => node.thread.id)).toEqual(["lead", "quiet-root", "orphan"]);
+    expect(withIdle.roots.map((node) => node.thread.id)).toEqual(["lead", "orphan", "quiet-root"]);
     expect(withIdle.counts).toEqual(map.counts);
+  });
+
+  it("puts a settled thread's finished run away instead of asking for a review", () => {
+    const map = buildAgentMap(
+      [
+        thread("lead", running),
+        thread("put-away", { parent: "lead", settledOverride: "settled", ...done }),
+        thread("settled-root", { settledOverride: "settled", ...done }),
+      ],
+      { showIdle: true },
+    );
+    expect(map.roots.map((node) => node.thread.id)).toEqual(["lead"]);
+    expect(map.roots[0]!.children[0]).toMatchObject({ status: "done", canMarkSeen: false });
+    expect(map.counts.review).toBe(0);
   });
 
   it("keeps threads whose stored lineage loops", () => {

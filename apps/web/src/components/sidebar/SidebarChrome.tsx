@@ -3,6 +3,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
+  NetworkIcon,
   SettingsIcon,
   GiftIcon,
 } from "lucide-react";
@@ -333,6 +334,16 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               void navigate({ to: "/settings/agents" });
             }}
           />
+          {!hiddenEntries.includes("agentMap") ? (
+            <SidebarUtilityItem
+              icon={<NetworkIcon />}
+              label={gt`Agent map`}
+              onClick={() => {
+                closeMobileSidebar();
+                void navigate({ to: "/agent-map" });
+              }}
+            />
+          ) : null}
           {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
             <SidebarUtilityItem
               icon={<PullRequestGlyph.pullRequest />}

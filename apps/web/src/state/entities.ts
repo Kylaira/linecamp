@@ -289,6 +289,15 @@ export function useThreadIssueLinks(ref: ScopedThreadRef): ReadonlyArray<ThreadI
   return useAtomValue(threadIssueLinksAtom(threadKey(ref)));
 }
 
+const agentMapThreadShellsAtom = quietThreadShellList(
+  environmentThreadShells.visibleThreadShellsAtom,
+);
+
+/** Visible thread shells for the agent map, held through streaming ticks and recorded opens. */
+export function useAgentMapThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
+  return useAtomValue(agentMapThreadShellsAtom);
+}
+
 /** Every thread shell, held through streaming ticks and recorded opens unless `live` is set. */
 export function useQuietThreadShells(live = false): ReadonlyArray<EnvironmentThreadShell> {
   return useAtomValue(
