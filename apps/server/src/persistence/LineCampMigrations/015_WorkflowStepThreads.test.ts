@@ -8,7 +8,7 @@ import { runMigrations } from "../Migrations.ts";
 it.effect("finds the steps of a thread without reading every step", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* runMigrations({ toMigrationInclusive: 188 });
+    yield* runMigrations();
     // The join and the other conditions are the ones of agentOfThread.
     const plan = yield* sql<{ detail: string }>`EXPLAIN QUERY PLAN
       SELECT m.id FROM workflow_steps s JOIN room_conversations c ON c.workflow_run_id = s.run_id

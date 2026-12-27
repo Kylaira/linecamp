@@ -4,10 +4,12 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
-This version brings in two days of work on T3 Code: about 630 fixes, 120 speed-ups and the changes below. It also adds a script that makes the next such update much less work.
+This version brings in five days of work on T3 Code: about 1,100 fixes, 200 speed-ups and the changes below. It also adds a script that makes the next such update much less work.
 
 ### Added
 
+- **Wrapped 2026.** A look back at your year with your agents, from the sidebar. It is worked out on your own server and nothing is sent. The rankings compare you with people who use the original app, T3 Code.
+- **Fold background updates** in **Settings → Labs** hides short subagent and pull request updates once a newer reply replaces them.
 - **GitHub Copilot is a built-in agent.** It runs on your Copilot plan, and the Usage page counts its tokens and cost. It is off until you turn it on. See [GitHub Copilot](docs/user/providers-copilot.md).
 - **Bitbucket Data Center.** Pull requests, tasks and clones work with a Bitbucket server your company runs itself. See [Source control](docs/user/source-control.md).
 - **See who has access to every environment in one place.** **Settings → Sharing & access** lists them together, and one switch can change them all.
@@ -32,6 +34,7 @@ This version brings in two days of work on T3 Code: about 630 fixes, 120 speed-u
 
 ### Fixed
 
+- **A workflow step on a linked computer that drops off is tried again** before the run pauses.
 - **Read aloud can download its engine and sample voices again.** 0.4.0 asked for a file name that does not exist.
 
 These changes come from T3 Code, except the last two under Changed and the fix.

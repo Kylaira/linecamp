@@ -1028,7 +1028,8 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
         holdSocketOpen(true),
         Story.Host.dropSockets(box),
         Story.Client.awaitPhase(box, "backoff"),
-        Story.advance("400 millis"),
+        // A retry this app began less than two seconds before the wake is kept: it is not stuck.
+        Story.advance("2300 millis"),
         Auth.expectCounts(box, { socketsDelta: 1 }),
 
         holdSocketOpen(false),

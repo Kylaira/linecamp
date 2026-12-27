@@ -1671,7 +1671,11 @@ it.effect("shell enrichment loads only projects at refreshed workspace roots", (
 const serveWebSocketRoute = (subject: string) =>
   Effect.gen(function* () {
     const services = Layer.mergeAll(
-      CoordinatorAuthorization.layer.pipe(
+      // The made-up session below is in no database, so nothing here may look for its end.
+      overrideService(CoordinatorAuthorization.CoordinatorAuthorization, {
+        awaitInvalidation: () => Effect.never,
+      }).pipe(
+        Layer.provide(CoordinatorAuthorization.layer),
         Layer.provide(CoordinatorPolicy.layer),
         Layer.provide(WorkspaceOwner.layer),
       ),
