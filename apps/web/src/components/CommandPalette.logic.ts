@@ -1,3 +1,4 @@
+import type { ThreadSearchActionKind } from "@linecamp/contracts/threadSearch";
 import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
 import { resolveThreadActivityTimestamp } from "@linecamp/client-runtime/state/thread-sort";
 import {
@@ -219,6 +220,8 @@ export interface CommandPaletteThreadContentMatch {
   readonly snippet: string;
   readonly query: string;
   readonly quality?: number | undefined;
+  /** Set when the snippet is something the agent did. */
+  readonly action?: ThreadSearchActionKind | undefined;
 }
 
 export interface CommandPaletteItem {
@@ -489,6 +492,7 @@ export type BuildThreadActionItemsThread = Pick<
 export function buildThreadActionItems<TThread extends BuildThreadActionItemsThread>(
   input: {
     threads: ReadonlyArray<TThread>;
+    includeArchived?: boolean;
     activeThread?: Pick<Thread, "environmentId" | "id">;
     projectByKey: ReadonlyMap<string, Pick<Project, "title"> & { readonly isScratch?: boolean }>;
     icon: ReactNode;
@@ -502,7 +506,9 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
   resolve: MessageResolver = mSource,
 ): CommandPaletteActionItem[] {
   // Callers order these: recents by last use, search results by rank.
-  const visibleThreads = filterSearchableThreads(input.threads);
+  const visibleThreads = filterSearchableThreads(input.threads, {
+    includeArchived: input.includeArchived === true,
+  });
 
   return visibleThreads.map((thread) => {
     const project = input.projectByKey.get(`${thread.environmentId}:${thread.projectId}`);
@@ -768,17 +774,25 @@ export function filterCommandPaletteGroups(
       : unlistedMessages.find((item) => item.value === input.leadingMessageValue);
   const otherMessages = unlistedMessages.filter((item) => item !== lead);
   const label = resolve(msg("In messages"));
+  const didLabel = resolve(msg("In what agents did"));
+  const isWritten = (item: CommandPaletteActionItem) =>
+    item.threadContentMatch?.action === undefined;
+  const written = otherMessages.filter(isWritten);
+  const writtenPhrases = phrases.filter(isWritten);
+  // One list under the messages: a command that holds the words as typed is still a command.
+  const did = [...phrases, ...otherMessages].filter((item) => !isWritten(item));
   return [
     ...wholeNames,
-    ...(phrases.length > 0 ? [{ value: "threads-message-phrases", label, items: phrases }] : []),
+    ...(writtenPhrases.length > 0
+      ? [{ value: "threads-message-phrases", label, items: writtenPhrases }]
+      : []),
     ...groups.map((group) =>
       lead === undefined || group.value !== "threads-search"
         ? group
         : { ...group, items: insertLead(group.items, lead, (item) => contextOnly.has(item.value)) },
     ),
-    ...(otherMessages.length > 0
-      ? [{ value: "threads-messages", label, items: otherMessages }]
-      : []),
+    ...(written.length > 0 ? [{ value: "threads-messages", label, items: written }] : []),
+    ...(did.length > 0 ? [{ value: "threads-actions", label: didLabel, items: did }] : []),
   ];
 }
 

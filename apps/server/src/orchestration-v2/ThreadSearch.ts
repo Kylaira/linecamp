@@ -17,6 +17,9 @@ import {
   OrchestrationThreadSearchSource,
   type OrchestrationSearchThreadsInput,
   type OrchestrationSearchThreadsResult,
+  type OrchestrationThreadSearchMatch,
+  type ThreadSearchActionKind,
+  type ThreadSearchFilters,
 } from "@linecamp/contracts/threadSearch";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
@@ -52,6 +55,12 @@ import {
 } from "./messageSearchIndex.ts";
 import { loadOlderSettledThreadsPage } from "./ShellStream.ts";
 import { withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
+import {
+  agentFilter,
+  makeActionSearch,
+  mergeThreadMatches,
+  type ActionSearchInput,
+} from "./ActionSearch.ts";
 
 // When the user last wrote in the thread aliased `threads`, as the clients
 // rank recency; agent notices and scheduled task prompts in the user role do not count.
@@ -110,6 +119,9 @@ const SearchRequest = Schema.Struct({
   projectIds: Schema.NullOr(TokenList),
   /** Threads the caller already lists, left out before the hit limit. */
   excludedThreadIds: TokenList,
+  providerInstanceIds: Schema.optionalKey(Schema.NullOr(TokenList)),
+  after: Schema.optionalKey(Schema.String),
+  before: Schema.optionalKey(Schema.String),
 });
 const SearchRow = Schema.Struct({
   messageId: MessageId,
@@ -216,7 +228,10 @@ function buildMessageSearch(
   query: string,
   hasIndex: boolean,
   hasCjkIndex: boolean,
-): Omit<typeof SearchRequest.Type, "projectIds" | "excludedThreadIds"> | null {
+): Omit<
+  typeof SearchRequest.Type,
+  "projectIds" | "excludedThreadIds" | "providerInstanceIds" | "after" | "before"
+> | null {
   const { long, short, words, exact } = messageSearchTokens(query);
   if (long.length === 0) return null;
   const quoted = (tokens: ReadonlyArray<string>) =>
@@ -267,9 +282,10 @@ function buildMessageSearch(
 // Result rows show one line, so the match must sit near the start to be seen.
 const SNIPPET_LEAD = 24;
 // Script numbers, comments and tags never hold a backtick, so code spans pair as if they were
-// text. Tags are lowercase and on one line, which leaves Array<Table> and a <b and c> alone.
+// text. Tags are lowercase and on one line, and only HTML's boolean attributes go without a
+// value, which leaves Array<Table> and a <b and c> alone.
 const SNIPPET_MARKS =
-  /`+|\*\*|\n[^\S\n]*\n|(?<!\\)(?:<(su[bp])>([\d+− -]+)<\/\1>|<!--(?:(?!-->|<!--)[^`\n])*-->|<\/?([a-z][a-z0-9]*)(?:[^\S\n]+(?:open|[a-z][\w:-]*=(?:"[^"`\n]*"|'[^'`\n]*'|[^\s"'=<>`]+)))*[^\S\n]*\/?>)/g;
+  /`+|\*\*|\n[^\S\n]*\n|(?<!\\)(?:<(su[bp])>([\d+− -]+)<\/\1>|<!--(?:(?!-->|<!--)[^`\n])*-->|<\/?([a-z][a-z0-9]*)(?:[^\S\n]+(?:autofocus|checked|compact|disabled|hidden|inert|ismap|itemscope|multiple|noshade|nowrap|open|readonly|required|reversed|[a-z][\w:-]*=(?:"[^"`\n]*"|'[^'`\n]*'|[^\s"'=<>`]+)))*[^\S\n]*\/?>)/g;
 const SNIPPET_TAGS = new Set(CHAT_MARKDOWN_SANITIZE_SCHEMA.tagNames);
 // Any other tag separates words, as <br> and <td> do.
 const SNIPPET_INLINE_TAG =
@@ -483,6 +499,9 @@ export const messageHitsQuery = (
     hitLimit,
     projectIds,
     excludedThreadIds,
+    providerInstanceIds = null,
+    after,
+    before,
   }: typeof SearchRequest.Encoded,
 ) => {
   const index = sql.literal(
@@ -518,6 +537,7 @@ export const messageHitsQuery = (
       AND projects.deleted_at IS NULL
       ${projectIds === null ? sql`` : sql`AND threads.project_id IN (SELECT value FROM json_each(${projectIds}))`}
       AND threads.thread_id NOT IN (SELECT value FROM json_each(${excludedThreadIds}))
+      ${agentFilter(sql, providerInstanceIds)}
   `;
   // SQLite checks the join to eligible after every WHERE term, so with a project scope most
   // hits would pay for the run lookups and text checks below before eligible drops them.
@@ -603,6 +623,8 @@ export const messageHitsQuery = (
             ${nonPlaceholderMessageCondition(sql)}
         `
     }
+      ${after === undefined ? sql`` : sql`AND messages.created_at >= ${after}`}
+      ${before === undefined ? sql`` : sql`AND messages.created_at < ${before}`}
       -- Answers to an agent's question show inside its question card, where
       -- neither find nor a jump can reach them.
       AND messages.message_id NOT LIKE 'async-answer:%'
@@ -679,6 +701,8 @@ export interface ThreadSearchHit {
   readonly source: "title" | OrchestrationThreadSearchSource;
   readonly snippet?: string;
   readonly messageCreatedAt?: string | null;
+  /** Set when the snippet is something the agent did. */
+  readonly did?: ThreadSearchActionKind;
 }
 
 export class ThreadSearch extends Context.Service<
@@ -687,14 +711,17 @@ export class ThreadSearch extends Context.Service<
     /** Message text matches, for clients that rank their own thread list. */
     readonly search: (
       input: OrchestrationSearchThreadsInput &
-        Pick<OrchestrationV2SearchThreadsInput, "projectIds">,
+        Pick<OrchestrationV2SearchThreadsInput, "projectIds" | "actions" | "filters">,
     ) => Effect.Effect<OrchestrationSearchThreadsResult, ThreadSearchError>;
     /**
      * Title, branch, pull request, and project matches ranked as the command
-     * palette ranks them, then message matches for the remaining threads.
+     * palette ranks them, then message matches for the remaining threads, then what agents did.
      */
     readonly searchThreads: (
-      input: OrchestrationSearchThreadsInput & { readonly projectId?: ProjectId | undefined },
+      input: OrchestrationSearchThreadsInput & {
+        readonly projectId?: ProjectId | undefined;
+        readonly filters?: ThreadSearchFilters | undefined;
+      },
     ) => Effect.Effect<{ readonly matches: ReadonlyArray<ThreadSearchHit> }, ThreadSearchError>;
     /**
      * The settled threads before `before` that clients omitting older settled threads should
@@ -981,6 +1008,7 @@ export const make = Effect.gen(function* () {
       readonly excludedThreadIds?: ReadonlySet<ThreadId>;
       /** Off for an agent's search, which has no use for the user's picks. */
       readonly picks?: boolean;
+      readonly filters?: ThreadSearchFilters | undefined;
     },
   ) {
     // One message per thread: the best word match, then what the user wrote,
@@ -1011,6 +1039,11 @@ export const make = Effect.gen(function* () {
           ...messageSearch,
           projectIds: input.projectIds,
           excludedThreadIds: [...(input.excludedThreadIds ?? [])],
+          ...(input.filters?.providerInstanceIds === undefined
+            ? {}
+            : { providerInstanceIds: input.filters.providerInstanceIds }),
+          ...(input.filters?.after === undefined ? {} : { after: input.filters.after }),
+          ...(input.filters?.before === undefined ? {} : { before: input.filters.before }),
         });
       }),
     );
@@ -1098,8 +1131,36 @@ export const make = Effect.gen(function* () {
     };
   });
 
-  const search: ThreadSearch["Service"]["search"] = (input) =>
-    searchMessages({ ...input, projectIds: input.projectIds ?? null });
+  const { searchActions, searchArchivedMessages } = makeActionSearch(sql, buildSearchSnippet);
+  const beyondMessages = (input: ActionSearchInput & { readonly limit: number }) =>
+    Effect.all([searchArchivedMessages(input), searchActions(input)]).pipe(
+      Effect.map(([archived, actions]) => mergeThreadMatches(archived, actions)),
+      Effect.mapError((cause) => new ThreadSearchError({ operation: "query", cause })),
+    );
+  const searchesMessages = (filters: ThreadSearchFilters | undefined) =>
+    filters?.kind === undefined || filters.kind === "messages";
+
+  const search: ThreadSearch["Service"]["search"] = Effect.fn("ThreadSearch.searchAll")(
+    function* (input) {
+      const { projectIds = null, filters } = input;
+      const messages = searchesMessages(filters)
+        ? yield* searchMessages({ ...input, projectIds })
+        : { matches: [] };
+      if (input.actions !== true) return messages;
+      const others = yield* beyondMessages({
+        query: input.query,
+        projectIds,
+        filters,
+        limit: input.limit ?? 50,
+      });
+      return {
+        matches: mergeThreadMatches<OrchestrationThreadSearchMatch>(
+          messages.matches,
+          others.map(({ title: _title, ...match }) => match),
+        ),
+      };
+    },
+  );
 
   const rankTitles = Effect.fn("ThreadSearch.rankTitles")(function* <
     Row extends CachedSubject,
@@ -1230,19 +1291,48 @@ export const make = Effect.gen(function* () {
     // The message slots are for threads the titles miss: a weaker title match
     // found again by its messages would push out a better one.
     const shown = new Set(titleRanked.map(({ item }) => item.base.id));
+    const projectIds = input.projectId === undefined ? null : [input.projectId];
     const { matches } = yield* searchMessages({
       query: input.query,
       limit: 50,
-      projectIds: input.projectId === undefined ? null : [input.projectId],
+      projectIds,
       excludedThreadIds: shown,
       picks: false,
+      filters: input.filters,
     });
-    const messageHits = matches
+    const messageHits: ThreadSearchHit[] = matches
       .filter((match) => titleById.has(match.threadId))
       .map(({ quality: _quality, hits: _hits, messageId: _messageId, ...match }) => ({
         ...match,
         title: titleById.get(match.threadId)!,
       }));
+    const written = new Set(messageHits.map((hit) => hit.threadId));
+    const others = yield* beyondMessages({
+      query: input.query,
+      projectIds,
+      filters: input.filters,
+      limit: 50,
+    });
+    for (const {
+      threadId,
+      projectId,
+      title,
+      source,
+      snippet,
+      messageCreatedAt,
+      action,
+    } of others) {
+      if (shown.has(threadId) || written.has(threadId)) continue;
+      messageHits.push({
+        threadId,
+        projectId,
+        title,
+        source,
+        snippet,
+        messageCreatedAt,
+        ...(action === undefined ? {} : { did: action.kind }),
+      });
+    }
     // Titles come first, but a fifth of the slots stay for message matches,
     // as the palette keeps its "In messages" section.
     const messageSlots = Math.min(messageHits.length, Math.floor(limit / 5));

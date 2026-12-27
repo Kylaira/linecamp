@@ -17,6 +17,8 @@ export const AgentSessionImportSource = Schema.Struct({
   // records stored a number.
   inode: Schema.NullOr(Schema.Union([Schema.String, Schema.Number])),
   birthtimeMs: Schema.NullOr(Schema.Number),
+  /** How much of the transcript the import kept; records from before this was counted omit it. */
+  history: Schema.optionalKey(Schema.Number),
 });
 export type AgentSessionImportSource = typeof AgentSessionImportSource.Type;
 

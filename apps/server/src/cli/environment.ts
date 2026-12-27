@@ -221,7 +221,9 @@ const environmentLinkCommand = Command.make("link", {
     Argument.optional,
   ),
   alternateUrl: Flag.String("url").pipe(
-    Flag.withDescription("Another address for the same environment, tried after the first."),
+    Flag.withDescription(
+      "Another address for the same environment. An encrypted one is used instead of a plain http LAN address.",
+    ),
     Flag.atLeast(0),
   ),
   pairingCode: Flag.String("pairing-code").pipe(
@@ -242,7 +244,7 @@ const environmentLinkCommand = Command.make("link", {
   ),
 }).pipe(
   Command.withDescription(
-    "Link another LineCamp environment, so agents here can work there. It shows up there under Authorized clients in Settings → Sharing & access, where it can be revoked.",
+    "Link another LineCamp environment, so agents here can work there. It shows up there under Clients in Settings → Sharing & access, where it can be revoked.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {

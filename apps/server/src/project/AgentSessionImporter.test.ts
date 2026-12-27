@@ -192,6 +192,7 @@ const seedOwner = Effect.fn(function* (
 const makeSnapshotRuntime = (
   input: ProviderAdapter.ProviderAdapterOpenSessionInput,
   readThreadSnapshot: ProviderAdapter.ProviderAdapterSessionRuntime["readThreadSnapshot"],
+  canReadThreadSnapshot = true,
 ): ProviderAdapter.ProviderAdapterSessionRuntime => ({
   instanceId: CODEX_MODEL_SELECTION.instanceId,
   driver: ProviderDriverKind.make("codex"),
@@ -203,7 +204,10 @@ const makeSnapshotRuntime = (
     status: "ready",
     cwd: input.runtimePolicy.cwd ?? "/workspace/project",
     model: CODEX_MODEL_SELECTION.model,
-    capabilities: CodexProviderCapabilities,
+    capabilities: {
+      ...CodexProviderCapabilities,
+      threads: { ...CodexProviderCapabilities.threads, canReadThreadSnapshot },
+    },
     createdAt: now,
     updatedAt: now,
     lastError: null,
@@ -722,6 +726,45 @@ it.effect("re-import brings back an import thread deleted with its previous proj
   }).pipe(Effect.scoped, Effect.provide(persistence)),
 );
 
+it.effect("fills an earlier, shorter import in with the rest of its transcript, in order", () =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const short = candidate(CLAUDE_MODEL_SELECTION, "5f0c1c2e-7d0c-4b1e-9b59-0d8f3f1f2a77");
+    const threadId = importId(short);
+    yield* (yield* makeImporter([short])).run;
+
+    const full = candidate(CLAUDE_MODEL_SELECTION, short.source.providerSessionId);
+    const source = { ...full.source, history: AgentSessionScanner.IMPORT_HISTORY_VERSION };
+    const step = (role: "command" | "file_change", text: string) => ({
+      role,
+      text,
+      createdAt: timestamp,
+    });
+    const messages = [
+      full.thread.messages[0]!,
+      { role: "assistant" as const, text: "Looking", createdAt: timestamp },
+      step("command", "git status"),
+      step("file_change", "src/a.ts"),
+      full.thread.messages[1]!,
+    ];
+    yield* (yield* makeImporter([{ ...full, source, thread: { ...full.thread, messages } }])).run;
+
+    const records = yield* projections.getThreadRecords(threadId, ["messages", "turnItems"]);
+    expect(records.messages.map((message) => message.text)).toEqual(["Fix it", "Looking", "Fixed"]);
+    expect(
+      records.turnItems.map((item) =>
+        item.type === "command_execution"
+          ? item.input
+          : item.type === "file_change"
+            ? item.fileName
+            : "text" in item
+              ? item.text
+              : item.type,
+      ),
+    ).toEqual(["Fix it", "Looking", "git status", "src/a.ts", "Fixed"]);
+  }).pipe(Effect.scoped, Effect.provide(persistence)),
+);
+
 it.effect("re-import leaves an import thread that has runs at its stored messages", () =>
   Effect.gen(function* () {
     const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -890,6 +933,7 @@ it.effect(
       expect(opened[1]).toMatchObject({
         threadId,
         initialNativeThreadId: source.source.providerSessionId,
+        requireExistingSession: true,
         runtimePolicy: { cwd: "/workspace/project" },
       });
       // Forks keep run-less history only for this origin.
@@ -911,6 +955,45 @@ it.effect(
         ["assistant_message", null, "Fixed it"],
       ]);
     }).pipe(Effect.scoped, Effect.provide(persistence)),
+);
+
+it.effect("only marks empty native history as imported when the agent can replay it", () =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = yield* seedOwner(candidate(CODEX_MODEL_SELECTION, "resume-only"));
+    let canReplay = false;
+    const adapter = makeSnapshotAdapter((input) =>
+      Effect.succeed(
+        makeSnapshotRuntime(
+          input,
+          ({ providerThread }) =>
+            Effect.succeed({
+              providerThread,
+              providerTurns: [],
+              runtimeRequests: [],
+              messages: [],
+            }),
+          canReplay,
+        ),
+      ),
+    );
+    const importer = yield* makeImporter([], Effect.void, () => Effect.succeed(adapter));
+    const importHistory = importer.importNativeHistory({
+      threadId,
+      workspaceRoot: "/workspace/project",
+    });
+
+    expect((yield* Effect.flip(importHistory))._tag).toBe("NativeHistoryUnsupportedError");
+    expect(
+      (yield* projections.getThreadRecords(threadId, [])).thread.historyOrigin,
+    ).toBeUndefined();
+
+    canReplay = true;
+    expect(yield* importHistory).toBe(0);
+    expect((yield* projections.getThreadRecords(threadId, [])).thread.historyOrigin).toBe(
+      "v1_import",
+    );
+  }).pipe(Effect.scoped, Effect.provide(persistence)),
 );
 
 it.effect("releases the ACP import lock when a native session never answers", () =>

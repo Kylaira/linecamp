@@ -6,6 +6,7 @@ import {
   type SearchMatchHint,
   type SearchRange,
 } from "@linecamp/shared/paletteSearch";
+import type { ThreadSearchActionKind } from "@linecamp/contracts/threadSearch";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 
@@ -53,9 +54,31 @@ export function ThreadSearchMatchExcerpt(props: {
     readonly source: "user" | "assistant";
     readonly snippet: string;
     readonly query: string;
+    readonly action?: ThreadSearchActionKind | undefined;
   };
 }) {
+  const { action } = props.match;
   const isUser = props.match.source === "user";
+  if (action !== undefined) {
+    return (
+      <span className="flex min-w-0 gap-1 text-xs text-muted-foreground/85">
+        <span className="shrink-0 text-warning-foreground">
+          {action === "command" ? (
+            <T>Ran:</T>
+          ) : action === "file" ? (
+            <T>Changed:</T>
+          ) : (
+            <T context="an agent used a tool">Used:</T>
+          )}
+        </span>
+        <HighlightedSearchText
+          text={props.match.snippet}
+          ranges={findSearchTokenRanges(props.match.snippet, props.match.query)}
+          direction="ltr"
+        />
+      </span>
+    );
+  }
   return (
     <span className="flex min-w-0 gap-1 text-xs text-muted-foreground/85">
       <span className={cn("shrink-0", isUser ? "text-info-foreground" : "text-success-foreground")}>

@@ -5,6 +5,7 @@ import * as CoordinatorAuthorization from "./auth/CoordinatorAuthorization.ts";
 import * as CoordinatorPolicy from "./auth/CoordinatorPolicy.ts";
 import * as WorkspaceOwner from "./auth/WorkspaceOwner.ts";
 import * as Rooms from "./rooms/Rooms.ts";
+import * as RoomHandoffs from "./rooms/RoomHandoffs.ts";
 import * as LiveAgentThreads from "./liveAgents/LiveAgentThreads.ts";
 import * as LiveAgents from "./liveAgents/LiveAgents.ts";
 import * as Alerts from "./alerts/Alerts.ts";
@@ -19,6 +20,7 @@ import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.t
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
+import * as AgentPullRequestEnds from "./orchestration-v2/AgentPullRequestEnds.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
@@ -45,7 +47,6 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
@@ -53,7 +54,9 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "./background/HostPowerMonitor.ts";
 import * as KeepAwake from "./background/KeepAwake.ts";
+import * as HostTimeZone from "./scheduling/HostTimeZone.ts";
 import * as ServerConfig from "./config.ts";
+import * as OutboundHttp from "./outboundHttp.ts";
 import { withRootRequestSpans, withUntracedRequests } from "./http.ts";
 import * as ServerHttp from "./http.ts";
 import {
@@ -274,11 +277,13 @@ import * as MuseUsageHome from "@linecamp/provider-muse/server/MuseUsageHome";
 import * as CursorAccountReader from "@linecamp/provider-cursor/server/CursorAccountReader";
 import * as CursorUsageAccounts from "@linecamp/provider-cursor/server/CursorUsageAccounts";
 import * as UsageService from "./usage/UsageService.ts";
+import * as WrappedService from "./wrapped/WrappedService.ts";
 import * as CodexUsageHistory from "./usage/CodexUsageHistory.ts";
 import * as RuntimeLayer from "./orchestration-v2/runtimeLayer.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as WorkflowForge from "./workflows/WorkflowForge.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
+import * as ActionSearch from "./orchestration-v2/ActionSearch.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as PendingSettleScripts from "./orchestration-v2/PendingSettleScripts.ts";
 import * as ThreadSettlementService from "./orchestration-v2/ThreadSettlementService.ts";
@@ -745,6 +750,8 @@ const layerOrchestrationApplication = Layer.merge(
   NativeChildWorkQuery.layer,
 ).pipe(Layer.provideMerge(layerCheckpointStore), Layer.provideMerge(layerOrchestrationV2Runtime));
 
+const layerRoomHandoffs = RoomHandoffs.layerLoop.pipe(Layer.provideMerge(RoomHandoffs.layer));
+
 const layerThreadSettlementWorker = Layer.effectDiscard(
   ThreadSettlementService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(layerPullRequestService), Layer.provide(ProjectionStoreV2.layer));
@@ -820,10 +827,18 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ).pipe(Layer.provide(AlertTriggers.layer), Layer.provideMerge(Alerts.layer)),
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
   HeldHooksWaker.layer,
+  HostTimeZone.layer,
   layerThreadSettlementWorker,
   layerIdleCompactionWorker,
   StorageCleanup.layer.pipe(
-    Layer.provide(Layer.merge(ProjectionStoreV2.layer, ThreadCommandExecutor.layer)),
+    Layer.provide(
+      Layer.mergeAll(
+        ProjectionStoreV2.layer,
+        ThreadCommandExecutor.layer,
+        RuntimeLayer.layerEventSink,
+        IdAllocator.layer,
+      ),
+    ),
   ),
   DatabaseStorage.layer.pipe(
     Layer.provide(ProjectionMaintenance.layer),
@@ -849,6 +864,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ).pipe(
     Layer.provide(PullRequestWatchReactor.layer),
+    Layer.provide(AgentPullRequestEnds.layer),
     Layer.provide(layerPullRequestService),
     Layer.provide(ProjectionStoreV2.layer),
   ),
@@ -901,7 +917,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
         layerOrchestrationApplication,
         RuntimeLayer.layerAgentProfiles,
         LiveAgents.layer,
-        Rooms.layer.pipe(
+        Layer.merge(Rooms.layer, layerRoomHandoffs).pipe(
           Layer.provide(
             RoomConversationAdmission.layer.pipe(Layer.provide(layerOrchestrationApplication)),
           ),
@@ -914,7 +930,13 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.provideMerge(RuntimeLayer.layerEventInfrastructure),
     // Settlement registers queued settle scripts in PendingSettleScripts; storage cleanup reads them.
     Layer.provideMerge(
-      Layer.mergeAll(ProjectStore.layer, ThreadSearch.layer, PendingSettleScripts.layer),
+      Layer.mergeAll(
+        ProjectStore.layer,
+        ThreadSearch.layer,
+        ActionSearch.layerIndexer,
+        PendingSettleScripts.layer,
+        WrappedService.layer,
+      ),
     ),
     Layer.provideMerge(SecretCheck.layer),
     Layer.provideMerge(SecretResolver.layer),
@@ -1173,6 +1195,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerSelfUpdate.layer.pipe(
       Layer.provide(layerDesktopAppUpdate),
       Layer.provide(ServerSecretStore.layer),
+      Layer.provideMerge(ServerSelfUpdate.layerRefusedUpdates),
     ),
   ),
   Layer.provide(ProviderMaintenanceRunner.layer),
@@ -1322,10 +1345,10 @@ export const layerApplication = Layer.unwrap(
             const localOrigin = `http://${loopbackUrlHostForAddress(address)}:${address.port}`;
             const endpointRuntime = yield* CloudManagedEndpointRuntime.CloudManagedEndpointRuntime;
             const runManagedTunnelRecovery = yield* makeManagedTunnelRecovery({
-              recover: (config, { onRelayRequest }) =>
+              recover: (config, context) =>
                 cloudLink.recoverManagedTunnel(localOrigin, config, {
                   retryRuntimeFailures: true,
-                  onRelayRequest,
+                  ...context,
                 }),
               isRetryable: (error) =>
                 CloudLink.shouldRetryCloudLink(error) &&
@@ -1579,7 +1602,7 @@ export const layerApplication = Layer.unwrap(
       ),
       Layer.provide(DatabaseMigrationProgress.layer),
       Layer.provide(layerApplicationObservability),
-      Layer.provideMerge(FetchHttpClient.layer),
+      Layer.provideMerge(OutboundHttp.layerHttpClient),
       Layer.provide(VcsProcess.layer),
       Layer.provideMerge(AgentScopeLive.layer),
       Layer.provideMerge(layerPlatformServices),

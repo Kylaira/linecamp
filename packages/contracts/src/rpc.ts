@@ -25,6 +25,8 @@ import {
   RoomHistory,
   RoomSetArchived,
   RoomSetTaskProject,
+  RoomSetAgentHandoffs,
+  RoomHandoffTarget,
   RoomSetMember,
   RoomError,
 } from "./room.ts";
@@ -317,6 +319,7 @@ import {
   GuestShareCreateError,
   GuestShareCreateInput,
   GuestShareCreateResult,
+  GuestShareListResult,
 } from "./guestShare.ts";
 import { PullRequestReviewGuideResult } from "./pullRequestReviewGuide.ts";
 import {
@@ -514,6 +517,7 @@ import {
   ProviderConsumeResetCreditResult,
 } from "./providerUsageLimits.ts";
 import { UsagePricing, UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
+import { WrappedHistory, WrappedReadError } from "./wrapped.ts";
 import {
   StorageCleanupReport,
   DatabaseReclaimError,
@@ -739,6 +743,9 @@ export const WS_METHODS = {
   roomsSetArchived: "rooms.setArchived",
   roomsSetTaskProject: "rooms.setTaskProject",
   roomsSetMember: "rooms.setMember",
+  roomsSetAgentHandoffs: "rooms.setAgentHandoffs",
+  roomsResumeHandoff: "rooms.resumeHandoff",
+  roomsStopHandoffs: "rooms.stopHandoffs",
   agentAssignmentsAccept: "agentAssignments.accept",
   agentAssignmentsGet: "agentAssignments.get",
   agentAssignmentsList: "agentAssignments.list",
@@ -813,6 +820,7 @@ export const WS_METHODS = {
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
+  serverGetWrappedHistory: "server.getWrappedHistory",
 
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
@@ -839,6 +847,7 @@ export const WS_METHODS = {
   secretsStorePasted: "secrets.storePasted",
   agentFeedbackAnswerRequest: "agentFeedback.answerRequest",
   guestShareCreate: "guestShare.create",
+  guestShareList: "guestShare.list",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
 
@@ -1265,6 +1274,18 @@ const WsRoomsSetArchivedRpc = Rpc.make(WS_METHODS.roomsSetArchived, {
 const WsRoomsSetTaskProjectRpc = Rpc.make(WS_METHODS.roomsSetTaskProject, {
   payload: RoomSetTaskProject,
   success: Room,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsRoomsSetAgentHandoffsRpc = Rpc.make(WS_METHODS.roomsSetAgentHandoffs, {
+  payload: RoomSetAgentHandoffs,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsRoomsResumeHandoffRpc = Rpc.make(WS_METHODS.roomsResumeHandoff, {
+  payload: RoomHandoffTarget,
+  error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+const WsRoomsStopHandoffsRpc = Rpc.make(WS_METHODS.roomsStopHandoffs, {
+  payload: RoomHandoffTarget,
   error: Schema.Union([RoomError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
 });
 const WsRoomsSetMemberRpc = Rpc.make(WS_METHODS.roomsSetMember, {
@@ -1703,6 +1724,12 @@ const WsServerRefreshUsageRatesRpc = Rpc.make(WS_METHODS.serverRefreshUsageRates
   payload: Schema.Struct({}),
   success: UsagePricing,
   error: EnvironmentAuthorizationError,
+});
+
+const WsServerGetWrappedHistoryRpc = Rpc.make(WS_METHODS.serverGetWrappedHistory, {
+  payload: Schema.Struct({}),
+  success: WrappedHistory,
+  error: Schema.Union([EnvironmentAuthorizationError, WrappedReadError]),
 });
 
 const WsServerSignalProcessRpc = Rpc.make(WS_METHODS.serverSignalProcess, {
@@ -3083,6 +3110,12 @@ const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
   error: Schema.Union([GuestShareCreateError, EnvironmentAuthorizationError]),
 });
 
+const WsGuestShareListRpc = Rpc.make(WS_METHODS.guestShareList, {
+  payload: Schema.Struct({}),
+  success: GuestShareListResult,
+  error: Schema.Union([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError]),
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -3153,6 +3186,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssueTrackersConnectRpc,
   WsIssueTrackersBindProjectRpc,
   WsGuestShareCreateRpc,
+  WsGuestShareListRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
   WsServerRefreshProvidersRpc,
@@ -3194,6 +3228,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsRoomsSetArchivedRpc,
   WsRoomsSetTaskProjectRpc,
   WsRoomsSetMemberRpc,
+  WsRoomsSetAgentHandoffsRpc,
+  WsRoomsResumeHandoffRpc,
+  WsRoomsStopHandoffsRpc,
   WsAgentAssignmentsAcceptRpc,
   WsAgentAssignmentsGetRpc,
   WsAgentAssignmentsListRpc,
@@ -3267,6 +3304,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerPrepareTriageRpc,
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,
+  WsServerGetWrappedHistoryRpc,
   WsServerSignalProcessRpc,
   WsWorkflowsSubscribeRpc,
   WsWorkflowsCountsRpc,

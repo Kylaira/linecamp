@@ -47,6 +47,9 @@ export interface RoomPort {
   archive(roomId: string, archived: boolean): Promise<Room>;
   member(roomId: string, profileId: string, present: boolean): Promise<RoomDetail>;
   taskProject?(roomId: string, projectId: ProjectId | null): Promise<Room>;
+  agentHandoffs?(roomId: string, limit: number): Promise<unknown>;
+  resumeHandoff?(roomId: string, messageId: string): Promise<unknown>;
+  stopHandoffs?(roomId: string, messageId: string): Promise<unknown>;
   createLive?(input: LiveAgentCreate): Promise<LiveAgentCode>;
   renewLiveCode?(profileId: string): Promise<LiveAgentCode>;
   inviteLive?(roomId: string): Promise<LiveAgentInvite>;
@@ -62,6 +65,8 @@ export interface RoomView {
   readonly agentHost: EnvironmentId | null;
   readonly savedAgent: AgentProfile | null;
   readonly access: "checking" | "allowed" | "denied";
+  /** Allowed, or allowed until a moment ago and being asked again. For display only. */
+  readonly shown: boolean;
   readonly title: string;
   readonly createMemberIds: readonly string[];
   readonly createPending: boolean;
@@ -93,6 +98,7 @@ const empty = (): RoomView => ({
   liveCode: null,
   invite: null,
   access: "checking",
+  shown: false,
   title: "",
   createMemberIds: [],
   createPending: false,
@@ -116,6 +122,8 @@ const empty = (): RoomView => ({
   history: { _tag: "Initial" },
   profiles: { _tag: "Initial" },
 });
+// The same time a reconnecting device keeps its threads (`ACCESS_RECHECK_GRACE_MS`).
+const SHOWN_WHILE_CHECKING_MS = 10_000;
 /** One memory-only owner boundary. Views may detach without discarding uncertain writes. */
 export class RoomController {
   private value = empty();
@@ -135,6 +143,7 @@ export class RoomController {
   private stopMentionSupport: (() => void) | undefined;
   private supportsMentions = false;
   private stopUpdates: (() => void) | undefined;
+  private hideTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly port: RoomPort;
   private readonly newId: () => string;
   constructor(port: RoomPort, newId: () => string) {
@@ -170,6 +179,7 @@ export class RoomController {
     for (const listener of this.listeners) listener();
   }
   clear() {
+    clearTimeout(this.hideTimer);
     this.suggestionEpoch++;
     this.epoch++;
     this.load++;
@@ -194,8 +204,32 @@ export class RoomController {
     };
     for (const listener of this.listeners) listener();
   }
-  checking() {
+  /** `refused` hides what is shown at once, and keeps the drafts for when it is let in again. */
+  checking(refused = false) {
+    if (refused) {
+      clearTimeout(this.hideTimer);
+      this.load++;
+      this.patch({ access: "checking", shown: false });
+      return;
+    }
+    if (this.value.access === "allowed") {
+      // What was on its way fails with the connection. Its answer must not replace what is shown.
+      this.load++;
+      this.hideUnlessAnswered();
+    }
     this.patch({ access: "checking" });
+  }
+  private hideUnlessAnswered() {
+    clearTimeout(this.hideTimer);
+    // oxlint-disable-next-line effecttsgo/global-date -- this controller is plain, not an Effect
+    const startedAt = Date.now();
+    // oxlint-disable-next-line effecttsgo/global-timers -- this controller is plain, not an Effect
+    this.hideTimer = setTimeout(() => {
+      // A suspended app's timer fires late, before it could ask anyone. It gets its time again.
+      // oxlint-disable-next-line effecttsgo/global-date -- this controller is plain, not an Effect
+      if (Date.now() - startedAt > SHOWN_WHILE_CHECKING_MS * 1.5) this.hideUnlessAnswered();
+      else this.patch({ shown: false });
+    }, SHOWN_WHILE_CHECKING_MS);
   }
   authorize(authority: WorkspaceOwnerAccess) {
     if (!authority) {
@@ -209,7 +243,8 @@ export class RoomController {
     )
       this.clear();
     this.authority = authority;
-    this.patch({ access: "allowed" });
+    clearTimeout(this.hideTimer);
+    this.patch({ access: "allowed", shown: true });
     void this.refresh();
   }
   setMentionSupport(enabled: boolean) {
@@ -646,6 +681,26 @@ export class RoomController {
     return this.mutate(
       () => taskProject(selected, projectId),
       (room) => this.patch({ detail: { _tag: "Success", value: { ...detail.value, room } } }),
+    );
+  }
+  /** How many times in a row agents may ask each other in this room. 0 turns it off. */
+  setAgentHandoffs(limit: number) {
+    return this.inSelectedRoom((roomId) => this.port.agentHandoffs?.(roomId, limit));
+  }
+  /** Lets agents go on after they reached the limit. */
+  resumeHandoff(messageId: string) {
+    return this.inSelectedRoom((roomId) => this.port.resumeHandoff?.(roomId, messageId));
+  }
+  /** Ends all work that agents asked of each other for the same message from a person. */
+  stopHandoffs(messageId: string) {
+    return this.inSelectedRoom((roomId) => this.port.stopHandoffs?.(roomId, messageId));
+  }
+  private inSelectedRoom(action: (roomId: string) => Promise<unknown> | undefined) {
+    const { selected } = this.value;
+    if (!selected) return Promise.resolve();
+    return this.mutate(
+      async () => action(selected),
+      () => {},
     );
   }
   setupAgent(agentSetup: RoomView["agentSetup"], agentHost: EnvironmentId | null = null) {

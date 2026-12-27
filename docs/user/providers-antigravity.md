@@ -2,6 +2,8 @@
 
 LineCamp runs Google's official Antigravity ACP agent on your selected environment, with a CLI installation and sign-in separate from your terminal or IDE.
 
+To bring an Antigravity session you already have open into a room, [invite it](./rooms.md#connect-an-agent-that-is-already-running). That needs none of the setup below.
+
 ## Set up Antigravity
 
 Click **Set up** next to Antigravity on the Welcome page. It turns Antigravity on, installs Google's Antigravity CLI, then starts Google sign-in. If Google's installer fails or your platform has none, LineCamp downloads its managed runtime instead.
@@ -13,7 +15,7 @@ To set it up from Settings:
 3. Click **Sign in** and complete browser sign-in. Wait for LineCamp to confirm access and load models.
 
 - **Remote sign-in**: Paste the temporary code (or full URL) from Google's completion page into LineCamp's code field.
-- **Manual binary**: LineCamp prefers a compatible `agy` on `PATH` and falls back to the managed runtime. To pin a specific executable, install [Antigravity CLI](https://antigravity.google/docs/getting-started) and set **Binary path**.
+- **Manual binary**: LineCamp prefers a compatible `agy` on `PATH` and falls back to the managed runtime. To pin a specific executable, install [Antigravity CLI](https://antigravity.google/docs/getting-started) and set **Command**.
 - **Updates**: Outdated standalone `PATH` installs (writable native `~/.local/bin/agy` or `%LOCALAPPDATA%\agy\bin\agy.exe`, updated via `agy update`) and managed runtimes update with your other providers from the sidebar **Update** button (see [Updating](updating.md)) or provider settings; package-managed, wrapped, read-only, or custom-path installs must be updated manually. LineCamp requires Antigravity **1.5.1+** (1.5.22+ recommended); running managed threads finish on their original runtime.
 
 ### Sign-in methods

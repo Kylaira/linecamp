@@ -2,6 +2,7 @@ import {
   DEFAULT_THREAD_SWIPES,
   ThreadSwipePreferences,
 } from "@linecamp/client-runtime/state/thread-list";
+import { ModelOptionMemory } from "@linecamp/client-runtime/model-option-memory";
 import { ReviewPromptHistory } from "@linecamp/client-runtime/app-store";
 import { HostPressureDismissal } from "@linecamp/client-runtime/host-pressure-dismissals";
 import {
@@ -12,6 +13,7 @@ import { SavedViewIdentity } from "@linecamp/client-runtime/saved-views";
 import { readSearchQueryHistory } from "@linecamp/client-runtime/search-query-history";
 import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import { IssueInvolvement, IssueListSort, IssueListState } from "@linecamp/contracts/issue";
+import { ModelSelection } from "@linecamp/contracts/modelSelection";
 import { PullRequestMergeMethod } from "@linecamp/contracts/pullRequest";
 import { SidebarProjectGroupingMode, ToolCallVisibility } from "@linecamp/contracts/settings";
 import * as Option from "effect/Option";
@@ -268,10 +270,14 @@ const Preferences = Schema.Struct({
   sidebarSettledClearedThrough: Schema.NullOr(Schema.String),
   workingShelfEnabled: Schema.Boolean,
   boringSidebarEnabled: Schema.Boolean,
+  foldBackgroundUpdates: Schema.Boolean,
   /** Set once the Labs page's experimental-features notice is dismissed. */
   labsWarningAccepted: Schema.Boolean,
   useLastProjectForNewThreads: Schema.Boolean,
   lastThreadProject: Schema.NullOr(ThreadProjectRef),
+  /** The model and options last picked for a new chat, which the next one starts on. */
+  lastModelSelection: Schema.NullOr(ModelSelection),
+  modelOptionMemory: ModelOptionMemory,
   navigationTabOrder: Schema.Array(NavigationTabSchema),
   hiddenNavigationTabs: Schema.Array(NavigationTabSchema),
   threadSwipes: ThreadSwipePreferences,
@@ -293,6 +299,7 @@ const Preferences = Schema.Struct({
   hostPressureDismissals: Schema.Array(HostPressureDismissal),
   /** The store release whose update notice was closed. */
   dismissedStoreUpdate: Schema.NullOr(Schema.String),
+  openedWrapped2026: Schema.Boolean,
   reviewPrompt: Schema.NullOr(ReviewPromptHistory),
   /** Per-environment watermark of LineCamp Connect devices already noticed on this phone. */
   connectDevicesSeenThrough: Schema.Record(Schema.String, Schema.Number),
@@ -344,9 +351,12 @@ export const DEFAULT_PREFERENCES: Preferences = {
   sidebarSettledClearedThrough: null,
   workingShelfEnabled: true,
   boringSidebarEnabled: false,
+  foldBackgroundUpdates: false,
   labsWarningAccepted: false,
   useLastProjectForNewThreads: true,
   lastThreadProject: null,
+  lastModelSelection: null,
+  modelOptionMemory: {},
   navigationTabOrder: [],
   hiddenNavigationTabs: [],
   threadSwipes: DEFAULT_THREAD_SWIPES,
@@ -362,6 +372,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   workflowQuestionKind: null,
   hostPressureDismissals: [],
   dismissedStoreUpdate: null,
+  openedWrapped2026: false,
   reviewPrompt: null,
   connectDevicesSeenThrough: {},
   microphones: [],
@@ -540,6 +551,10 @@ export function decodePreferences(raw: string | undefined): Preferences {
       record.boringSidebarEnabled,
       DEFAULT_PREFERENCES.boringSidebarEnabled,
     ),
+    foldBackgroundUpdates: boolOr(
+      record.foldBackgroundUpdates,
+      DEFAULT_PREFERENCES.foldBackgroundUpdates,
+    ),
     labsWarningAccepted: boolOr(
       record.labsWarningAccepted,
       DEFAULT_PREFERENCES.labsWarningAccepted,
@@ -552,6 +567,16 @@ export function decodePreferences(raw: string | undefined): Preferences {
       ThreadProjectRef,
       record.lastThreadProject,
       DEFAULT_PREFERENCES.lastThreadProject,
+    ),
+    lastModelSelection: nullableFieldOr(
+      ModelSelection,
+      record.lastModelSelection,
+      DEFAULT_PREFERENCES.lastModelSelection,
+    ),
+    modelOptionMemory: fieldOr(
+      ModelOptionMemory,
+      record.modelOptionMemory,
+      DEFAULT_PREFERENCES.modelOptionMemory,
     ),
     navigationTabOrder: decodeNavigationTabs(record.navigationTabOrder),
     hiddenNavigationTabs: decodeNavigationTabs(record.hiddenNavigationTabs),
@@ -602,6 +627,7 @@ export function decodePreferences(raw: string | undefined): Preferences {
       record.dismissedStoreUpdate,
       DEFAULT_PREFERENCES.dismissedStoreUpdate,
     ),
+    openedWrapped2026: boolOr(record.openedWrapped2026, DEFAULT_PREFERENCES.openedWrapped2026),
     reviewPrompt: nullableFieldOr(
       ReviewPromptHistory,
       record.reviewPrompt,

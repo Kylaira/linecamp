@@ -171,7 +171,7 @@ export function RoomComposer({
             icon="arrow.up"
             variant="primary"
             size={chrome.controlSize}
-            disabled={busy || !writable || !text.trim()}
+            disabled={busy || !writable || view.access !== "allowed" || !text.trim()}
             onPress={() => void controller.post()}
           />
         </View>

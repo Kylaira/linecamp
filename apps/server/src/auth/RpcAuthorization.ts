@@ -47,6 +47,7 @@ import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 import { isProviderSignOutPrompt } from "../orchestration-v2/CommandPolicy.ts";
+import { isOutsideReach, ReadConfinement } from "../workspace/ReadConfinement.ts";
 
 type WsRpcMethod = RpcGroup.Rpcs<typeof WsRpcGroup>["_tag"];
 
@@ -172,6 +173,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverRetryResourceTelemetry]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverGetUsageSummary]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverRefreshUsageRates]: AuthDiagnosticsReadScope,
+  [WS_METHODS.serverGetWrappedHistory]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverSignalProcess]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverReportClientActivity]: AuthOrchestrationReadScope,
   [WS_METHODS.serverReportClientError]: AuthOrchestrationReadScope,
@@ -206,6 +208,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.issuesTemplates]: AuthOrchestrationReadScope,
   [WS_METHODS.issuesCandidates]: AuthOrchestrationReadScope,
   [WS_METHODS.issuesLinkedThreads]: AuthOrchestrationReadScope,
+  [WS_METHODS.guestShareList]: AuthOrchestrationReadScope,
   [WS_METHODS.issueTrackersList]: AuthOrchestrationReadScope,
   [WS_METHODS.issueTrackersConnect]: AuthSettingsWriteScope,
   [WS_METHODS.issueTrackersBindProject]: AuthSettingsWriteScope,
@@ -375,6 +378,9 @@ const requiredScopesForRpcCall = (
   if (method === WS_METHODS.serverRetryResourceTelemetry) {
     return [AuthEnvironmentMaintainScope, AuthDiagnosticsReadScope];
   }
+  if (method === WS_METHODS.serverGetWrappedHistory) {
+    return [AuthDiagnosticsReadScope, AuthOrchestrationReadScope];
+  }
   if (method === WS_METHODS.assetsCreateUrl) {
     const { resource } = decodeAssetCreateUrlInput(payload);
     return [
@@ -417,6 +423,31 @@ const requiredScopesForRpcCall = (
     : scopes;
 };
 
+/** Reads that take a folder and have no empty answer; file reads check their own resolved paths. */
+const FOLDER_READ_FIELDS: Readonly<Record<string, string>> = {
+  [WS_METHODS.subscribeVcsStatus]: "cwd",
+  [WS_METHODS.subscribeVcsBranch]: "cwd",
+  [WS_METHODS.vcsRefreshBranch]: "cwd",
+  [WS_METHODS.vcsRefreshStatus]: "cwd",
+  [WS_METHODS.vcsListRefs]: "cwd",
+  [WS_METHODS.gitResolvePullRequest]: "cwd",
+  [WS_METHODS.sourceControlLookupRepository]: "cwd",
+  [WS_METHODS.sourceControlPublishHost]: "cwd",
+  [WS_METHODS.serverRefreshProviders]: "cwd",
+  [WS_METHODS.serverGetProviderRuntimeModeLimits]: "cwd",
+  [WS_METHODS.workspaceScanFolders]: "workspaceRoot",
+  [WS_METHODS.workspaceTaskFolder]: "worktreePath",
+};
+
+const requireFolderWithinReach = Effect.fnUntraced(function* (method: string, payload: unknown) {
+  const field = FOLDER_READ_FIELDS[method];
+  if (field === undefined) return;
+  const folder = (payload as Readonly<Record<string, unknown>>)[field];
+  if (typeof folder === "string" && (yield* isOutsideReach(folder))) {
+    return yield* rpcAuthorizationError(AuthFilesystemWriteScope);
+  }
+});
+
 /**
  * `onAuthorized` runs once after an authorized request succeeds; for a stream
  * RPC, that is when the stream completes. Every RPC passes through here, so it
@@ -429,16 +460,23 @@ export const layer = (
     requiredScopes: ReadonlyArray<AuthEnvironmentScope>,
   ) => Effect.Effect<void, CoordinatorTransportError>,
 ) =>
-  Layer.succeed(RpcScopeAuthorization)((effect, { rpc, payload }) => {
-    const requiredScopes = requiredScopesForRpcCall(rpc._tag, payload);
-    const requiredScope = requiredScopes.find((scope) => !scopes.includes(scope));
-    if (requiredScope !== undefined) return Effect.fail(rpcAuthorizationError(requiredScope));
-    const guarded =
-      authorize === undefined ? effect : Effect.andThen(authorize(requiredScopes), effect);
-    return onAuthorized === undefined
-      ? guarded
-      : Effect.tap(guarded, () => onAuthorized(rpc._tag, payload));
-  });
+  Layer.effect(
+    RpcScopeAuthorization,
+    // A request runs on its socket's fiber, which lacks this layer's context, so pass it on here.
+    Effect.map(ReadConfinement, (confinement) => (effect, { rpc, payload }) => {
+      const requiredScopes = requiredScopesForRpcCall(rpc._tag, payload);
+      const requiredScope = requiredScopes.find((scope) => !scopes.includes(scope));
+      if (requiredScope !== undefined) return Effect.fail(rpcAuthorizationError(requiredScope));
+      const reachable = Effect.andThen(requireFolderWithinReach(rpc._tag, payload), effect).pipe(
+        Effect.provideService(ReadConfinement, confinement),
+      );
+      const guarded =
+        authorize === undefined ? reachable : Effect.andThen(authorize(requiredScopes), reachable);
+      return onAuthorized === undefined
+        ? guarded
+        : Effect.tap(guarded, () => onAuthorized(rpc._tag, payload));
+    }),
+  );
 
 /** Retrying can install or restart tools even though ordinary listing is readable. */
 export const requiredScopeForDeviceList = (input: DeviceListInput): AuthEnvironmentScope =>

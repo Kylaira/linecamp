@@ -74,17 +74,17 @@ Threads on a machine with an older server cannot join a group until you update i
 
 ### Group threads by project (beta)
 
-Enable **Settings → Labs → Boring sidebar (group by project)** (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works). drop a thread on another project's folder to open **Move to project…** with that project chosen.
+Enable **Settings → Labs → Boring sidebar (group by project)** (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works). Drop a thread on another project's folder to open **Move to project…** with that project first.
 
 set **Settings → General → Project order** to **Manual**, then drag a project heading onto another heading to move the folder and its threads. Pinned projects stay above unpinned projects.
 
 ## Settle, snooze, and archive
 
-| Action      | When to use          | Effect                                                                                                                                         |
-| ----------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Settle**  | Task is done for now | Moves to **Settled**; stays searchable; any new message reactivates it. Closes idle terminals (and stops actions with `stopOnSettle: true`).   |
-| **Snooze**  | Defer until later    | Hides until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages.                  |
-| **Archive** | Out of the way       | Leaves sidebar and search; lives in **Settings → Archive**. Refuses new messages (including from agents and scheduled tasks) until unarchived. |
+| Action      | When to use          | Effect                                                                                                                                                                                 |
+| ----------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Settle**  | Task is done for now | Moves to **Settled**; stays searchable; any new message reactivates it. Closes idle terminals (and stops actions with `stopOnSettle: true`).                                           |
+| **Snooze**  | Defer until later    | Hides until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages.                                                          |
+| **Archive** | Out of the way       | Leaves sidebar and search, unless you choose **Include archived**; lives in **Settings → Archive**. Refuses new messages (including from agents and scheduled tasks) until unarchived. |
 
 Settled threads leave the sidebar after 7 days. This hides them on the device you are using and changes nothing else. Search still finds them. Threads that are pinned, working or waiting for you stay. In **Settings → General**, choose 30 days or turn it off, use **Clear all settled** to hide them now, or bring back the ones you cleared.
 
@@ -115,7 +115,12 @@ An agent can also designate a PR for review when it launches a dedicated thread.
 ## Find and reference work
 
 - **Command palette** (`Cmd/Ctrl+K`): Searches threads across connected environments by title, branch, PR, project, and message contents (use `"exact phrase"` for exact matches).
+- **What agents did**: Search also finds the commands agents ran, the files they changed and their other tool calls, under **In what agents did**. Choose a result to open the thread at the reply just before that step. A subagent's work is found under the thread it worked for. Command output is not searched.
+- **Filters**: Type in the command palette, then narrow the results with **Search in** (messages, commands and tools, or changed files), **Agent**, **Date** and **Project**. Clear the text to list every thread that matches the filters.
+- **Include archived**: Also searches archived threads. Choosing one unarchives it, as an archived thread cannot be opened.
 - **Copy reference**: Copies the linked PR URL if one exists, otherwise a thread link that pastes into any composer as a thread chip. Use **Copy link** in the thread menu to force a thread link, or **Copy other → Thread ID** for scripts and the `linecamp` command.
+
+Before LineCamp stores a command or tool call for search, it replaces the passwords, keys and tokens it recognizes with `****`. It cannot recognize every secret. The thread itself still shows the command as it ran.
 
 ## Usage limits, subagents, and thread details
 

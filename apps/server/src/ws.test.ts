@@ -6,6 +6,13 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { WebSocket } from "@effect/platform-node/NodeWS";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Bind an isolated WebSocket negotiation fixture.
 import * as NodeHttp from "node:http";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- FIFOs and a client outside this process's libuv pool.
+import * as NodeChildProcess from "node:child_process";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Parks libuv workers in open().
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Builds FIFO paths outside Effect services.
+import * as NodePath from "node:path";
 import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
 import {
   defaultProviderContinuationIdentity,
@@ -14,13 +21,16 @@ import {
 import { makeManualOnlyProviderMaintenanceCapabilities } from "@linecamp/provider-core/server/maintenanceResolver";
 import { fromRunner } from "@linecamp/provider-core/server/textGenerationOperations";
 import * as FeatureFlags from "@linecamp/shared/FeatureFlags";
+import * as HostProcess from "@linecamp/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
 import {
   AuthAccessReadScope,
   type AuthAccessStreamEvent,
   AuthAdministrativeClientScopes,
   AuthEnvironmentScope,
+  AuthFilesystemReadScope,
   AuthOrchestrationReadScope,
+  AuthTerminalReadScope,
   AuthSettingsWriteScope,
 } from "@linecamp/contracts/auth";
 import {
@@ -100,11 +110,13 @@ import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 import * as Headers from "effect/http/Headers";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as Context from "effect/Context";
+import { isOutsideReach } from "./workspace/ReadConfinement.ts";
 import * as Ws from "./ws.ts";
 import type * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -113,6 +125,7 @@ import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as RpcServer from "effect/rpc/RpcServer";
 import * as RpcTest from "effect/rpc/RpcTest";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlError from "effect/sql/SqlError";
 import {
   applyShellStreamEvents,
   mergeShellSnapshotProjects,
@@ -135,6 +148,7 @@ import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
+import * as ServerSelfUpdate from "./cloud/selfUpdate.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as SessionStore from "./auth/SessionStore.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
@@ -430,6 +444,7 @@ const makeLayerConfigSources = () => {
   );
   const platform = Layer.mergeAll(
     FeatureFlags.layer,
+    ServerSelfUpdate.layerRefusedUpdates,
     McpProviderSessions.layer,
     EventLoopMonitor.layer,
     Keybindings.layer,
@@ -509,7 +524,7 @@ const layerServerConfigRpcServices = (id: string, analytics = makeTestAnalytics(
           label: id,
           platform: { os: "linux", arch: "x64" },
           serverVersion: "1.0.0",
-          capabilities: { repositoryIdentity: false },
+          capabilities: { repositoryIdentity: false, serverUpdateStaging: true },
         }),
       }),
     ),
@@ -1546,6 +1561,31 @@ it.effect("shares each live event item across subscribers and dedupes bodies per
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
+it.effect("a thread subscription that reads a corrupt database reports the recovery advice", () =>
+  Effect.gen(function* () {
+    const cause = Object.assign(new Error("database disk image is malformed"), {
+      code: "ERR_SQLITE_ERROR",
+      errcode: 11,
+    });
+    const error = yield* subscribeOrchestrationV2Thread({
+      threadId: ThreadId.make("thread-corrupt"),
+    }).pipe(
+      provideServiceOverride(ThreadManagement.ThreadManagementService, {
+        ensureLegacyTranscript: () => Effect.void,
+        getThreadSnapshot: (threadId) =>
+          Effect.fail(
+            new Orchestrator.OrchestratorProjectionError({
+              threadId,
+              cause: new SqlError.SqlError({ reason: SqlError.classifySqliteError(cause) }),
+            }),
+          ),
+      }),
+      Effect.flip,
+    );
+    assert.include(error.message, "SQLITE_CORRUPT");
+  }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+);
+
 it.effect("shell enrichment loads only projects at refreshed workspace roots", () =>
   Effect.gen(function* () {
     const projects = yield* ProjectStore.make;
@@ -1628,13 +1668,14 @@ it.effect("shell enrichment loads only projects at refreshed workspace roots", (
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
-it.live.each([
-  { subject: "desktop-bootstrap", extensions: "" },
-  { subject: "one-time-token", extensions: "permessage-deflate" },
-])("negotiates compression for $subject sessions", ({ subject, extensions }) =>
+const serveWebSocketRoute = (subject: string) =>
   Effect.gen(function* () {
     const services = Layer.mergeAll(
-      CoordinatorAuthorization.layer.pipe(
+      // The made-up session below is in no database, so nothing here may look for its end.
+      overrideService(CoordinatorAuthorization.CoordinatorAuthorization, {
+        awaitInvalidation: () => Effect.never,
+      }).pipe(
+        Layer.provide(CoordinatorAuthorization.layer),
         Layer.provide(CoordinatorPolicy.layer),
         Layer.provide(WorkspaceOwner.layer),
       ),
@@ -1669,16 +1710,17 @@ it.live.each([
     );
     const server = Context.get(context, HttpServer.HttpServer);
     const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+    return `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`;
+  });
+
+it.live.each([
+  { subject: "desktop-bootstrap", extensions: "" },
+  { subject: "one-time-token", extensions: "permessage-deflate" },
+])("negotiates compression for $subject sessions", ({ subject, extensions }) =>
+  Effect.gen(function* () {
+    const url = yield* serveWebSocketRoute(subject);
     const socket = yield* Effect.acquireRelease(
-      Effect.sync(
-        () =>
-          new WebSocket(
-            `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`,
-            {
-              origin: "linecamp://app",
-            },
-          ),
-      ),
+      Effect.sync(() => new WebSocket(url, { origin: "linecamp://app" })),
       (socket) => Effect.sync(() => socket.terminate()),
     );
     yield* Effect.promise(
@@ -1690,6 +1732,70 @@ it.live.each([
     );
     assert.equal(socket.extensions, extensions);
   }).pipe(Effect.scoped),
+);
+
+// Pings over one plain and one compressed socket each time it reads a line.
+const PING_CLIENT = `
+import { WebSocket } from "@effect/platform-node/NodeWS";
+const open = (perMessageDeflate) => new Promise((resolve, reject) => {
+  const socket = new WebSocket(process.argv[1], { perMessageDeflate });
+  socket.once("open", () => resolve(socket));
+  socket.once("error", reject);
+});
+Promise.all([open(false), open(true)]).then((sockets) => {
+  const ping = () => sockets.forEach((socket) => {
+    socket.once("message", () => console.log(socket.extensions || "plain"));
+    socket.send('{"_tag":"Ping"}');
+  });
+  process.stdin.on("data", ping);
+  ping();
+});
+`;
+
+it.live.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
+  "answers pings on compressed sockets while file reads block every libuv worker",
+  () =>
+    Effect.gen(function* () {
+      const url = yield* serveWebSocketRoute("one-time-token");
+      const client = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          NodeChildProcess.spawn(
+            process.execPath,
+            ["--input-type=module", "-e", PING_CLIENT, url],
+            {
+              cwd: import.meta.dirname,
+              stdio: ["pipe", "pipe", "inherit"],
+            },
+          ),
+        ),
+        (child) => Effect.sync(() => child.kill()),
+      );
+      const pongs = yield* Queue.unbounded<string>();
+      client.stdout.on("data", (chunk) =>
+        Queue.offerAllUnsafe(pongs, String(chunk).trim().split("\n")),
+      );
+      const takePongs = Queue.takeN(pongs, 2).pipe(Effect.map((names) => names.toSorted()));
+      assert.deepEqual(yield* takePongs, ["permessage-deflate", "plain"]);
+
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "lc-ws-wedge-"));
+          const fifos = Array.from({ length: 4 }, (_, index) => NodePath.join(dir, `${index}`));
+          NodeChildProcess.execFileSync("mkfifo", fifos);
+          for (const fifo of fifos) NodeFS.open(fifo, "r", () => {});
+          return { dir, fifos };
+        }),
+        ({ dir, fifos }) =>
+          Effect.sync(() => {
+            // Opening read-write never blocks on Linux and releases the parked reader.
+            for (const fifo of fifos) NodeFS.closeSync(NodeFS.openSync(fifo, "r+"));
+            NodeFS.rmSync(dir, { recursive: true, force: true });
+          }),
+      );
+      client.stdin.write("\n");
+      const blocked = yield* takePongs.pipe(Effect.timeoutOption("2 seconds"));
+      assert.deepEqual(Option.getOrUndefined(blocked), ["permessage-deflate", "plain"]);
+    }).pipe(Effect.scoped),
 );
 
 it.effect.each([
@@ -2102,6 +2208,15 @@ it.effect(
       assert.equal(recovered.config.scratchWorkspaceRoot, "/linecamp/scratch");
       assert.deepEqual(recovered.config.observability.telemetry, off);
       assert.isFalse(recovered.config.observability.relayTracingAllowed);
+      yield* acknowledge;
+
+      const refusedUpdates = [{ targetVersion: "1.1.0", reason: "old launcher" }];
+      yield* SubscriptionRef.set(yield* ServerSelfUpdate.RefusedUpdates, refusedUpdates);
+      assert.deepEqual(yield* Queue.take(responses), {
+        version: 1,
+        type: "discoveryUpdated",
+        payload: { refusedUpdates },
+      });
       yield* acknowledge;
 
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
@@ -5081,4 +5196,97 @@ it.live(
         sql`DROP TABLE coordinator_policy`.pipe(Effect.andThen(policy.reload), Effect.ignore),
       );
     }).pipe(Effect.scoped),
+);
+
+it.live("confines a viewer's reads, and only a viewer's, on requests over a real socket", () =>
+  Effect.gen(function* () {
+    const services = CoordinatorAuthorization.layer.pipe(
+      Layer.provideMerge(CoordinatorPolicy.layer),
+      Layer.provideMerge(WorkspaceOwner.layer),
+      Layer.provideMerge(layerTestAnalytics),
+      Layer.provideMerge(Layer.fresh(layerConfigSources)),
+    );
+    const serviceContext = yield* Layer.build(services);
+    const sessions = Context.get(serviceContext, SessionStore.SessionStore);
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (
+          tag,
+        ): tag is Exclude<
+          keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+          typeof WS_METHODS.filesystemGetMetadata
+        > => tag !== WS_METHODS.filesystemGetMetadata,
+      ),
+    );
+    const route = Ws.makeWsRoute((connection) =>
+      RpcServer.make(group, WS_RPC_SERVER_OPTIONS).pipe(
+        Effect.provide(
+          Layer.merge(
+            Ws.confinedMiddleware(connection, (realPath) => Effect.succeed(realPath === "/known")),
+            group.toLayerHandler(WS_METHODS.filesystemGetMetadata, ({ paths }) =>
+              Effect.forEach(paths, (path) =>
+                Effect.map(isOutsideReach(path), (outside) =>
+                  outside ? null : ({ kind: "directory" } as const),
+                ),
+              ).pipe(Effect.map((entries) => ({ entries }))),
+            ),
+          ),
+        ),
+      ),
+    );
+    const serverContext = yield* Layer.build(
+      HttpRouter.serve(route, { disableListenLog: true }).pipe(
+        Layer.provideMerge(
+          NodeHttpServer.layer(NodeHttp.createServer, { host: "127.0.0.1", port: 0 }),
+        ),
+        Layer.provide(Layer.succeedContext(serviceContext)),
+      ),
+    );
+    const server = Context.get(serverContext, HttpServer.HttpServer);
+    const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+    const readOver = (token: string) =>
+      Effect.acquireUseRelease(
+        Effect.sync(
+          () =>
+            new WebSocket(
+              `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`,
+              { headers: { authorization: `Bearer ${token}` } },
+            ),
+        ),
+        (socket) =>
+          Effect.promise(
+            () =>
+              new Promise<string>((resolve, reject) => {
+                socket.once("error", reject);
+                socket.once("message", (data) => resolve(String(data)));
+                socket.once("open", () =>
+                  socket.send(
+                    JSON.stringify({
+                      _tag: "Request",
+                      id: "1",
+                      tag: WS_METHODS.filesystemGetMetadata,
+                      payload: { paths: ["/known", "/private-elsewhere"] },
+                      headers: [],
+                    }),
+                  ),
+                );
+              }),
+          ),
+        (socket) => Effect.sync(() => socket.terminate()),
+      );
+    const viewer = yield* sessions.issue({
+      audience: "client",
+      scopes: [AuthOrchestrationReadScope, AuthFilesystemReadScope, AuthTerminalReadScope],
+    });
+    const full = yield* sessions.issue({
+      audience: "client",
+      scopes: AuthAdministrativeClientScopes,
+    });
+    const directory = { kind: "directory" };
+    assert.include(yield* readOver(viewer.token), JSON.stringify({ entries: [directory, null] }));
+    assert.include(
+      yield* readOver(full.token),
+      JSON.stringify({ entries: [directory, directory] }),
+    );
+  }).pipe(Effect.scoped),
 );

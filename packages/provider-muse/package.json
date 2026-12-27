@@ -11,9 +11,6 @@
     "./server/usage": "./src/server/usage.ts",
     "./testing": "./src/testing.ts"
   },
-  "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
-  },
   "dependencies": {
     "@linecamp/contracts": "workspace:*",
     "@linecamp/provider-core": "workspace:*",

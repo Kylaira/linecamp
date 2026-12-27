@@ -19,6 +19,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 
 import { rawAsset } from "../rawAsset.ts";
+import { RoomRead } from "../rooms/agentRoom.ts";
 import { LiveAgents } from "./LiveAgents.ts";
 import { stepsInToolLog } from "./toolLog.ts";
 
@@ -30,6 +31,15 @@ const decodeInviteCheck = Schema.decodeUnknownEffect(LiveAgentInviteCheck);
 const decodeJoin = Schema.decodeUnknownEffect(LiveAgentJoinRequest);
 const decodePoll = Schema.decodeUnknownEffect(LiveAgentPollRequest);
 const decodeActivity = Schema.decodeUnknownEffect(LiveAgentActivity);
+// curl sends every field as text.
+const decodeRoom = Schema.decodeUnknownEffect(
+  Schema.Struct({
+    ...RoomRead.fields,
+    before: Schema.optionalKey(Schema.NumberFromString.check(Schema.isInt())),
+    message: Schema.optionalKey(Schema.NumberFromString.check(Schema.isInt())),
+    post: Schema.optionalKey(Schema.String),
+  }),
+);
 const decodeReport = Schema.decodeUnknownEffect(LiveAgentReport);
 
 const STATUS = {
@@ -60,14 +70,16 @@ const decodeEvent = Schema.decodeUnknownOption(
       payload: Schema.optionalKey(
         Schema.Struct({ last_agent_message: Schema.optionalKey(Schema.NullOr(Schema.String)) }),
       ),
+      content: Schema.optionalKey(Schema.String),
     }),
   ),
 );
-/** Claude Code and Codex record a finished answer as JSON, which a shell add-on passes on unread. */
+/** These tools record a finished answer as JSON, which a shell add-on passes on unread. */
 const answerIn = (event: string) =>
   Option.match(decodeEvent(event), {
     onNone: () => "",
-    onSome: (value) => value.last_assistant_message ?? value.payload?.last_agent_message ?? "",
+    onSome: (value) =>
+      value.last_assistant_message ?? value.payload?.last_agent_message ?? value.content ?? "",
   }).slice(0, LIVE_AGENT_REPLY_MAX_LENGTH);
 
 /** Shell add-ons send forms, because a shell cannot safely write JSON. */
@@ -141,7 +153,7 @@ const pollRoute = api(
   Effect.gen(function* () {
     const token = yield* bearer;
     const input = yield* readInput.pipe(Effect.flatMap(decodePoll), Effect.mapError(invalid));
-    return yield* (yield* LiveAgents).poll(token, input.busy === true, input.id);
+    return yield* (yield* LiveAgents).poll(token, input.busy === true, input.id, input.roomFile);
   }),
   ({ delivery }) => (delivery ? [delivery.id, delivery.prompt, ""] : []),
 );
@@ -153,6 +165,15 @@ const activityRoute = api(
     return yield* (yield* LiveAgents).activity(token, input);
   }),
   ({ stop }) => (stop ? ["stop", ""] : []),
+);
+const roomRoute = api(
+  "room",
+  Effect.gen(function* () {
+    const token = yield* bearer;
+    const input = yield* readInput.pipe(Effect.flatMap(decodeRoom), Effect.mapError(invalid));
+    return { text: yield* (yield* LiveAgents).room(token, input) };
+  }),
+  ({ text }) => [text, ""],
 );
 const reportRoute = api(
   "report",
@@ -185,12 +206,14 @@ const script = (tool: "pi" | "opencode") => () =>
       ? rawAsset("liveAgents/addons/pi.raw.js")
       : rawAsset("liveAgents/addons/opencode.raw.js"),
   );
-const shell = (tool: "codex" | "claude") => () =>
+const shell = (tool: "antigravity" | "codex" | "claude") => () =>
   joined(
     rawAsset("liveAgents/addons/connection.raw.sh"),
     tool === "codex"
       ? rawAsset("liveAgents/addons/codex.raw.sh")
-      : rawAsset("liveAgents/addons/claude.raw.sh"),
+      : tool === "claude"
+        ? rawAsset("liveAgents/addons/claude.raw.sh")
+        : rawAsset("liveAgents/addons/antigravity.raw.sh"),
   );
 const JAVASCRIPT = "text/javascript; charset=utf-8";
 const SHELL = "text/x-shellscript; charset=utf-8";
@@ -200,6 +223,7 @@ export const layer = Layer.mergeAll(
   checkInviteRoute,
   pollRoute,
   activityRoute,
+  roomRoute,
   reportRoute,
   download("install.sh", SHELL, () => rawAsset("liveAgents/addons/install.raw.sh")),
   download("pi.js", JAVASCRIPT, script("pi")),
@@ -211,5 +235,6 @@ export const layer = Layer.mergeAll(
     ),
   ),
   download("codex.sh", SHELL, shell("codex")),
+  download("antigravity.sh", SHELL, shell("antigravity")),
   download("claude.sh", SHELL, shell("claude")),
 );

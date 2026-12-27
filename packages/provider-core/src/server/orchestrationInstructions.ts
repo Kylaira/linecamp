@@ -1,3 +1,5 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- prompts are wrapped synchronously; Crypto.digest is effectful.
+import * as NodeCrypto from "node:crypto";
 import type { ProviderInteractionMode } from "@linecamp/contracts/providerPolicy";
 import type { McpToolExposureMode } from "./mcpSession.ts";
 import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";
@@ -133,7 +135,21 @@ export function lcAcpInstructions(state: LCAcpInstructionState): string {
   ].join("\n\n");
 }
 
-/** ACP lacks system/developer fields; inject context on first prompt and tool/mode changes. */
+const LINECAMP_REQUEST_OPEN = "<user_request>\n";
+const LINECAMP_REQUEST_CLOSE = "\n</user_request>\n\n<linecamp_instructions>\n";
+const LINECAMP_INSTRUCTIONS_CLOSE = "\n</linecamp_instructions>";
+
+/**
+ * Ends the guidance with its digest. Replay can then tell LineCamp's block from one a user pasted and
+ * edited, also after an update changes the guidance.
+ */
+const signed = (guidance: string) =>
+  `${guidance}\n\n[LineCamp ${NodeCrypto.createHash("sha256").update(guidance).digest("hex").slice(0, 16)}]`;
+
+/**
+ * ACP lacks system/developer fields; inject context on first prompt and tool/mode changes.
+ * The request goes first: Antigravity's compaction keeps only the start of each user message.
+ */
 export function lcAcpPromptWithInstructions(input: {
   readonly prompt: string;
   readonly state: LCAcpInstructionState;
@@ -148,12 +164,13 @@ export function lcAcpPromptWithInstructions(input: {
   ) {
     return input.prompt;
   }
-  return `<linecamp_instructions>\n${lcAcpInstructions(input.state)}\n</linecamp_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
+  return `${LINECAMP_REQUEST_OPEN}${input.prompt}${LINECAMP_REQUEST_CLOSE}${signed(lcAcpInstructions(input.state))}${LINECAMP_INSTRUCTIONS_CLOSE}`;
 }
 
-const LINECAMP_PROMPT_START = /^<linecamp(?:_orchestration)?_instructions>/;
+const LINECAMP_PROMPT_START = /^<(?:user_request|linecamp(?:_orchestration)?_instructions)>/;
+// Instructions-first: Cursor's envelope, and ACP conversations from before the request went first.
 const LINECAMP_PROMPT_INSTRUCTIONS_ENVELOPE =
-  /^<linecamp(?:_orchestration)?_instructions>[\s\S]*?<\/linecamp(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/;
+  /^<linecamp(?:_orchestration)?_instructions>[\s\S]*?<\/linecamp(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/d;
 const LINECAMP_RUNTIME_START = "<runtime_info>In case you're asked: you are running in LineCamp";
 const FEEDBACK_LINES = Object.values(AGENT_FEEDBACK_INSTRUCTIONS).filter((line) => line !== "");
 
@@ -166,6 +183,7 @@ const skipSection = (text: string, open: string, close: string): string | null =
 
 /** Whether `text` is exactly a buildRuntimeInstructions block; a quoted one with more text after is not. */
 function isLCRuntimeBlock(text: string): boolean {
+  if (!text.startsWith(LINECAMP_RUNTIME_START)) return false;
   const infoEnd = text.indexOf("</runtime_info>");
   if (infoEnd === -1 || /[\r\n]/.test(text.slice(0, infoEnd))) return false;
   const rest = skipSection(
@@ -184,9 +202,20 @@ function isLCRuntimeBlock(text: string): boolean {
   );
 }
 
-/** Whether text opens like LineCamp's prompt envelope, before its end has been seen. */
-export function startsWithLCPromptInstructions(text: string): boolean {
-  return LINECAMP_PROMPT_START.test(text);
+/** The request in LineCamp's request-first envelope; the last close wins because a request can quote an envelope. */
+function requestFirstRange(text: string): readonly [start: number, end: number] | undefined {
+  if (!text.startsWith(LINECAMP_REQUEST_OPEN)) return undefined;
+  const end = text.lastIndexOf(LINECAMP_REQUEST_CLOSE);
+  if (end < LINECAMP_REQUEST_OPEN.length) return undefined;
+  const block = text.slice(end + LINECAMP_REQUEST_CLOSE.length);
+  const blockEnd = block.indexOf(LINECAMP_INSTRUCTIONS_CLOSE);
+  if (blockEnd === -1) return undefined;
+  const guidanceEnd = block.lastIndexOf("\n\n[LineCamp ", blockEnd);
+  if (guidanceEnd === -1 || block.slice(0, blockEnd) !== signed(block.slice(0, guidanceEnd))) {
+    return undefined;
+  }
+  const rest = block.slice(blockEnd + LINECAMP_INSTRUCTIONS_CLOSE.length).trimStart();
+  return rest === "" || isLCRuntimeBlock(rest) ? [LINECAMP_REQUEST_OPEN.length, end] : undefined;
 }
 
 /** The display cut can split the envelope or a trailing runtime block. */
@@ -194,22 +223,22 @@ export function mayContainLCPromptInstructions(text: string): boolean {
   return LINECAMP_PROMPT_START.test(text) || text.includes(LINECAMP_RUNTIME_START);
 }
 
-/** Where the user's text ends before a trailing runtime block, or -1 when the text ends otherwise. */
-export function lcRuntimeSuffixStart(text: string): number {
+/** Where the user's own text sits in an echoed or replayed prompt; all of `text` when LineCamp added nothing. */
+export function lcUserTextRange(text: string): readonly [start: number, end: number] {
+  const requestFirst = requestFirstRange(text);
+  if (requestFirst !== undefined) return requestFirst;
+  const instructionsFirst = LINECAMP_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text)?.indices;
+  const instructionsFirstRequest = instructionsFirst?.[1] ?? instructionsFirst?.[2];
+  if (instructionsFirstRequest !== undefined) return instructionsFirstRequest;
+  // ACP can append changed runtime instructions to a plain follow-up without a separator.
   const start = text.lastIndexOf(LINECAMP_RUNTIME_START);
-  if (start === -1 || !isLCRuntimeBlock(text.slice(start))) return -1;
-  return text.slice(0, start).replace(/(?:^\s+|\r?\n)$/, "").length;
+  if (start === -1 || !isLCRuntimeBlock(text.slice(start))) return [0, text.length];
+  return [0, text.slice(0, start).replace(/(?:^\s+|\r?\n)$/, "").length];
 }
 
 /** Unwraps LineCamp's prompt envelope and drops its runtime block when a provider echoes or replays a user prompt. */
 export function stripLCPromptInstructions(text: string): string {
-  if (LINECAMP_PROMPT_START.test(text)) {
-    const match = LINECAMP_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text);
-    return match?.[1] ?? match?.[2] ?? text;
-  }
-  // ACP can append changed runtime instructions to a plain follow-up without a separator.
-  const end = lcRuntimeSuffixStart(text);
-  return end === -1 ? text : text.slice(0, end);
+  return text.slice(...lcUserTextRange(text));
 }
 
 const orchestrationInstructions = (hasDeviceTools: boolean, hasBrowserTools: boolean) =>

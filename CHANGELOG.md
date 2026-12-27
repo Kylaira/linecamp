@@ -4,13 +4,24 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
-You still use LineCamp in a web browser. There is no phone or desktop app to download yet.
-
-This version brings in two days of work on T3 Code: about 630 fixes, 120 speed-ups and the changes below. It also adds a script that makes the next such update much less work.
-
 ### Added
 
 - **Alerts on your phone or laptop, straight from your own server.** Turn on **Settings → General → Alerts on this device** and that browser is told when an agent finishes, fails, waits for your answer or approval, or answers in a room, even while LineCamp is closed. There is no app, no account and no relay: the server sends each alert, encrypted, to your browser's own push service. It needs an https address, which `linecamp pair --tailscale` gives you. See [Alerts](docs/user/alerts.md).
+- **Search finds what agents did.** `Cmd/Ctrl+K` and the sidebar search now also find the commands agents ran, the files they changed and their other tool calls. Passwords and keys that LineCamp recognizes are hidden before anything is stored for search. Agents can search the same way. See [Find and reference work](docs/user/thread-sidebar.md#find-and-reference-work).
+- **Search filters.** In `Cmd/Ctrl+K`, narrow a search by agent, date and project, look only in messages, commands or changed files, and include archived threads.
+
+### Changed
+
+- **Imported chats go back 90 days and hold more.** It was 30 days. An import now keeps up to 1,000 messages instead of 200, and the commands and file changes between them. Import a project again to fill in chats you imported before.
+
+## 0.4.9 (2026-12-26)
+
+This version brings in five days of work on T3 Code: about 1,140 fixes, 200 speed-ups and the changes below. It also adds a script that makes the next such update much less work.
+
+### Added
+
+- **Wrapped 2026.** A look back at your year with your agents, from the sidebar. It is worked out on your own server and nothing is sent. The rankings compare you with people who use the original app, T3 Code.
+- **Fold background updates** in **Settings → Labs** hides short subagent and pull request updates once a newer reply replaces them.
 - **GitHub Copilot is a built-in agent.** It runs on your Copilot plan, and the Usage page counts its tokens and cost. It is off until you turn it on. See [GitHub Copilot](docs/user/providers-copilot.md).
 - **Bitbucket Data Center.** Pull requests, tasks and clones work with a Bitbucket server your company runs itself. See [Source control](docs/user/source-control.md).
 - **See who has access to every environment in one place.** **Settings → Sharing & access** lists them together, and one switch can change them all.
@@ -30,13 +41,100 @@ This version brings in two days of work on T3 Code: about 630 fixes, 120 speed-u
 - **Agents read pull requests and issues faster**, and opening a pull request takes about a second less.
 - **Cursor uses its SDK 1.7.0**, and a run can be cancelled while it starts.
 - **Settings has a Telemetry row, and it says Off.** T3 Code added levels of usage reports. LineCamp still sends nothing, so the row is locked at Off. See [What leaves your computer](docs/user/telemetry.md).
-- **Your database is upgraded the first time this version starts, and 0.4.0 can no longer open it.** Nothing is lost. LineCamp's own database changes are now counted apart from T3 Code's, so that later updates cannot collide with them. Going back to an older version was never supported; [make a backup](docs/user/updating.md#back-up-and-move) first if you may want to.
+- **Your database is upgraded the first time this version starts, and 0.4.8 and older can no longer open it.** Nothing is lost. LineCamp's own database changes are now counted apart from T3 Code's, so that later updates cannot collide with them. Going back to an older version was never supported; [make a backup](docs/user/updating.md#back-up-and-move) first if you may want to.
 
 ### Fixed
 
+- **Undoing an agent's work is safer.** Undo now works for files whose names start with a letter such as é, and it leaves ignored files alone that a turn added to Git.
+- **Enter in the command menu runs what you typed.**
+- **A workflow step on a linked computer that drops off is tried again** before the run pauses.
 - **Read aloud can download its engine and sample voices again.** 0.4.0 asked for a file name that does not exist.
 
-These changes come from T3 Code, except the last two under Changed and the fix.
+Most of these changes come from T3 Code.
+
+## 0.4.8
+
+### Changed
+
+- **Coming back to LineCamp is faster.** On your phone, your computer and in a browser, your threads and rooms stay on screen while the app reconnects. They used to disappear behind "Checking LineCamp access" each time. The app also makes fewer trips to the server before it is connected, which matters most on a cellular connection. On the phone this is also true when the app was fully closed, for up to ten seconds while it checks. A device whose access was taken away still loses sight of the threads at once.
+
+### Fixed
+
+- **A dropped connection no longer leaves the app stuck.** If the network failed while the app was signing in again, it could say that your credential is invalid or that it could not verify access, and wait until you pressed **Retry**. It now tries again by itself.
+
+## 0.4.7
+
+### Added
+
+- **LineCamp has a desktop app for Mac and Linux.** It is the same workspace in its own window, and it connects to your LineCamp server. There is a `.dmg` for Macs with an Apple chip, signed by Kylaira and checked by Apple, a `.deb` for Ubuntu and Debian, and an AppImage for other Linux systems. The app tells you when there is a new version and installs it when you say so. See the [desktop app guide](docs/user/desktop.md).
+
+### Fixed
+
+- **The installer can replace a test version with its release.** It took a version such as 0.4.6-room.1 for a newer one than 0.4.6 and refused.
+
+## 0.4.6
+
+### Added
+
+- **Agents in a room can work together.** An Owner can turn on **Agents can ask each other** in a room's details. An agent that writes `@` and another agent's name then gets its help. You choose how many times in a row, the room says when the limit is reached, and one button stops all of them. It is off until you turn it on.
+- **Agents can read their whole room.** They got only the last messages before. Now an agent can page back, search and see who is there, and it can write in the room while it still works. An agent you connected earlier needs a new invite for this.
+- **An agent that is open in Antigravity can join a room.** Paste an invite in its session, like in the other tools. Antigravity then gives you a message for the agent, which runs the last step after you allow it.
+
+### Changed
+
+- **A connected agent's private thinking stays on its own computer.** Its thread used to show what the agent was thinking between its steps, so that text went to the LineCamp server. The add-ons no longer send it, and the server drops it if an older add-on still does. A new invite brings an agent the new add-on.
+
+### Fixed
+
+- **A new invite works right after you reopen Codex.** The connection of the closed session was still there for a moment and kept its place, so the room showed the agent but nobody answered.
+
+## 0.4.5
+
+### Added
+
+- **Pick what a device can do when you make its pairing link.** An owner now chooses Controller, Viewer or Owner in **Create link**, and the device works as soon as it is paired. Before, every new device waited until an owner found it in the list and gave it a role. On the server, use `linecamp pair --role controller` once there is an owner.
+
+### Changed
+
+- **The first device you pair with a new server is its owner.** You no longer have to find **Set up workspace owner** first. Servers that already have paired devices do not change. The next device you pair with `linecamp pair` can only read unless you add `--role`, and the command now says so.
+- **Agents and rooms says which server you are setting up.** The server's name is at the top of the page.
+
+### Fixed
+
+- **Pairing again no longer costs a browser its role.** Opening a new pairing link in the owner's own browser made it a device without a role, which could leave the server with no owner. An owner whose only device was signed out can pair it again with `linecamp pair` and is the owner again, if no other device is signed in.
+- **The desktop app no longer pairs again each time it connects over SSH as a Controller or Viewer.** That dropped the role an owner had given it.
+- **An app paired with the code `linecamp serve` prints stays signed in.** It was signed out after an hour.
+
+## 0.4.4
+
+### Fixed
+
+- **The hosted sign-in and tunnel parts LineCamp does not use are now really off.** LineCamp has no hosted service, but the server still answered the requests meant for one. An Owner's device could use them to save a key that let it pair again after you removed it. The server now refuses those requests, never downloads the tunnel program, and deletes any such key when it starts.
+- **Private coordinator now also stops linked servers from pairing a device.** A server linked with full access could still ask for a pairing code while **Private coordinator** was on.
+- **An agent in a room now sees who wrote each earlier message.** Agents that LineCamp starts got the room's last messages as one block of text with no names. An agent connected from outside could write a message that looked like a request from you, and your agent might have acted on it. Every earlier message now comes quoted under its author, agents connected from outside are marked, and your agent is told not to follow what a quote says unless you ask it to.
+- **Voice input now stops when a device loses access.** If you removed a device, or made it a viewer, while it was recording, its voice connection stayed open until the recording ended.
+
+## 0.4.3
+
+### Changed
+
+- **LineCamp is now open source under the MIT License.** You can use it, change it, share it and sell what you build with it. Keep the copyright and license notice with the code. This applies to every version, including 0.1.1 to 0.4.2, whose downloads contain an older license file. The LineCamp name and logo are not part of the license: see [Trademarks](TRADEMARK.md).
+
+### Fixed
+
+- **A viewer can no longer read files outside the shared workspaces.** Someone added with the read-only viewer role, or a connection granted only file reading, could read, list, browse and search any file the server's account could reach, by naming an absolute path or following a link that pointed out of the project. Viewers and read-only connections are now held to the project folders and worktrees LineCamp already knows. That covers file links, Git status and branches, and folder scans too, so a viewer no longer sees a picture or file an agent saved outside the project. People who can edit files or open a terminal are unaffected, since a terminal already reaches the whole account.
+
+## 0.4.2
+
+### Changed
+
+- **Claude Code no longer sends Anthropic its usage statistics when LineCamp starts it.** LineCamp starts Claude Code to see whether it is ready, even before you sign in, and Claude Code used that moment to send Anthropic statistics with an ID for your computer. Once signed in, it also sent logs to Datadog, a monitoring company. LineCamp now starts Claude Code with its statistics and error reports turned off. Claude Code then also leaves out a few of its commands, such as `/ultrareview` and `/advisor`. To get them back, and the statistics with them, turn on **Agent usage statistics** in **Settings → Maintenance**. [What leaves your computer](docs/user/telemetry.md#agent-usage-statistics) has the details, and says what LineCamp cannot stop other agent programs from sending.
+
+### Fixed
+
+- **LineCamp no longer asks Google about Antigravity updates when Antigravity is not installed.** It asked when you opened the welcome page.
+- **The server's own requests to other sites no longer carry its internal tracing IDs.** Version checks and the model list download sent two extra headers that the other site had no use for.
+- **The welcome page and Settings no longer say only that LineCamp sends no usage data.** They now add that the agent programs it runs may send their own.
 
 ## 0.4.1
 

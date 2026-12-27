@@ -79,3 +79,21 @@ describe("GitCafe issue URLs", () => {
     }
   });
 });
+
+describe("GitCafe repository page URLs", () => {
+  const repositoryUrl = (url: string) => definition.repositoryUrlFromPage?.(new URL(url)) ?? null;
+
+  it("reads repository URLs from commits, releases and list pages but not reserved paths", () => {
+    for (const [pageUrl, expected] of [
+      ["https://git.cafe/kylaira/linecamp/commits/main", "https://git.cafe/kylaira/linecamp"],
+      ["https://git.cafe/kylaira/linecamp/releases", "https://git.cafe/kylaira/linecamp"],
+      [
+        "https://alice:tok@staging.git.cafe:8443/kylaira/linecamp/pulls/?state=open#top",
+        "https://alice:tok@staging.git.cafe:8443/kylaira/linecamp",
+      ],
+    ] as const) {
+      expect(repositoryUrl(pageUrl), pageUrl).toBe(expected);
+    }
+    expect(repositoryUrl("https://git.cafe/SETTINGS/tokens/releases")).toBeNull();
+  });
+});

@@ -65,9 +65,11 @@ The new icon may ask you to pair again, because it can keep its own sign-in. Run
 - A pairing link works once and expires after five minutes. Treat it like a password.
 - A paired device stays signed in while you use it. After 30 days without use it has to pair again.
 - See and remove devices in **Settings → Sharing & access**, or with `linecamp auth session list` and `linecamp auth session revoke <id>`.
-- Until you set up a workspace owner, a paired device can do everything you can, including run commands. Set up the owner in **Settings → Agents and rooms → Device access**.
-- Once there is an owner, every other paired device is a Viewer, which can only read. This includes devices you paired earlier. In **Settings → Agents and rooms → Device access**, an owner can make a device a Controller, which can run commands but can't change access or settings, or an Owner. **Revoke access** stops a device from opening the workspace at all. Each device shows its system, whether it is a browser or the LineCamp app, and when it last connected, so you can tell two devices with the same name apart.
-- If **Private coordinator** is on, a device without a role can't open the workspace at all. It shows "This device is waiting for access" until an owner gives it a role.
+- The first device you pair with a new server becomes its Owner. A browser keeps its role when it pairs again. If your only device is signed out, pair it again with `linecamp pair` on the server and it is the Owner again, as long as no other device is signed in. A server that already had paired devices and no owner stays as it is: every device can do everything you can, including run commands, until you set up an owner in **Settings → Agents and rooms → Device access**.
+- When an owner makes a link in **Settings → Sharing & access → Create link**, they pick what the new device can do: Controller, Viewer or Owner. The device can start as soon as it is paired. If the owner who made the link is removed or stops being an owner before it is used, the device gets no role.
+- On the server, `linecamp pair --role controller` does the same once the server has an owner. `--role owner` is also the way back in when other devices are signed in and none of them is an owner. On a server that had no owner, it leaves your other devices able to only read until you give them a role.
+- A device paired without a role is a Viewer, which can only read. This includes devices you paired before there was an owner. In **Settings → Agents and rooms → Device access**, an owner can make a device a Controller, which can run commands but can't change access or settings, or an Owner. **Revoke access** stops a device from opening the workspace at all. Each device shows its system, whether it is a browser or the LineCamp app, and when it last connected, so you can tell two devices with the same name apart.
+- If **Private coordinator** is on, a device without a role can't open the workspace at all. It shows "This device is waiting for access" until an owner gives it a role. Pick the role when you make the link and it never waits.
 - To limit a device before you pair it, pass `--scope <scope>` one or more times to `linecamp pair`. `linecamp pair --help` lists the scopes.
 
 ### Name your servers
@@ -105,6 +107,7 @@ Link two LineCamp machines so agents on one can launch, message, delegate to, an
 
 - **Access boundary**: Agents never get more permissions on the target than the link's access level or their own thread mode. Below Full access, linked agents can only modify threads they started and skip project setup scripts.
 - **Delegation**: Agents can target a linked machine with `delegate_task`, or ask you to link an unlinked machine via an in-thread approval card.
+- **Plain HTTP on a LAN**: A link can use a machine's plain `http://` IP address in a private range (`10.x`, `172.16–31.x`, `192.168.x`) when it is the only kind of address offered. If you also offer an HTTPS, Tailscale, or LineCamp Connect address, as picking a machine from the list does when it has one, the link uses only that and never falls back to plain HTTP. Forget an existing encrypted link before switching to plain HTTP. Plain HTTP to any other address or hostname is refused, except loopback and Tailscale addresses. If the server sends its requests through a proxy, add the exact LAN address to `NO_PROXY` (ranges like `192.168.0.0/16` don't work). Otherwise the link's credentials pass through the proxy unencrypted.
 
 ### Read a linked machine's threads
 

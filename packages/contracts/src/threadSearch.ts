@@ -26,6 +26,22 @@ export const OrchestrationSearchThreadsInput = Schema.Struct({
 });
 export type OrchestrationSearchThreadsInput = typeof OrchestrationSearchThreadsInput.Type;
 
+/** What an agent did that a search can find: a command, a file change, or another tool call. */
+export const ThreadSearchActionKind = Schema.Literals(["command", "file", "tool"]);
+export type ThreadSearchActionKind = typeof ThreadSearchActionKind.Type;
+
+export const ThreadSearchFilters = Schema.Struct({
+  /** Only what was written, only commands and other tool calls, or only file changes. */
+  kind: Schema.optionalKey(Schema.Literals(["messages", "commands", "files"])),
+  providerInstanceIds: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** When the message was written or the step ran: from `after`, up to but not including `before`. */
+  after: Schema.optionalKey(IsoDateTime),
+  before: Schema.optionalKey(IsoDateTime),
+  /** Also searches archived threads. */
+  archived: Schema.optionalKey(Schema.Boolean),
+});
+export type ThreadSearchFilters = typeof ThreadSearchFilters.Type;
+
 export const OrchestrationThreadSearchMatch = Schema.Struct({
   threadId: ThreadId,
   projectId: ProjectId,
@@ -43,6 +59,16 @@ export const OrchestrationThreadSearchMatch = Schema.Struct({
   hits: Schema.optionalKey(Schema.Int),
   /** The message the snippet is from. Older servers omit it. */
   messageId: Schema.optionalKey(MessageId),
+  /**
+   * Set when the match is something the agent did rather than a message. Sent only to clients
+   * that ask for actions. `near` is the reply just before it, where a client can open the thread.
+   */
+  action: Schema.optionalKey(
+    Schema.Struct({
+      kind: ThreadSearchActionKind,
+      near: Schema.optionalKey(Schema.Struct({ messageId: MessageId, text: Schema.String })),
+    }),
+  ),
 });
 export type OrchestrationThreadSearchMatch = typeof OrchestrationThreadSearchMatch.Type;
 

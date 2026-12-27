@@ -7,6 +7,7 @@ import {
 } from "@linecamp/contracts/orchestrationV2";
 import {
   OrchestrationSearchThreadsInput,
+  ThreadSearchFilters,
   type OrchestrationThreadSearchMatch,
 } from "@linecamp/contracts/threadSearch";
 import * as Context from "effect/Context";
@@ -187,10 +188,10 @@ export function filterSearchableThreads<
     readonly delegatedFrom?: EnvironmentThreadShell["delegatedFrom"] | undefined;
     readonly handoff?: EnvironmentThreadShell["handoff"] | undefined;
   },
->(threads: ReadonlyArray<T>): T[] {
+>(threads: ReadonlyArray<T>, options?: { readonly includeArchived?: boolean }): T[] {
   return threads.filter(
     (thread) =>
-      thread.archivedAt === null &&
+      (thread.archivedAt === null || options?.includeArchived === true) &&
       thread.handoff?.state !== "departed" &&
       thread.delegatedFrom == null &&
       isListedThreadLineage(thread.lineage),
@@ -209,6 +210,13 @@ export const ThreadSearchScope = Schema.Struct({
   ),
   environmentLabels: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   titlesOnly: Schema.optionalKey(Schema.Boolean),
+  /** Also finds what agents did: commands, changed files and other tool calls. */
+  actions: Schema.optionalKey(Schema.Boolean),
+  filters: Schema.optionalKey(ThreadSearchFilters),
+  /** The agents to search, as each environment names them. */
+  providerInstanceIdsByEnvironment: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Array(Schema.String)),
+  ),
 });
 export type ThreadSearchScope = typeof ThreadSearchScope.Type;
 
@@ -306,9 +314,16 @@ export function createThreadSearchResultsAtomFamily<E>(options: {
         if (scope.projectIdsByEnvironment !== undefined && (envProjectIds?.length ?? 0) === 0) {
           continue;
         }
+        const providerInstanceIds = scope.providerInstanceIdsByEnvironment?.[environmentId];
+        const filters =
+          providerInstanceIds === undefined
+            ? scope.filters
+            : { ...scope.filters, providerInstanceIds };
         const result = get(
           options.getSearchAtom(environmentId, {
             query,
+            ...(scope.actions === true ? { actions: true } : {}),
+            ...(filters === undefined ? {} : { filters }),
             ...(envProjectIds === undefined ? {} : { projectIds: envProjectIds }),
             ...(before === null
               ? {}

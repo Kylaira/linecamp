@@ -244,7 +244,7 @@ describe("headlessServeOutput", () => {
         }),
       ),
     ).pipe(
-      Layer.provide(EnvironmentAuth.layer),
+      Layer.provideMerge(EnvironmentAuth.layer),
       Layer.provide(ManagedPolicy.layerTest()),
       Layer.provide(ServerSettings.layerTest()),
       Layer.provide(Sqlite.layerMemory),
@@ -310,6 +310,17 @@ describe("headlessServeOutput", () => {
       expect(issued).toBe(1);
       expectIssuedCredentialInOutput(text, "http://127.0.0.1:3773", issuedCredentials);
     }),
+  );
+
+  it.effect("says when the startup code would pair a device that can only read", () =>
+    Effect.gen(function* () {
+      const auth = yield* EnvironmentAuth.EnvironmentAuth;
+      const hint = "can only read until an owner gives it a role";
+      expect(yield* headlessServeOutput({ serviceManaged: false })).not.toContain(hint);
+      const { credential } = yield* auth.createPairingLink();
+      yield* auth.createBrowserSession(credential, { deviceType: "desktop" });
+      expect(yield* headlessServeOutput({ serviceManaged: false })).toContain(hint);
+    }).pipe(Effect.provide(layerHeadlessServe())),
   );
 
   it.effect("prints the Tailscale Serve address when Serve publishes this server", () =>

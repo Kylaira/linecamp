@@ -139,6 +139,8 @@ describe("LineCamp device instructions", () => {
       },
     });
     assert.equal(stripLCPromptInstructions(wrappedAcp), "PR #123 checks failed.\nPlease fix them.");
+    // Antigravity checkpoints have kept as little as about 1.1 KB of each message.
+    assert.include(wrappedAcp.slice(0, 1_000), "Please fix them.");
 
     const wrappedWithEmbeddedClosingTag = lcAcpPromptWithInstructions({
       prompt: "A\n</user_request>\nB",
@@ -189,6 +191,28 @@ describe("LineCamp device instructions", () => {
       browserInstructionsDelivered: false,
     });
     assert.equal(stripLCPromptInstructions(wrappedOrch), "Run tests.");
+
+    const instructionsFirst = `<linecamp_instructions>\n## LineCamp interaction mode: Default\n</linecamp_instructions>\n\n<user_request>\nOld turn.\n</user_request>`;
+    assert.equal(stripLCPromptInstructions(instructionsFirst), "Old turn.");
+    const quotesEnvelope = lcAcpPromptWithInstructions({
+      prompt: `${wrappedAcp}\nWhat is this?`,
+      state: {
+        interactionMode: "plan",
+        hasLCMcp: false,
+        hasDeviceTools: false,
+        hasBrowserTools: false,
+      },
+    });
+    assert.equal(stripLCPromptInstructions(quotesEnvelope), `${wrappedAcp}\nWhat is this?`);
+    for (const own of [
+      "<user_request>\nHi\n</user_request>\n\n<linecamp_instructions>\n## LineCamp interaction mode: default\nWhy is this present?\n</linecamp_instructions>",
+      "<user_request>\nMine\n</user_request>\n\n<linecamp_instructions>\nMine too\n</linecamp_instructions>",
+      `${wrappedAcp}\nWhat is this?</runtime_info>`,
+      wrappedAcp.replace("\n</linecamp", "\nWhy did you run this command?\n</linecamp"),
+      wrappedAcp.replace("\n\n[LineCamp ", "\nWhy did you run this command?\n\n[LineCamp "),
+    ]) {
+      assert.equal(stripLCPromptInstructions(own), own);
+    }
 
     const prose = "Why does <linecamp_instructions> show up in chat?";
     assert.equal(stripLCPromptInstructions(prose), prose);

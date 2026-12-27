@@ -8,9 +8,6 @@
     "./server": "./src/server.ts",
     "./testing": "./src/testing.ts"
   },
-  "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
-  },
   "dependencies": {
     "@linecamp/contracts": "workspace:*",
     "@linecamp/provider-acp": "workspace:*",

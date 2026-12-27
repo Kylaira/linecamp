@@ -46,10 +46,7 @@ function listPiSteps({ messages, shared }, writing) {
     message.content.flatMap((part, at) => {
       const key = `${index}.${at}`;
       const done = message !== writing || at < message.content.length - 1;
-      if (part.type === "text" && part.text.trim())
-        return [linecampTextStep(key, "text", part.text, done)];
-      if (part.type === "thinking" && !part.redacted && part.thinking.trim())
-        return [linecampTextStep(key, "reasoning", part.thinking, done)];
+      if (part.type === "text" && part.text.trim()) return [linecampTextStep(key, part.text, done)];
       if (part.type !== "toolCall" || message === writing) return [];
       const result = results.get(part.id);
       const status = !result ? "running" : result.isError ? "failed" : "completed";

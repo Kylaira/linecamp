@@ -33,6 +33,11 @@ consume the runtime. Keeping retry and session ownership here prevents competing
 
 ## HTTP authorization vs. socket lifetime
 
+Every trip before the socket opens is time a phone spends reconnecting. Where the platform's
+WebSocket takes headers (`directWebSocketHeaders`), the upgrade carries the authorization itself.
+Browsers cannot, so they fetch a ticket first. A signed upgrade that fails falls back to a ticket
+once, because a proxy can strip the header and a refused upgrade looks like a lost one.
+
 RPC sockets authenticate at upgrade, while HTTP requests pull current credentials from the
 [authorization service](../../packages/client-runtime/src/authorization/service.ts). Never tear down
 a healthy socket because an HTTP refresh failed—renewal failure belongs to the HTTP operation. Live
@@ -49,10 +54,16 @@ active connections stay manageable without extending the credential's lifetime.
   newer live data on reconnect. Known coordinator-protected environments are the exception: their
   projections stay masked until an authenticated session preflight permits access. Keep that marker
   across retries and restarts; a transient connection error is not an authorization decision.
+- A device that was let in since the app started keeps its projections while it reconnects, because
+  phones lose their socket on almost every app switch. The preflight then runs beside the socket
+  instead of before it, and a refusal closes that socket. A refusal masks at once, and so does ten seconds without an answer. A restarted client asks first. The phone app is
+  the exception: it remembers that it was let in, because the phone closes it often and belongs to
+  one person, while a browser may be shared.
 - **Shell snapshots are intentionally partial.** Servers omit idle subagent children and older
   settled threads on demand; left-out rows load via thread-family, shelf, and search queries. A
   missing shell row therefore never proves a thread is deleted—code that deletes data or worktrees
-  on absence must verify with the family or server first. Clients commit a cursor after each
+  on absence must verify with the family or server first. A `thread.removed` item proves it only
+  when marked `deleted`: archiving a thread sends one too. Clients commit a cursor after each
   delta, so the shell stream sends a live child row only after every row its walk to a listed
   ancestor meets. Each row keeps its own event's sequence. When the stream cannot show that the
   client holds a chain (a dormant chain wakes, or a resumed stream has not sent it), it sends an
@@ -91,7 +102,7 @@ active connections stay manageable without extending the credential's lifetime.
   and skips a thread that has a reader or a resume snapshot: that state, not the saved copy, seeds
   the next open, and a reader saves it without a sequence check when it leaves, so a page the
   store refused could be written over a newer copy. The store replaces only an absent or older
-  copy, checked at the write, because another tab can save in between.
+  copy, or one with another `eventLogId`, checked at the write, because another tab can save in between.
 - Attachment bytes travel on their own HTTP request, so a running upload must outlive a lost socket:
   on a link that drops often, an upload that starts over each time never finishes. Only its start
   needs the connection.

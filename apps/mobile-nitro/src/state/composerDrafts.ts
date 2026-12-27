@@ -11,6 +11,7 @@ import {
   OrchestrationMessageContext,
   type ComposerContextRecord,
 } from "@linecamp/contracts/composerContext";
+import { ThreadGroup } from "@linecamp/contracts/orchestrationV2";
 import { ModelSelection } from "@linecamp/contracts/modelSelection";
 import { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import {
@@ -49,6 +50,7 @@ const NewChat = Schema.Struct({
   startFromOrigin: Schema.NullOr(Schema.Boolean),
   repositories: Schema.NullOr(Schema.Array(Schema.String)),
   pullRequestReference: Schema.optionalKey(Schema.String),
+  group: Schema.optionalKey(ThreadGroup),
 });
 
 // What a new chat's composer holds only in memory: its model and permission picks and its files,

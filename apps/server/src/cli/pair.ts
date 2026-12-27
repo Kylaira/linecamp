@@ -6,6 +6,7 @@ import {
   ExecutionEnvironmentDescriptor,
   ORCHESTRATION_PROTOCOL_VERSION,
 } from "@linecamp/contracts/environment";
+import { WorkspaceRole } from "@linecamp/contracts/workspaceRole";
 import { resolveWorktreeLCHome } from "@linecamp/shared/devHome";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { formatHostForUrl, isWildcardHost } from "@linecamp/shared/hostClassification";
@@ -17,6 +18,7 @@ import {
   DEFAULT_TAILSCALE_SERVE_PORT,
   ensureTailscaleServe,
   readTailscaleServeRootHolder,
+  readTailscaleServePortIsShareable,
   readTailscaleStatus,
 } from "@linecamp/tailscale";
 import * as Config from "effect/Config";
@@ -28,6 +30,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
+import * as CliError from "effect/cli/CliError";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as GlobalFlag from "effect/cli/GlobalFlag";
@@ -36,6 +39,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as WorkspaceOwner from "../auth/WorkspaceOwner.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
@@ -89,6 +93,10 @@ export class NoRunningServerError extends Schema.TaggedError<NoRunningServerErro
           : `Start one with \`${this.serveCommand}\`.`,
     ].join("\n");
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 export class IncompatibleServerProtocolError extends Schema.TaggedError<IncompatibleServerProtocolError>()(
@@ -105,6 +113,10 @@ export class IncompatibleServerProtocolError extends Schema.TaggedError<Incompat
       `Pair with the matching CLI instead: \`${this.pairCommand}\`.`,
     ].join("\n");
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 export class TailscaleUnavailableError extends Schema.TaggedError<TailscaleUnavailableError>()(
@@ -116,12 +128,29 @@ export class TailscaleUnavailableError extends Schema.TaggedError<TailscaleUnava
   }
 }
 
+export class TailscaleStoppedError extends Schema.TaggedError<TailscaleStoppedError>()(
+  "TailscaleStoppedError",
+  {},
+) {
+  override get message(): string {
+    return "Tailscale is stopped. Run `tailscale up`, then run this command again.";
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
+}
+
 export class MagicDnsNameMissingError extends Schema.TaggedError<MagicDnsNameMissingError>()(
   "MagicDnsNameMissingError",
   {},
 ) {
   override get message(): string {
     return "This machine has no MagicDNS name. Run `tailscale up` and enable MagicDNS.";
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
@@ -132,6 +161,10 @@ export class TailscaleServeNotEnabledError extends Schema.TaggedError<TailscaleS
   override get message(): string {
     return "Tailscale Serve is not enabled on your tailnet. Enable HTTPS certificates at https://login.tailscale.com/admin/dns, then run this command again.";
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 export class ServesOtherEnvironmentError extends Schema.TaggedError<ServesOtherEnvironmentError>()(
@@ -140,6 +173,10 @@ export class ServesOtherEnvironmentError extends Schema.TaggedError<ServesOtherE
 ) {
   override get message(): string {
     return `Tailscale Serve on HTTPS port ${String(this.servePort)} already fronts a different LineCamp server. Pass --tailscale-serve-port to publish this one on another port.`;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
@@ -152,12 +189,25 @@ export class TailscaleServeFailedError extends Schema.TaggedError<TailscaleServe
   }
 }
 
+export class PairingRolesUnsupportedError extends Schema.TaggedError<PairingRolesUnsupportedError>()(
+  "PairingRolesUnsupportedError",
+  { serverVersion: Schema.String },
+) {
+  override get message(): string {
+    return `The running server (${this.serverVersion}) cannot give a device a role when it pairs. Restart or update it, then try again.`;
+  }
+}
+
 export class TailscaleOperatorRequiredError extends Schema.TaggedError<TailscaleOperatorRequiredError>()(
   "TailscaleOperatorRequiredError",
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
     return "Tailscale refused the Serve config because this user is not its operator. Run `sudo tailscale set --operator=$USER` once, then run this command again.";
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
@@ -168,6 +218,10 @@ export class TailscaleServeTargetRefusedError extends Schema.TaggedError<Tailsca
   override get message(): string {
     return `This Tailscale install can only proxy to localhost, and the server listens on ${this.localHost}. Restart it with \`--host 127.0.0.1\` or \`--host 0.0.0.0\`, then run this command again.`;
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 export class ServePortOccupiedError extends Schema.TaggedError<ServePortOccupiedError>()(
@@ -176,6 +230,10 @@ export class ServePortOccupiedError extends Schema.TaggedError<ServePortOccupied
 ) {
   override get message(): string {
     return `HTTPS port ${String(this.servePort)} on the tailnet already serves something that is not a LineCamp server. Pass --tailscale-serve-port to publish this one on another port.`;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
@@ -195,6 +253,10 @@ export class DevServerNotProxiableError extends Schema.TaggedError<DevServerNotP
 ) {
   override get message(): string {
     return `Tailscale Serve can only proxy plain-HTTP local targets, and this dev server runs at ${this.devUrl}. Pair without --tailscale instead.`;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
@@ -245,7 +307,11 @@ const formatPairOutput = (input: {
 type EnvironmentProbeResult =
   | { readonly _tag: "descriptor"; readonly descriptor: ExecutionEnvironmentDescriptor }
   | { readonly _tag: "unreachable" }
+  | { readonly _tag: "path-not-mounted" }
   | { readonly _tag: "not-a-lc-server" };
+
+// Tailscale Serve's reply for a path without a handler. It is Go's stock one, so other servers send it too.
+const GO_NOT_FOUND_BODY = "404 page not found\n";
 
 const probeEnvironmentDescriptor: (
   baseUrl: string,
@@ -262,6 +328,15 @@ const probeEnvironmentDescriptor: (
     // Gateway errors identify stale proxy mappings that pairing may repair.
     if (response.status === 502 || response.status === 503 || response.status === 504) {
       return { _tag: "unreachable" } as const;
+    }
+    if (response.status === 404) {
+      const body = yield* response.text.pipe(
+        Effect.timeout(PAIR_PROBE_TIMEOUT),
+        Effect.orElseSucceed(() => ""),
+      );
+      return {
+        _tag: body === GO_NOT_FOUND_BODY ? "path-not-mounted" : "not-a-lc-server",
+      } as const;
     }
     const descriptor = yield* HttpClientResponse.filterStatusOk(response).pipe(
       Effect.flatMap(HttpClientResponse.schemaBodyJson(ExecutionEnvironmentDescriptor)),
@@ -410,6 +485,9 @@ const resolveTailscalePairingBase = Effect.fn("pair.resolveTailscalePairingBase"
     const status = yield* readTailscaleStatus.pipe(
       Effect.mapError((cause) => new TailscaleUnavailableError({ cause })),
     );
+    if (status.stopped) {
+      return yield* new TailscaleStoppedError();
+    }
     if (status.magicDnsName === null) {
       return yield* new MagicDnsNameMissingError();
     }
@@ -423,7 +501,7 @@ const resolveTailscalePairingBase = Effect.fn("pair.resolveTailscalePairingBase"
       servePort: input.servePort,
     });
 
-    // Only unreachable ports or this environment's mappings are safe to reconfigure.
+    // Only unreachable ports, free Serve roots or this environment's mappings are safe to reconfigure.
     const existing = yield* probeEnvironmentDescriptor(baseUrl);
     if (existing._tag === "descriptor") {
       if (existing.descriptor.environmentId !== input.target.descriptor.environmentId) {
@@ -436,6 +514,16 @@ const resolveTailscalePairingBase = Effect.fn("pair.resolveTailscalePairingBase"
     }
     if (existing._tag === "not-a-lc-server") {
       return yield* new ServePortOccupiedError({ servePort: input.servePort });
+    }
+    // A listener the Serve config does not show may have sent the 404, and publishing would hide it.
+    // Publishing would also end another app's Funnel on this port.
+    if (existing._tag === "path-not-mounted") {
+      const shareable = yield* readTailscaleServePortIsShareable(input.servePort).pipe(
+        Effect.mapError((cause) => new TailscaleUnavailableError({ cause })),
+      );
+      if (!shareable) {
+        return yield* new ServePortOccupiedError({ servePort: input.servePort });
+      }
     }
 
     const localTarget = resolveTailscaleLocalTarget(input.target.state);
@@ -488,20 +576,39 @@ const resolveTailscalePairingBase = Effect.fn("pair.resolveTailscalePairingBase"
   },
 );
 
+/** Says what the role, or going without one, means for the devices involved. */
+export const pairingRoleNote = (
+  outlook: { readonly claimed: boolean; readonly nextDeviceOwns: boolean },
+  role: WorkspaceRole | undefined,
+): string | undefined => {
+  if (outlook.nextDeviceOwns) return undefined;
+  if (role === undefined && outlook.claimed) {
+    return "This device will have no role, so it can only read until an owner gives it one. To choose now, run `linecamp pair --role owner` instead (or controller, or viewer).";
+  }
+  if (role === "owner" && !outlook.claimed) {
+    return "This device becomes the server's owner. Your devices that are already paired can then only read, until you give them a role in Settings → Agents and rooms → Device access.";
+  }
+  return undefined;
+};
+
 const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
   readonly config: ServerConfig.ServerConfig["Service"];
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly ttl: Option.Option<Duration.Duration>;
   readonly label: Option.Option<string>;
+  readonly role: Option.Option<WorkspaceRole>;
 }) {
   return yield* Effect.gen(function* () {
     const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
-    return yield* environmentAuth.createPairingLink({
+    const issued = yield* environmentAuth.createPairingLink({
       scopes: input.scopes,
       subject: "one-time-token",
       label: Option.getOrElse(input.label, () => `${CLI_NAME} pair`),
       ...(Option.isSome(input.ttl) ? { ttl: input.ttl.value } : {}),
+      ...(Option.isSome(input.role) ? { workspaceRole: input.role.value } : {}),
     });
+    const outlook = yield* (yield* WorkspaceOwner.WorkspaceOwner).pairingOutlook;
+    return { ...issued, note: pairingRoleNote(outlook, Option.getOrUndefined(input.role)) };
   }).pipe(
     Effect.provide(
       EnvironmentAuth.layerRuntime.pipe(
@@ -525,6 +632,13 @@ const labelFlag = Flag.String("label").pipe(
   Flag.optional,
 );
 
+const roleFlag = Flag.Literals("role", WorkspaceRole.literals).pipe(
+  Flag.withDescription(
+    "What the paired device may do. Without it, the first device becomes the owner and later ones can only read until an owner gives them a role.",
+  ),
+  Flag.optional,
+);
+
 const tailscaleFlag = Flag.Boolean("tailscale").pipe(
   Flag.withDescription(
     "Publish the server over Tailscale Serve HTTPS and pair through the tailnet URL.",
@@ -543,6 +657,7 @@ export const pairCommand = Command.make("pair", {
   scopes: authScopesFlag(AuthStandardClientScopes),
   ttl: ttlFlag,
   label: labelFlag,
+  role: roleFlag,
   tailscale: tailscaleFlag,
   tailscaleServePort: tailscaleServePortFlag,
 }).pipe(
@@ -572,6 +687,12 @@ export const pairCommand = Command.make("pair", {
           pairCommand: distribution.localOnly
             ? `${CLI_NAME} pair${baseDirArgs}`
             : `npx linecamp@${target.descriptor.serverVersion} pair${baseDirArgs}`,
+        });
+      }
+
+      if (Option.isSome(flags.role) && target.descriptor.capabilities.pairingRoles !== true) {
+        return yield* new PairingRolesUnsupportedError({
+          serverVersion: target.descriptor.serverVersion,
         });
       }
 
@@ -622,7 +743,9 @@ export const pairCommand = Command.make("pair", {
         scopes: flags.scopes,
         ttl: flags.ttl,
         label: flags.label,
+        role: flags.role,
       });
+      if (issued.note !== undefined) notes.push(issued.note);
       const pairingUrl = buildPairingUrl(pairingBaseUrl, issued.credential);
 
       yield* Console.log(

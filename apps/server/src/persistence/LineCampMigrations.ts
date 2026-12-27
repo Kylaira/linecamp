@@ -20,17 +20,22 @@ const entries = [
   [11, "RoomConversations", () => import("./LineCampMigrations/011_RoomConversations.ts")],
   [12, "LiveAgents", () => import("./LineCampMigrations/012_LiveAgents.ts")],
   [13, "RoomTasks", () => import("./LineCampMigrations/013_RoomTasks.ts")],
-  [14, "WebPush", () => import("./LineCampMigrations/014_WebPush.ts")],
+  [14, "RoomHandoffs", () => import("./LineCampMigrations/014_RoomHandoffs.ts")],
+  [15, "WorkflowStepThreads", () => import("./LineCampMigrations/015_WorkflowStepThreads.ts")],
+  [16, "ActionSearch", () => import("./LineCampMigrations/016_ActionSearch.ts")],
+  [17, "WebPush", () => import("./LineCampMigrations/017_WebPush.ts")],
 ] as const;
 
 export const manifest = entries.map(([id, name]) => [id, name] as const);
 export const HEAD = Math.max(...manifest.map(([id]) => id));
 export const TABLE = "linecamp_migrations";
 
-// Releases up to 0.4.0 recorded these in upstream's table, as 174 to 186.
+// Releases up to 0.4.7 recorded these in upstream's table, from 174 on: 13 up to 0.4.5, then 15.
 export const LEGACY_FIRST_ID = 174;
+export const LEGACY_HEAD = 15;
 type MigrationRow = { readonly id: number; readonly name: string };
-const isLegacy = ({ id, name }: MigrationRow) => manifest[id - LEGACY_FIRST_ID]?.[1] === name;
+const isLegacy = ({ id, name }: MigrationRow) =>
+  id - LEGACY_FIRST_ID < LEGACY_HEAD && manifest[id - LEGACY_FIRST_ID]?.[1] === name;
 
 /** Upstream's part of a recorded history, or null when LineCamp's old entries are mixed with others. */
 export function upstreamHistory(
@@ -49,7 +54,7 @@ const tableExists = (sql: SqlClient.SqlClient, name: string) =>
     Effect.map((rows) => rows.length > 0),
   );
 
-/** Moves the entries a release up to 0.4.0 recorded in upstream's table into LineCamp's own. */
+/** Moves the entries a release up to 0.4.7 recorded in upstream's table into LineCamp's own. */
 export const adoptLegacyHistory = Effect.fn("LineCampMigrations.adoptLegacyHistory")(function* () {
   const sql = yield* SqlClient.SqlClient;
   if (!(yield* tableExists(sql, "effect_sql_migrations"))) return;

@@ -10,6 +10,8 @@ import * as Ref from "effect/Ref";
 import * as Logger from "effect/Logger";
 import * as Console from "effect/Console";
 import * as NodeUtil from "node:util";
+import { EnvironmentId, MessageId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { serializeAssistantCitation } from "@linecamp/shared/assistantCitations";
 import type { DatabaseMigrationProgress as Progress } from "@linecamp/contracts/server";
 import {
   databaseMigrationProgress,
@@ -243,6 +245,77 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
+  it.effect("builds the authored and resuming message indexes past a malformed user message", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 183 });
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_messages
+          (message_id, thread_id, role, streaming, created_at, updated_at, payload_json)
+        VALUES ('broken', 'thread-a', 'user', 0, '2026-01-01', '2026-01-01', 'not json')
+      `;
+
+      yield* runMigrations({ toMigrationInclusive: 186 });
+
+      const indexes = yield* sql`PRAGMA index_list(orchestration_v2_projection_messages)`;
+      assert.includeMembers(
+        indexes.map((index) => index.name),
+        [
+          "orchestration_v2_projection_messages_latest_authored_idx",
+          "orchestration_v2_projection_messages_resuming_idx",
+        ],
+      );
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("refreshes the search text of settled messages with multiline or quoted code", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 187 });
+      const code = "Find `before\nold\\_東京\nafter`.";
+      const stale = "Find `before\nold_東京\nafter`.";
+      const quote = serializeAssistantCitation({
+        version: 1,
+        environmentId: EnvironmentId.make("environment"),
+        threadId: ThreadId.make("thread"),
+        messageId: MessageId.make("message"),
+        text: "東京",
+        start: 0,
+        end: 2,
+        prefix: "",
+        suffix: "",
+      });
+      const insert = (
+        id: string,
+        streaming: number,
+        text: string,
+        searchText: string | null,
+      ) => sql`
+        INSERT INTO orchestration_v2_projection_messages (
+          message_id, thread_id, role, streaming, created_at, updated_at, payload_json, search_text
+        ) VALUES (
+          ${id}, 'thread', 'user', ${streaming}, '2026-12-01T00:00:00.000Z',
+          '2026-12-01T00:00:00.000Z', ${JSON.stringify({ text })}, ${searchText}
+        )
+      `;
+      yield* insert("code", 0, code, stale);
+      yield* insert("quote", 0, `See \`${quote}\`.`, null);
+      yield* insert("streaming", 1, code, stale);
+
+      yield* runMigrations({ toMigrationInclusive: 188 });
+
+      const rows = yield* sql`
+        SELECT message_id, search_text, cjk_bigrams
+        FROM orchestration_v2_projection_messages ORDER BY message_id
+      `;
+      assert.deepStrictEqual(rows, [
+        { message_id: "code", search_text: null, cjk_bigrams: "東京" },
+        { message_id: "quote", search_text: "See `東京`.", cjk_bigrams: "東京" },
+        { message_id: "streaming", search_text: stale, cjk_bigrams: null },
+      ]);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
   it.effect("strips image bytes stored before #49136 from tool rows with a viewedImagePath", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -315,14 +388,14 @@ const schema = Effect.gen(function* () {
   `;
 });
 
-// What LineCamp 0.4.0 left behind: upstream's migrations up to 173, then LineCamp's 13 recorded
-// in upstream's table as 174 to 186.
+// What releases up to 0.4.7 left behind: upstream's migrations up to 173, then LineCamp's recorded
+// in upstream's table from 174 on. There were 13 up to 0.4.5, then 15.
 const LAST_SHARED_MIGRATION = 173;
-const makeLegacyDatabase = Effect.gen(function* () {
+const makeLegacyDatabase = Effect.fnUntraced(function* (count: number) {
   const sql = yield* SqlClient.SqlClient;
   yield* runMigrations({ toMigrationInclusive: LAST_SHARED_MIGRATION });
-  yield* LineCampMigrations.run();
-  for (const [id, name] of LineCampMigrations.manifest) {
+  yield* LineCampMigrations.run(count);
+  for (const [id, name] of LineCampMigrations.manifest.slice(0, count)) {
     yield* sql`
       INSERT INTO effect_sql_migrations (migration_id, name)
       VALUES (${id + LineCampMigrations.LEGACY_FIRST_ID - 1}, ${name})
@@ -332,42 +405,47 @@ const makeLegacyDatabase = Effect.gen(function* () {
 });
 
 describe("LineCamp's own migrations", () => {
-  it.effect("upgrades a 0.4.0 database without running a migration twice or skipping one", () =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      yield* makeLegacyDatabase;
-      yield* sql`INSERT INTO workspace_owner(singleton, principal_id, created_at) VALUES(1, 'owner', '2026-01-01T00:00:00.000Z')`;
-      yield* sql`INSERT INTO rooms (id, owner_principal_id, title, created_at, create_request, create_result) VALUES ('room-1', 'owner', 'Kept', '2026-01-01T00:00:00.000Z', '{}', '{}')`;
+  it.effect.each([
+    ["0.4.0", 13],
+    ["0.4.7", LineCampMigrations.LEGACY_HEAD],
+  ] as const)(
+    "upgrades a %s database without running a migration twice or skipping one",
+    ([, count]) =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* makeLegacyDatabase(count);
+        yield* sql`INSERT INTO workspace_owner(singleton, principal_id, created_at) VALUES(1, 'owner', '2026-01-01T00:00:00.000Z')`;
+        yield* sql`INSERT INTO rooms (id, owner_principal_id, title, created_at, create_request, create_result) VALUES ('room-1', 'owner', 'Kept', '2026-01-01T00:00:00.000Z', '{}', '{}')`;
 
-      const executed = yield* runMigrations();
+        const executed = yield* runMigrations();
 
-      // Upstream's later migrations ran, although LineCamp's old entries had higher numbers.
-      assert.deepStrictEqual(
-        executed.map(([id]) => id),
-        migrationManifest.map(([id]) => id).filter((id) => id > LAST_SHARED_MIGRATION),
-      );
-      assert.deepStrictEqual(yield* history, migrationManifest);
-      assert.deepStrictEqual(yield* lineCampHistory, LineCampMigrations.manifest);
-      assert.deepStrictEqual(yield* sql`SELECT id, title FROM rooms`, [
-        { id: "room-1", title: "Kept" },
-      ]);
-      assert.deepStrictEqual(yield* runMigrations(), []);
-      assert.deepStrictEqual(yield* LineCampMigrations.run(), []);
-      const upgraded = yield* schema;
+        // Upstream's later migrations ran, although LineCamp's old entries had higher numbers.
+        assert.deepStrictEqual(
+          executed.map(([id]) => id),
+          migrationManifest.map(([id]) => id).filter((id) => id > LAST_SHARED_MIGRATION),
+        );
+        assert.deepStrictEqual(yield* history, migrationManifest);
+        assert.deepStrictEqual(yield* lineCampHistory, LineCampMigrations.manifest);
+        assert.deepStrictEqual(yield* sql`SELECT id, title FROM rooms`, [
+          { id: "room-1", title: "Kept" },
+        ]);
+        assert.deepStrictEqual(yield* runMigrations(), []);
+        assert.deepStrictEqual(yield* LineCampMigrations.run(), []);
+        const upgraded = yield* schema;
 
-      const fresh = yield* Effect.gen(function* () {
-        yield* runMigrations();
-        return yield* schema;
-      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" })));
-      assert.deepStrictEqual(upgraded, fresh);
-    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+        const fresh = yield* Effect.gen(function* () {
+          yield* runMigrations();
+          return yield* schema;
+        }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" })));
+        assert.deepStrictEqual(upgraded, fresh);
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
   it.effect("refuses a history that mixes the old numbering with newer migrations", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* makeLegacyDatabase;
-      yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (187, 'SomeoneElse')`;
+      yield* makeLegacyDatabase(LineCampMigrations.LEGACY_HEAD);
+      yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (99999, 'SomeoneElse')`;
       const before = yield* history;
 
       const exit = yield* Effect.exit(runMigrations());

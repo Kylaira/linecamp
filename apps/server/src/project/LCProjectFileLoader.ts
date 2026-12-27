@@ -9,6 +9,8 @@ import * as Schema from "effect/Schema";
 import { LINECAMP_PROJECT_FILE_NAME, type LCProjectFile } from "@linecamp/contracts/lcProjectFile";
 import { LCProjectFileFromJson } from "@linecamp/shared/lcProjectFile";
 
+import { projectFileProbe } from "../workspace/WorkspacePaths.ts";
+
 const decodeLCProjectFileJson = Schema.decodeEffect(LCProjectFileFromJson);
 
 export class LCProjectFileLoadError extends Schema.TaggedError<LCProjectFileLoadError>()(
@@ -28,8 +30,13 @@ export class LCProjectFileLoadError extends Schema.TaggedError<LCProjectFileLoad
 export class LCProjectFileLoader extends Context.Service<
   LCProjectFileLoader,
   {
-    /** Never fails; missing/unreadable/invalid files return none, with warnings for invalid files. */
-    readonly load: (workspaceRoot: string) => Effect.Effect<Option.Option<LCProjectFile>>;
+    /**
+     * Missing/unreadable/invalid files return none, with warnings for invalid files. Fails only when
+     * the read timed out, because then the file may exist and callers must not cache its absence.
+     */
+    readonly load: (
+      workspaceRoot: string,
+    ) => Effect.Effect<Option.Option<LCProjectFile>, LCProjectFileLoadError>;
   }
 >()("linecamp/project/LCProjectFileLoader") {}
 
@@ -51,20 +58,21 @@ export const make = Effect.gen(function* () {
   const load: LCProjectFileLoader["Service"]["load"] = Effect.fn("LCProjectFileLoader.load")(
     function* (workspaceRoot) {
       const filePath = path.join(workspaceRoot, LINECAMP_PROJECT_FILE_NAME);
-      const raw = yield* fileSystem.readFileString(filePath).pipe(
+      const raw = yield* projectFileProbe(fileSystem.readFileString(filePath)).pipe(
         Effect.asSome,
         Effect.catchTags({
-          PlatformError: (error) =>
-            error.reason._tag === "NotFound"
-              ? Effect.succeed(Option.none<string>())
-              : logLCProjectFileLoadError(
-                  new LCProjectFileLoadError({
-                    operation: "read",
-                    workspaceRoot,
-                    filePath,
-                    cause: error,
-                  }),
-                ).pipe(Effect.as(Option.none<string>())),
+          PlatformError: (error) => {
+            if (error.reason._tag === "NotFound") return Effect.succeed(Option.none<string>());
+            const failure = new LCProjectFileLoadError({
+              operation: "read",
+              workspaceRoot,
+              filePath,
+              cause: error,
+            });
+            return error.reason._tag === "TimedOut"
+              ? Effect.fail(failure)
+              : logLCProjectFileLoadError(failure).pipe(Effect.as(Option.none<string>()));
+          },
         }),
       );
       if (Option.isNone(raw)) {

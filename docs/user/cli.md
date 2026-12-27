@@ -6,7 +6,7 @@ The `linecamp` command runs on the computer that hosts your server. Run `linecam
 
 | Command            | Description                                                                                                                |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `linecamp pair`    | Print a one-time link and QR code for a new device (`--tailscale`, `--scope <scope>`, `--ttl 1h`).                         |
+| `linecamp pair`    | Print a one-time link and QR code for a new device (`--role controller`, `--tailscale`, `--scope <scope>`, `--ttl 1h`).    |
 | `linecamp status`  | Show how other devices can reach this server (`--json`).                                                                   |
 | `linecamp service` | Look after the background service (`status`, `restart`, `protect`). See [The background service](./background-service.md). |
 | `linecamp serve`   | Run a server in this terminal instead (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`).                    |
@@ -18,11 +18,11 @@ To update or remove LineCamp, use the [install script](./updating.md).
 
 ## Threads, projects, and workflows
 
-| Command             | Description                                                                                                                                                                                                                                            |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `linecamp thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `settle`, `unsettle`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-linecamp-thread). |
-| `linecamp project`  | Manage projects on the host (e.g. `linecamp project add <path> --track <folder>`).                                                                                                                                                                     |
-| `linecamp workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                                                 |
+| Command             | Description                                                                                                                                                                                                                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `linecamp thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `settle`, `unsettle`, `list`; supports `--wait`, `--json`, `--worktree`, `--local`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-linecamp-thread). |
+| `linecamp project`  | Manage projects on the host (e.g. `linecamp project add <path> --track <folder>`).                                                                                                                                                                                |
+| `linecamp workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                                                            |
 
 ## Environments, access, themes and policy
 

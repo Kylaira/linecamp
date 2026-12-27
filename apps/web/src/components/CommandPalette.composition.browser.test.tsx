@@ -8,7 +8,7 @@ import type { ServerProvider } from "@linecamp/contracts/server";
 import { scopeProjectRef } from "@linecamp/client-runtime/environment";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
 import { act, render, stubGlobal } from "../../test/render";
-import { CommandPalette } from "./CommandPalette";
+import { CommandPalette } from "./CommandPaletteHost";
 import { toastManager } from "./ui/toast";
 import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId } from "../composerDraftStore";
@@ -165,6 +165,10 @@ vi.mock("../state/entities", async (original) => ({
   useServerConfigs: () => new Map(),
   useProjectOrganizationEnvironmentIds: () => new Set(),
   waitForProject: scopes.waitForProject,
+}));
+vi.mock("../lib/archivedThreadsState", async (original) => ({
+  ...(await original<typeof import("../lib/archivedThreadsState")>()),
+  useArchivedThreadSnapshots: () => ({ snapshots: [], error: null, isLoading: false }),
 }));
 vi.mock("../state/queries", async (original) => ({
   ...(await original<typeof import("../state/queries")>()),

@@ -218,7 +218,7 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
         instanceId,
         operation,
         detail:
-          "This instance uses a custom executable. Clear its binary path to manage installation in LineCamp.",
+          "This provider runs a custom executable. Clear Command in its settings to manage installation in LineCamp.",
       });
     // The vendor scripts install into these folders, so their verify step must look there too.
     const env = yield* withVendorCliInstallPath(
@@ -332,14 +332,18 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
   });
 
   // Watching an installation is when its owner can act on an update, so the
-  // lookup runs then, in the background, unless update checks are off.
+  // lookup runs then, in the background, unless update checks are off. A program that is not
+  // installed has no update, and installing it looks up the release itself.
   const subscribe = (input: ProviderSetupInput) =>
     Stream.unwrap(
       requireRoute(input.instanceId, "observe-install").pipe(
         Effect.tap(({ route }) =>
-          settings.getSettings.pipe(
-            Effect.flatMap((current) =>
-              current.enableProviderUpdateChecks
+          Effect.all([settings.getSettings, providers.getProviders]).pipe(
+            Effect.flatMap(([current, snapshots]) =>
+              current.enableProviderUpdateChecks &&
+              snapshots.some(
+                (snapshot) => snapshot.instanceId === input.instanceId && snapshot.installed,
+              )
                 ? Effect.forkDetach(route.checkForUpdate)
                 : Effect.void,
             ),

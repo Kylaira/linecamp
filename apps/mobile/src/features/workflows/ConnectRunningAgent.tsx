@@ -34,7 +34,7 @@ export function ConnectRunningAgent({ environmentId }: { readonly environmentId:
     return (
       <View className="gap-4">
         <Text className="text-foreground-muted">
-          {gt`Bring in an agent that is already open in Claude Code, Codex, OpenCode or Pi, on this computer or another one. It keeps its session, its tools and its permissions.`}
+          {gt`Bring in an agent that is already open in Claude Code, Codex, Antigravity, OpenCode or Pi, on this computer or another one. It keeps its session, its tools and its permissions.`}
         </Text>
         <LabeledInput
           label={gt`Name in this room`}
@@ -108,7 +108,9 @@ export function ConnectRunningAgent({ environmentId }: { readonly environmentId:
                 ? commands.reload
                   ? gt`In the same session, type this.`
                   : gt`In the agent's open session, type this.`
-                : gt`In the agent's open session, type this, with the ! in front.`
+                : commands.connectIsMessage
+                  ? gt`Send the agent this message in its open session. It may ask you before it runs the command.`
+                  : gt`In the agent's open session, type this, with the ! in front.`
             }
             command={commands.connect}
             hint={gt`The code works once and expires in 15 minutes.`}

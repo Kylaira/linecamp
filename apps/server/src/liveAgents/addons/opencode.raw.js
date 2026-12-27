@@ -29,8 +29,8 @@ const listOpenCodeSteps = ({ messages, ended }) =>
     message.content.flatMap((part, at) => {
       const key = `${message.id}.${at}`;
       const done = ended || Boolean(message.finish) || at < message.content.length - 1;
-      if (part.type === "text" || part.type === "reasoning")
-        return part.text.trim() ? [linecampTextStep(key, part.type, part.text, done)] : [];
+      if (part.type === "text")
+        return part.text.trim() ? [linecampTextStep(key, part.text, done)] : [];
       const { state } = part;
       if (part.type !== "tool" || state.status === "streaming") return [];
       const status = state.status === "error" ? "failed" : state.status;

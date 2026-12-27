@@ -33,6 +33,7 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as RpcTest from "effect/rpc/RpcTest";
 
+import { ReadConfinement } from "../workspace/ReadConfinement.ts";
 import { projectCommandsForScopes } from "../ws.ts";
 import {
   RPC_REQUIRED_SCOPES,
@@ -174,6 +175,68 @@ describe("RPC scope middleware", () => {
     }),
   );
 });
+
+it.effect("refuses a read-only connection's Git and folder reads outside its workspaces", () =>
+  Effect.gen(function* () {
+    const tested = [WS_METHODS.vcsListRefs, WS_METHODS.workspaceScanFolders] as const;
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, (typeof tested)[number]> =>
+          !(tested as ReadonlyArray<string>).includes(tag),
+      ),
+    );
+    const read: string[] = [];
+    const handlers = group.toLayer({
+      [WS_METHODS.vcsListRefs]: ({ cwd }) =>
+        Effect.sync(() => {
+          read.push(cwd);
+          return {
+            refs: [],
+            isRepo: false,
+            hasPrimaryRemote: false,
+            nextCursor: null,
+            totalCount: 0,
+          };
+        }),
+      [WS_METHODS.workspaceScanFolders]: ({ workspaceRoot }) =>
+        Effect.sync(() => {
+          read.push(workspaceRoot);
+          return { workspaceRoot, isGitRepository: false, codeWorkspaceFile: null, folders: [] };
+        }),
+    });
+    const inside = "/lc-reach-test/project";
+    const clientWith = (confine: ((realPath: string) => Effect.Effect<boolean>) | null) =>
+      RpcTest.makeClient(group).pipe(
+        Effect.provide(
+          Layer.merge(
+            handlers,
+            RpcAuthorization.layer([AuthOrchestrationReadScope, AuthFilesystemReadScope]).pipe(
+              Layer.provide(Layer.succeed(ReadConfinement, { confine })),
+            ),
+          ),
+        ),
+      );
+    const confined = yield* clientWith((realPath) => Effect.succeed(realPath === inside));
+    yield* confined[WS_METHODS.vcsListRefs]({ cwd: inside });
+    yield* confined[WS_METHODS.workspaceScanFolders]({ workspaceRoot: inside });
+    const refused = { _tag: "EnvironmentAuthorizationError" };
+    for (const outside of ["/lc-reach-test/private", `${inside}/../private`, "~/private"]) {
+      expect(
+        yield* confined[WS_METHODS.vcsListRefs]({ cwd: outside }).pipe(Effect.flip),
+      ).toMatchObject(refused);
+      expect(
+        yield* confined[WS_METHODS.workspaceScanFolders]({ workspaceRoot: outside }).pipe(
+          Effect.flip,
+        ),
+      ).toMatchObject(refused);
+    }
+    expect(read).toEqual([inside, inside]);
+
+    const unconfined = yield* clientWith(null);
+    yield* unconfined[WS_METHODS.vcsListRefs]({ cwd: "/lc-reach-test/private" });
+    expect(read).toHaveLength(3);
+  }).pipe(Effect.scoped),
+);
 
 it.effect("allows issue reads but requires a source-control grant before commenting", () =>
   Effect.gen(function* () {

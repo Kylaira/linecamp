@@ -5,7 +5,7 @@ import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as DateTime from "effect/DateTime";
 import { roomSuggestionThreadFrame, offeredRoomThreadSuggestion } from "./roomSuggestionThread.ts";
-import { expect, it } from "@effect/vitest";
+import { expect, it, vi } from "@effect/vitest";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -25,10 +25,12 @@ import type {
 import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import type { RoomMessage, RoomPost } from "@linecamp/contracts/room";
 import { type WorkspaceOwnerAccess, WorkspaceOwnerError } from "@linecamp/contracts/workspaceOwner";
+import { ConnectionBlockedError } from "../connection/model.ts";
 import { RoomController, type RoomPort } from "../roomController.ts";
 import {
   bindRoomController,
   ownerBoundControllerAtoms,
+  roomConnectionGate,
   type RoomConnectionGate,
 } from "./roomControllerBinding.ts";
 function makeController() {
@@ -166,6 +168,78 @@ it("keeps registry-owned drafts across view mounts, fences stale access, refresh
     registry.dispose();
     second.dispose();
   }
+});
+
+it("keeps rooms shown while access is asked again, for ten seconds or until a refusal", async () => {
+  vi.useFakeTimers();
+  try {
+    const controller = makeController();
+    const owner = { sessionId: AuthSessionId.make("session-a"), bindingRevision: "1" };
+    controller.checking();
+    expect(controller.getSnapshot().shown).toBe(false);
+    controller.authorize(owner);
+    await vi.advanceTimersByTimeAsync(0);
+
+    controller.checking();
+    controller.checking();
+    expect(controller.getSnapshot()).toMatchObject({
+      access: "checking",
+      shown: true,
+      rooms: { _tag: "Success" },
+    });
+    await vi.advanceTimersByTimeAsync(9_000);
+    controller.authorize(owner);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(controller.getSnapshot().shown).toBe(true);
+
+    controller.checking();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(controller.getSnapshot()).toMatchObject({ access: "checking", shown: false });
+
+    controller.authorize(owner);
+    controller.checking();
+    controller.authorize(null);
+    expect(controller.getSnapshot()).toMatchObject({ access: "denied", shown: false });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("hides rooms at once when the server refuses the device, and keeps the draft", () => {
+  const blocked = (reason: "authentication" | "permission" | "configuration") =>
+    roomConnectionGate({
+      desired: true,
+      network: "online",
+      phase: "blocked",
+      stage: null,
+      attempt: 1,
+      generation: 1,
+      lastFailure: new ConnectionBlockedError({ reason, detail: "Sign in to continue." }),
+      retryAt: null,
+      refusedRouteIds: [],
+    });
+  expect(blocked("configuration")).toBe("checking");
+  const registry = AtomRegistry.make();
+  const access = Atom.make<AsyncResult.AsyncResult<WorkspaceOwnerAccess, unknown>>(
+    AsyncResult.initial(),
+  );
+  for (const reason of ["authentication", "permission"] as const) {
+    const connection = Atom.make<RoomConnectionGate>("allowed");
+    const controller = makeController();
+    const stop = bindRoomController(registry, controller, access, connection);
+    controller.authorize({ sessionId: AuthSessionId.make("session-a"), bindingRevision: "1" });
+    controller.setTitle("private draft");
+    registry.set(connection, "checking");
+    expect(controller.getSnapshot().shown).toBe(true);
+    registry.set(connection, blocked(reason));
+    expect(controller.getSnapshot()).toMatchObject({
+      access: "checking",
+      shown: false,
+      title: "private draft",
+    });
+    stop();
+  }
+  registry.dispose();
 });
 
 const decodeProfile = Schema.decodeSync(AgentProfile);
