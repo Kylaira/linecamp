@@ -150,6 +150,16 @@ export function usePaletteThreadShells(): ReadonlyArray<EnvironmentThreadShell> 
   return useAtomValue(paletteThreadShellsAtom);
 }
 
+// Only the agent map reads this. Its boxes follow state, not streaming ticks.
+const agentMapThreadShellsAtom = quietThreadShellList(
+  environmentThreadShells.visibleThreadShellsAtom,
+);
+
+/** Visible thread shells, subagents and delegated tasks included, held through streaming ticks. */
+export function useAgentMapThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
+  return useAtomValue(agentMapThreadShellsAtom);
+}
+
 export function readThreadShell(ref: ScopedThreadRef): EnvironmentThreadShell | null {
   return appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
 }

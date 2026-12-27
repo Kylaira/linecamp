@@ -34,6 +34,7 @@ The server has to stay on and awake while agents work.
 ### Everyday workflow
 
 - [Rooms and named agents](./rooms.md): Agents in one chat, on several machines, working together, with checked tasks.
+- [Agent map](./agent-map.md): See which agents are working, waiting for you or done, and approve requests from one page.
 - [Working with threads](./thread-sidebar.md): Starting threads, scratch threads, pinning, settling, snoozing, archiving, and side chats.
 - [Messages and context](./composer.md): Composer formatting, attachments, queueing/steering, `@` threads/models, `#` PRs, `/goal`, stash, and rewind.
 - [Permission modes](./permission-modes.md): Supervised, Auto-accept edits, Auto, Full access, push-hook prompts, and provider differences.

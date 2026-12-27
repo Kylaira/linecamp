@@ -12,6 +12,7 @@ type RootParams = ReactNavigation.RootParamList;
 
 /** A page the workspace's detail column shows on its own: what a list row selects. */
 export type WorkspaceDetail =
+  | { readonly name: "AgentMap"; readonly params: RootParams["AgentMap"] }
   | { readonly name: "Rooms"; readonly params: RootParams["Rooms"] }
   | { readonly name: "Thread"; readonly params: RootParams["Thread"] }
   | { readonly name: "PullRequest"; readonly params: RootParams["PullRequest"] }
@@ -42,6 +43,7 @@ export function selectWorkspaceDetail(
 }
 
 const IDENTITY = {
+  AgentMap: [],
   Rooms: ["environmentId", "create", "request"],
   Thread: ["environmentId", "threadId"],
   PullRequest: ["environmentId", "projectId", "repository", "number", "host"],
@@ -130,7 +132,7 @@ export function workspaceDetailRouter<Action extends NavigationAction>(
   };
 }
 
-/** A link to a single thread, pull request or issue selects it, like its list row would. */
+/** A link to a single thread, pull request, issue or page of the list selects it, like its row would. */
 export function workspaceDetailLinkAction(
   state: PartialState<NavigationState> | NavigationState,
 ): SelectWorkspaceDetailAction | undefined {
@@ -141,7 +143,8 @@ export function workspaceDetailLinkAction(
     page.name !== "Thread" &&
     page.name !== "PullRequest" &&
     page.name !== "Issue" &&
-    page.name !== "Rooms"
+    page.name !== "Rooms" &&
+    page.name !== "AgentMap"
   )
     return undefined;
   return selectWorkspaceDetail({ name: page.name, params: page.params } as WorkspaceDetail);

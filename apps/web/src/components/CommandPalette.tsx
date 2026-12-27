@@ -65,6 +65,7 @@ import {
   BotIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
+  NetworkIcon,
   GiftIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -2069,6 +2070,18 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:agent-map",
+    searchTerms: ["agents", "map", "dashboard", "working", "waiting", "subagents", "overview"],
+    title: gt`Open agent map`,
+    icon: <NetworkIcon className={ITEM_ICON_CLASS} />,
+    shortcutCommand: "agentMap.open",
+    run: async () => {
+      await navigate({ to: "/agent-map" });
+    },
+  });
 
   actionItems.push({
     kind: "action",

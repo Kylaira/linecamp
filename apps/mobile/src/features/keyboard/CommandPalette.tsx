@@ -110,6 +110,7 @@ const ACTION_ICONS: Record<string, AppSymbolName> = {
   toggleBoringSidebar: "folder",
   environments: "desktopcomputer",
   usage: "chart.bar.xaxis",
+  agentMap: "point.3.connected.trianglepath.dotted",
   wrapped: "star",
   archive: "archivebox",
   files: "doc.text",
@@ -407,6 +408,13 @@ export function CommandPalette(props: {
         title: gt`MCP servers`,
         searchTerms: ["tools", "mcp", "sign in", "oauth"],
         run: () => openSettings(navigation, "SettingsTools"),
+      },
+      {
+        key: "agentMap",
+        kind: "action",
+        title: gt`Open agent map`,
+        searchTerms: ["agents", "map", "subagents", "working", "waiting", "tree", "overview"],
+        run: () => selectDetail({ name: "AgentMap", params: undefined }),
       },
       {
         key: "wrapped",
