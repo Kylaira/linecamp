@@ -12,6 +12,7 @@ import {
   PROJECT_FILE_BACKED_SETTINGS,
   type ProjectFileBackedSettingKey,
 } from "@linecamp/contracts/lcProjectFile";
+import { projectFileBackedBuiltIn } from "@linecamp/shared/projectSettings";
 import { CheckIcon, ChevronRightIcon, LayersIcon } from "lucide-react";
 import * as Equal from "effect/Equal";
 import { mSource, msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
@@ -231,7 +232,7 @@ export function settingInheritanceLayers(
     });
   }
   // File-backed defaults come from the resolver, not the schema's decoded null.
-  const builtIn = fileBacked ? pick(PROJECT_FILE_BACKED_SETTINGS[key].builtIn) : defaultValue;
+  const builtIn = fileBacked ? pick(projectFileBackedBuiltIn(key, target.settings)) : defaultValue;
   layers.push({
     key: "built-in",
     label: resolve(msg({ context: "built-in default value" })`Default`),

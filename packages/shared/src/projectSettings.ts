@@ -90,7 +90,12 @@ function applyProjectFile(
   let sources: Record<ProjectScopedServerSettingKey, ProjectSettingSource> | null = null;
   for (const key of Object.keys(PROJECT_FILE_BACKED_SETTINGS) as ProjectFileBackedSettingKey[]) {
     if (resolved.settings[key] !== null) continue;
-    const { value, source } = resolveProjectFileBackedSetting(key, null, projectFile);
+    const { value, source } = resolveProjectFileBackedSetting(
+      key,
+      null,
+      projectFile,
+      resolved.settings,
+    );
     effective ??= { ...resolved.settings };
     sources ??= { ...resolved.sources };
     effective[key] = value;
@@ -101,18 +106,35 @@ function applyProjectFile(
     : { ...resolved, settings: effective as ServerSettings, sources };
 }
 
+export type InstallDefaults = Pick<ServerSettings, "worktreeThreadsByDefault">;
+
+/** What a file-backed setting is when neither a setting nor linecamp.json picks a value. */
+export function projectFileBackedBuiltIn<K extends ProjectFileBackedSettingKey>(
+  key: K,
+  install?: InstallDefaults,
+): ResolvedServerSettings[K] {
+  return (
+    key === "defaultThreadEnvMode" && install?.worktreeThreadsByDefault === true
+      ? "worktree"
+      : PROJECT_FILE_BACKED_SETTINGS[key].builtIn
+  ) as ResolvedServerSettings[K];
+}
+
+/** Pass `install` wherever the workspace mode is resolved: a new install's default differs. */
 export function resolveProjectFileBackedSetting<K extends ProjectFileBackedSettingKey>(
   key: K,
   setting: ServerSettings[K],
   projectFile: LCProjectFile | null,
+  install?: InstallDefaults,
 ): { value: ResolvedServerSettings[K]; source: ProjectSettingSource } {
   if (setting !== null) {
     return { value: setting as ResolvedServerSettings[K], source: "environment" };
   }
-  const { field, builtIn } = PROJECT_FILE_BACKED_SETTINGS[key];
-  const fromFile = projectFile?.[field] as ResolvedServerSettings[K] | undefined;
+  const fromFile = projectFile?.[PROJECT_FILE_BACKED_SETTINGS[key].field] as
+    | ResolvedServerSettings[K]
+    | undefined;
   return fromFile === undefined
-    ? { value: builtIn as ResolvedServerSettings[K], source: "environment" }
+    ? { value: projectFileBackedBuiltIn(key, install), source: "environment" }
     : { value: fromFile, source: "linecamp.json" };
 }
 

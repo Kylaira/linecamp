@@ -9,7 +9,7 @@ Settings that `linecamp.json` can declare resolve in this order (first non-inher
 1. **Project override** in Settings
 2. **Environment setting** in Settings
 3. **`linecamp.json`** in the repository
-4. **Built-in default**
+4. **Built-in default**. For the workspace mode this is a new worktree on a newly installed server, and the project folder on a server that already had projects when it updated.
 
 ## Schema reference
 

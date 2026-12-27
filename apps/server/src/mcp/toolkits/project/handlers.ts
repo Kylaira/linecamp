@@ -44,6 +44,7 @@ import * as DateTime from "effect/DateTime";
 import { replaceHiddenModel } from "@linecamp/shared/listedModels";
 import { resolveNewThreadModelSelection } from "@linecamp/shared/usageLimits";
 import {
+  type InstallDefaults,
   resolveProjectFileBackedSetting,
   resolveProjectSettings,
 } from "@linecamp/shared/projectSettings";
@@ -140,6 +141,7 @@ const projectWorktreePath = Effect.fn("mcp.assertProjectWorktree")(function* (
 /** The composer falls back to the project's linecamp.json when no setting picks the mode. */
 const projectFileThreadEnvMode = Effect.fn("mcp.projectFileThreadEnvMode")(function* (
   workspaceRoot: string,
+  install: InstallDefaults,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const contents = yield* fileSystem
@@ -149,6 +151,7 @@ const projectFileThreadEnvMode = Effect.fn("mcp.projectFileThreadEnvMode")(funct
     "defaultThreadEnvMode",
     null,
     contents === null ? null : parseLCProjectFile(contents),
+    install,
   ).value;
 });
 
@@ -598,7 +601,7 @@ const launchesThread = McpToolAccess.startsThreads(
         project !== undefined &&
         projectSettings !== undefined &&
         (projectSettings.defaultThreadEnvMode ??
-          (yield* projectFileThreadEnvMode(project.workspaceRoot))) === "worktree"
+          (yield* projectFileThreadEnvMode(project.workspaceRoot, projectSettings))) === "worktree"
           ? yield* defaultWorktreeStrategy(project.workspaceRoot)
           : workspaceStrategy;
       // An omitted startFromOrigin follows the new-worktree setting, as the composer and
