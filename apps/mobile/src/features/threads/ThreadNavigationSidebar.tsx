@@ -1,3 +1,4 @@
+import { AgentMapNavigationRow } from "../agent-map/AgentMapNavigationRow";
 import { RoomsNavigationRow } from "../workflows/RoomsNavigationRow";
 import type { ScopedProjectRef } from "@linecamp/contracts/environment";
 import type { ThreadGroup } from "@linecamp/contracts/orchestrationV2";
@@ -846,7 +847,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     !catalogState.hasReadyEnvironment &&
     !catalogState.hasConnectingEnvironment;
   const roomsRow = searching ? null : (
-    <RoomsNavigationRow selectedEnvironmentId={options.selectedEnvironmentId} />
+    <>
+      <AgentMapNavigationRow />
+      <RoomsNavigationRow selectedEnvironmentId={options.selectedEnvironmentId} />
+    </>
   );
   const listEmpty = (
     <View>

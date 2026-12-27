@@ -1,3 +1,4 @@
+import { AgentMapNavigationRow } from "../agent-map/AgentMapNavigationRow";
 import { RoomsNavigationRow } from "../workflows/RoomsNavigationRow";
 import {
   createListedThreadGroupsCache,
@@ -1000,7 +1001,10 @@ export function HomeScreen(props: HomeScreenProps) {
   );
 
   const roomsRow = hasSearchQuery ? null : (
-    <RoomsNavigationRow selectedEnvironmentId={props.selectedEnvironmentId} />
+    <>
+      <AgentMapNavigationRow />
+      <RoomsNavigationRow selectedEnvironmentId={props.selectedEnvironmentId} />
+    </>
   );
 
   if (!hasAnyThreads) {
