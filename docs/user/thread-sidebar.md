@@ -1,6 +1,8 @@
 # Working with threads
 
-Use a separate thread for each task. Choose **New worktree** when a task needs its own Git branch and working directory; threads sharing a checkout share its branch, so LineCamp blocks branch switches while one is running.
+Use a separate thread for each task. **New worktree** gives a thread its own Git branch and working directory; threads sharing a checkout share its branch, so LineCamp blocks branch switches while one is running.
+
+On a newly installed server, threads in Git projects start in a new worktree. A server that already had projects when it updated to this version keeps starting them in the project folder. Choose either for one thread in the composer, or change the default in **Settings → Threads → Workspace**.
 
 ## Filter the thread list
 

@@ -12,6 +12,7 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ### Changed
 
+- **New servers give each thread its own worktree.** On a newly installed server, a thread in a Git project starts on its own branch in its own folder, so several agents can work at once without stepping on each other. Servers that already have projects keep starting threads in the project folder. Change it in **Settings → Threads → Workspace**.
 - **Imported chats go back 90 days and hold more.** It was 30 days. An import now keeps up to 1,000 messages instead of 200, and the commands and file changes between them. Import a project again to fill in chats you imported before.
 
 ## 0.4.9 (2026-12-26)

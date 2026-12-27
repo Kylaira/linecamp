@@ -1330,7 +1330,8 @@ const make = Effect.gen(function* () {
     let parseFailure = Option.none<unknown>();
     let skippedProviderInstances = EMPTY_SKIPPED_PROVIDER_INSTANCES;
 
-    if (yield* readConfigExists) {
+    const settingsFileExists = yield* readConfigExists;
+    if (settingsFileExists) {
       const file = decodeSettingsFile(yield* readRawConfig, managed);
       if (file.legacy !== undefined) {
         legacyProviders = file.legacy.providers;
@@ -1420,9 +1421,15 @@ const make = Effect.gen(function* () {
           : migrateLegacyProviderSettings(settings, legacyProviders, yield* readProviderHistory),
       ),
     );
-    const folded = settingsFileTrusted
-      ? foldLegacyProjectSettings(loaded, legacyProjectRows)
+    // Only a server with no settings file and no projects is new. One that already has work in it
+    // keeps starting threads where its people are used to.
+    const isNewInstall = !settingsFileExists && legacyProjectRows.length === 0;
+    const withInstallDefaults = isNewInstall
+      ? { ...loaded, worktreeThreadsByDefault: true }
       : loaded;
+    const folded = settingsFileTrusted
+      ? foldLegacyProjectSettings(withInstallDefaults, legacyProjectRows)
+      : withInstallDefaults;
     // Remove retired keys only after copying secrets and writing the new file; failures retry on next load.
     const legacySecretsCopied = yield* Effect.forEach(
       settingsFileTrusted

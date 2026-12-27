@@ -37,6 +37,7 @@ import * as ServerConfig from "./config.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import { writeFileStringAtomically } from "@linecamp/shared/atomicWrite";
 import { redactConfiguredUrl } from "@linecamp/shared/httpObservability";
+import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
 import * as ServerSettingsModule from "./serverSettings.ts";
 import { SECRET_REDACTED } from "./settingsSecrets.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
@@ -1970,6 +1971,46 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const persisted = yield* decodeServerSettings(JSON.parse(raw));
       assert.isTrue(persisted.projectSettingsFolded);
       assert.isUndefined(persisted.projectSettingsOverrides[legacyProject]);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect.each([
+    { label: "a new server", hasProject: false, expected: true },
+    { label: "a server that already has a project", hasProject: true, expected: false },
+  ])("picks the workspace default for $label", ({ hasProject, expected }) =>
+    Effect.gen(function* () {
+      const serverConfig = yield* ServerConfig.ServerConfig;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const sql = yield* SqlClient.SqlClient;
+      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+      if (hasProject) {
+        yield* sql`
+          INSERT INTO projection_projects (
+            project_id, title, workspace_root, auto_pull, scripts_json, created_at, updated_at
+          )
+          VALUES (
+            ${"project-existing"}, ${"Project"}, ${"/tmp/project-existing"}, ${0}, ${"[]"},
+            ${"2026-08-25T00:00:00.000Z"}, ${"2026-08-25T00:00:00.000Z"}
+          )
+        `;
+      }
+
+      const settings = yield* serverSettings.getSettings;
+      assert.equal(settings.worktreeThreadsByDefault, expected);
+      assert.isNull(settings.defaultThreadEnvMode);
+      assert.equal(
+        resolveProjectSettings(settings, null, null, null).settings.defaultThreadEnvMode,
+        expected ? "worktree" : "local",
+      );
+      assert.equal(
+        resolveProjectSettings(settings, null, null, { defaultThreadEnvMode: "local" }).settings
+          .defaultThreadEnvMode,
+        "local",
+      );
+      const persisted = yield* decodeServerSettings(
+        JSON.parse(yield* fileSystem.readFileString(serverConfig.settingsPath)),
+      );
+      assert.equal(persisted.worktreeThreadsByDefault, expected);
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
