@@ -1079,6 +1079,10 @@ describe("Coordinator bootstrap", () => {
     );
   }
 
+  const openSockets = (host: {
+    readonly sockets: ReadonlyArray<{ readonly readyState: number }>;
+  }) => host.sockets.flatMap(({ readyState }, index) => (readyState <= 1 ? [index] : []));
+
   // A phone on cellular: each trip to the server takes 118 ms, and iOS closed its socket.
   const comeBack = Effect.fnUntraced(function* (options: {
     readonly allowed?: boolean;
@@ -1086,6 +1090,8 @@ describe("Coordinator bootstrap", () => {
     readonly watchMs?: number;
     /** An iPhone signs the upgrade itself. `stripped` is a proxy that drops the signature. */
     readonly signs?: "taken" | "stripped";
+    /** iOS often kills a suspended app's socket without a close event. */
+    readonly noCloseEvent?: boolean;
   }) {
     const host = protectedHost("coordinator-resume");
     const seen: Array<{ readonly access: string; readonly atMs: number }> = [];
@@ -1121,7 +1127,9 @@ describe("Coordinator bootstrap", () => {
         httpSilent: options.silent ?? false,
         refuseSignedUpgrades: options.signs === "stripped",
       }),
-      Story.Host.dropSockets(host, { code: 1006 }),
+      options.noCloseEvent === true
+        ? Story.Host.setProbeBehavior(host, { mode: "silent" })
+        : Story.Host.dropSockets(host, { code: 1006 }),
       Story.Network.wakeup("application-active-long"),
       Story.do("watch what the screen is told", (state) =>
         Effect.gen(function* () {
@@ -1157,6 +1165,15 @@ describe("Coordinator bootstrap", () => {
       expect(back.seen.map(({ access }) => access)).toEqual(["allowed"]);
       expect(back.tickets).toBe(0);
       expect(back.connectedAfterMs).toBeLessThan(380);
+    }),
+  );
+
+  it.effect("is as direct when the old socket died without saying so", () =>
+    Effect.gen(function* () {
+      const back = yield* comeBack({ signs: "taken", noCloseEvent: true });
+      expect(back.seen.map(({ access }) => access)).toEqual(["allowed"]);
+      expect(back.tickets).toBe(0);
+      expect(back.connectedAfterMs).toBeLessThan(420);
     }),
   );
 
@@ -1301,7 +1318,7 @@ describe("Coordinator bootstrap", () => {
               expect(yield* Stream.runHead(servers.config(host.environmentId))).toEqual(
                 Option.some(null),
               );
-              expect(state.host(host).sockets).toHaveLength(1);
+              expect(openSockets(state.host(host))).toEqual([0]);
             }),
           ),
           Story.advance("1 second"),
@@ -1323,7 +1340,9 @@ describe("Coordinator bootstrap", () => {
               expect(
                 (yield* state.currentState(host.environmentId))?.coordinatorAccess?.status,
               ).toBe("allowed");
-              expect(state.host(host).sockets).toHaveLength(3);
+              // The refused one was already opening, and the server would have closed it.
+              expect(state.host(host).sockets).toHaveLength(4);
+              expect(openSockets(state.host(host))).not.toContain(1);
             }),
           ),
         );
@@ -1480,7 +1499,8 @@ describe("Coordinator bootstrap", () => {
               expect(
                 state.storage.queryCache.get(`${host.environmentId}::coordinator-protected`),
               ).toBe("true");
-              expect(state.host(host).sockets).toHaveLength(1);
+              // Only the first can still be open: the obsolete replacement is closed.
+              expect(openSockets(state.host(host)).filter((index) => index > 0)).toEqual([]);
               if (end === "healthy-probe") return;
               const servers = yield* EnvironmentServers.pipe(
                 Effect.provide(state.runtimeContext()),

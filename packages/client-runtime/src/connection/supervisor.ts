@@ -79,7 +79,7 @@ const SILENT_SOCKET_CHECK_AFTER = "500 millis";
 // whichever answers first wins. A healthy LAN or tailnet socket answers sooner.
 const RESUME_REPLACEMENT_AFTER = "150 millis";
 // Pooled HTTP connections usually died with the socket, and a request on one
-// stalls until it times out. Before a replacement connects, host checks start
+// stalls until it times out. From the resume on, host checks start
 // this far apart, each taking one such connection. The first answer drops the
 // stalled ones, so the connect's own requests open fresh connections.
 const RESUME_HOST_CHECK_EVERY = Duration.millis(300);
@@ -875,6 +875,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     yield* Ref.set(recheckTimer, Option.some(yield* Effect.forkIn(wait, supervisorScope)));
   });
   const askedAgain = (): CoordinatorAccessState => letIn ?? { status: "checking" };
+  const publishCoordinatorAccess = Effect.suspend(() =>
+    SubscriptionRef.update(state, ({ coordinatorAccess: _previous, ...current }) => ({
+      ...current,
+      ...(coordinatorAccess === undefined ? {} : { coordinatorAccess }),
+    })),
+  );
 
   const setState = Effect.fnUntraced(function* (next: SupervisorConnectionState) {
     if (next.phase === "connected") {
@@ -971,6 +977,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         );
     } else if (progress.stage === "preparing" && coordinatorAccess !== undefined) {
       coordinatorAccess = askedAgain();
+    }
+    if (progress.stage === "preparing" && progress.beside === true) {
+      yield* publishCoordinatorAccess;
+      return;
     }
     if ("prepared" in progress && progress.prepared !== undefined) {
       yield* setLease(prepared, Option.some(progress.prepared));
@@ -1138,8 +1148,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   // Counted apart from the attempt that adopts the replacement, so that attempt
   // still gives a route that reached synchronizing its snapshot budget.
   const replacementSynchronizedRoutes = yield* Ref.make(0);
-  const connectReplacement = Effect.fnUntraced(function* (lease: ConnectedLease) {
-    yield* Effect.raceAll(
+  const checkResumedHost = (lease: ConnectedLease) =>
+    Effect.raceAll(
       Array.from({ length: RESUME_HOST_CHECKS }, (_, turn) =>
         Effect.sleep(Duration.times(RESUME_HOST_CHECK_EVERY, turn)).pipe(
           Effect.andThen(driver.checkHost(lease.prepared)),
@@ -1147,6 +1157,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         ),
       ),
     ).pipe(Effect.ignore, Effect.timeoutOption(RESUME_HOST_CHECK_LIMIT));
+  const connectReplacement = Effect.fnUntraced(function* (
+    lease: ConnectedLease,
+    hostChecks: Fiber.Fiber<unknown, unknown>,
+  ) {
+    yield* Fiber.await(hostChecks);
     const scope = yield* Scope.make();
     const cooledDownRouteIds = yield* activeCooldownIds;
     const publishCoordinator = Effect.fnUntraced(function* (
@@ -1168,10 +1183,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
               ? access
               : askedAgain();
         if (access?.status === "blocked") letIn = undefined;
-        yield* SubscriptionRef.update(state, ({ coordinatorAccess: _previous, ...current }) => ({
-          ...current,
-          ...(coordinatorAccess === undefined ? {} : { coordinatorAccess }),
-        }));
+        yield* publishCoordinatorAccess;
         if (coordinatorStore !== null)
           yield* coordinatorStore.save(
             target.environmentId,
@@ -1183,6 +1195,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     const dial = driver.connect(yield* Ref.get(currentEntry), publishCoordinator, {
       ...(cooledDownRouteIds === undefined ? {} : { cooledDownRouteIds }),
       ...(coordinatorAccess === undefined ? {} : { coordinatorProtected: true }),
+      ...(letIn === undefined ? {} : { coordinatorAllowedBefore: true }),
     });
     const checkedDial = dial.pipe(
       Effect.tapError(
@@ -1519,9 +1532,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       });
       yield* armSilentSocketCheck(next);
       let replacementDue: Fiber.Fiber<void> | undefined;
+      let hostChecks: Fiber.Fiber<unknown, unknown> | undefined;
       const armReplacement = Effect.fnUntraced(function* (signal: ConnectedLeaseSignal) {
         if (replacement !== undefined || replacementDue !== undefined) return;
         if (!isResume(signal)) return;
+        // The check costs the wait nothing, and a replacement can only connect after it.
+        hostChecks = yield* Effect.forkIn(checkResumedHost(lease), supervisorScope);
         replacementDue = yield* Effect.forkChild(Effect.sleep(RESUME_REPLACEMENT_AFTER));
       });
       yield* armReplacement(next);
@@ -1562,7 +1578,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         if (probeEvent._tag === "ReplacementDue") {
           replacementDue = undefined;
           yield* Ref.set(replacementSynchronizedRoutes, 0);
-          replacement = yield* connectReplacement(lease).pipe(Effect.forkIn(supervisorScope));
+          replacement = yield* connectReplacement(lease, hostChecks!).pipe(
+            Effect.forkIn(supervisorScope),
+          );
           continue;
         }
         if (probeEvent._tag === "ReplacementReady") {

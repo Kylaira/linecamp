@@ -44,6 +44,8 @@ export type ConnectionDriverProgress =
       readonly stage: "preparing";
       readonly coordinatorAccess?: CoordinatorAccessState;
       readonly prepared?: PreparedConnection;
+      /** Learned while the socket was already opening, so the attempt is further than this stage. */
+      readonly beside?: boolean;
     }
   | {
       readonly stage: Exclude<ConnectionAttemptStage, "preparing">;
@@ -517,8 +519,12 @@ export const make = Effect.gen(function* () {
               : { enforcement: status.coordinatorBootstrap.enforcement }),
             ...(status.sessionId === undefined ? {} : { sessionId: status.sessionId }),
           };
-          if (!allowed || !beside)
-            yield* reportProgress({ stage: "preparing", coordinatorAccess: access, prepared });
+          yield* reportProgress({
+            stage: "preparing",
+            coordinatorAccess: access,
+            prepared,
+            ...(beside ? { beside } : {}),
+          });
           if (!allowed)
             return yield* new ConnectionBlockedError({
               reason: "permission",
