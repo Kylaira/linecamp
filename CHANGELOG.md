@@ -6,6 +6,7 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ### Added
 
+- **Agent map.** One page shows every thread that is working, waiting for you or done, with each helper agent drawn under the thread that started it. Approve a request, mark finished work as seen and check your provider limits without opening each thread. Open it from the map icon at the bottom of the sidebar or with **Open agent map** in `Cmd/Ctrl+K`. See [Agent map](docs/user/agent-map.md).
 - **Alerts on your phone or laptop, straight from your own server.** Turn on **Settings → General → Alerts on this device** and that browser is told when an agent finishes, fails, waits for your answer or approval, or answers in a room, even while LineCamp is closed. There is no app, no account and no relay: the server sends each alert, encrypted, to your browser's own push service. It needs an https address, which `linecamp pair --tailscale` gives you. See [Alerts](docs/user/alerts.md).
 - **Search finds what agents did.** `Cmd/Ctrl+K` and the sidebar search now also find the commands agents ran, the files they changed and their other tool calls. Passwords and keys that LineCamp recognizes are hidden before anything is stored for search. Agents can search the same way. See [Find and reference work](docs/user/thread-sidebar.md#find-and-reference-work).
 - **Search filters.** In `Cmd/Ctrl+K`, narrow a search by agent, date and project, look only in messages, commands or changed files, and include archived threads.
