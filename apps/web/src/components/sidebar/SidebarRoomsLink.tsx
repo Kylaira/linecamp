@@ -121,7 +121,7 @@ function EnvironmentRooms({
   const m = useMessages();
   const registry = useContext(RegistryContext);
   const controller = serverEnvironment.roomController(registry, environmentId, randomUUID);
-  const { rooms, detail, selected, access, after, busy } = useSyncExternalStore(
+  const { rooms, detail, selected, access, shown, after, busy } = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
   );
@@ -145,7 +145,7 @@ function EnvironmentRooms({
           </SidebarMenuSubButton>
         </SidebarMenuSubItem>
       ) : null}
-      {access === "allowed" && rooms._tag === "Success" ? (
+      {shown && rooms._tag === "Success" ? (
         <>
           {visibleRooms.map((room) => (
             <SidebarMenuSubItem key={room.id}>

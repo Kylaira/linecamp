@@ -31,7 +31,7 @@ export function CreateRoomDialog({
   const titleId = useId();
   const registry = useContext(RegistryContext);
   const controller = serverEnvironment.roomController(registry, environmentId, randomUUID);
-  const { title, busy, error, profiles, access, createMemberIds, createPending } =
+  const { title, busy, error, profiles, access, shown, createMemberIds, createPending } =
     useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const permitted = useAtomValue(serverEnvironment.roomsCreate.permissionAtom(environmentId));
   const canChangeMember = useAtomValue(
@@ -79,7 +79,7 @@ export function CreateRoomDialog({
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
-            {access !== "allowed" ? (
+            {!shown ? (
               <p>
                 {access === "checking"
                   ? m(msg("Checking workspace access…"))

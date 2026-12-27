@@ -5,7 +5,7 @@ import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as DateTime from "effect/DateTime";
 import { roomSuggestionThreadFrame, offeredRoomThreadSuggestion } from "./roomSuggestionThread.ts";
-import { expect, it } from "@effect/vitest";
+import { expect, it, vi } from "@effect/vitest";
 import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
 import {
   AgentProfile,
@@ -163,6 +163,41 @@ it("keeps registry-owned drafts across view mounts, fences stale access, refresh
   } finally {
     registry.dispose();
     second.dispose();
+  }
+});
+
+it("keeps rooms shown while access is asked again, for ten seconds or until a refusal", async () => {
+  vi.useFakeTimers();
+  try {
+    const controller = makeController();
+    const owner = { sessionId: AuthSessionId.make("session-a"), bindingRevision: "1" };
+    controller.checking();
+    expect(controller.getSnapshot().shown).toBe(false);
+    controller.authorize(owner);
+    await vi.advanceTimersByTimeAsync(0);
+
+    controller.checking();
+    controller.checking();
+    expect(controller.getSnapshot()).toMatchObject({
+      access: "checking",
+      shown: true,
+      rooms: { _tag: "Success" },
+    });
+    await vi.advanceTimersByTimeAsync(9_000);
+    controller.authorize(owner);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(controller.getSnapshot().shown).toBe(true);
+
+    controller.checking();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(controller.getSnapshot()).toMatchObject({ access: "checking", shown: false });
+
+    controller.authorize(owner);
+    controller.checking();
+    controller.authorize(null);
+    expect(controller.getSnapshot()).toMatchObject({ access: "denied", shown: false });
+  } finally {
+    vi.useRealTimers();
   }
 });
 
