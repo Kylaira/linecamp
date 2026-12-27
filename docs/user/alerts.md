@@ -24,7 +24,7 @@ The address from the [home or office network](./remote-access.md#on-your-home-or
 
 Each device and each browser has its own switch. Do this once on every one that should get alerts.
 
-So far alerts have been tried in Chrome and Firefox on a Mac. Android and iPhone use the same web standard, but nobody has tried them with LineCamp yet. If one does not work for you, [tell us](https://github.com/kylaira/linecamp/issues).
+So far alerts have been tried in Chrome and Firefox on a Mac, and in Firefox on Linux. Android and iPhone use the same web standard, but nobody has tried them with LineCamp yet. If one does not work for you, [tell us](https://github.com/kylaira/linecamp/issues).
 
 ### On a laptop or desktop (Chrome, Edge or Firefox)
 
