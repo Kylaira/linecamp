@@ -4,7 +4,7 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
-This version brings in five days of work on T3 Code: about 1,100 fixes, 200 speed-ups and the changes below. It also adds a script that makes the next such update much less work.
+This version brings in five days of work on T3 Code: about 1,140 fixes, 200 speed-ups and the changes below. It also adds a script that makes the next such update much less work.
 
 ### Added
 
@@ -33,6 +33,8 @@ This version brings in five days of work on T3 Code: about 1,100 fixes, 200 spee
 
 ### Fixed
 
+- **Undoing an agent's work is safer.** Undo now works for files whose names start with a letter such as é, and it leaves ignored files alone that a turn added to Git.
+- **Enter in the command menu runs what you typed.**
 - **A workflow step on a linked computer that drops off is tried again** before the run pauses.
 - **Read aloud can download its engine and sample voices again.** 0.4.0 asked for a file name that does not exist.
 
