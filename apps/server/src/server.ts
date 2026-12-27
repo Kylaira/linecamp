@@ -8,6 +8,8 @@ import * as Rooms from "./rooms/Rooms.ts";
 import * as RoomHandoffs from "./rooms/RoomHandoffs.ts";
 import * as LiveAgentThreads from "./liveAgents/LiveAgentThreads.ts";
 import * as LiveAgents from "./liveAgents/LiveAgents.ts";
+import * as Alerts from "./alerts/Alerts.ts";
+import * as AlertTriggers from "./alerts/AlertTriggers.ts";
 import * as LiveAgentsHttp from "./liveAgents/http.ts";
 import * as ProviderEventLoggers from "@linecamp/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
@@ -818,6 +820,11 @@ const layerServerRestart = Layer.effect(
 
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   AgentAwarenessRelay.layer,
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      yield* (yield* AlertTriggers.AlertTriggers).start();
+    }),
+  ).pipe(Layer.provide(AlertTriggers.layer), Layer.provideMerge(Alerts.layer)),
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
   HeldHooksWaker.layer,
   HostTimeZone.layer,

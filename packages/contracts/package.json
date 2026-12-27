@@ -13,6 +13,7 @@
     "./agentProfile": "./src/agentProfile.ts",
     "./agentSessions": "./src/agentSessions.ts",
     "./agentTools": "./src/agentTools.ts",
+    "./alerts": "./src/alerts.ts",
     "./applicationEvent": "./src/applicationEvent.ts",
     "./assets": "./src/assets.ts",
     "./assistantCitations": "./src/assistantCitations.ts",

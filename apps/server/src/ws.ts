@@ -4,6 +4,7 @@ import * as AgentAssignments from "./agents/AgentAssignments.ts";
 import * as Rooms from "./rooms/Rooms.ts";
 import * as RoomHandoffs from "./rooms/RoomHandoffs.ts";
 import * as LiveAgents from "./liveAgents/LiveAgents.ts";
+import * as Alerts from "./alerts/Alerts.ts";
 import * as CoordinatorAuthorization from "./auth/CoordinatorAuthorization.ts";
 import { CoordinatorTransportError } from "@linecamp/contracts/coordinatorAuthorization";
 import * as AgentProfiles from "./agents/AgentProfiles.ts";
@@ -3487,6 +3488,7 @@ const layerWsRpc = (
         const handoffs = yield* RoomHandoffs.RoomHandoffs;
         const agentProfiles = yield* AgentProfiles.AgentProfiles;
         const liveAgents = yield* LiveAgents.LiveAgents;
+        const alerts = yield* Alerts.Alerts;
         const assignments = yield* AgentAssignments.AgentAssignments;
         const sql = yield* SqlClient.SqlClient;
         const threadManagement = yield* ThreadManagementService.ThreadManagementService;
@@ -4133,6 +4135,10 @@ const layerWsRpc = (
           [WS_METHODS.liveAgentsDisconnect]: (input) =>
             liveAgents.disconnect(currentSession, input.profileId),
           [WS_METHODS.liveAgentsSubscribe]: () => liveAgents.subscribe(currentSession),
+          [WS_METHODS.alertsStatus]: (input) => alerts.status(currentSession, input),
+          [WS_METHODS.alertsSubscribe]: (input) => alerts.subscribe(currentSession, input),
+          [WS_METHODS.alertsUnsubscribe]: () => alerts.unsubscribe(currentSession),
+          [WS_METHODS.alertsTest]: () => alerts.test(currentSession),
           [WS_METHODS.workspaceOwnerSubscribeAccess]: () =>
             workspaceOwner.subscribeAccess(currentSession),
           ...setupHandlers,

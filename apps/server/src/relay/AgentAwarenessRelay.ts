@@ -75,7 +75,7 @@ function eventThreadId(event: OrchestrationV2DomainEvent): ThreadId {
   return event.threadId;
 }
 
-function shouldPublishAgentAwarenessEvent(
+export function shouldPublishAgentAwarenessEvent(
   event: OrchestrationV2DomainEvent,
   foreground: boolean,
 ): boolean {
@@ -337,12 +337,12 @@ interface SubagentWait extends SubagentRequestAwareness {
 const waitingUser = (thread: AgentAwarenessThread | null) =>
   thread !== null && thread.archivedAt === null ? subagentUserWait(thread) : null;
 
-const hasSideChatResult = (environmentId: EnvironmentId, thread: AgentAwarenessThread) =>
+export const hasSideChatResult = (environmentId: EnvironmentId, thread: AgentAwarenessThread) =>
   thread.lineage.sideChat === true &&
   thread.archivedAt === null &&
   projectThreadAwarenessV2({ environmentId, project: { title: "" }, thread }) !== null;
 
-function resolveAgentAwarenessRelayPublishSnapshot(input: {
+export function resolveAgentAwarenessRelayPublishSnapshot(input: {
   readonly environmentId: EnvironmentId;
   readonly thread: Option.Option<AgentAwarenessThread>;
   readonly project: Option.Option<Project>;

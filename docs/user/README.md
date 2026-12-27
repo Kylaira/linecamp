@@ -82,6 +82,7 @@ The server has to stay on and awake while agents work.
 ### Other devices and integrations
 
 - [Remote access](./remote-access.md): Phones and other computers, Tailscale, your network, and linked servers.
+- [Alerts](./alerts.md): Be told on your phone or laptop when an agent finishes or needs you, while LineCamp is closed.
 - [Outside agents](./outside-agents.md): Connecting Claude Code, Codex, ChatGPT, or bots to LineCamp over MCP, plus `linecamp thread` host scripting.
 - [Secrets](./secrets.md): 1Password CLI references and private in-thread agent secret cards.
 - [1Password service account](./secrets-1password-service-account.md): Headless 1Password setup with a service account token.

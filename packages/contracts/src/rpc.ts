@@ -40,6 +40,7 @@ import {
   LiveAgentsSnapshot,
   LiveAgentTarget,
 } from "./liveAgent.ts";
+import { AlertError, AlertStatus, AlertStatusInput, AlertSubscription } from "./alerts.ts";
 import { CoordinatorTransportError } from "./coordinatorAuthorization.ts";
 import { OrchestratorMcpCapabilitiesResult } from "./orchestratorMcp.ts";
 import {
@@ -761,6 +762,10 @@ export const WS_METHODS = {
   liveAgentsEndInvite: "liveAgents.endInvite",
   liveAgentsDisconnect: "liveAgents.disconnect",
   liveAgentsSubscribe: "liveAgents.subscribe",
+  alertsStatus: "alerts.status",
+  alertsSubscribe: "alerts.subscribe",
+  alertsUnsubscribe: "alerts.unsubscribe",
+  alertsTest: "alerts.test",
   coordinatorSetupStatus: "coordinatorSetup.status",
   coordinatorSetupActivate: "coordinatorSetup.activate",
   coordinatorSetupReverse: "coordinatorSetup.reverse",
@@ -1399,6 +1404,26 @@ const WsLiveAgentsSubscribeRpc = Rpc.make(WS_METHODS.liveAgentsSubscribe, {
   success: LiveAgentsSnapshot,
   stream: true,
   error: Schema.Union([LiveAgentError, WorkspaceOwnerError, EnvironmentAuthorizationError]),
+});
+
+const WsAlertsStatusRpc = Rpc.make(WS_METHODS.alertsStatus, {
+  payload: AlertStatusInput,
+  success: AlertStatus,
+  error: Schema.Union([AlertError, EnvironmentAuthorizationError]),
+});
+const WsAlertsSubscribeRpc = Rpc.make(WS_METHODS.alertsSubscribe, {
+  payload: AlertSubscription,
+  success: AlertStatus,
+  error: Schema.Union([AlertError, EnvironmentAuthorizationError]),
+});
+const WsAlertsUnsubscribeRpc = Rpc.make(WS_METHODS.alertsUnsubscribe, {
+  payload: Schema.Struct({}),
+  success: AlertStatus,
+  error: Schema.Union([AlertError, EnvironmentAuthorizationError]),
+});
+const WsAlertsTestRpc = Rpc.make(WS_METHODS.alertsTest, {
+  payload: Schema.Struct({}),
+  error: Schema.Union([AlertError, EnvironmentAuthorizationError]),
 });
 
 const WsCoordinatorSetupStatusRpc = Rpc.make(WS_METHODS.coordinatorSetupStatus, {
@@ -3224,6 +3249,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsLiveAgentsEndInviteRpc,
   WsLiveAgentsDisconnectRpc,
   WsLiveAgentsSubscribeRpc,
+  WsAlertsStatusRpc,
+  WsAlertsSubscribeRpc,
+  WsAlertsUnsubscribeRpc,
+  WsAlertsTestRpc,
   WsCoordinatorSetupStatusRpc,
   WsCoordinatorSetupActivateRpc,
   WsCoordinatorSetupReverseRpc,

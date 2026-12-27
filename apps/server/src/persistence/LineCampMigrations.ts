@@ -23,6 +23,7 @@ const entries = [
   [14, "RoomHandoffs", () => import("./LineCampMigrations/014_RoomHandoffs.ts")],
   [15, "WorkflowStepThreads", () => import("./LineCampMigrations/015_WorkflowStepThreads.ts")],
   [16, "ActionSearch", () => import("./LineCampMigrations/016_ActionSearch.ts")],
+  [17, "WebPush", () => import("./LineCampMigrations/017_WebPush.ts")],
 ] as const;
 
 export const manifest = entries.map(([id, name]) => [id, name] as const);
