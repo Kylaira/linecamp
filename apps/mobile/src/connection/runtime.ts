@@ -66,6 +66,7 @@ const layerProvidedClientConnection = layerClientState.pipe(
       // and a host stalled for 10 s can lose the socket (15 s at the default).
       pingInterval: "10 seconds",
       directWebSocketHeaders: NativeWebSocket.sendsHeaders,
+      remembersAccess: true,
     }),
   ),
   Layer.provideMerge(

@@ -1094,6 +1094,8 @@ describe("Coordinator bootstrap", () => {
     readonly noCloseEvent?: boolean;
     readonly enforcement?: "enabled" | "off";
     readonly signedOut?: boolean;
+    /** The app was fully closed. Only the phone app remembers that it was let in. */
+    readonly restarted?: "remembers" | "forgets";
     /** How long after noticing the closed socket the app is told it is active again. */
     readonly wakesAfterMs?: number;
   }) {
@@ -1113,7 +1115,12 @@ describe("Coordinator bootstrap", () => {
     yield* Story.make({
       name: "coordinator-resume",
       hosts: [host],
-      ...(options.signs === undefined ? {} : { connection: { directWebSocketHeaders: true } }),
+      connection: {
+        ...(options.signs === undefined ? {} : { directWebSocketHeaders: true }),
+        ...(options.restarted === undefined
+          ? {}
+          : { remembersAccess: options.restarted === "remembers" }),
+      },
     })(
       Story.do("let this device in", (state) => {
         const fake = state.host(host);
@@ -1142,14 +1149,18 @@ describe("Coordinator bootstrap", () => {
         httpSilent: options.silent ?? false,
         refuseSignedUpgrades: options.signs === "stripped",
       }),
-      options.noCloseEvent === true
-        ? Story.Host.setProbeBehavior(host, { mode: "silent" })
-        : Story.Host.dropSockets(host, { code: 1006 }),
-      ...(options.wakesAfterMs === undefined
-        ? [Story.Network.wakeup("application-active-long")]
+      ...(options.restarted !== undefined
+        ? [Story.Client.restart()]
         : [
-            Story.advance(`${options.wakesAfterMs} millis`),
-            Story.Network.wakeup("application-active-long"),
+            options.noCloseEvent === true
+              ? Story.Host.setProbeBehavior(host, { mode: "silent" })
+              : Story.Host.dropSockets(host, { code: 1006 }),
+            ...(options.wakesAfterMs === undefined
+              ? [Story.Network.wakeup("application-active-long")]
+              : [
+                  Story.advance(`${options.wakesAfterMs} millis`),
+                  Story.Network.wakeup("application-active-long"),
+                ]),
           ]),
       Story.do("watch what the screen is told", (state) =>
         Effect.gen(function* () {
@@ -1158,7 +1169,10 @@ describe("Coordinator bootstrap", () => {
             const now = yield* state.currentState(host.environmentId);
             const access = now?.coordinatorAccess?.status ?? "open";
             if (seen.at(-1)?.access !== access) seen.push({ access, atMs });
-            if (now?.phase === "connected" && now.generation === 2)
+            if (
+              now?.phase === "connected" &&
+              now.generation === (options.restarted === undefined ? 2 : 1)
+            )
               connectedAfterMs ??= (yield* Clock.currentTimeMillis) - startedAt;
             yield* TestClock.adjust("10 millis");
           }
@@ -1226,6 +1240,71 @@ describe("Coordinator bootstrap", () => {
         expect(seen[1]!.atMs).toBeLessThan(900);
       }),
   );
+
+  it.effect.each([
+    [
+      "shows threads at once after the phone app was closed",
+      { restarted: "remembers" },
+      ["allowed"],
+    ],
+    ["asks first after a restart elsewhere", { restarted: "forgets" }, ["checking", "allowed"]],
+    [
+      "hides them once a closed phone app is refused",
+      { restarted: "remembers", allowed: false },
+      ["allowed", "blocked"],
+    ],
+    [
+      "hides them once a closed phone app is signed out",
+      { restarted: "remembers", signedOut: true },
+      ["allowed", "checking"],
+    ],
+    [
+      "hides them ten seconds after a closed phone app reaches nobody",
+      { restarted: "remembers", silent: true, watchMs: 12_000 },
+      ["allowed", "checking"],
+    ],
+  ] as const)("%s", ([, options, expected]) =>
+    Effect.gen(function* () {
+      const { seen } = yield* comeBack(options);
+      expect(seen.map(({ access }) => access)).toEqual(expected);
+      if ("allowed" in options || "signedOut" in options) expect(seen[1]!.atMs).toBeLessThan(900);
+    }),
+  );
+
+  it.effect("asks first at the next start of a phone app that was refused", () => {
+    const host = protectedHost("coordinator-refused-restart");
+    let allowed = true;
+    return Story.make({
+      name: "coordinator-refused-restart",
+      hosts: [host],
+      connection: { remembersAccess: true },
+    })(
+      Story.do("let this device in", (state) => {
+        const fake = state.host(host);
+        fake.setHttpHandler("/api/auth/session", () =>
+          Effect.succeed(sessionResponse(fake.serverConfig.auth, "enabled", allowed)),
+        );
+      }),
+      Story.Client.registerBearer(host),
+      Story.Client.awaitConnected(host),
+      Story.do("refuse it", () => {
+        allowed = false;
+      }),
+      Story.Host.dropSockets(host, { code: 1006 }),
+      Story.Client.retryNow(host),
+      Story.Client.awaitPhase(host, "blocked"),
+      Story.Network.setStatus("offline"),
+      Story.Client.restart(),
+      Story.Client.awaitPhase(host, "offline"),
+      Story.do("nothing is shown", (state) =>
+        Effect.gen(function* () {
+          expect((yield* state.currentState(host.environmentId))?.coordinatorAccess?.status).toBe(
+            "checking",
+          );
+        }),
+      ),
+    );
+  });
 
   it.effect("fetches a ticket after all when something on the way drops the signature", () =>
     Effect.gen(function* () {

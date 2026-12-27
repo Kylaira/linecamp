@@ -407,10 +407,15 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const probeUnanswered = yield* Ref.make(false);
   const coordinatorStore = yield* EnvironmentQueryStore;
   const coordinatorKey = "coordinator-protected";
+  const letInKey = "coordinator-let-in";
+  const remembersLetIn = coordinatorStore !== null && (yield* ConnectionDriver.RemembersAccess);
+  const wasLetIn =
+    remembersLetIn &&
+    Option.contains(yield* coordinatorStore.load(target.environmentId, letInKey), "true");
   let coordinatorAccess: CoordinatorAccessState | undefined =
     coordinatorStore !== null &&
     Option.contains(yield* coordinatorStore.load(target.environmentId, coordinatorKey), "true")
-      ? { status: "checking" }
+      ? { status: wasLetIn ? "allowed" : "checking" }
       : undefined;
   const state = yield* SubscriptionRef.make<SupervisorConnectionState>(
     !initialIntent.desired
@@ -852,8 +857,21 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   // a traced call captures a stack each time.
 
   // Set from when this device is let in until it is refused or nobody answers. A restart asks
-  // first. `access` is absent where the server keeps nobody out.
-  let letIn: { readonly access: CoordinatorAccessState | undefined } | undefined;
+  // first unless `RemembersAccess`. `access` is absent where the server keeps nobody out.
+  let letIn: { readonly access: CoordinatorAccessState | undefined } | undefined = wasLetIn
+    ? { access: coordinatorAccess }
+    : undefined;
+  let savedLetIn: boolean | undefined = wasLetIn;
+  const saveLetIn = (value: boolean) =>
+    Effect.suspend(() => {
+      if (!remembersLetIn || savedLetIn === value) return Effect.void;
+      savedLetIn = value;
+      return coordinatorStore.save(target.environmentId, letInKey, value ? "true" : "false");
+    });
+  const refuse = Effect.suspend(() => {
+    letIn = undefined;
+    return saveLetIn(false);
+  });
   const recheckTimer = yield* Ref.make<Option.Option<Fiber.Fiber<void>>>(Option.none());
   const stopRecheckTimer = Ref.getAndSet(recheckTimer, Option.none()).pipe(
     Effect.flatMap((timer) =>
@@ -902,11 +920,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       next.lastFailure?.failureCause === "coordinator"
     ) {
       coordinatorAccess = { ...coordinatorAccess, status: "blocked" };
-      letIn = undefined;
+      yield* refuse;
       if (coordinatorStore !== null)
         yield* coordinatorStore.save(target.environmentId, coordinatorKey, "true");
     }
     // Signed out is not let in, also where the server keeps nobody out.
+    if (next.phase === "blocked" && refusesDevice(next.lastFailure)) yield* saveLetIn(false);
     if (next.phase === "blocked" && letIn !== undefined && refusesDevice(next.lastFailure)) {
       letIn = undefined;
       coordinatorAccess = { status: "checking" };
@@ -971,7 +990,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     progress: ConnectionDriver.ConnectionDriverProgress,
   ) {
     if (progress.stage === "preparing" && progress.coordinatorAccess !== undefined) {
-      if (progress.coordinatorAccess.status === "blocked") letIn = undefined;
+      if (progress.coordinatorAccess.status === "blocked") yield* refuse;
       // Authenticated off-mode proof survives a later socket or initial-config failure.
       coordinatorAccess =
         progress.coordinatorAccess.status === "allowed"
@@ -1199,7 +1218,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
             : access?.status === "blocked"
               ? access
               : askedAgain();
-        if (access?.status === "blocked") letIn = undefined;
+        if (access?.status === "blocked") yield* refuse;
         yield* publishCoordinatorAccess;
         if (coordinatorStore !== null)
           yield* coordinatorStore.save(
@@ -1222,7 +1241,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           if (coordinatorAccess === undefined && error.failureCause !== "coordinator") return;
           if (error.failureCause !== "coordinator" && error.reason !== "authentication") return;
           coordinatorAccess = { ...coordinatorAccess, status: "blocked" };
-          letIn = undefined;
+          yield* refuse;
           yield* SubscriptionRef.update(state, (current) => ({
             ...current,
             lastFailure: error,
@@ -1866,6 +1885,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           ? undefined
           : active.lease.coordinatorAccess;
       letIn = { access: coordinatorAccess };
+      yield* saveLetIn(true);
       if (coordinatorStore !== null)
         yield* coordinatorStore.save(
           target.environmentId,

@@ -84,6 +84,15 @@ export const ConnectionRouteOrder = Context.Reference<RouteOrder>(
   { defaultValue: () => "responsive" },
 );
 
+/**
+ * Whether a restarted client shows saved content for a moment while it asks if it is still let in.
+ * Only for apps on a device of one person: a browser may be shared.
+ */
+export const RemembersAccess = Context.Reference<boolean>(
+  "@linecamp/client-runtime/connection/driver/RemembersAccess",
+  { defaultValue: () => false },
+);
+
 const isAuthSessionState = Schema.is(AuthSessionState);
 
 const ROUTE_CHECK_TIMEOUT_MS = 2_500;

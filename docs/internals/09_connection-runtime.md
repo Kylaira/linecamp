@@ -53,8 +53,9 @@ active connections stay manageable without extending the credential's lifetime.
   across retries and restarts; a transient connection error is not an authorization decision.
 - A device that was let in since the app started keeps its projections while it reconnects, because
   phones lose their socket on almost every app switch. The preflight then runs beside the socket
-  instead of before it, and a refusal closes that socket. A refusal masks at once, and so does ten seconds without an answer. A
-  restarted app has not been let in yet, so it asks first.
+  instead of before it, and a refusal closes that socket. A refusal masks at once, and so does ten seconds without an answer. A restarted client asks first. The phone app is
+  the exception: it remembers that it was let in, because the phone closes it often and belongs to
+  one person, while a browser may be shared.
 - **Shell snapshots are intentionally partial.** Servers omit idle subagent children and older
   settled threads on demand; left-out rows load via thread-family, shelf, and search queries. A
   missing shell row therefore never proves a thread is deleted—code that deletes data or worktrees
