@@ -21,8 +21,14 @@ import {
   AgentMapBox,
 } from "./AgentMapBox";
 
-/** Wide enough for two generations side by side, so the map runs left to right. */
-const COLUMNS_MIN_WIDTH = 700;
+const COLUMN_GAP = 44;
+const COLUMN_MIN_WIDTH = 220;
+const COLUMN_MAX_WIDTH = 300;
+/**
+ * Room for two generations side by side, so the map runs left to right. A Pro Max on its side
+ * keeps the thread list beside the page, which leaves the map about 550 points.
+ */
+const COLUMNS_MIN_WIDTH = COLUMN_MIN_WIDTH * 2 + COLUMN_GAP;
 
 // Later tones draw over earlier ones where an outline's children share their parent's rail.
 const EDGE_ORDER: ReadonlyArray<AgentMapTone> = [
@@ -72,15 +78,23 @@ export function AgentMapCanvas(props: {
       2,
   );
   const columns = width >= COLUMNS_MIN_WIDTH;
+  // Whole columns fill the width, so a family's first generations show without scrolling.
+  const columnCount = Math.floor((width + COLUMN_GAP) / (COLUMN_MIN_WIDTH + COLUMN_GAP));
   const layout = layoutAgentMap(props.roots, {
     mode: columns ? "columns" : "outline",
     width,
-    nodeWidth: 252,
+    nodeWidth: columns
+      ? Math.min(
+          COLUMN_MAX_WIDTH,
+          Math.floor((width - (columnCount - 1) * COLUMN_GAP) / columnCount),
+        )
+      : 0,
     nodeHeight,
-    columnGap: 36,
+    columnGap: COLUMN_GAP,
     rowGap: 8,
     familyGap: 14,
     indent: 22,
+    wrapWidth: width,
   });
   const edges = [...layout.edges].sort(
     (left, right) => EDGE_ORDER.indexOf(left.tone) - EDGE_ORDER.indexOf(right.tone),
@@ -138,7 +152,7 @@ export function AgentMapCanvas(props: {
 
   return (
     <View onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}>
-      {width === 0 ? null : columns ? (
+      {width === 0 ? null : layout.width > width ? (
         <ScrollView horizontal nestedScrollEnabled directionalLockEnabled>
           {map}
         </ScrollView>

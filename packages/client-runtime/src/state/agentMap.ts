@@ -268,6 +268,8 @@ export interface AgentMapLayoutOptions {
   /** Extra space between one root's family and the next. */
   readonly familyGap: number;
   readonly indent: number;
+  /** Columns only: roots without children sit side by side within this width, one per column. */
+  readonly wrapWidth?: number;
 }
 
 export interface AgentMapBox<T extends AgentMapThread = AgentMapThread> {
@@ -351,10 +353,24 @@ export function layoutAgentMap<T extends AgentMapThread>(
     return box;
   };
 
+  // Where a root without children fits beside the one before it; null once a row is closed.
+  let beside: { readonly x: number; readonly y: number } | null = null;
   for (const root of roots) {
-    if (options.mode === "columns") placeColumn(root);
-    else placeRow(root);
+    if (options.mode === "outline") {
+      placeRow(root);
+      cursor += familyGap;
+      continue;
+    }
+    const lone = root.children.length === 0;
+    if (lone && beside !== null && beside.x + nodeWidth <= (options.wrapWidth ?? 0)) {
+      boxes.push({ node: root, x: beside.x, y: beside.y, width: nodeWidth, height: nodeHeight });
+      width = Math.max(width, beside.x + nodeWidth);
+      beside = { x: beside.x + nodeWidth + columnGap, y: beside.y };
+      continue;
+    }
+    const box = placeColumn(root);
     cursor += familyGap;
+    beside = lone ? { x: nodeWidth + columnGap, y: box.y } : null;
   }
   const height = Math.max(0, cursor - rowGap - familyGap);
   return {
