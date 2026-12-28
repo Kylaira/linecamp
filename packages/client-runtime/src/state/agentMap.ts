@@ -270,6 +270,8 @@ export interface AgentMapLayoutOptions {
   readonly indent: number;
   /** Columns only: roots without children sit side by side within this width, one per column. */
   readonly wrapWidth?: number;
+  /** Columns only: a parent is centered on this many of its first children. Five when left out. */
+  readonly centerOnChildren?: number;
 }
 
 export interface AgentMapBox<T extends AgentMapThread = AgentMapThread> {
@@ -301,6 +303,7 @@ export function layoutAgentMap<T extends AgentMapThread>(
   const boxes: AgentMapBox<T>[] = [];
   const edges: AgentMapEdge[] = [];
   const { nodeWidth, nodeHeight, columnGap, rowGap, familyGap, indent } = options;
+  const centerOn = Math.max(1, options.centerOnChildren ?? 5);
   let cursor = 0;
   let width = 0;
 
@@ -310,7 +313,7 @@ export function layoutAgentMap<T extends AgentMapThread>(
     let y = cursor;
     if (children.length === 0) cursor += nodeHeight + rowGap;
     // Centered on its first few children, so a long family's parent stays near the top.
-    else y = (children[0]!.y + children[Math.min(children.length, 5) - 1]!.y) / 2;
+    else y = (children[0]!.y + children[Math.min(children.length, centerOn) - 1]!.y) / 2;
     const box = { node, x, y, width: nodeWidth, height: nodeHeight };
     boxes.push(box);
     width = Math.max(width, x + nodeWidth);

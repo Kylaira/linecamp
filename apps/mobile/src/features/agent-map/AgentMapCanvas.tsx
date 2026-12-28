@@ -29,6 +29,9 @@ const COLUMN_MAX_WIDTH = 300;
  * keeps the thread list beside the page, which leaves the map about 550 points.
  */
 const COLUMNS_MIN_WIDTH = COLUMN_MIN_WIDTH * 2 + COLUMN_GAP;
+/** The title bar, the counts and the page's padding above the map. */
+const HEIGHT_ABOVE_MAP = 150;
+const ROW_GAP = 8;
 
 // Later tones draw over earlier ones where an outline's children share their parent's rail.
 const EDGE_ORDER: ReadonlyArray<AgentMapTone> = [
@@ -60,7 +63,7 @@ export function AgentMapCanvas(props: {
   readonly roots: ReadonlyArray<AgentMapNode<EnvironmentThreadShell>>;
 }) {
   const [width, setWidth] = useState(0);
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, height: windowHeight } = useWindowDimensions();
   const title = useScaledTextRole("footnote");
   const meta = useScaledTextRole("label");
   const action = useScaledTextRole("caption");
@@ -91,10 +94,15 @@ export function AgentMapCanvas(props: {
       : 0,
     nodeHeight,
     columnGap: COLUMN_GAP,
-    rowGap: 8,
+    rowGap: ROW_GAP,
     familyGap: 14,
     indent: 22,
     wrapWidth: width,
+    // A phone on its side shows about three rows; a parent stays among the helpers in view.
+    centerOnChildren: Math.min(
+      5,
+      Math.floor((windowHeight - HEIGHT_ABOVE_MAP) / (nodeHeight + ROW_GAP)),
+    ),
   });
   const edges = [...layout.edges].sort(
     (left, right) => EDGE_ORDER.indexOf(left.tone) - EDGE_ORDER.indexOf(right.tone),

@@ -165,6 +165,8 @@ describe("layoutAgentMap", () => {
     expect(box("one").x).toBe(150);
     expect([layout.width, layout.height]).toEqual([250, 90]);
     expect(layout.edges).toHaveLength(2);
+    const short = layoutAgentMap(roots, { ...options, mode: "columns", centerOnChildren: 1 });
+    expect(short.boxes.find((entry) => entry.node.thread.id === "lead")!.y).toBe(0);
   });
 
   it("puts roots without children side by side within the wrap width", () => {
