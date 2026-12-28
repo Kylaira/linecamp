@@ -1,6 +1,6 @@
 import { fileLinkLabel } from "@linecamp/shared/fileLinks";
-import { markdownWithWholeDisplayMath } from "@linecamp/shared/markdownDisplayMath";
-import { markdownMathRanges, mayContainMath } from "@linecamp/shared/markdownMath";
+import { markdownWithWholeDisplayMath, mayContainMath } from "@linecamp/shared/markdownDisplayMath";
+import { markdownMathRanges } from "@linecamp/shared/markdownMath";
 import { resolveMarkdownFileIcon } from "@linecamp/shared/markdownFileIcon";
 import {
   decodeMarkdownString,

@@ -16,7 +16,8 @@ import {
   needsOwnAutolinkParse,
 } from "@linecamp/shared/markdownNativeAutolinks";
 import { isWindowsAbsolutePath, isWindowsDrivePath } from "@linecamp/shared/path";
-import { mathKind, mayContainMath, parseMarkdownWithMath } from "@linecamp/shared/markdownMath";
+import { mayContainMath } from "@linecamp/shared/markdownDisplayMath";
+import { mathKind, parseMarkdownWithMath } from "@linecamp/shared/markdownMath";
 import {
   DIRECTION_MARK,
   hasRightToLeftLetter,

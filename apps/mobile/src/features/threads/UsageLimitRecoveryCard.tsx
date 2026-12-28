@@ -261,7 +261,7 @@ function RecoveryAction(props: {
         className={
           props.disabled
             ? "text-sm font-lc-medium text-foreground-muted"
-            : "text-sm font-lc-medium text-primary"
+            : "text-sm font-lc-medium text-primary-text"
         }
       >
         {props.label}
