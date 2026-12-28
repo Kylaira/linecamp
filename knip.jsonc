@@ -132,6 +132,8 @@
         "scripts/generate-device-stream.mts",
         "src/features/devices/device-stream.browser.ts!",
         "src/features/browser/preview-stream.browser.ts!",
+        // Metro resolves the sign-in and reporting packages to these (metro.base.js).
+        "src/left-out/*.{ts,tsx}!",
       ],
       // Fonts are configured as asset paths; Expo autolinks the native packages.
       "ignoreDependencies": [

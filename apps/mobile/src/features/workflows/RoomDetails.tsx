@@ -23,6 +23,7 @@ import { serverEnvironment } from "../../state/server";
 import { AgentAssignmentsPanel } from "./AgentAssignmentsPanel";
 import { ProfileChoice } from "./ProfileChoice";
 import { RoomAgentSetup } from "./RoomAgentSetup";
+import { RoomHandoffLimit } from "./RoomHandoffs";
 import { useAgentThread } from "./useAgentThread";
 import { useLiveAgent, useRooms } from "./useRooms";
 
@@ -94,6 +95,12 @@ export function RoomDetails({
         ) : null}
       </ListSection>
       <TaskProject environmentId={environmentId} room={room} />
+      <RoomHandoffLimit
+        controller={controller}
+        environmentId={environmentId}
+        room={room}
+        busy={busy}
+      />
       <AgentAssignmentsPanel
         environmentId={environmentId}
         roomId={roomId}

@@ -14,7 +14,7 @@ import { RoomsPanel } from "./RoomsPanel";
 export function RoomsRouteScreen({
   route,
 }: StaticScreenProps<
-  { environmentId?: EnvironmentId; create?: boolean; request?: number } | undefined
+  { environmentId?: EnvironmentId; create?: boolean; request?: number; roomId?: string } | undefined
 >) {
   const gt = useGT();
   const { availableTargets, configPending } = useSettingsEnvironmentFilter();
@@ -44,6 +44,7 @@ export function RoomsRouteScreen({
           key={`${target.environmentId}:${route.params?.request ?? 0}:${route.params?.create ?? false}`}
           environmentId={target.environmentId}
           createInitially={route.params?.create ?? false}
+          openRoomId={route.params?.roomId}
           environmentMenu={environmentMenu}
         />
       ) : (
