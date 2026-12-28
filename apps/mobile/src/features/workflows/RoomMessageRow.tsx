@@ -1,6 +1,7 @@
 import { liveDeliveryLabel } from "@linecamp/client-runtime/live-agents";
 import { roomReplyPreview } from "@linecamp/client-runtime/rooms";
 import { assignmentStatusLabel } from "@linecamp/client-runtime/verified-tasks";
+import type { RoomController } from "@linecamp/client-runtime/room-controller";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type { RoomMessage } from "@linecamp/contracts/room";
 import { msg, useMessages } from "gt-react-native";
@@ -14,12 +15,14 @@ import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { CopyTextButton } from "../threads/CopyTextButton";
 import type { useMarkdownStyles } from "../threads/ThreadFeed";
 import { AssignmentRow } from "./AgentAssignmentsPanel";
+import { RoomHandoffLine } from "./RoomHandoffs";
 import { RoomTaskCard } from "./RoomTaskCard";
 import { useOpenRoomThread, useOpenWorkflowRun } from "./useRooms";
 
 /** One message with what the agents it names are doing about it. */
 export function RoomMessageRow({
   environmentId,
+  controller,
   message,
   messages,
   previousId,
@@ -29,6 +32,7 @@ export function RoomMessageRow({
   onReply,
 }: {
   readonly environmentId: EnvironmentId;
+  readonly controller: RoomController;
   readonly message: RoomMessage;
   readonly messages: ReadonlyArray<RoomMessage>;
   readonly previousId: string | undefined;
@@ -190,6 +194,7 @@ export function RoomMessageRow({
           <AgentStatusLine key={request.profileId} label={`${request.profileName} · ${label}`} />
         );
       })}
+      <RoomHandoffLine controller={controller} message={message} disabled={!canReply} />
     </View>
   );
 }
