@@ -21,8 +21,17 @@ import {
   AgentMapBox,
 } from "./AgentMapBox";
 
-/** Wide enough for two generations side by side, so the map runs left to right. */
-const COLUMNS_MIN_WIDTH = 700;
+const COLUMN_GAP = 44;
+const COLUMN_MIN_WIDTH = 220;
+const COLUMN_MAX_WIDTH = 300;
+/**
+ * Room for two generations side by side, so the map runs left to right. A Pro Max on its side
+ * keeps the thread list beside the page, which leaves the map about 550 points.
+ */
+const COLUMNS_MIN_WIDTH = COLUMN_MIN_WIDTH * 2 + COLUMN_GAP;
+/** The title bar, the counts and the page's padding above the map. */
+const HEIGHT_ABOVE_MAP = 150;
+const ROW_GAP = 8;
 
 // Later tones draw over earlier ones where an outline's children share their parent's rail.
 const EDGE_ORDER: ReadonlyArray<AgentMapTone> = [
@@ -54,7 +63,7 @@ export function AgentMapCanvas(props: {
   readonly roots: ReadonlyArray<AgentMapNode<EnvironmentThreadShell>>;
 }) {
   const [width, setWidth] = useState(0);
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, height: windowHeight } = useWindowDimensions();
   const title = useScaledTextRole("footnote");
   const meta = useScaledTextRole("label");
   const action = useScaledTextRole("caption");
@@ -72,15 +81,28 @@ export function AgentMapCanvas(props: {
       2,
   );
   const columns = width >= COLUMNS_MIN_WIDTH;
+  // Whole columns fill the width, so a family's first generations show without scrolling.
+  const columnCount = Math.floor((width + COLUMN_GAP) / (COLUMN_MIN_WIDTH + COLUMN_GAP));
   const layout = layoutAgentMap(props.roots, {
     mode: columns ? "columns" : "outline",
     width,
-    nodeWidth: 252,
+    nodeWidth: columns
+      ? Math.min(
+          COLUMN_MAX_WIDTH,
+          Math.floor((width - (columnCount - 1) * COLUMN_GAP) / columnCount),
+        )
+      : 0,
     nodeHeight,
-    columnGap: 36,
-    rowGap: 8,
+    columnGap: COLUMN_GAP,
+    rowGap: ROW_GAP,
     familyGap: 14,
     indent: 22,
+    wrapWidth: width,
+    // A phone on its side shows about three rows; a parent stays among the helpers in view.
+    centerOnChildren: Math.min(
+      5,
+      Math.floor((windowHeight - HEIGHT_ABOVE_MAP) / (nodeHeight + ROW_GAP)),
+    ),
   });
   const edges = [...layout.edges].sort(
     (left, right) => EDGE_ORDER.indexOf(left.tone) - EDGE_ORDER.indexOf(right.tone),
@@ -138,7 +160,7 @@ export function AgentMapCanvas(props: {
 
   return (
     <View onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}>
-      {width === 0 ? null : columns ? (
+      {width === 0 ? null : layout.width > width ? (
         <ScrollView horizontal nestedScrollEnabled directionalLockEnabled>
           {map}
         </ScrollView>

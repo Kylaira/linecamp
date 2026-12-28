@@ -268,6 +268,10 @@ export interface AgentMapLayoutOptions {
   /** Extra space between one root's family and the next. */
   readonly familyGap: number;
   readonly indent: number;
+  /** Columns only: roots without children sit side by side within this width, one per column. */
+  readonly wrapWidth?: number;
+  /** Columns only: a parent is centered on this many of its first children. Five when left out. */
+  readonly centerOnChildren?: number;
 }
 
 export interface AgentMapBox<T extends AgentMapThread = AgentMapThread> {
@@ -299,6 +303,7 @@ export function layoutAgentMap<T extends AgentMapThread>(
   const boxes: AgentMapBox<T>[] = [];
   const edges: AgentMapEdge[] = [];
   const { nodeWidth, nodeHeight, columnGap, rowGap, familyGap, indent } = options;
+  const centerOn = Math.max(1, options.centerOnChildren ?? 5);
   let cursor = 0;
   let width = 0;
 
@@ -308,7 +313,7 @@ export function layoutAgentMap<T extends AgentMapThread>(
     let y = cursor;
     if (children.length === 0) cursor += nodeHeight + rowGap;
     // Centered on its first few children, so a long family's parent stays near the top.
-    else y = (children[0]!.y + children[Math.min(children.length, 5) - 1]!.y) / 2;
+    else y = (children[0]!.y + children[Math.min(children.length, centerOn) - 1]!.y) / 2;
     const box = { node, x, y, width: nodeWidth, height: nodeHeight };
     boxes.push(box);
     width = Math.max(width, x + nodeWidth);
@@ -351,10 +356,24 @@ export function layoutAgentMap<T extends AgentMapThread>(
     return box;
   };
 
+  // Where a root without children fits beside the one before it; null once a row is closed.
+  let beside: { readonly x: number; readonly y: number } | null = null;
   for (const root of roots) {
-    if (options.mode === "columns") placeColumn(root);
-    else placeRow(root);
+    if (options.mode === "outline") {
+      placeRow(root);
+      cursor += familyGap;
+      continue;
+    }
+    const lone = root.children.length === 0;
+    if (lone && beside !== null && beside.x + nodeWidth <= (options.wrapWidth ?? 0)) {
+      boxes.push({ node: root, x: beside.x, y: beside.y, width: nodeWidth, height: nodeHeight });
+      width = Math.max(width, beside.x + nodeWidth);
+      beside = { x: beside.x + nodeWidth + columnGap, y: beside.y };
+      continue;
+    }
+    const box = placeColumn(root);
     cursor += familyGap;
+    beside = lone ? { x: nodeWidth + columnGap, y: box.y } : null;
   }
   const height = Math.max(0, cursor - rowGap - familyGap);
   return {

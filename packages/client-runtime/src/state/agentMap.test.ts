@@ -165,6 +165,30 @@ describe("layoutAgentMap", () => {
     expect(box("one").x).toBe(150);
     expect([layout.width, layout.height]).toEqual([250, 90]);
     expect(layout.edges).toHaveLength(2);
+    const short = layoutAgentMap(roots, { ...options, mode: "columns", centerOnChildren: 1 });
+    expect(short.boxes.find((entry) => entry.node.thread.id === "lead")!.y).toBe(0);
+  });
+
+  it("puts roots without children side by side within the wrap width", () => {
+    const map = buildAgentMap(
+      [
+        thread("solo-1", running),
+        thread("solo-2", running),
+        thread("solo-3", running),
+        thread("lead", running),
+        thread("helper", { parent: "lead", ...running }),
+      ],
+      { showIdle: false },
+    );
+    const layout = layoutAgentMap(map.roots, { ...options, mode: "columns", wrapWidth: 250 });
+    expect(layout.boxes.map((box) => [box.node.thread.id, box.x, box.y])).toEqual([
+      ["helper", 150, 0],
+      ["lead", 0, 0],
+      ["solo-3", 0, 70],
+      ["solo-2", 150, 70],
+      ["solo-1", 0, 140],
+    ]);
+    expect([layout.width, layout.height]).toEqual([250, 180]);
   });
 
   it("indents children in an outline that fits the given width", () => {

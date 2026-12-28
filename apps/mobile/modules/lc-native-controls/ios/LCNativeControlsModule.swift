@@ -211,6 +211,12 @@ public final class LCNativeControlsModule: Module {
     dismissFilePresentation(identifier: identifier)
   }
 
+  @JS
+  @MainActor
+  func setPageAllowsLandscape(allowed: Bool) async {
+    LCWorkspaceOrientationSubscriber.setPageAllowsLandscape(allowed)
+  }
+
   // Rotates the interface without Simulator menu UI scripting, which CI
   // runners cannot perform (osascript is denied Accessibility access there).
   @JS
