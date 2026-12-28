@@ -16,6 +16,7 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
 import { useAgentMapThreadShells } from "../../state/entities";
+import { useLandscapeWhileFocused } from "../../native/pageLandscape";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { UsageLimitsSection } from "../usage/UsageLimitsPooled";
@@ -25,6 +26,7 @@ import { AgentMapCanvas } from "./AgentMapCanvas";
 export function AgentMapRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
+  useLandscapeWhileFocused();
   const screen = useWindowDimensions();
   // On its side a phone has little height, so the switch shares the counts' line.
   const sideways = screen.width > screen.height;
