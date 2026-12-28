@@ -3,7 +3,7 @@ import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type { Room } from "@linecamp/contracts/room";
 import { useNavigation } from "@react-navigation/native";
 import { msg, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -28,10 +28,13 @@ import { ROOM_ICON, usePullToRefresh, useRooms } from "./useRooms";
 export function RoomsPanel({
   environmentId,
   createInitially,
+  openRoomId,
   environmentMenu,
 }: {
   readonly environmentId: EnvironmentId;
   readonly createInitially: boolean;
+  /** A room named by the link that opened this screen. */
+  readonly openRoomId?: string | undefined;
   readonly environmentMenu: AppBarMenu | null;
 }) {
   const navigation = useNavigation();
@@ -39,7 +42,14 @@ export function RoomsPanel({
   const [creating, setCreating] = useState(createInitially);
   // A room opened from this list goes back to it. One opened from the chat list leaves the screen.
   const [openedFromList, setOpenedFromList] = useState(false);
-  const { shown, selected } = view;
+  const { shown, selected, busy } = view;
+  const linkOpened = useRef(false);
+  // oxlint-disable-next-line linecamp/no-unreasoned-state-sync -- a link names the room; opening it loads from the server, and no handler runs for a link
+  useEffect(() => {
+    if (!openRoomId || linkOpened.current || !shown || busy) return;
+    linkOpened.current = true;
+    controller.open(openRoomId);
+  }, [busy, controller, openRoomId, shown]);
   if (shown && creating)
     return (
       <CreateRoom
