@@ -4,6 +4,8 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+## 0.4.11 (2026-12-27)
+
 ### Fixed
 
 - **About 60 more fixes from T3 Code.** A message sent in a long thread no longer jumps the view to the top. A thread whose title matches your search now comes before messages that only mention it. Large diffs open faster with whitespace changes hidden. Stop also ends OpenCode background work that started while Stop was landing. A message sent to Antigravity just as its turn ends is no longer lost.
