@@ -1754,7 +1754,7 @@ function InboxPreview({
           inert={viewer !== null || runDetail !== null}
         >
           <div className="max-w-[72ch] px-4 py-3">
-            <h3 className="text-sm font-medium">{view.title}</h3>
+            <h3 className="text-sm font-medium whitespace-pre-line">{view.title}</h3>
             {view.body ? (
               <ChatMarkdown text={view.body} cwd={undefined} className="mt-1.5 text-sm" />
             ) : null}
