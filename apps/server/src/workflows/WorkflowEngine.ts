@@ -46,6 +46,7 @@ import {
 } from "@linecamp/contracts/workflow";
 
 import { checkOutput, rejectionText } from "../orchestration-v2/runOutput.ts";
+import * as PrivateModeSchedules from "../auth/PrivateModeSchedules.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
   currentFixedTimeSlot,
@@ -164,6 +165,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const messages = yield* Effect.serviceOption(MessageStorage.MessageStorage);
   const sharding = yield* Effect.serviceOption(Sharding.Sharding);
   const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+  const privateSchedules = PrivateModeSchedules.make(policy, Option.getOrUndefined(settings));
   const scope = yield* Scope.Scope;
   const agents = yield* WorkflowAgents;
   const stopTurn = plain(agents.interrupt);
@@ -504,6 +506,12 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     yield* policy.requireAutomaticRootsAllowed;
     return yield* start(...args);
   });
+  const startScheduled = Effect.fn("Workflows.startScheduled")(function* (
+    ...args: Parameters<typeof start>
+  ) {
+    yield* privateSchedules.require;
+    return yield* start(...args);
+  });
 
   const latestDefinitions = [...new Set(registered.map(([definition]) => definition.name))].map(
     (name) => latest(name)![0],
@@ -577,7 +585,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           if (slot !== null) {
             const scheduledAt = missed ? DateTime.formatIso(slot) : due;
             // The key is the time it was due, so a crash before the next line starts no second run.
-            const started = yield* startAutomatic(
+            const started = yield* startScheduled(
               definition.name,
               { scheduledAt },
               { idempotencyKey: `trigger:${id}:${scheduledAt}` },

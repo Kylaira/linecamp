@@ -112,7 +112,9 @@ serves recovery without executing that work. Reversal also requires restart; it 
 parked runtime in place. Lost responses are reconciled by status and revision, not automatic mutation
 replay. Linked relay work cannot currently be inspected authoritatively and therefore blocks activation.
 
-Private mode refuses autonomous root schedules, webhook starts and PR-watch wakeups. Accepted tasks
+Private mode refuses webhook starts and PR-watch wakeups. It holds autonomous root schedules unless
+the server setting `privateModeSchedulesEnabled` is on: a timer carries no outside input, and only an
+owner can change server settings. Accepted tasks
 retain internal repair, children and recovery. Detailed setup state is owner-only or host-local
 recovery; preconnection bootstrap exposes no blocker, project, provider, path or other-device details.
 Same-OS execution remains trusted, not sandboxed. Rendered-client and deployment qualification are

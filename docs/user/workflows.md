@@ -84,7 +84,7 @@ linecamp workflow store set <key> '<json>'
 
 ## Triggers
 
-- **Schedules**: `every` runs on an interval; `daily` runs at a local time of day (skipped if missed by >10 minutes while offline).
+- **Schedules**: `every` runs on an interval; `daily` runs at a local time of day (skipped if missed by >10 minutes while offline). While **Private coordinator** is on, neither runs until an owner turns on **Run scheduled work in private mode** in **Settings → Agents and rooms**.
 - **Webhooks**: Run `linecamp workflow hooks` to get each hook's secret path (prepend your server URL). Deduplicates retries by delivery header (e.g. `X-GitHub-Delivery`), rejects bodies >1 MiB, and rate-limits to 60 runs/min (`429`). Blocked if managed policy disables webhooks.
 - **Issues & PRs**: Triggers automatically on new issues or PRs via **Settings → Source control & issues** (polled ~every minute; only items opened after the workflow first loads).
 

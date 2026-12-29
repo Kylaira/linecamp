@@ -4809,3 +4809,53 @@ it.effect(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+it.effect("private mode holds a timed workflow until its setting allows it, and never a hook", () =>
+  Effect.gen(function* () {
+    const { boot } = yield* harness();
+    const settings = yield* ServerSettings.ServerSettingsService;
+    const timed = workflow(
+      "timed",
+      { version: 1, payload: Tick, triggers: [every("1 hour")] },
+      () => Effect.succeed("ran"),
+    );
+    const hooked = workflow(
+      "hooked",
+      { version: 1, payload: WebhookRequest, triggers: [webhook("call")] },
+      () => Effect.succeed("ran"),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+        const sql = yield* SqlClient.SqlClient;
+        yield* workflows.sweep;
+        yield* sql`UPDATE coordinator_policy SET enabled = 1`;
+        yield* policy.reload;
+        yield* TestClock.adjust("2 hours");
+        yield* workflows.sweep;
+        assert.lengthOf(yield* workflows.list(), 0);
+        yield* settings.updateSettings({ privateModeSchedulesEnabled: true });
+        yield* workflows.sweep;
+        const [run] = yield* workflows.list();
+        yield* workflows.waitFor(run!.runId, status("completed"));
+        const [hook] = yield* workflows.hooks;
+        const [hookId, token] = hook!.path.split("/").slice(-2).map(decodeURIComponent);
+        const refused = yield* workflows
+          .deliver({
+            hookId: hookId!,
+            token: token!,
+            request: { method: "POST", headers: {}, query: "", body: "" },
+          })
+          .pipe(Effect.flip);
+        assert.equal(refused._tag, "AutomaticRootDisabled");
+      }),
+      [timed, hooked],
+    );
+  }).pipe(
+    Effect.provide(
+      Layer.merge(ServerSettings.ServerSettingsService.layerTest(), NodeServices.layer),
+    ),
+    Effect.scoped,
+  ),
+);

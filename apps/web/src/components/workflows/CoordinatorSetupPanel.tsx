@@ -4,7 +4,10 @@ import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { coordinatorSetupCopy as copy } from "@linecamp/client-runtime/coordinator-setup";
 import { serverEnvironment } from "../../state/server";
 import { useMessages } from "gt-react";
+import { useEnvironmentSettings } from "../../hooks/useSettings";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
+import { Switch } from "../ui/switch";
 export function CoordinatorSetupPanel({
   environmentId,
   recovery = false,
@@ -61,6 +64,9 @@ function SetupContent({
           ) : null}
           <p>{m(copy.restrictions)}</p>
           <p>{m(copy.relay)}</p>
+          {!recovery && status?.state === "enabled" ? (
+            <PrivateSchedulesSwitch environmentId={environmentId} />
+          ) : null}
           {status && status.blockers.length > 0 ? <p>{status.blockers.join(", ")}</p> : null}
           {error ? <p>{m(copy.error)}</p> : null}
           {!recovery && status?.state === "setup" ? (
@@ -85,5 +91,35 @@ function SetupContent({
         {m(copy.retry)}
       </Button>
     </section>
+  );
+}
+
+function PrivateSchedulesSwitch({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  const m = useMessages();
+  const allowed = useEnvironmentSettings(
+    environmentId,
+    (settings) => settings.privateModeSchedulesEnabled,
+  );
+  const writable = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    label: "save private mode schedules",
+  });
+  return (
+    <label className="flex items-start gap-3">
+      <Switch
+        checked={allowed}
+        disabled={!writable}
+        onCheckedChange={(checked) =>
+          void updateSettings({
+            environmentId,
+            input: { patch: { privateModeSchedulesEnabled: checked } },
+          })
+        }
+      />
+      <span className="flex flex-col gap-1">
+        <span className="font-medium">{m(copy.schedules)}</span>
+        <span className="text-muted-foreground">{m(copy.schedulesDetail)}</span>
+      </span>
+    </label>
   );
 }

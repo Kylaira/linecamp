@@ -67,6 +67,7 @@
     "newWorktreesStartFromOrigin": { "value": true, "locked": true },
     "offeredSourceControlProviders": { "value": {}, "locked": true },
     "previousWorktreesDirectories": { "value": [], "locked": true },
+    "privateModeSchedulesEnabled": { "value": false, "locked": true },
     "projectSettingsFolded": { "value": false, "locked": true },
     "worktreeThreadsByDefault": { "value": false, "locked": true },
     "promptSuggestionsEnabled": { "value": true, "locked": true },

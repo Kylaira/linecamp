@@ -1,4 +1,5 @@
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import { expect, it } from "@effect/vitest";
 import { EventId, ProjectId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
@@ -598,69 +599,79 @@ it.effect.each(["gate", "workspace"] as const)(
     }),
 );
 
-it.effect("parks due slots without warnings or list invalidations until policy allows them", () =>
-  Effect.gen(function* () {
-    yield* TestClock.setTime(Date.parse("2026-11-01T08:00:00.000Z"));
-    const launched = yield* Deferred.make<void>();
-    const subscribed = yield* Deferred.make<void>();
-    const notifications = yield* Ref.make(0);
-    const warnings: unknown[] = [];
-    const layer = makeScheduledTaskServiceLayer({
-      decorateLaunch: (real) => ({
-        ...real,
-        launch: () =>
-          Deferred.succeed(launched, undefined).pipe(
-            Effect.andThen(Effect.die("synthetic dispatch")),
+it.effect.each(["policy", "setting"] as const)(
+  "parks due slots without warnings or list invalidations until the %s allows them",
+  (unlock) =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-11-01T08:00:00.000Z"));
+      const launched = yield* Deferred.make<void>();
+      const subscribed = yield* Deferred.make<void>();
+      const notifications = yield* Ref.make(0);
+      const warnings: unknown[] = [];
+      const layer = makeScheduledTaskServiceLayer({
+        decorateLaunch: (real) => ({
+          ...real,
+          launch: () =>
+            Deferred.succeed(launched, undefined).pipe(
+              Effect.andThen(Effect.die("synthetic dispatch")),
+            ),
+        }),
+      });
+      yield* Effect.gen(function* () {
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE coordinator_policy SET enabled = 1`;
+        yield* policy.reload;
+        const { task } = yield* service.upsert(
+          yield* decodeInput({ ...input, schedule: { type: "interval", everyMs: 60_000 } }),
+        );
+        yield* service.subscribeList().pipe(
+          Stream.runForEach(() =>
+            Ref.update(notifications, (n) => n + 1).pipe(
+              Effect.andThen(Deferred.succeed(subscribed, undefined)),
+            ),
           ),
-      }),
-    });
-    yield* Effect.gen(function* () {
-      const service = yield* ScheduledTaskService.ScheduledTaskService;
-      const policy = yield* CoordinatorPolicy.CoordinatorPolicy;
-      const sql = yield* SqlClient.SqlClient;
-      yield* sql`UPDATE coordinator_policy SET enabled = 1`;
-      yield* policy.reload;
-      const { task } = yield* service.upsert(
-        yield* decodeInput({ ...input, schedule: { type: "interval", everyMs: 60_000 } }),
-      );
-      yield* service.subscribeList().pipe(
-        Stream.runForEach(() =>
-          Ref.update(notifications, (n) => n + 1).pipe(
-            Effect.andThen(Deferred.succeed(subscribed, undefined)),
+          Effect.forkScoped,
+        );
+        yield* Deferred.await(subscribed);
+        // The real scheduler ticks every five seconds; keep the same slot overdue for a minute.
+        yield* TestClock.adjust("125 seconds");
+        expect(yield* Deferred.isDone(launched)).toBe(false);
+        expect(warnings).toEqual([]);
+        expect(yield* Ref.get(notifications)).toBe(1);
+        expect((yield* service.list()).tasks[0]).toEqual(task);
+        expect(task.blockedByPolicy).toContain("Private coordinator is on");
+        if (unlock === "policy") {
+          yield* sql`UPDATE coordinator_policy SET enabled = 0`;
+          yield* policy.reload;
+        } else {
+          const settings = yield* ServerSettings.ServerSettingsService;
+          yield* settings.updateSettings({ privateModeSchedulesEnabled: true });
+        }
+        yield* TestClock.adjust("5 seconds");
+        yield* Deferred.await(launched);
+        yield* service.subscribeList().pipe(
+          Stream.filter(({ tasks }) => tasks[0]?.lastRunStatus === "failed"),
+          Stream.runHead,
+        );
+        const [ran] = (yield* service.list()).tasks;
+        expect(ran?.runCount).toBe(1);
+        expect(ran?.blockedByPolicy).toBeUndefined();
+      }).pipe(
+        Effect.provide(
+          layer.pipe(
+            Layer.provide(
+              Logger.layer([
+                Logger.make(({ logLevel, message }) => {
+                  if (logLevel === "Warn") warnings.push(message);
+                }),
+              ]),
+            ),
           ),
         ),
-        Effect.forkScoped,
       );
-      yield* Deferred.await(subscribed);
-      // The real scheduler ticks every five seconds; keep the same slot overdue for a minute.
-      yield* TestClock.adjust("125 seconds");
-      expect(yield* Deferred.isDone(launched)).toBe(false);
-      expect(warnings).toEqual([]);
-      expect(yield* Ref.get(notifications)).toBe(1);
-      expect((yield* service.list()).tasks[0]).toEqual(task);
-      yield* sql`UPDATE coordinator_policy SET enabled = 0`;
-      yield* policy.reload;
-      yield* TestClock.adjust("5 seconds");
-      yield* Deferred.await(launched);
-      yield* service.subscribeList().pipe(
-        Stream.filter(({ tasks }) => tasks[0]?.lastRunStatus === "failed"),
-        Stream.runHead,
-      );
-      expect((yield* service.list()).tasks[0]?.runCount).toBe(1);
-    }).pipe(
-      Effect.provide(
-        layer.pipe(
-          Layer.provide(
-            Logger.layer([
-              Logger.make(({ logLevel, message }) => {
-                if (logLevel === "Warn") warnings.push(message);
-              }),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }).pipe(Effect.scoped),
+    }).pipe(Effect.scoped),
 );
 
 it.effect(
