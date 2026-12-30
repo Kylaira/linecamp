@@ -4,8 +4,16 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+### Changed
+
+- **Settings are easier to find.** **Fast worktree checkout** moved from Labs to **Settings → Worktrees**, and searching for a section's name now finds the settings in it. The list of sidebar links now names the ones you see.
+- **A tip for Codex with a ChatGPT connection.** Its settings page offers to switch to the Codex CLI in a few clicks, and back.
+- **Antigravity uses less memory.** On Mac and Linux, threads of one Antigravity account now share one process, with version 1.6.1 or later. See [Antigravity](docs/user/providers-antigravity.md).
+- **Group color background is gone.** This Labs setting tinted thread groups in the sidebar, and T3 Code removed it.
+
 ### Fixed
 
+- **Three days of T3 Code's fixes, several hundred of them.** Undoing an agent's file changes leaves files the turn never touched alone. After a restart, a thread stays with the agent it was using, and Claude is not sent a message it already read. A one-time scheduled task is tried again when its project could not be fetched. A new worktree still starts when a submodule cannot be fetched. Popped-out threads have working shortcuts and live diffs.
 - **Scheduled tasks no longer wait silently in private mode.** While **Private coordinator** is on, a scheduled task never ran and nothing said why. The task list now says it is held. An owner can let scheduled tasks and timed workflows run under **Settings → Agents and rooms → Private coordinator**. Webhooks stay refused there.
 - **A workflow's question keeps its paragraphs.** A question written in several paragraphs was shown as one block of text.
 
