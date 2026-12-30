@@ -188,9 +188,17 @@
         "expo-network",
         "expo-sharing"
       ],
+      "exclude": [
+        "@clerk/expo-native-components",
+        "expo-observe",
+        "expo-app-metrics"
+      ],
       "ios": {
         "exclude": [
-          "react-native-pdf-jsi"
+          "react-native-pdf-jsi",
+          "@clerk/expo-native-components",
+          "expo-observe",
+          "expo-app-metrics"
         ]
       }
     }

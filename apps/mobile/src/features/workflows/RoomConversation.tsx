@@ -183,6 +183,7 @@ export function RoomConversation({
                   <RoomMessageRow
                     key={message.id}
                     environmentId={environmentId}
+                    controller={controller}
                     message={message}
                     messages={messages}
                     previousId={messages[index - 1]?.id}

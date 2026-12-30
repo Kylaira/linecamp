@@ -2066,7 +2066,7 @@ function WorkflowQuestionCard({
           </T>
         </span>
       </p>
-      <h3 className="mt-1 text-sm font-semibold break-words">{view.title}</h3>
+      <h3 className="mt-1 text-sm font-semibold break-words whitespace-pre-line">{view.title}</h3>
       {view.body ? (
         <ChatMarkdown text={view.body} cwd={undefined} className="mt-1 text-sm" />
       ) : null}

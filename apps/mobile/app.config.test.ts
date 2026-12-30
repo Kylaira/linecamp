@@ -1,3 +1,5 @@
+import * as NodeFS from "node:fs";
+
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 // Keep config parsing independent of local env files and build credentials.
@@ -45,13 +47,10 @@ it.each([
   expect(config.android?.package).toBe(identifier);
 });
 
-it("claims web domains and Sign in with Apple only for services that are set", async () => {
-  const appleSignIn = (config: Awaited<ReturnType<typeof loadConfig>>) =>
-    config.plugins?.find((plugin) => Array.isArray(plugin) && plugin[0] === "@clerk/expo")?.[1];
+it("claims web domains only for services that are set", async () => {
   const bare = await loadConfig(undefined);
   expect(bare.ios).not.toHaveProperty("associatedDomains");
   expect(bare.android?.intentFilters).toEqual([]);
-  expect(appleSignIn(bare)).toMatchObject({ appleSignIn: false });
 
   vi.stubEnv("LINECAMP_HOSTED_APP_URL", "https://app.example.com");
   vi.stubEnv("EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY", `pk_test_${btoa("clerk.example.com$")}`);
@@ -64,7 +63,20 @@ it("claims web domains and Sign in with Apple only for services that are set", a
   expect(own.android?.intentFilters?.[0]?.data).toEqual([
     { scheme: "https", host: "app.example.com", pathPrefix: "/threads/" },
   ]);
-  expect(appleSignIn(own)).toMatchObject({ appleSignIn: true });
+});
+
+it("leaves the sign-in and reporting packages out of the native app", async () => {
+  const bare = await loadConfig(undefined);
+  const plugins = bare.plugins?.map((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin));
+  expect(plugins).not.toContain("@clerk/expo");
+  expect(bare.extra?.eas).not.toHaveProperty("observe");
+  const { expo } = JSON.parse(
+    NodeFS.readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+  );
+  for (const excluded of [expo.autolinking.exclude, expo.autolinking.ios.exclude])
+    expect(excluded).toEqual(
+      expect.arrayContaining(["@clerk/expo-native-components", "expo-observe", "expo-app-metrics"]),
+    );
 });
 
 it("contacts no Expo project and names no Apple team until they are set", async () => {

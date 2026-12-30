@@ -51,7 +51,11 @@ export const coordinatorSetupCopy = {
   waiting: msg("Waiting for owner access…"),
   error: msg("Status unavailable. Retry to reconcile before making another change."),
   restrictions: msg(
-    "Private mode disables automatic schedules, webhook roots and PR-watch wakeups. Accepted tasks retain repair, children and recovery.",
+    "Private mode holds scheduled work unless an owner allows it, and refuses webhooks and PR-watch wakeups. Accepted tasks retain repair, children and recovery.",
+  ),
+  schedules: msg("Run scheduled work in private mode"),
+  schedulesDetail: msg(
+    "Scheduled tasks and workflows on a timer start by themselves, with nobody watching. Webhooks stay refused.",
   ),
   relay: msg(
     "A linked relay blocks activation because its held work cannot be inspected. Setup does not unlink or wake it.",

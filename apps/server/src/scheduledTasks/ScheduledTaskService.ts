@@ -1,4 +1,6 @@
 import * as CoordinatorPolicy from "../auth/CoordinatorPolicy.ts";
+import * as PrivateModeSchedules from "../auth/PrivateModeSchedules.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import {
   CommandId,
   MessageId,
@@ -579,6 +581,10 @@ export const listDueTasks = Effect.fn("ScheduledTaskService.listDueTasks")(funct
   return tasks;
 });
 
+const PRIVATE_MODE_SCHEDULE_BLOCK =
+  "Held: Private coordinator is on. An owner can allow scheduled work in Settings → Agents and rooms.";
+const PRIVATE_MODE_WEBHOOK_BLOCK = "Held: Private coordinator is on, which refuses webhooks.";
+
 export const layer = Layer.effect(
   ScheduledTaskService,
   Effect.gen(function* () {
@@ -587,6 +593,8 @@ export const layer = Layer.effect(
     const digest = yield* Digest.Digest;
     const mac = yield* Mac.Mac;
     const coordinatorPolicy = yield* CoordinatorPolicy.CoordinatorPolicy;
+    const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const privateSchedules = PrivateModeSchedules.make(coordinatorPolicy, serverSettings);
     const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const serviceScope = yield* Effect.scope;
@@ -621,10 +629,28 @@ export const layer = Layer.effect(
       webhookPolicyOrganization === undefined
         ? undefined
         : managedPolicyDeniedMessage(webhookPolicyOrganization, "webhook tasks");
-    const withPolicy = (task: ScheduledTask): ScheduledTask =>
-      webhookPolicyBlock !== undefined && task.schedule.type === "webhook"
-        ? { ...task, blockedByPolicy: webhookPolicyBlock }
-        : task;
+    // A policy that cannot be read starts nothing, so the list says held.
+    const privateMode = coordinatorPolicy.status.pipe(
+      Effect.map((policy) => policy.enabled),
+      Effect.orElseSucceed(() => true),
+    );
+    const schedulesHeld = privateSchedules.held.pipe(Effect.orElseSucceed(() => true));
+    const withPolicy = Effect.fnUntraced(function* (task: ScheduledTask) {
+      const isWebhook = task.schedule.type === "webhook";
+      const blockedByPolicy =
+        isWebhook && webhookPolicyBlock !== undefined
+          ? webhookPolicyBlock
+          : !task.enabled
+            ? undefined
+            : isWebhook
+              ? (yield* privateMode)
+                ? PRIVATE_MODE_WEBHOOK_BLOCK
+                : undefined
+              : (yield* schedulesHeld)
+                ? PRIVATE_MODE_SCHEDULE_BLOCK
+                : undefined;
+      return blockedByPolicy === undefined ? task : { ...task, blockedByPolicy };
+    });
     const webhookPermits = yield* Ref.make<ReadonlyMap<ScheduledTaskId, Semaphore.Semaphore>>(
       new Map(),
     );
@@ -694,7 +720,7 @@ export const layer = Layer.effect(
       const origin = yield* readWebhookOrigin;
       return yield* Effect.forEach(
         rows,
-        (row) => decodeRow(row, origin).pipe(Effect.map(withPolicy)),
+        (row) => decodeRow(row, origin).pipe(Effect.flatMap(withPolicy)),
         { concurrency: 1 },
       );
     });
@@ -746,7 +772,7 @@ export const layer = Layer.effect(
       const row = rows[0];
       if (row === undefined) return null;
       return {
-        task: withPolicy(
+        task: yield* withPolicy(
           yield* decodeRow(row, origin === undefined ? yield* readWebhookOrigin : origin),
         ),
         pendingMessageId: row.pending_outcome_message_id,
@@ -1526,7 +1552,9 @@ export const layer = Layer.effect(
       const guardAutomatic =
         trigger === "manual"
           ? coordinatorPolicy.requireNewWorkAllowed
-          : coordinatorPolicy.requireAutomaticRootsAllowed;
+          : trigger === "scheduled"
+            ? privateSchedules.require
+            : coordinatorPolicy.requireAutomaticRootsAllowed;
       let persistedWebhook = false;
       const run = Effect.gen(function* () {
         // Re-read stale poll snapshots so deleted, paused or postponed tasks cannot fire.
@@ -2044,8 +2072,8 @@ export const layer = Layer.effect(
 
     const runDueTasks = Effect.fn("ScheduledTaskService.runDueTasks", { attributes: routineSpan })(
       function* () {
-        // Keep due slots parked; the next tick sees an authoritative policy reload.
-        if ((yield* coordinatorPolicy.status).enabled) return;
+        // Keep due slots parked; the next tick sees a policy reload or a changed setting.
+        if (yield* privateSchedules.held) return;
         const nowMs = yield* Clock.currentTimeMillis;
         const now = DateTime.setZone(DateTime.makeUnsafe(nowMs), DateTime.zoneMakeLocal());
         const zone = DateTime.zoneToString(now.zone);
@@ -2294,6 +2322,12 @@ export const layer = Layer.effect(
     );
 
     yield* scheduler.register("scheduled-tasks", runDueTasks());
+    yield* serverSettings.streamChanges.pipe(
+      Stream.map((settings) => settings.privateModeSchedulesEnabled),
+      Stream.changes,
+      Stream.runForEach(() => notifyChanged),
+      Effect.forkScoped,
+    );
 
     const list: ScheduledTaskService["Service"]["list"] = () =>
       listRows().pipe(

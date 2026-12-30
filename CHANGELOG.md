@@ -4,6 +4,11 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+### Fixed
+
+- **Scheduled tasks no longer wait silently in private mode.** While **Private coordinator** is on, a scheduled task never ran and nothing said why. The task list now says it is held. An owner can let scheduled tasks and timed workflows run under **Settings → Agents and rooms → Private coordinator**. Webhooks stay refused there.
+- **A workflow's question keeps its paragraphs.** A question written in several paragraphs was shown as one block of text.
+
 ## 0.4.11 (2026-12-27)
 
 ### Fixed

@@ -11,6 +11,19 @@ const escapedWorkspaceRoot = workspaceRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"
 const generatedDeviceStreamRoot = path.join(__dirname, ".generated", "device-stream");
 const generatedPreviewStreamRoot = path.join(__dirname, ".generated", "preview-stream");
 
+// LineCamp has no account sign-in and sends no reports, so these packages stay out of the app:
+// their native code is excluded in package.json (`expo.autolinking`), and without it the real
+// JavaScript would fail at launch. Their privacy manifests would also declare collected data.
+const leftOutModules = {
+  "@clerk/expo": "clerk.tsx",
+  "@clerk/expo/native-components": "clerk.tsx",
+  "@clerk/expo/resource-cache": "clerk.tsx",
+  "@clerk/expo/token-cache": "clerk.tsx",
+  "expo-observe": "observe.ts",
+};
+
+const resolveUpstream = config.resolver?.resolveRequest;
+
 config.watchFolders = [...new Set([...(config.watchFolders ?? []), workspaceRoot])];
 config.resolver = {
   ...config.resolver,
@@ -28,6 +41,13 @@ config.resolver = {
     "@linecamp/mobile-device-stream": generatedDeviceStreamRoot,
     "@linecamp/mobile-preview-stream": generatedPreviewStreamRoot,
   },
+  resolveRequest: (context, moduleName, platform) =>
+    Object.hasOwn(leftOutModules, moduleName)
+      ? {
+          type: "sourceFile",
+          filePath: path.join(__dirname, "src", "left-out", leftOutModules[moduleName]),
+        }
+      : (resolveUpstream ?? context.resolveRequest)(context, moduleName, platform),
 };
 
 module.exports = withUniwindConfig(config, {
