@@ -41,6 +41,7 @@ import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Hash from "effect/Hash";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
@@ -107,6 +108,13 @@ const PEER_LINK_RENEWAL_STEP = Duration.days(1);
 const RENEWABLE_ACCESS_TOKEN_TTL = Duration.hours(1);
 const RENEWABLE_SESSION_WINDOW = Duration.days(30);
 const PAIRING_LINK_SUBJECT = "one-time-token";
+
+// LineCamp Connect logins last 50 to 60 minutes, so apps that signed in together do not all ask the relay
+// for new ones together. Fixed per device, never random per login: a device can hold two logins, and
+// the app and `SessionStore.awaitInvalidation` rely on the newest ending last. If an older one
+// outlived it, the app would not renew and the host would close the socket.
+const connectSessionTtl = (proofKeyThumbprint: string) =>
+  Duration.seconds(3_600 - ((Hash.string(proofKeyThumbprint) >>> 0) % 601));
 
 export interface McpClientSession {
   readonly sessionId: AuthSessionId;
@@ -575,6 +583,8 @@ export class EnvironmentAuth extends Context.Service<
           void,
           ServerAuthInvalidCredentialError | ServerAuthInternalError
         >;
+        /** Kept in a LineCamp Connect session, so it can renew during an outage. Others ignore it. */
+        readonly connectApproval?: SessionStore.ConnectApproval;
       },
     ) => Effect.Effect<
       AuthAccessTokenResult,
@@ -615,12 +625,14 @@ export class EnvironmentAuth extends Context.Service<
      * The one-time credential LineCamp Connect hands a device. With approval required, an untrusted
      * device key gets one that waits for approval, and keeps it across retries.
      */
-    readonly issueConnectCredential: (input: {
+    readonly issueConnectCredential: <E = never>(input: {
       readonly proofKeyThumbprint: string;
       readonly requireApproval: boolean;
+      /** Runs where no device can be revoked until the credential exists, which a revoke then ends. */
+      readonly onlyIf?: Effect.Effect<unknown, E>;
     }) => Effect.Effect<
       { readonly credential: string; readonly expiresAt: DateTime.Utc },
-      ServerAuthInternalError | ManagedLimits.ManagedPolicyRefusedError
+      E | ServerAuthInternalError | ManagedLimits.ManagedPolicyRefusedError
     >;
     readonly approveConnectDevice: (
       pairingLinkId: string,
@@ -819,7 +831,7 @@ const sessionCredentialFailureReason = (
   }
 };
 
-const toSessionVerificationError = (cause: SessionStore.SessionCredentialError) => {
+export const toSessionVerificationError = (cause: SessionStore.SessionCredentialError) => {
   if (!SessionStore.isSessionCredentialInvalidError(cause)) {
     return new ServerAuthSessionCredentialValidationError({ cause });
   }
@@ -1309,6 +1321,7 @@ export const make = Effect.gen(function* () {
               }
               // Only pairing links renew, the startup one included. LineCamp Connect, CLI, desktop and peer sessions keep
               // their own lifetimes, so unlinking Connect or rotating a credential still cuts off.
+              // During an outage, ConnectRenewal issues a new LineCamp Connect session instead.
               const renewable =
                 input?.proofKeyThumbprint !== undefined &&
                 grant.method === "one-time-token" &&
@@ -1326,10 +1339,17 @@ export const make = Effect.gen(function* () {
                   ...(input?.proofKeyThumbprint
                     ? {
                         proofKeyThumbprint: input.proofKeyThumbprint,
-                        ttl: renewable ? RENEWABLE_ACCESS_TOKEN_TTL : Duration.hours(1),
+                        ttl: renewable
+                          ? RENEWABLE_ACCESS_TOKEN_TTL
+                          : grant.subject === CLOUD_CONNECT_SUBJECT
+                            ? connectSessionTtl(input.proofKeyThumbprint)
+                            : Duration.hours(1),
                       }
                     : {}),
                   ...(renewable ? { renewalWindow: RENEWABLE_SESSION_WINDOW } : {}),
+                  ...(grant.subject === CLOUD_CONNECT_SUBJECT && input?.connectApproval
+                    ? { connectApproval: input.connectApproval }
+                    : {}),
                   replaceActiveForSubjectAndMethod: grant.method === "desktop-bootstrap",
                   client: {
                     ...requestMetadata,
@@ -1514,8 +1534,9 @@ export const make = Effect.gen(function* () {
 
   const issueConnectCredential: EnvironmentAuth["Service"]["issueConnectCredential"] = Effect.fn(
     "EnvironmentAuth.issueConnectCredential",
-  )(function* ({ proofKeyThumbprint, requireApproval }) {
-    return yield* issueConnectCredentialLocked({ proofKeyThumbprint, requireApproval }).pipe(
+  )(function* ({ proofKeyThumbprint, requireApproval, onlyIf = Effect.void }) {
+    return yield* onlyIf.pipe(
+      Effect.andThen(issueConnectCredentialLocked({ proofKeyThumbprint, requireApproval })),
       connectTrustLock.withPermits(1),
     );
   });
@@ -1523,7 +1544,10 @@ export const make = Effect.gen(function* () {
   const issueConnectCredentialLocked = Effect.fnUntraced(function* ({
     proofKeyThumbprint,
     requireApproval,
-  }: Parameters<EnvironmentAuth["Service"]["issueConnectCredential"]>[0]) {
+  }: {
+    readonly proofKeyThumbprint: string;
+    readonly requireApproval: boolean;
+  }) {
     const mustWait =
       requireApproval &&
       !(yield* bootstrapCredentials

@@ -26,7 +26,6 @@ import {
   type RelayHostRequest,
   type RelayLCChatLinkResponse,
 } from "@linecamp/contracts/relay";
-import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { deadlineAfter, secondTick } from "@linecamp/client-runtime/clock";
 import * as Schema from "effect/Schema";
 import * as Context from "effect/Context";
@@ -67,8 +66,7 @@ export const deregisterManagedRelayEnvironmentCommand = createRuntimeCommand(
     scheduler: managedRelayMutationScheduler,
     concurrency: {
       mode: "serial",
-      key: (input: { readonly accountId: string; readonly environmentId: EnvironmentId }) =>
-        input.accountId,
+      key: (input: Parameters<typeof deregisterManagedRelayEnvironment>[1]) => input.accountId,
     },
     execute: (input, registry) => deregisterManagedRelayEnvironment(registry, input),
   },

@@ -108,18 +108,19 @@ If a working CLI times out during LineCamp's readiness check, increase its probe
 LINECAMP_CODEX_PROBE_TIMEOUT_MS=60000 LINECAMP_CLAUDE_PROBE_TIMEOUT_MS=60000 linecamp serve
 ```
 
-| Provider     | Environment variable                     |
-| ------------ | ---------------------------------------- |
-| Codex        | `LINECAMP_CODEX_PROBE_TIMEOUT_MS`        |
-| Claude       | `LINECAMP_CLAUDE_PROBE_TIMEOUT_MS`       |
-| Grok Build   | `LINECAMP_CURSOR_PROBE_TIMEOUT_MS`       |
-| Antigravity  | `LINECAMP_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
-| Kiro         | `LINECAMP_KIRO_PROBE_TIMEOUT_MS`         |
-| fx           | `LINECAMP_FX_PROBE_TIMEOUT_MS`           |
-| Pi           | `LINECAMP_PI_PROBE_TIMEOUT_MS`           |
-| Muse Code    | `LINECAMP_MUSE_PROBE_TIMEOUT_MS`         |
-| OpenCode     | `LINECAMP_OPENCODE_PROBE_TIMEOUT_MS`     |
-| ACP Registry | `LINECAMP_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
+| Provider       | Environment variable                     |
+| -------------- | ---------------------------------------- |
+| Codex          | `LINECAMP_CODEX_PROBE_TIMEOUT_MS`        |
+| Claude         | `LINECAMP_CLAUDE_PROBE_TIMEOUT_MS`       |
+| Grok Build     | `LINECAMP_CURSOR_PROBE_TIMEOUT_MS`       |
+| Antigravity    | `LINECAMP_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
+| Kiro           | `LINECAMP_KIRO_PROBE_TIMEOUT_MS`         |
+| fx             | `LINECAMP_FX_PROBE_TIMEOUT_MS`           |
+| Pi             | `LINECAMP_PI_PROBE_TIMEOUT_MS`           |
+| Muse Code      | `LINECAMP_MUSE_PROBE_TIMEOUT_MS`         |
+| OpenCode       | `LINECAMP_OPENCODE_PROBE_TIMEOUT_MS`     |
+| GitHub Copilot | `LINECAMP_COPILOT_PROBE_TIMEOUT_MS`      |
+| ACP Registry   | `LINECAMP_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
 
 ## Next steps
 

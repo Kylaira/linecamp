@@ -30,6 +30,7 @@ model.
   DPoP binds tokens to a client proof key; an invalid proof must fail rather than fall back to
   bearer auth. Plain paired DPoP sessions renew in place so live sockets and Sharing & access rows
   stay stable; LineCamp Connect and CLI sessions never self-renew so revoking/unlinking cuts them off.
+  During a LineCamp Connect outage the host can [issue the next one itself](./06_lc-connect.md).
   The desktop app holds the host's local bootstrap secret and replaces an expiring or revoked local
   session automatically.
 - **WebSocket tickets and per-RPC authorization.** Bearer and DPoP clients mint short-lived tickets

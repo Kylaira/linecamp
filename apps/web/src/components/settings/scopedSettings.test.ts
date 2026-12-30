@@ -1,3 +1,4 @@
+import { scopedSettingsAreMixed } from "@linecamp/client-runtime/scoped-settings";
 import { EnvironmentAuthorizationError } from "@linecamp/contracts/auth";
 import { EnvironmentId, ProjectId } from "@linecamp/contracts/baseSchemas";
 import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
@@ -24,7 +25,6 @@ import {
   planScopedSettingsClear,
   planScopedSettingsPatch,
   resolveScopedSettingsTargets,
-  scopedSettingsAreMixed,
   scopedSettingsSource,
   selectScopedSettingsEnvironments,
 } from "./scopedSettings";

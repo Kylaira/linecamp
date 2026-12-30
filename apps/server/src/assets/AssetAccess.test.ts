@@ -1345,15 +1345,23 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "lc-asset-deep-" });
-      // JSON escaping expands the URL while the real path stays below macOS PATH_MAX.
-      const directory = path.join(root, ...Array.from({ length: 4 }, () => "\u0001".repeat(180)));
-      yield* fileSystem.makeDirectory(directory, { recursive: true });
-      const filePath = path.join(directory, "diagram.png");
-      yield* fileSystem.writeFileString(filePath, "png bytes");
+      // Keep the full path in the signed URL without exceeding the host's filesystem limit.
+      const filePath = path.join(
+        root,
+        ...Array.from({ length: 16 }, () => "d".repeat(200)),
+        "diagram.png",
+      );
+      const image = path.join(root, "diagram.png");
+      yield* fileSystem.writeFileString(image, "png bytes");
       const input = yield* decodeCreateUrlInput({
         resource: { _tag: "workspace-file", threadId: "thread-1", path: filePath },
       });
-      const result = yield* issueAssetUrl({ ...input, workspaceRoot: root });
+      const result = yield* issueAssetUrl({ ...input, workspaceRoot: root }).pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fileSystem,
+          realPath: (target) => fileSystem.realPath(target === filePath ? image : target),
+        }),
+      );
       expect(result.relativeUrl.length).toBeGreaterThan(4096);
       yield* decodeCreateUrlResult(result);
     }).pipe(Effect.provide(layerTest)),

@@ -434,14 +434,28 @@ it.effect("prefers an explicit repository and uses context when the repository i
       remoteName: "origin",
       remoteUrl: "alice+ci@bitbucket.org:another/context.git",
     };
-    for (const repository of ["kylaira/linecamp", "https://bitbucket.org/kylaira/linecamp.git"]) {
+    for (const repository of [
+      "kylaira/linecamp",
+      "https://bitbucket.org/kylaira/linecamp.git",
+      "git@bitbucket.org:kylaira/linecamp.git",
+    ]) {
       yield* bitbucket.getRepositoryCloneUrls({ cwd: "/repo", context, repository });
+    }
+    for (const repository of [
+      "git@gitlab.com:kylaira/linecamp.git",
+      "git@bitbucket.org:kylaira/linecamp/src",
+    ]) {
+      const refused = yield* Effect.flip(
+        bitbucket.getRepositoryCloneUrls({ cwd: "/repo", context, repository }),
+      );
+      assert.strictEqual(refused._tag, "BitbucketRepositoryLocatorError", repository);
     }
     yield* bitbucket.getDefaultBranch({ cwd: "/repo", context });
 
     assert.deepStrictEqual(
       execute.mock.calls.map(([request]) => request.url).toSorted(),
       [
+        "https://api.test.local/2.0/repositories/kylaira/linecamp",
         "https://api.test.local/2.0/repositories/kylaira/linecamp",
         "https://api.test.local/2.0/repositories/kylaira/linecamp",
         "https://api.test.local/2.0/repositories/another/context",

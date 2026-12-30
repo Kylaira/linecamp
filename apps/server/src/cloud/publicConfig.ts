@@ -140,6 +140,11 @@ function makePublicValueConfig(name: string, fallback: string) {
   );
 }
 
+export const clerkPublishableKeyConfig = makePublicValueConfig(
+  "LINECAMP_CLERK_PUBLISHABLE_KEY",
+  buildTimeClerkPublishableKey,
+);
+
 export interface CloudCliOAuthConfig {
   readonly tokenEndpoint: string;
   readonly deviceAuthorizationEndpoint: string;

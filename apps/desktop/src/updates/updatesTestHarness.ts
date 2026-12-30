@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { DesktopUpdateState } from "@linecamp/contracts/ipc";
 import * as Effect from "effect/Effect";
@@ -216,6 +217,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     Layer.provide(
       Layer.mergeAll(
         NodeServices.layer,
+        NodePath.layerPosix,
         DesktopConfig.layerTest({
           LINECAMP_HOME: `/tmp/lc-desktop-updates-test-${process.pid}`,
           LINECAMP_DESKTOP_MOCK_UPDATES: "true",

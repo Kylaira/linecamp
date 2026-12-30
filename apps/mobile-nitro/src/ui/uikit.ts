@@ -13,6 +13,12 @@ export function dismissKeyboard(): void {
   native.dismiss();
 }
 
+/** See LCUIKit.reducesMotion. */
+export function reducesMotion(): boolean {
+  native ??= new LCUIKit();
+  return native.reducesMotion();
+}
+
 /** See LCUIKit.bottomBarLine. */
 export function bottomBarLine(): number | undefined {
   native ??= new LCUIKit();
@@ -36,6 +42,17 @@ export function chooseOption(
 ): Promise<number> {
   native ??= new LCUIKit();
   return native.chooseOption(title, [...options]);
+}
+
+/** See LCUIKit.pickColor (iOS only). */
+export function pickSystemColor(
+  title: string,
+  color: string | undefined,
+  onChange: (color: string) => void,
+  onClose: () => void,
+): void {
+  native ??= new LCUIKit();
+  native.pickColor(title, color ?? "", onChange, onClose);
 }
 
 /** See LCUIKit.setAlertButtonTitles. */
@@ -267,7 +284,7 @@ export function showToast(input: {
   };
 }
 
-export function hideToast(): void {
+function hideToast(): void {
   toastToken += 1;
   native ??= new LCUIKit();
   native.hideToast();
@@ -344,7 +361,7 @@ export function confirmAction(input: {
   );
 }
 
-/** Puts `text` on the clipboard with apps/mobile's success haptic. */
+/** Puts `text` on the clipboard with apps/mobile's light haptic. */
 export function copyText(text: string): void {
   copyPlatformText(text);
 }

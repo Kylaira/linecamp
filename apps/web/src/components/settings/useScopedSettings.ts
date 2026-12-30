@@ -1,3 +1,4 @@
+import { scopedSettingsAreMixed } from "@linecamp/client-runtime/scoped-settings";
 import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@linecamp/contracts/auth";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import {
@@ -28,7 +29,6 @@ import {
   planProjectOverridesClear,
   planScopedSettingsClear,
   planScopedSettingsPatch,
-  scopedSettingsAreMixed,
   scopedSettingsSource,
   settlePendingScopedWrites,
   type ProjectOverrideEntry,

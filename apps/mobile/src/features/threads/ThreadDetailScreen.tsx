@@ -36,16 +36,14 @@ import { useAppActive } from "../../lib/appState";
 import {
   effectiveSnoozed,
   threadWokeAt,
-  isIndefiniteSnooze,
   isThreadWokeUnseen,
-  snoozeWakeLabel,
+  snoozeRemainingLabel,
 } from "@linecamp/client-runtime/state/thread-settled";
 import type { WorktreeSetupCardProps } from "./worktree-setup-card";
 import type { ComposerTextPaste } from "../../native/LCComposerEditor.types";
 import { type EnvironmentConnectionPhase } from "@linecamp/client-runtime/connection";
 import type { ThreadStructureVisibleTurnItem } from "@linecamp/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@linecamp/client-runtime/state/shell";
-import type { HandoffEndpoints } from "@linecamp/client-runtime/handoff";
 import { cutOffRun } from "@linecamp/client-runtime/state/thread-history-merge";
 import { hasPendingMergeBack } from "@linecamp/client-runtime/state/thread-workflows";
 import { queuedRunEditBlockedReason } from "@linecamp/client-runtime/queued-run-edit";
@@ -307,7 +305,6 @@ export interface ThreadDetailScreenProps {
   readonly onDismissFeedback: (id: MessageId) => void;
   readonly selectedThreadFeed?: ReadonlyArray<ThreadFeedEntry>;
   readonly pendingCreationMessage?: QueuedThreadMessage | null;
-  readonly pendingHandoff?: HandoffEndpoints | null;
   readonly activityRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;
@@ -956,20 +953,12 @@ function ThreadDetailBody(
       : settled
         ? gt({ context: "verb, thread action" })`Un-settle`
         : gt`Dismiss`;
-    const wake =
-      lifecycleSnoozed &&
-      snoozedUntil !== null &&
-      !isIndefiniteSnooze(snoozedUntil) &&
-      Date.parse(snoozedUntil) > Date.parse(lifecycleNow)
-        ? snoozeWakeLabel(snoozedUntil, { now: lifecycleNow }, messages)
-        : null;
     return {
       key: "lifecycle",
       icon: settled && !lifecycleSnoozed ? "checkmark.circle" : "alarm",
       label: lifecycleSnoozed
-        ? wake === null
-          ? gt({ context: "thread state" })`Snoozed`
-          : gt`Snoozed, ${{ time: wake }} left`
+        ? (snoozeRemainingLabel(snoozedUntil, { now: lifecycleNow }, messages) ??
+          gt({ context: "thread state" })`Snoozed`)
         : settled
           ? gt({ context: "thread state" })`Settled`
           : gt`Woke from snooze`,
@@ -1857,7 +1846,6 @@ function ThreadDetailBody(
           });
         }
       : undefined,
-    pendingHandoff: props.pendingHandoff,
     statusLines,
     footer: props.missingWorkspace ? (
       <MissingWorkspaceCard thread={props.selectedThread} workspace={props.missingWorkspace} />

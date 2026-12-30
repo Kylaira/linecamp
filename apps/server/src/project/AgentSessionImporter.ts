@@ -149,6 +149,21 @@ function threadEntryEvents(threadId: ThreadId, entries: ReadonlyArray<ThreadEntr
     ];
   });
 }
+const importedContextUsage = (thread: AgentSessionScanner.AgentSessionThread) =>
+  thread.contextTokens === null ? null : { usedTokens: thread.contextTokens };
+
+const providerThreadEvent = (
+  threadId: ThreadId,
+  payload: OrchestrationV2ProviderThread,
+): OrchestrationV2DomainEvent => ({
+  id: EventId.make(`${IMPORT_EVENT_PREFIX}:provider-thread:${payload.id}`),
+  type: "provider-thread.updated",
+  threadId,
+  driver: payload.driver,
+  providerInstanceId: payload.providerInstanceId,
+  occurredAt: payload.updatedAt,
+  payload,
+});
 
 function historyTruncatedEvent(input: {
   readonly threadId: ThreadId;
@@ -359,7 +374,12 @@ const make = Effect.gen(function* () {
                   thread: lockedThread,
                   messages: stored,
                   runs,
-                } = yield* orchestrator.getThreadRecords(threadId, ["messages", "runs"]);
+                  providerThreads,
+                } = yield* orchestrator.getThreadRecords(threadId, [
+                  "messages",
+                  "runs",
+                  "providerThreads",
+                ]);
                 if (lockedThread.deletedAt !== null || lockedThread.historyOrigin !== "v1_import") {
                   return "thread-diverged" as const;
                 }
@@ -370,10 +390,40 @@ const make = Effect.gen(function* () {
                     (message, index) =>
                       stored[index]?.role === message.role && stored[index]?.text === message.text,
                   );
+                // Import event ids name a message slot, and a slot's later revisions need their own.
+                const writeRevision = Effect.fnUntraced(function* (
+                  events: ReadonlyArray<OrchestrationV2DomainEvent>,
+                ) {
+                  if (events.length === 0) return;
+                  yield* eventSink.write({
+                    events: yield* Effect.forEach(events, (event) =>
+                      Effect.map(idAllocator.allocate.event({ threadId }), (id) => ({
+                        ...event,
+                        id,
+                      })),
+                    ),
+                  });
+                });
+                // Turns run here measure the context themselves.
+                const contextUsage = providerThreads
+                  .filter(
+                    (providerThread) =>
+                      runs.length === 0 &&
+                      providerThread.id === lockedThread.activeProviderThreadId &&
+                      (providerThread.contextUsage?.usedTokens ?? null) !== thread.contextTokens,
+                  )
+                  .map((providerThread) =>
+                    providerThreadEvent(threadId, {
+                      ...providerThread,
+                      contextUsage: importedContextUsage(thread),
+                      updatedAt: dateTime(thread.updatedAt),
+                    }),
+                  );
                 if (
                   sameMessages &&
                   (runs.length > 0 || messages.length === thread.messages.length)
                 ) {
+                  yield* writeRevision(contextUsage);
                   yield* persistRuntime;
                   yield* runtimes.recordImportedTranscript({ threadId, source });
                   return "imported" as const;
@@ -405,7 +455,7 @@ const make = Effect.gen(function* () {
                   return holdsAll ? ("existing" as const) : ("thread-diverged" as const);
                 }
                 if (stored.length > messages.length) return "thread-diverged" as const;
-                const events = [
+                yield* writeRevision([
                   ...(thread.omittedMessageCount > 0
                     ? [
                         historyTruncatedEvent({
@@ -416,16 +466,8 @@ const make = Effect.gen(function* () {
                       ]
                     : []),
                   ...threadEntryEvents(threadId, thread.messages),
-                ];
-                // Import event ids name a message slot, and a slot's later revisions need their own.
-                yield* eventSink.write({
-                  events: yield* Effect.forEach(events, (event) =>
-                    Effect.map(idAllocator.allocate.event({ threadId }), (id) => ({
-                      ...event,
-                      id,
-                    })),
-                  ),
-                });
+                  ...contextUsage,
+                ]);
                 yield* persistRuntime;
                 yield* runtimes.recordImportedTranscript({ threadId, source });
                 return "imported" as const;
@@ -498,6 +540,7 @@ const make = Effect.gen(function* () {
             lastRunOrdinal: null,
             handoffIds: [],
             forkedFrom: null,
+            contextUsage: importedContextUsage(thread),
             pendingBackgroundTasks: [],
             createdAt,
             updatedAt,
@@ -522,15 +565,7 @@ const make = Effect.gen(function* () {
                 ]
               : []),
             ...threadEntryEvents(threadId, thread.messages),
-            {
-              id: EventId.make(`${IMPORT_EVENT_PREFIX}:provider-thread:${providerThreadId}`),
-              type: "provider-thread.updated",
-              threadId,
-              driver,
-              providerInstanceId: thread.providerInstanceId,
-              occurredAt: updatedAt,
-              payload: providerThread,
-            },
+            providerThreadEvent(threadId, providerThread),
           ];
           // A deleted thread comes back as its transcript alone. Finish its purge, then create
           // it again in the tombstone: clients reload a thread whose replay holds a creation.

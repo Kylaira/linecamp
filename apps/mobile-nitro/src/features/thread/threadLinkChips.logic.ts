@@ -6,7 +6,7 @@ import {
   isDarkThemeColor,
   themeAccentWithContrast,
 } from "@linecamp/shared/mobileTheme";
-import { parseThreadLinkHref } from "@linecamp/shared/threadLinks";
+import { parseThreadLinkHref, type ParsedThreadLinks } from "@linecamp/shared/threadLinks";
 import { relabelThreadLinks } from "@linecamp/shared/threadLinksCopy";
 import { msg } from "gt-i18n";
 
@@ -82,7 +82,7 @@ export const threadLinkKey = (ref: ScopedThreadRef) =>
  * title, and a link to a thread nobody can name as plain text.
  */
 export function liveThreadLinkMarkdown(
-  markdown: string,
+  markdown: string | ParsedThreadLinks,
   environmentId: EnvironmentId,
   titles: ReadonlyMap<string, ThreadLinkTitle>,
   resolve: MessageResolver,

@@ -22,6 +22,7 @@ SIMPLE = [  # order matters
     (r"(?<![\w])((?:[a-z0-9-]+\.)*)t3\.codes", r"\1linecamp.invalid"),
     (r"(?<![\w])((?:[a-z0-9-]+\.)*)t3\.chat\b", r"\1chat.linecamp.invalid"),
     (r"T3_CHAT_THEME", "ORCHID_THEME"), (r"t3-chat\b", "orchid"),
+    (r"T3\(\?:CODE\)\?_", "LINECAMP_"),  # a pattern for the names of environment variables, not a sentence
     (r"T3[ -]?Code", "LineCamp"), (r"t3[-_]?code", "linecamp"), (r"t3Code", "lineCamp"), (r"T3_?CODE", "LINECAMP"),
     (r"RCTT3", "RCTLC"),
     (r"apps\.apple\.com/app/id6787819824", "apps.apple.com/app/id0"),  # upstream's store listing
@@ -47,7 +48,7 @@ def lower(m):
     if nxt == "_" or (nxt.isalpha() and nxt.isascii()): return "lc"
     if nxt == "-" and re.match(r"-[A-Za-z0-9$`{%]", rest): return "lc"
     if nxt == ".":
-        if re.match(r"\.(json|schema\.json|exe|cmd|ps1|service|ico)\b", rest): return "linecamp"
+        if re.match(r"\.(json|schema\.json|exe|cmd|ps1|service|ico)\b", rest, re.I): return "linecamp"
         if re.match(r"\.[A-Za-z$]", rest): return "lc"
     return "linecamp"
 

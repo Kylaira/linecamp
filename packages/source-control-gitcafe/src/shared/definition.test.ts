@@ -87,6 +87,7 @@ describe("GitCafe repository page URLs", () => {
     for (const [pageUrl, expected] of [
       ["https://git.cafe/kylaira/linecamp/commits/main", "https://git.cafe/kylaira/linecamp"],
       ["https://git.cafe/kylaira/linecamp/releases", "https://git.cafe/kylaira/linecamp"],
+      ["https://git.cafe/kylaira/linecamp#install", "https://git.cafe/kylaira/linecamp"],
       [
         "https://alice:tok@staging.git.cafe:8443/kylaira/linecamp/pulls/?state=open#top",
         "https://alice:tok@staging.git.cafe:8443/kylaira/linecamp",

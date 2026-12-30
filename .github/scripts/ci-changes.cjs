@@ -40,6 +40,10 @@ const EXTRA_OWNERS = [
     /^apps\/mobile\/modules\/lc-preview-tunnel\/ios\/LCSocksListener\.swift$/,
     ["@linecamp/mobile-nitro"],
   ],
+  [
+    /^apps\/mobile\/modules\/lc-native-controls\/android\/src\/main\/java\/com\/kylaira\/media\//,
+    ["@linecamp/mobile-nitro"],
+  ],
 ];
 const RUST = /^native\/(resource-monitor|kde-snap-shot|hyprland-snap-shot)\//;
 
@@ -84,6 +88,10 @@ const DESKTOP_LAUNCH = [
   /^scripts\/(smoke-desktop-app\.ts|fixtures\/desktop-launch\/)/,
 ];
 
+// The vendored terminal library, and what builds it or checks it.
+const GHOSTTY =
+  /^native\/libghostty-vt\/|^packages\/terminal-ghostty\/src\/vendor\/|^apps\/mobile\/modules\/lc-terminal\/(Vendor|scripts|android\/src\/main\/jniLibs)\/|^apps\/web\/scripts\/(build-libghostty-wasm\.sh|ghostty-write-pty\.zig)$|^\.github\/scripts\/ghostty-binaries\.sh$/;
+
 const OWN_TEST_JOB = new Set(["linecamp", "@linecamp/web", "@linecamp/monorepo"]);
 // Packages whose `test` task lives in vite.config.ts (for Vite+ caching) rather than package.json scripts.
 const VITE_TASK_TEST_PACKAGES = new Set([
@@ -98,6 +106,7 @@ const VITE_TASK_TEST_PACKAGES = new Set([
   "@linecamp/oxlint-plugin-linecamp",
   "@linecamp/provider-acp",
   "@linecamp/provider-acp-registry",
+  "@linecamp/provider-copilot",
   "@linecamp/provider-core",
   "@linecamp/provider-cursor",
   "@linecamp/provider-fx",
@@ -246,6 +255,7 @@ function decide(files, packages, full) {
       test_server: has("linecamp"),
       rust: everything || rust,
       release_smoke: scriptsChanged,
+      ghostty: files === null || files.some((file) => GHOSTTY.test(file)),
       mobile_native: files === null || files.some((file) => MOBILE_NATIVE.test(file)),
     },
   };

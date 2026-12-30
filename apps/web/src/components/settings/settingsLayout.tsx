@@ -1,3 +1,4 @@
+import { scopedSettingsAreMixed } from "@linecamp/client-runtime/scoped-settings";
 import { SETTINGS_ROW_DIVIDERS, SettingsGroup } from "./SettingsGroup";
 import { textDirection } from "../../textDirection";
 import { AuthSettingsWriteScope } from "@linecamp/contracts/auth";
@@ -35,7 +36,6 @@ import {
   overrideChangesField,
   type ProjectOverrideEntry,
   type ScopedSettingsTarget,
-  scopedSettingsAreMixed,
   scopedSettingsSource,
   type SettingField,
 } from "./scopedSettings";

@@ -47,7 +47,7 @@ const AttachmentUploadTool = Tool.make("lc_attachment_prepare_upload", {
     McpSessionRegistry.McpSessionRegistry,
   ],
   description:
-    "Get an upload URL. POST the file's exact bytes to `uploadUrl` (else this server's `relativeUrl`), then send via `lc_thread_send_attachments` with the returned `attachmentId`.",
+    "POST the file's exact bytes to `uploadUrl` (else this server's `relativeUrl`), then send or launch with `attachmentId`.",
   parameters: Schema.Struct({ upload: AgentAttachmentCreateUploadUrlInput }),
   success: Schema.Struct({
     ...AttachmentCreateUploadUrlResult.fields,
@@ -64,7 +64,7 @@ const AttachmentSendTool = Tool.make("lc_thread_send_attachments", {
   ...shared,
   dependencies: [...shared.dependencies, DocumentText.DocumentText, Digest.Digest],
   description:
-    "Send attachments to a thread within your mode limits. Retry with the same `clientRequestId`. Success confirms LineCamp accepted it.",
+    "Send attachments within your mode limits. Retry with the same `clientRequestId`. Success: LineCamp accepted it.",
   parameters: Schema.Struct({
     threadId: Schema.optional(ThreadId),
     clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),

@@ -1,12 +1,10 @@
 import { thrownErrorMessage } from "@linecamp/client-runtime/errors";
-import { promptLinkSourceControl } from "@linecamp/client-runtime/prompt-links";
-import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
+import { promptLinkRepositoryOf } from "@linecamp/client-runtime/prompt-links";
 import type { EnvironmentProject } from "@linecamp/client-runtime/state/shell";
 import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
 } from "@linecamp/shared/composerContextReferences";
-import { repositoryGroupingKeyOf } from "@linecamp/contracts/environment";
 import type { ModelSelection } from "@linecamp/contracts/modelSelection";
 import type { ServerProvider } from "@linecamp/contracts/server";
 import { trimMessageText } from "@linecamp/shared/model";
@@ -40,15 +38,6 @@ export function promptLinkFor(
   return buildNewThreadLink({ prompt: trimmed, ...context, origin: configuredHostedAppUrl() });
 }
 
-export function promptLinkRepositoryOf(
-  project: Pick<EnvironmentProject, "repositoryIdentity"> | undefined,
-): PromptLinkRepository | null {
-  const identity = project?.repositoryIdentity;
-  if (identity == null) return null;
-  const key = sourceControlClients.canonicalRepositoryKey(repositoryGroupingKeyOf(identity));
-  return promptLinkSourceControl.repository(`https://${key}`);
-}
-
 export function composerPromptLink(input: {
   readonly target: ComposerThreadTarget;
   readonly project: EnvironmentProject | undefined;
@@ -71,7 +60,7 @@ export function composerPromptLink(input: {
       null)
     : null;
   return promptLinkFor(prompt, {
-    repository: promptLinkRepositoryOf(input.project),
+    repository: promptLinkRepositoryOf(input.project?.repositoryIdentity),
     provider,
     model: provider === null ? null : (selection?.model ?? null),
   });

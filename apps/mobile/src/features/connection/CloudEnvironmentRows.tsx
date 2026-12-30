@@ -27,7 +27,7 @@ import type { MarkedText } from "@linecamp/client-runtime/errors";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import { serverEnvironment } from "../../state/server";
 import { environmentPresentations } from "../../state/presentation";
-import { availableCloudEnvironmentPresentation } from "../cloud/cloudEnvironmentPresentation";
+import { availableCloudEnvironmentPresentation } from "@linecamp/client-runtime/cloud-environment-presentation";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { ConnectionStatusDot } from "./ConnectionStatusDot";
 import { useConnectionDiagnosis } from "./ConnectionDiagnosisDetails";

@@ -9,7 +9,7 @@ import * as Schema from "effect/Schema";
 import * as Activity from "effect/workflow/Activity";
 import * as DurableDeferred from "effect/workflow/DurableDeferred";
 
-import { checkOptions } from "./options.ts";
+import { checkOptions, durationOf } from "./options.ts";
 import { stepReferences } from "./runReferences.ts";
 import {
   claim,
@@ -257,14 +257,14 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
   const quiet =
     options.quiet === undefined || outputSchema === undefined
       ? undefined
-      : Duration.fromInputUnsafe(options.quiet);
+      : durationOf(`agent("${name}")'s quiet`, options.quiet);
   const outputCodec =
     options.returns === undefined ? undefined : Schema.toCodecJson(options.returns);
   const decodeOutput = outputCodec === undefined ? undefined : Schema.decodeEffect(outputCodec);
   const timeoutMs =
     options.timeout === undefined
       ? undefined
-      : Duration.toMillis(Duration.fromInputUnsafe(options.timeout));
+      : Duration.toMillis(durationOf(`agent("${name}")'s timeout`, options.timeout));
   const threadOf = (turn: AgentTurn): AgentThread => ({
     threadId: turn.threadId,
     ...(turn.environment === undefined ? {} : { environment: turn.environment }),
@@ -452,14 +452,14 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
     let stopped = false;
     let died = false;
     let recoverable = false;
-    let limited = false;
+    let conclusive = false;
     for (let correction = 0; turn.failed === undefined; correction++) {
       const result = yield* ended(turn, startedAt, round, correction);
       if (result.ending !== "completed") {
         stopped = result.ending === "stopped";
         died = result.ending === "failed";
         recoverable = result.recoverable === true;
-        limited = result.usageLimited === true;
+        conclusive = result.usageLimited === true || result.refused === true;
         problem = `the agent's turn was ${stopped ? "stopped" : "cut short"}: ${result.detail}`;
         break;
       }
@@ -539,13 +539,13 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
     // A turn that died is not the job's fault the first time: once more, on a thread of its own,
     // or on the same thread for a step that continues one, since only that thread has its project.
     // Anything else is not tried again behind a person's back: one they stopped, one that never
-    // started, one a usage limit ended, or one that did its work and would not give its result.
+    // started, one a usage limit or a refusal ended, or one that did its work but gave no result.
     const retry =
       options.failureRetries === undefined
         ? round % 2 === 0
         : recoverable && round < options.failureRetries;
-    if (retry && died && !lingers && !limited) continue;
-    if (options.failureRetries !== undefined && died && recoverable && !lingers && !limited)
+    if (retry && died && !lingers && !conclusive) continue;
+    if (options.failureRetries !== undefined && died && recoverable && !lingers && !conclusive)
       problem = `Automatic recovery budget exhausted (${options.failureRetries} retries): ${problem}`;
     if (onFailure === "return") {
       yield* journaled(
@@ -578,7 +578,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
       true,
     );
     // Odd rounds are retries. Skip the unused one so a manual resume gets its own retry.
-    if (limited && round % 2 === 0) round++;
+    if (conclusive && round % 2 === 0) round++;
   }
 });
 

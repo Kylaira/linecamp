@@ -64,3 +64,7 @@ docs/user/home-screen-widgets.md
 docs/user/lc-connect-troubleshooting.md
 docs/user/mobile-notifications.md
 docs/user/thread-migration.md
+
+# Upstream's logo, compiled. LineCamp's own can be compiled from the Icon Composer projects.
+assets/nightly/Assets.car
+assets/prod/Assets.car

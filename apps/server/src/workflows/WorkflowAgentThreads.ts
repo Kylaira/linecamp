@@ -360,16 +360,18 @@ const make = Effect.gen(function* () {
             return { ending: "unreadable" as const, detail: records.failure.reason, reply: "" };
           }
           const items = records.success.turnItems;
-          const failure = items.findLast((item) => item.type === "error")?.failure;
-          const limited = latestRootProviderFailure(run, items)?.class === "usage_limit";
+          const failure = latestRootProviderFailure(run, items);
+          const error = items.findLast((item) => item.type === "error")?.failure;
           return {
             ending,
-            detail: failure ? `${run.status}: ${failure.message}` : run.status,
+            detail: error ? `${run.status}: ${error.message}` : run.status,
             reply: "",
             recoverable:
-              failure?.retryable === true &&
-              (failure.class === "transport_error" || failure.class === "provider_error"),
-            ...(limited ? { usageLimited: true } : {}),
+              error?.retryable === true &&
+              (error.class === "transport_error" || error.class === "provider_error"),
+            ...(failure?.class === "usage_limit" ? { usageLimited: true } : {}),
+            // ACP's stop reason, which the Claude adapter reports under the same code.
+            ...(failure?.code === "refusal" ? { refused: true } : {}),
           };
         }
         const records = yield* threads

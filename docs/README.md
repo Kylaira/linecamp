@@ -20,6 +20,7 @@
 - [16 · Performance regression checks](./internals/16_performance-regressions.md)
 - [17 · Scripts](./internals/17_scripts.md)
 - [Rooms and named agents](./internals/rooms.md)
+- [18 · Client parity](./internals/18_client-parity.md)
 
 ## Runbooks
 

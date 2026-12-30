@@ -1,3 +1,4 @@
+import { sameChangeRequestRoute } from "@linecamp/client-runtime/change-request-routes";
 import type {
   NavigationAction,
   ParamListBase,
@@ -46,8 +47,6 @@ const IDENTITY = {
   AgentMap: [],
   Rooms: ["environmentId", "create", "request"],
   Thread: ["environmentId", "threadId"],
-  PullRequest: ["environmentId", "projectId", "repository", "number", "host"],
-  Issue: ["environmentId", "projectId", "tracker", "host", "scope", "issueKey"],
 } as const;
 
 type RouteLike = { readonly name: string; readonly key?: string; readonly params?: object };
@@ -56,6 +55,9 @@ function showsDetail(route: RouteLike, detail: WorkspaceDetail) {
   if (route.name !== detail.name) return false;
   const current = route.params as Readonly<Record<string, unknown>> | undefined;
   const target = detail.params as Readonly<Record<string, unknown>> | undefined;
+  if (detail.name === "PullRequest" || detail.name === "Issue") {
+    return sameChangeRequestRoute(detail.name, current, target);
+  }
   return IDENTITY[detail.name].every((key) => current?.[key] === target?.[key]);
 }
 

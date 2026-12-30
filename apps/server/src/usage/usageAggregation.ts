@@ -129,6 +129,8 @@ export interface AggregateOptions {
   readonly untilTimeMs?: number;
   /** Sessions LineCamp ran, by the provider's own id. Claude's subagents carry their parent's. */
   readonly lcSessions?: ReadonlySet<string>;
+  /** Ids derived from what LineCamp stores. They count only for their own provider's records. */
+  readonly lcProviderSessions?: ReadonlyMap<UsageRecord["provider"], ReadonlySet<string>>;
 }
 
 export function usageTimestampFilter(
@@ -514,7 +516,7 @@ export class UsageAggregator {
       const held = this.#seen.get(record.dedupeKey);
       if (held !== undefined) {
         if (held.bucket !== null) {
-          held.ranByLC ||= this.#ranByLC(sessionId);
+          held.ranByLC ||= this.#ranByLC(record.provider, sessionId);
           held.record =
             record.provider === "grok"
               ? smallestGrokCopy(held.record, record)
@@ -526,11 +528,16 @@ export class UsageAggregator {
 
     const bucket = this.#placeInWindow(record, sourcePath ?? "");
     if (record.dedupeKey !== null) {
-      this.#seen.set(record.dedupeKey, { record, bucket, ranByLC: this.#ranByLC(sessionId) });
+      this.#seen.set(record.dedupeKey, {
+        record,
+        bucket,
+        ranByLC: this.#ranByLC(record.provider, sessionId),
+      });
     }
     if (bucket === null) return false;
     // Keyed usage is counted in finish(), once all its copies are merged.
-    if (record.dedupeKey === null) this.#accumulate(bucket, record, this.#ranByLC(sessionId));
+    if (record.dedupeKey === null)
+      this.#accumulate(bucket, record, this.#ranByLC(record.provider, sessionId));
     if (sessionId.length > 0) bucket.sessions.add(sessionId);
     return true;
   }
@@ -538,7 +545,7 @@ export class UsageAggregator {
   /** Another session has this same record. It adds no usage, but LineCamp may have run that one. */
   addCopy(dedupeKey: string, sessionId: string): void {
     const held = this.#seen.get(dedupeKey);
-    if (held !== undefined) held.ranByLC ||= this.#ranByLC(sessionId);
+    if (held !== undefined) held.ranByLC ||= this.#ranByLC(held.record.provider, sessionId);
   }
 
   addPreAggregated(entry: PreAggregatedDayBucket, sourcePath?: string): boolean {
@@ -558,7 +565,7 @@ export class UsageAggregator {
     totals.reasoningTokens += entry.totals.reasoningTokens;
     bucket.costUsd += entry.costUsd;
     // A file holds one session, or forks of one.
-    if (entry.sessionIds.some((id) => this.#ranByLC(id))) {
+    if (entry.sessionIds.some((id) => this.#ranByLC(entry.provider, id))) {
       bucket.lcCostUsd += entry.costUsd;
     }
     if (entry.categoryCostUsd !== null) {
@@ -612,8 +619,12 @@ export class UsageAggregator {
     return this.#bucketFor(day, hourIndex, record.provider, record.model, source);
   }
 
-  #ranByLC(sessionId: string): boolean {
-    return this.#options.lcSessions?.has(sessionId) === true;
+  #ranByLC(provider: UsageRecord["provider"], sessionId: string): boolean {
+    const { lcSessions, lcProviderSessions } = this.#options;
+    return (
+      lcSessions?.has(sessionId) === true ||
+      lcProviderSessions?.get(provider)?.has(sessionId) === true
+    );
   }
 
   #accumulate(bucket: MutableBucket, record: UsageRecord, ranByLC: boolean): void {

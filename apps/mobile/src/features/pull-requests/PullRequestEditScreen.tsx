@@ -1,4 +1,5 @@
 import { errorDisplayMessage } from "@linecamp/client-runtime/errors";
+import { isPullRequestEditValueValid } from "@linecamp/client-runtime/pull-request-editing";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { sourceControlClients } from "@linecamp/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
@@ -92,7 +93,7 @@ export function PullRequestEditScreen({ route }: StaticScreenProps<PullRequestEd
                 },
               )}.`;
   const unchanged = draft === null || draft === original;
-  const invalid = params.field === "title" && value.trim().length === 0;
+  const invalid = !isPullRequestEditValueValid(params.field, value);
   const save = async () => {
     if (!allowed || unchanged || invalid || inFlight.current) return;
     inFlight.current = true;
