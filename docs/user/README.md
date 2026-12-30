@@ -60,6 +60,7 @@ The server has to stay on and awake while agents work.
 - [Project configuration (`linecamp.json`) and actions](./lc-json.md): Checked-in repo config, setup/dev/settle scripts, and schema reference.
 - [Projects with several repositories](./multi-repo-projects.md): Multi-repo folders, external folders, submodules, and custom worktree layouts.
 - [Workflows](./workflows.md): Durable multi-stage TypeScript workflows (Labs) with schedules, webhooks, and approvals.
+- [Stop rules for agents that work at night](./agent-stop-rules.md): Rules to copy, so an unattended agent knows when not to publish.
 - [Text generation models](./text-generation.md): Fast/cheap API models for titles, commits, PR descriptions, and voice cleanup.
 - [MCP servers and skills](./tools.md): Adding MCP servers to agent sessions and hiding skills, in `settings.json`.
 - [Appearance and themes](./appearance.md): Built-in themes, custom palettes/CSS, background images, LaTeX math, and environment themes.
