@@ -4,6 +4,8 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+## 0.4.12 (2026-12-30)
+
 ### Changed
 
 - **Settings are easier to find.** **Fast worktree checkout** moved from Labs to **Settings → Worktrees**, and searching for a section's name now finds the settings in it. The list of sidebar links now names the ones you see.
