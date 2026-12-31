@@ -1,7 +1,7 @@
 import type * as AcpSchema from "effect-acp/compat";
 import type { AcpToolCallState } from "@linecamp/provider-acp/server/runtimeModel";
 import type { AcpAdapterSubagentUpdate } from "@linecamp/provider-acp/server/adapter";
-import { SKILL_MENTION_PATTERN } from "@linecamp/shared/composerInlineTokens";
+import { replaceSkillMentions } from "@linecamp/shared/composerInlineTokens";
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -58,9 +58,7 @@ export function extractDevinSubagentUpdate(
 
 // Devin invokes skills as `/name`; LineCamp composers insert `$name`.
 export function rewriteDevinSkillMentions(text: string, skillNames: ReadonlySet<string>): string {
-  return text.replace(SKILL_MENTION_PATTERN, (match, prefix: string, name: string) =>
-    skillNames.has(name) ? `${prefix}/${name}` : match,
-  );
+  return replaceSkillMentions(text, (name) => (skillNames.has(name) ? `/${name}` : undefined));
 }
 
 // Devin's plan exit offers several allow_once options in no promised order; LineCamp never answers with bypass.

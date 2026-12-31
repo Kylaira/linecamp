@@ -1,5 +1,6 @@
 import { backgroundCompactionDescription } from "@linecamp/client-runtime/contract-labels";
 import { useAtomValue } from "@effect/atom-react";
+import { Platform } from "nitro-ui-core";
 import type { EnvironmentServerConfig } from "@linecamp/client-runtime/connection";
 import {
   hiddenSettingInUse,
@@ -12,7 +13,6 @@ import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { isManagedSettingPath } from "@linecamp/contracts/managedPolicy";
 import type { ServerSettingsPatch } from "@linecamp/contracts/settings";
 import { msg } from "gt-i18n";
-import { Platform } from "nitro-ui-core";
 import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
@@ -84,15 +84,7 @@ export function LabsScreen() {
         <GroupedSection
           key="groups"
           title={m(msg`Beta: ${{ feature: m(msg("Thread groups")) }}`)}
-          footer={m(
-            Platform.OS === "ios"
-              ? msg(
-                  "Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.",
-                )
-              : msg(
-                  "Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.",
-                ),
-          )}
+          footer={m(msg("Group related threads together by long-pressing any thread."))}
         >
           {threadGroups.map((entry) => (
             <MachineBetaRow
@@ -151,11 +143,7 @@ function HiddenSettingsSection() {
   return (
     <GroupedSection
       title={m(hiddenSettingsTitle)}
-      footer={m(
-        msg(
-          "Fold short subagent and pull request updates once a newer reply replaces them. Expand the work duration to see them again.",
-        ),
-      )}
+      footer={m(msg("Collapse short subagent and PR updates once a newer reply arrives."))}
     >
       <ToggleRow
         title={m(msg("Fold background updates"))}

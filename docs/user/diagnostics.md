@@ -1,7 +1,5 @@
 # Maintenance, power, and diagnostics
 
-Control how aggressively LineCamp runs background checks, keep your computer awake while agents work, inspect server health, and analyze local trace files.
-
 ## Background activity and power
 
 Configure under **Settings → Maintenance** (per environment):
@@ -32,3 +30,18 @@ linecamp trace summary --since 2h --limit 50
 ```
 
 Pass `--base-dir <path>` (or set `LINECAMP_HOME`) for a non-default data directory.
+
+## Triage an issue
+
+Open the command palette (`Cmd/Ctrl+K`) → **Triage an issue**. Describe the problem in the new thread. The agent can inspect local logs and draft a bug report. Check for private details before sharing.
+
+If the app won't start or in-app triage fails, run:
+
+```sh
+npx linecamp triage
+# Or choose a specific CLI agent and model:
+npx linecamp triage --agent codex --model <model-id>
+npx linecamp triage --agent antigravity
+```
+
+Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; LineCamp's managed ACP runtime does not include the standalone terminal CLI).

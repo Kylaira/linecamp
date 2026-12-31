@@ -1,4 +1,5 @@
 {
-  "platforms": ["apple"],
-  "apple": { "modules": ["LCWebSocketModule"] }
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["LCWebSocketModule"] },
+  "android": { "modules": ["expo.modules.lcwebsocket.LCWebSocketModule"] }
 }

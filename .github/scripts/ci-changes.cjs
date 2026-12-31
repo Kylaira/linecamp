@@ -26,6 +26,7 @@ const EXTRA_OWNERS = [
   [/^apps\/desktop\/gnome-extension\//, ["@linecamp/scripts"]],
   [/^native\/browser-secret\//, ["@linecamp/desktop"]],
   [/^native\/kde-snap-shot\//, ["@linecamp/desktop"]],
+  [/^native\/mac-modifier-pair\//, ["@linecamp/desktop"]],
   [/^native\/libghostty-vt\//, ["@linecamp/web", "@linecamp/mobile-nitro"]],
   // apps/mobile-nitro imports/bundles/symlinks shared catalogs, assets, browser streams, and native sources from apps/mobile.
   [/^apps\/mobile\/gt\.config\.json$/, ["@linecamp/mobile-nitro"]],

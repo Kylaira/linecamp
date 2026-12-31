@@ -46,7 +46,7 @@ def upper(m):
 def lower(m):
     s, i = m.string, m.end(); rest = s[i:i + 12]; nxt = rest[:1]
     if nxt == "_" or (nxt.isalpha() and nxt.isascii()): return "lc"
-    if nxt == "-" and re.match(r"-[A-Za-z0-9$`{%]", rest): return "lc"
+    if nxt == "-" and re.match(r"-[A-Za-z0-9$`{%\\]", rest): return "lc"
     if nxt == ".":
         if re.match(r"\.(json|schema\.json|exe|cmd|ps1|service|ico)\b", rest, re.I): return "linecamp"
         if re.match(r"\.[A-Za-z$]", rest): return "lc"

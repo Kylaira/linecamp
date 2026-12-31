@@ -26,6 +26,7 @@ import {
 } from "@linecamp/contracts/auth";
 import {
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
+  PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE,
   PreviewStreamHostSetup,
 } from "@linecamp/contracts/preview";
 import * as Clock from "effect/Clock";
@@ -598,6 +599,8 @@ it.effect.each([false, true])(
 const decodeHostSetup = Schema.decodeUnknownEffect(Schema.fromJsonString(PreviewStreamHostSetup));
 
 it.effect.each([
+  { error: new PreviewBrowserHost.PreviewBrowserSandboxError({}), need: "policy" },
+  { error: new PreviewBrowserHost.PreviewBrowserRootError(), need: "nonroot" },
   {
     error: new PreviewBrowserHost.PreviewBrowserSandboxError({
       setupCommand: "sudo linecamp browser setup",
@@ -620,7 +623,7 @@ it.effect.each([
     need: "libraries",
     command: 'sudo env "PATH=$PATH" linecamp browser setup',
   },
-])("tells viewers the command that sets up the host ($need)", ({ error, need, command }) =>
+])("gives viewers recovery guidance ($need)", ({ error, need, command }) =>
   Effect.gen(function* () {
     const browser = ServerBrowser.ServerBrowser.of({
       clearProfile: () => Effect.void,
@@ -658,13 +661,24 @@ it.effect.each([
       (socket) => Effect.sync(() => socket.close()),
     );
     const { code, reason } = yield* Effect.promise(() => closed.promise);
+    if (need === "policy" || need === "nonroot") {
+      expect(code).toBe(PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE);
+      expect(messages.map((message) => JSON.parse(message))).toEqual([
+        { type: "unavailable", message: error.message },
+      ]);
+      return;
+    }
     expect(code).toBe(PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE);
     expect(yield* decodeHostSetup(reason)).toEqual({
       need,
       command: command ?? "sudo linecamp browser setup",
     });
     expect(messages.map((message) => JSON.parse(message))).toEqual([
-      { type: "hostSetup", need, command: error.setupCommand },
+      {
+        type: "hostSetup",
+        need,
+        command: "setupCommand" in error ? error.setupCommand : undefined,
+      },
     ]);
   }),
 );

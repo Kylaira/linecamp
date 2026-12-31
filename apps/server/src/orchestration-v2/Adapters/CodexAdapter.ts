@@ -102,7 +102,7 @@ import {
 } from "@linecamp/contracts/settings";
 import { imageMimeTypeFromBytes } from "@linecamp/shared/image";
 import { userTextOfExpandedCitations } from "@linecamp/shared/assistantCitations";
-import { SKILL_MENTION_PATTERN } from "@linecamp/shared/composerInlineTokens";
+import { matchSkillMentions, SKILL_MENTION_PATTERN } from "@linecamp/shared/composerInlineTokens";
 import { trackAgentProcess, AgentScope } from "@linecamp/shared/AgentScope";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import {
@@ -566,7 +566,7 @@ function codexSkillMentionText(text: string): string {
 }
 
 function mentionsCodexSkill(text: string, skillNames: ReadonlySet<string>): boolean {
-  return text.matchAll(SKILL_MENTION_PATTERN).some((match) => skillNames.has(match[2] ?? ""));
+  return matchSkillMentions(text).some(({ name }) => skillNames.has(name));
 }
 
 /** A skill named only in a quoted reply is not invoked. Quotes are removed only after a match. */

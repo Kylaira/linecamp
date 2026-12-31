@@ -85,7 +85,7 @@ export function SettingsLabsRouteScreen() {
               />
             </SettingsSection>
             <Text className="px-2 text-sm text-foreground-muted">
-              {gt`Fold short subagent and pull request updates once a newer reply replaces them. Expand the work duration to see them again.`}
+              {gt`Collapse short subagent and PR updates once a newer reply arrives.`}
             </Text>
             {hiddenSettingInUse(hiddenSettings) ? null : (
               <Button
@@ -101,11 +101,7 @@ export function SettingsLabsRouteScreen() {
           icon="square.grid.2x2"
           capability="threadGroups"
           setting="threadGroupsEnabled"
-          description={
-            Platform.OS === "ios"
-              ? gt`Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.`
-              : gt`Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.`
-          }
+          description={gt`Group related threads together by long-pressing any thread.`}
         />
         <MachineBetaSection
           title={gt`Delete old tool calls`}

@@ -29,31 +29,13 @@ public final class LCWebSocketModule: Module {
   public func definition() -> ModuleDefinition {
     Name("LCWebSocket")
     Events("open", "message", "close", "error")
-    Constant("supportsHeaders") { true }
 
-    Function("connect") { (url: URL, protocols: [String], headers: [String: String]?) -> Int in
-      let connection = self.withLock { () -> Connection in
-        let connection = Connection(id: self.nextId)
-        self.nextId += 1
-        self.connections[connection.id] = connection
-        return connection
-      }
-      // A session per socket, invalid as soon as its one task ends: a socket opened after a
-      // network change must not inherit connection state from the network before it.
-      let session = self.makeSession()
-      var request = URLRequest(url: url)
-      if !protocols.isEmpty {
-        request.setValue(protocols.joined(separator: ", "), forHTTPHeaderField: "Sec-WebSocket-Protocol")
-      }
-      for (name, value) in headers ?? [:] { request.setValue(value, forHTTPHeaderField: name) }
-      let task = session.webSocketTask(with: request)
-      session.finishTasksAndInvalidate()
-      // The app splits frames at 48 KiB, but older servers and the outdated-host probe send whole
-      // messages, so stay well above URLSession's 1 MiB default.
-      task.maximumMessageSize = 128 * 1024 * 1024
-      self.withLock { connection.task = task }
-      task.resume()
-      return connection.id
+    Function("connect") { (url: URL, protocols: [String]) -> Int in
+      return self.openConnection(url: url, protocols: protocols, headers: [:])
+    }
+
+    Function("connectWithHeaders") { (url: URL, protocols: [String], headers: [String: String]) -> Int in
+      return self.openConnection(url: url, protocols: protocols, headers: headers)
     }
 
     Function("sendText") { (id: Int, text: String) in
@@ -87,6 +69,34 @@ public final class LCWebSocketModule: Module {
         task.cancel()
       }
     }
+  }
+
+  private func openConnection(url: URL, protocols: [String], headers: [String: String]) -> Int {
+    let connection = self.withLock { () -> Connection in
+      let connection = Connection(id: self.nextId)
+      self.nextId += 1
+      self.connections[connection.id] = connection
+      return connection
+    }
+    // A session per socket, invalid as soon as its one task ends: a socket opened after a
+    // network change must not inherit connection state from the network before it.
+    let session = self.makeSession()
+    // A request-based task takes its subprotocols from this header, as Apple documents.
+    var request = URLRequest(url: url)
+    if !protocols.isEmpty {
+      request.setValue(protocols.joined(separator: ", "), forHTTPHeaderField: "Sec-WebSocket-Protocol")
+    }
+    for (name, value) in headers {
+      request.setValue(value, forHTTPHeaderField: name)
+    }
+    let task = session.webSocketTask(with: request)
+    session.finishTasksAndInvalidate()
+    // The app splits frames at 48 KiB, but older servers and the outdated-host probe send whole
+    // messages, so stay well above URLSession's 1 MiB default.
+    task.maximumMessageSize = 128 * 1024 * 1024
+    self.withLock { connection.task = task }
+    task.resume()
+    return connection.id
   }
 
   private func makeSession() -> URLSession {

@@ -182,7 +182,7 @@ function BroadcastModeRow() {
     <SettingsRow
       {...searchableSetting("broadcast-mode")}
       devicePreference
-      description={gt`Hide detected emails, IP addresses and API keys on screen. Some details may still be visible. Sent and copied text stays unchanged.`}
+      description={gt`Mask emails, IP addresses, and API keys on screen.`}
       control={
         <Switch
           checked={settings.broadcastMode}
@@ -206,8 +206,8 @@ function KeepRunningInTrayRow() {
       devicePreference
       description={
         navigator.platform.toLowerCase().includes("linux")
-          ? gt`Closing the window keeps LineCamp running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon. If your desktop has no system tray, closing the window quits LineCamp.`
-          : gt`Closing the window keeps LineCamp running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon.`
+          ? gt`Keep LineCamp in the system tray when closed. Quits normally if no tray exists.`
+          : gt`Keep LineCamp in the system tray when closed so agents stay active.`
       }
       status={permissionMessage}
       control={
@@ -246,7 +246,7 @@ function ThreadPopoutWindowsRow() {
     <SettingsRow
       {...searchableSetting("thread-popout-windows")}
       devicePreference
-      description={gt`Open a thread in its own window, from its title or right-click menu.`}
+      description={gt`Open any thread in its own window from the header or right-click menu.`}
       control={
         <Switch
           checked={settings.threadPopoutWindowsEnabled}
@@ -269,7 +269,7 @@ function FoldBackgroundUpdatesRow() {
     <SettingsRow
       {...searchableSetting("fold-background-updates")}
       devicePreference
-      description={gt`Fold short subagent and pull request updates once a newer reply replaces them. Expand the work duration to see them again.`}
+      description={gt`Collapse short subagent and PR updates once a newer reply arrives.`}
       control={
         <Switch
           checked={settings.foldBackgroundUpdates}
@@ -292,7 +292,7 @@ function GuestLinksRowWithSignIn() {
   return (
     <SettingsRow
       {...searchableSetting("guest-links")}
-      description={gt`Share a thread with a guest who watches it live in a browser and sends messages you approve. Sign in to LineCamp Connect to use guest links.`}
+      description={gt`Let guests watch and suggest messages. Sign in to LineCamp Connect to enable.`}
       control={
         <Button size="sm" variant="outline" onClick={openAuthPrompt}>
           <T>Sign in</T>

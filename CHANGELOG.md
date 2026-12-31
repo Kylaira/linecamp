@@ -4,6 +4,20 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+### Added
+
+- **Send a queued skill now.** A message that starts a skill has to wait for the current turn to end. When you choose **Steer** on it, LineCamp now offers to stop the current turn and run the skill right away.
+- **Show what you typed when adding a secret.** The **Add a secret** dialog has a button to show or hide the value.
+
+### Changed
+
+- **Delegated work recovers better from usage limits.** A helper agent that hits a limit waits up to five minutes for a reset it knows about. For a longer wait, the agent that started it is told, along with the reset time, so it no longer sits stuck or starts again after you replaced it.
+- **Invalid keyboard shortcuts say what is wrong.** They are listed at the top of **Settings → Keybindings**, where you can remove them.
+
+### Fixed
+
+- **About 200 more fixes from T3 Code.** In a thread with several repositories, the diff opens for the one you selected. Switching threads no longer moves your cursor to the end of a draft. Stop now ends an OpenCode turn that was just being sent. One damaged record no longer hides every waiting helper result, and one overdue workflow run no longer stops all schedules. Busy servers start queued messages sooner.
+
 ## 0.4.13 (2026-12-30)
 
 ### Added

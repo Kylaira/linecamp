@@ -14,7 +14,11 @@ import { stripAppImageRuntimeEnv } from "@linecamp/shared/appImageRuntimeEnv";
 import { compareSemverVersions, satisfiesSemverRange } from "@linecamp/shared/semver";
 import * as HostProcess from "@linecamp/shared/HostProcess";
 import { causeErrorTag } from "@linecamp/shared/observability";
-import { resolveCommandPath, resolveSpawnCommand } from "@linecamp/shared/shell";
+import {
+  CommandResolutionCache,
+  resolveCommandPath,
+  resolveSpawnCommand,
+} from "@linecamp/shared/shell";
 import * as Arr from "effect/Array";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
@@ -1564,7 +1568,8 @@ export const makeCachedProviderMaintenanceResolution = Effect.fn(
   const cache = yield* Cache.make({
     capacity: 1,
     timeToLive: MAINTENANCE_CAPABILITIES_CACHE_TTL,
-    lookup: () => resolve,
+    // A fresh check must see installers added or removed since the last PATH lookup.
+    lookup: () => resolve.pipe(Effect.provideService(CommandResolutionCache, new Map())),
   });
   const cached = Cache.get(cache, undefined);
   return (options?: { readonly fresh?: boolean }) =>

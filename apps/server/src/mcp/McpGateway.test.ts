@@ -741,6 +741,23 @@ it.live("refuses every request it can't tie to the routed session and current se
       yield* status(handler, "/mcp/up/logs", { bearer: "session-a", body: oversized }),
       413,
     );
+    // A deleted thread keeps its row, but its credential reaches nothing.
+    const thread = yield* Context.get(services, ProjectionStore.ProjectionStoreV2).getThread(
+      threadA,
+    );
+    yield* Context.get(services, EventSink.EventSinkV2).write({
+      commandId: CommandId.make("command:delete:thread-a"),
+      events: [
+        {
+          id: EventId.make("event:delete:thread-a"),
+          type: "thread.deleted",
+          threadId: threadA,
+          occurredAt: thread.updatedAt,
+          payload: { ...thread, deletedAt: thread.updatedAt },
+        },
+      ],
+    });
+    assert.strictEqual(yield* status(handler, "/mcp/up/logs", { bearer: "session-a" }), 404);
     assert.deepStrictEqual(upstream.hits, []);
   }).pipe(Effect.scoped),
 );
@@ -1393,15 +1410,15 @@ it.live("registry and route invalidation stop held gateway work independently", 
           : stage === "revalidation" || stage === "route"
             ? Context.add(services, ProjectionStore.ProjectionStoreV2, {
                 ...projections,
-                getThreadShell: (id) =>
+                findThread: (id) =>
                   Effect.suspend(() =>
                     ++lookups === (stage === "route" ? 1 : 2)
                       ? Deferred.succeed(checking, undefined).pipe(
                           Effect.andThen(Deferred.await(releaseLookup)),
-                          Effect.andThen(projections.getThreadShell(id)),
+                          Effect.andThen(projections.findThread(id)),
                           Effect.onInterrupt(() => Deferred.succeed(interrupted, undefined)),
                         )
-                      : projections.getThreadShell(id),
+                      : projections.findThread(id),
                   ),
               })
             : services;

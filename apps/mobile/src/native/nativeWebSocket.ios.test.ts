@@ -12,6 +12,7 @@ function setup() {
   let nextId = 7;
   const native = {
     connect: vi.fn(() => nextId++),
+    connectWithHeaders: vi.fn(() => nextId++),
     sendText: vi.fn(),
     sendBinary: vi.fn(),
     close: vi.fn(),
@@ -103,6 +104,10 @@ describe("NativeWebSocket", () => {
       dpop: "proof",
     });
     expect(signed.readyState).toBe(NativeWebSocket.Connection.CONNECTING);
-    expect(native.connect).toHaveBeenLastCalledWith("ws://host/ws", [], { dpop: "proof" });
+    expect(native.connectWithHeaders).toHaveBeenLastCalledWith("ws://host/ws", [], {
+      dpop: "proof",
+    });
+    // The plain call takes no headers, so a signed socket must never go through it.
+    expect(native.connect).toHaveBeenCalledTimes(1);
   });
 });

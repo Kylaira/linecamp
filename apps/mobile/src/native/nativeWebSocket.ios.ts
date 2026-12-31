@@ -18,12 +18,11 @@ interface NativeEvents {
 }
 
 export interface NativeModule {
-  /** Absent on a dev client built before the module took headers. */
-  readonly supportsHeaders?: boolean;
-  connect(
+  connect(url: string, protocols: ReadonlyArray<string>): number;
+  connectWithHeaders?(
     url: string,
     protocols: ReadonlyArray<string>,
-    headers?: Readonly<Record<string, string>>,
+    headers: Readonly<Record<string, string>>,
   ): number;
   sendText(id: number, text: string): void;
   sendBinary(id: number, bytes: Uint8Array): void;
@@ -61,12 +60,16 @@ export class Connection implements Socket.WebSocketLike {
   ) {
     this.url = url;
     this.#sockets = sockets;
-    const list =
+    const protocolList =
       protocols === undefined ? [] : typeof protocols === "string" ? [protocols] : protocols;
-    this.#id =
-      headers === undefined
-        ? sockets.native.connect(url, list)
-        : sockets.native.connect(url, list, headers);
+    if (headers !== undefined && Object.keys(headers).length > 0) {
+      if (typeof sockets.native.connectWithHeaders !== "function") {
+        throw new TypeError("WebSocket headers are not supported by this native build");
+      }
+      this.#id = sockets.native.connectWithHeaders(url, protocolList, { ...headers });
+    } else {
+      this.#id = sockets.native.connect(url, protocolList);
+    }
     sockets.register(this.#id, this);
   }
 
@@ -190,13 +193,10 @@ function layerFromModule(native: NativeModule): Layer.Layer<Socket.WebSocketCons
         (sockets) => Effect.sync(() => sockets.dispose()),
       ),
       (sockets) => (url, options) => {
-        if (options === undefined || typeof options === "string" || Array.isArray(options))
+        if (options === undefined || typeof options === "string" || Array.isArray(options)) {
           return new Connection(sockets, url, options);
-        const { headers } = options as { readonly headers?: Readonly<Record<string, string>> };
-        if (headers === undefined || native.supportsHeaders !== true) {
-          throw new TypeError("WebSocket client options are not supported by the native WebSocket");
         }
-        return new Connection(sockets, url, undefined, headers);
+        return new Connection(sockets, url, options.protocols, options.headers);
       },
     ),
   );
@@ -204,9 +204,8 @@ function layerFromModule(native: NativeModule): Layer.Layer<Socket.WebSocketCons
 
 const native = requireOptionalNativeModule<NativeModule>("LCWebSocket");
 
+export const supportsHeaders = typeof native?.connectWithHeaders === "function";
+
 // A dev client built before this module shipped still has SocketRocket.
 export const layer: Layer.Layer<Socket.WebSocketConstructor> =
   native === null ? Socket.layerWebSocketConstructorGlobal : layerFromModule(native);
-
-/** Whether a socket can carry its authorization, which saves fetching a ticket first. */
-export const sendsHeaders = native?.supportsHeaders === true;

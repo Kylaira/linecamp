@@ -61,9 +61,10 @@ const layerProvidedClientConnection = layerClientState.pipe(
     Connection.layerWithOptions({
       routeOrder: Platform.OS === "android" ? "saved" : "responsive",
       ...serverConfigOptions,
+      // Bearer pairings keep tickets: they connect today through proxies that drop upgrade headers.
+      ...(NativeWebSocket.supportsHeaders ? { directWebSocketHeaders: "dpop" as const } : {}),
       // Halves idle pings.
       pingInterval: "10 seconds",
-      directWebSocketHeaders: NativeWebSocket.sendsHeaders,
       remembersAccess: true,
       // The default 15 s leaves a ping 5 s for its reply, too short on a weak mobile signal.
       pingTimeout: "20 seconds",

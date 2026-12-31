@@ -28,6 +28,9 @@ describe("normalizeGitRemoteUrl", () => {
     expect(normalizeGitRemoteUrl("ssh://git@github.com/Kylaira/LineCamp")).toBe(
       "github.com/kylaira/linecamp",
     );
+    expect(normalizeGitRemoteUrl("ssh://git@github.com/Kylaira%2FLineCamp.git")).toBe(
+      "github.com/kylaira/linecamp",
+    );
     expect(normalizeGitRemoteUrl("https://github.com/Kylaira/LineCamp.git?view=compact")).toBe(
       "github.com/kylaira/linecamp",
     );
@@ -290,6 +293,7 @@ describe("applyGitStatusStreamEvent", () => {
         baseUrl: "https://github.com",
       },
       hasPrimaryRemote: true,
+      hasOnlyOriginRemote: true,
       isDefaultRef: false,
       refName: "feature/demo",
       hasWorkingTreeChanges: true,

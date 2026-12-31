@@ -5,6 +5,7 @@ import {
   iconPickerAtom,
   renamingAtom,
 } from "@linecamp/client-runtime/environment-editing";
+import { resolveEnvironmentNameEdit } from "@linecamp/client-runtime/environment-identity";
 import { environmentPageLine } from "@linecamp/client-runtime/environment-page";
 import type { EnvironmentTone } from "@linecamp/client-runtime/environment-page";
 import { MACHINE_SYMBOLS } from "@linecamp/client-runtime/machine-symbols";
@@ -193,6 +194,7 @@ function NameField({ environmentId }: { readonly environmentId: EnvironmentId })
         defaultValue={name ?? ""}
         // An empty name gives the environment its machine's name back.
         placeholder={m(msg("Machine name"))}
+        onBeforeTextChange={resolveEnvironmentNameEdit}
         onTextChanged={({ text }) => setName(text)}
         layout={{ height: "100%" }}
       />

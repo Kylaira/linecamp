@@ -11,9 +11,9 @@ automation system.
 
 ## Start the app
 
-Reuse this task's healthy dev server. Otherwise run `vp run dev` from the
-repository root and retain its terminal session. Use the worktree's ignored
-`.linecamp` state and read the actual ports and pairing URL from the dev-runner output.
+Reuse this task's healthy dev server if it uses the checkout's isolated `.linecamp`
+home. Otherwise run `vp run dev --home-dir .linecamp` from the repo root and keep
+its terminal session. Read the actual ports and pairing URL from the output.
 Never run against `~/.linecamp/userdata` or set `VITE_HTTP_URL` or `VITE_WS_URL`.
 
 Test with meaningful project and thread data. Read
@@ -41,10 +41,12 @@ unavailable simply because no tab exists yet; opening a tab needs no user action
 Stop verification and explain the blocker only if the tools are absent or
 `preview_open` reports unavailable or fails.
 
-Navigate to the complete startup pairing URL once with
-`preview_navigate`, then use `preview_snapshot` and its interaction tools.
-If the token was consumed or expired, run `node apps/server/src/bin.ts pair`
-for a fresh one. Keep using the same tab.
+Use the dev server's startup URL once unless it belongs to the user. Never open
+the user's link. For a separate or replacement URL, run
+`node apps/server/src/bin.ts pair --base-dir .linecamp` from the same repo root.
+Omitting the base directory in a plain clone can target the live database.
+Use `preview_navigate` once per link, then `preview_snapshot` and LineCamp's interaction
+tools in the same tab.
 
 ## Verify and retain
 
@@ -56,6 +58,6 @@ the server, state, and panel available while the user inspects or iterates.
 An assistant turn ending is not teardown. Stop only processes you started,
 using retained terminal sessions or captured PIDs.
 
-When sharing is requested, start with `vp run dev --share` and give the user
-a fresh complete pairing URL that you have not consumed. Keep other credentials
-out of screenshots, commits, and replies.
+When sharing is requested, start with `vp run dev --home-dir .linecamp --share` and
+give the user a fresh complete pairing URL that you have not consumed.
+Keep other credentials out of screenshots, commits, and replies.

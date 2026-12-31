@@ -793,10 +793,13 @@ it.live(
         { initiallyDesired: true },
       ).pipe(
         Effect.provide(
-          Layer.mergeAll(
-            driver,
-            Connectivity.layer({ status: Effect.succeed("online"), changes: Stream.never }),
-            Wakeups.layer({ changes: Stream.never }),
+          driver.pipe(
+            Layer.provideMerge(
+              Layer.merge(
+                Connectivity.layer({ status: Effect.succeed("online"), changes: Stream.never }),
+                Wakeups.layer({ changes: Stream.never }),
+              ),
+            ),
           ),
         ),
       );

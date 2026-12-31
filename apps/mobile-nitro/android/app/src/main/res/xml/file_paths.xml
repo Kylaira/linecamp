@@ -2,4 +2,5 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
   <cache-path name="linecamp_cache" path="linecamp/" />
   <cache-path name="root_cache" path="." />
+  <files-path name="composer_attachments" path="composer-attachments/" />
 </paths>
