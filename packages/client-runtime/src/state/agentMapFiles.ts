@@ -51,7 +51,7 @@ export function filesChangedByMany(
 }
 
 /** The path from the agent's folder, or the whole path for a file outside it. */
-export function filePathFromFolder(path: string, folder: string | null): string {
+function filePathFromFolder(path: string, folder: string | null): string {
   if (folder === null || !path.startsWith(folder)) return path;
   const rest = path.slice(folder.length);
   if (/[\\/]$/u.test(folder)) return rest;
