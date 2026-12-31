@@ -8,12 +8,14 @@ import {
   type OrchestrationV2ThreadFileChanges,
 } from "@linecamp/contracts/orchestrationV2";
 import { ThreadId } from "@linecamp/contracts/baseSchemas";
+import { ModelSelection } from "@linecamp/contracts/modelSelection";
 import * as NodeSqliteClient from "@linecamp/shared/nodeSqliteClient";
 import { fileChangeDetailOperation } from "@linecamp/shared/toolActivity";
 import * as NodeOS from "node:os";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -63,6 +65,9 @@ const FolderFileRow = Schema.Struct({
 });
 const decodeFolderFileRows = Schema.decodeUnknownEffect(Schema.Array(FolderFileRow));
 
+// A model saved in a shape this version cannot read is left out rather than failing the list.
+const decodeModelSelection = Schema.decodeUnknownOption(Schema.fromJsonString(ModelSelection));
+
 const SCRATCH_FOLDERS = ["/dev", "/proc", "/tmp", "/private/tmp", "/var/tmp", NodeOS.tmpdir()];
 const isScratch = (file: string) => SCRATCH_FOLDERS.some((folder) => file.startsWith(`${folder}/`));
 
@@ -72,6 +77,7 @@ interface FamilyRow {
   readonly parent_id: string | null;
   readonly relationship: string | null;
   readonly folder: string | null;
+  readonly model_selection: string | null;
 }
 
 /** The asked-for thread, then everything it started, each parent before its children. */
@@ -118,7 +124,8 @@ const make = Effect.gen(function* () {
       t.title,
       json_extract(t.payload_json, '$.lineage.parentThreadId') AS parent_id,
       json_extract(t.payload_json, '$.lineage.relationshipToParent') AS relationship,
-      COALESCE(json_extract(t.payload_json, '$.worktreePath'), p.workspace_root) AS folder
+      COALESCE(json_extract(t.payload_json, '$.worktreePath'), p.workspace_root) AS folder,
+      json_extract(t.payload_json, '$.modelSelection') AS model_selection
     FROM orchestration_v2_projection_threads t
     LEFT JOIN projection_projects p ON p.project_id = t.project_id
     WHERE CASE WHEN json_valid(t.payload_json)
@@ -296,11 +303,13 @@ const make = Effect.gen(function* () {
       return {
         agents: family.map(({ row, depth }) => {
           const files = [...(byThread.get(row.thread_id)?.values() ?? [])];
+          const modelSelection = Option.getOrUndefined(decodeModelSelection(row.model_selection));
           return {
             threadId: ThreadId.make(row.thread_id),
             title: row.title,
             depth,
             folder: row.folder,
+            ...(modelSelection === undefined ? {} : { modelSelection }),
             // The newest are kept, then shown by path so a refresh does not shuffle them.
             files: files
               .toSorted((left, right) => (left.changedAt < right.changedAt ? 1 : -1))

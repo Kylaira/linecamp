@@ -5342,6 +5342,8 @@ export const OrchestrationV2AgentFileChanges = Schema.Struct({
   depth: NonNegativeInt,
   /** The folder the agent works in, for shortening paths. */
   folder: Schema.NullOr(Schema.String),
+  /** Clients drop a finished helper's thread, so its model comes along. Absent on older servers. */
+  modelSelection: Schema.optionalKey(ModelSelection),
   files: Schema.Array(OrchestrationV2AgentFileChange),
   /** Larger than `files` when the list was cut. */
   fileCount: NonNegativeInt,

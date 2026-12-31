@@ -19,10 +19,10 @@ Threads you have to act on come first, then finished work, then work under way. 
 
 ## See which files each agent changed
 
-Select the file icon on a box to list the files that agent and every helper below it changed. The list keeps up while they work.
+Select the file icon on a box to list the files that agent and every helper below it changed. The list keeps up while they work. Files are grouped by folder, and an agent with many files starts with its folders closed.
 
 - A file that more than one agent changed says who else changed it.
-- **By command** means the agent wrote the file with a shell command, such as `sed -i` or `>`, and not with its edit tool.
+- A terminal icon, or **by command** on the phone, means the agent wrote the file with a shell command, such as `sed -i` or `>`, and not with its edit tool.
 - **Also changed in the folder** lists files that Git saw change during a turn but that are in no agent's list. A script may have written them, or someone else working in the same folder. It needs a project in Git and fills in when a turn ends.
 
 A file that a script wrote can be missing from an agent's list, and so can one whose name the shell filled in. In a project without Git, such a file is not listed at all.

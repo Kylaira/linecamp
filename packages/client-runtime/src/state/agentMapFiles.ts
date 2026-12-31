@@ -1,5 +1,6 @@
 import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import type {
+  OrchestrationV2AgentFileChange,
   OrchestrationV2AgentFileChanges,
   OrchestrationV2FileOperation,
 } from "@linecamp/contracts/orchestrationV2";
@@ -55,4 +56,65 @@ export function filePathFromFolder(path: string, folder: string | null): string 
   const rest = path.slice(folder.length);
   if (/[\\/]$/u.test(folder)) return rest;
   return /^[\\/]./u.test(rest) ? rest.slice(1) : path;
+}
+
+export interface AgentFileGroup {
+  /** The folder the files share, or "" for files at the top. */
+  readonly folder: string;
+  readonly files: ReadonlyArray<{
+    readonly file: OrchestrationV2AgentFileChange;
+    /** The path below `folder`. */
+    readonly name: string;
+  }>;
+}
+
+/** More folders than this and a list is as hard to read as the files were. */
+const FOLDERS_SHOWN = 12;
+/** An agent with more files than this starts with its folders closed. */
+export const OPEN_FILES_LIMIT = 20;
+
+/**
+ * An agent's files by folder. Names folders as deep as they go while there are few of them, and
+ * less deep when that would make a long list.
+ */
+export function groupFilesByFolder(
+  files: ReadonlyArray<OrchestrationV2AgentFileChange>,
+  folder: string | null,
+): ReadonlyArray<AgentFileGroup> {
+  const split = files.map((file) => {
+    const path = filePathFromFolder(file.path, folder);
+    // The root or drive a whole path starts with stays with its first folder.
+    const root = /^(?:[A-Za-z]:)?[\\/]+/u.exec(path)?.[0] ?? "";
+    const parts = path.slice(root.length).split(/[\\/]/u);
+    const name = parts.pop()!;
+    if (root !== "" && parts.length > 0) parts[0] = root + parts[0]!;
+    return { file, folders: parts, name: root !== "" && parts.length === 0 ? root + name : name };
+  });
+  const groupAt = (depth: number) => {
+    const groups = new Map<string, Array<AgentFileGroup["files"][number]>>();
+    for (const { file, folders, name } of split) {
+      const key = folders.slice(0, depth).join("/");
+      const entry = { file, name: [...folders.slice(depth), name].join("/") };
+      const group = groups.get(key);
+      if (group) group.push(entry);
+      else groups.set(key, [entry]);
+    }
+    return groups;
+  };
+  let depth = Math.max(1, ...split.map(({ folders }) => folders.length));
+  let groups = groupAt(depth);
+  while (groups.size > FOLDERS_SHOWN && depth > 1) groups = groupAt((depth -= 1));
+  return [...groups]
+    .map(([name, grouped]) => ({ folder: name, files: grouped }))
+    .sort((left, right) => (left.folder < right.folder ? -1 : 1));
+}
+
+const OPERATION_ORDER = ["create", "edit", "changed", "move", "delete"] as const;
+
+/** How many files an agent created, edited and so on, leaving out what it did not do. */
+export function countFileOperations(files: ReadonlyArray<OrchestrationV2AgentFileChange>) {
+  return OPERATION_ORDER.map((operation) => ({
+    operation,
+    count: files.filter((file) => (file.operation ?? "changed") === operation).length,
+  })).filter(({ count }) => count > 0);
 }

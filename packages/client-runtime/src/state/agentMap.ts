@@ -131,6 +131,15 @@ function resolveAgentMapStatus(thread: AgentMapThread): AgentMapStatus {
   return thread.latestRun?.status === "completed" ? "done" : "idle";
 }
 
+/** What the map says about one thread, for places that show it outside the map. */
+export function agentMapThreadState(thread: AgentMapThread): {
+  readonly status: AgentMapStatus;
+  readonly tone: AgentMapTone;
+} {
+  const status = resolveAgentMapStatus(thread);
+  return { status, tone: TONE_BY_STATUS[status] };
+}
+
 function resolveSince(thread: AgentMapThread, status: AgentMapStatus): string | null {
   switch (TONE_BY_STATUS[status]) {
     case "working":

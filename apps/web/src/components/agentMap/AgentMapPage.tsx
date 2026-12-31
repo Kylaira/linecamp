@@ -18,8 +18,9 @@ import { useEnvironmentProvidersIgnoringCheckedAt } from "../../state/environmen
 import { SidebarInset } from "../ui/sidebar";
 import { Switch } from "../ui/switch";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { AGENT_MAP_TONE_STYLES, AgentMapBox } from "./AgentMapBox";
+import { AgentMapBox } from "./AgentMapBox";
 import { AgentMapLimits } from "./AgentMapLimits";
+import { AGENT_MAP_TONE_STYLES } from "./agentMapToneStyles";
 
 const COLUMNS: AgentMapLayoutOptions = {
   mode: "columns",

@@ -3,6 +3,7 @@ import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildAgentMap, layoutAgentMap, type AgentMapNode } from "./agentMap.ts";
+import { groupFilesByFolder } from "./agentMapFiles.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { previewThreads } from "../threadRowPreviewThreads.ts";
 
@@ -199,5 +200,29 @@ describe("layoutAgentMap", () => {
       [20, 100, 280],
     ]);
     expect([layout.width, layout.height]).toEqual([300, 140]);
+  });
+});
+
+describe("groupFilesByFolder", () => {
+  const group = (...paths: string[]) =>
+    groupFilesByFolder(
+      paths.map((path) => ({ path, edits: 1, changedAt: "2026-06-20T10:00:00.000Z" })),
+      "/repo",
+    ).map(({ folder, files }) => [folder, files.map(({ name }) => name)]);
+
+  it("keeps every file once, under its folder", () => {
+    expect(group("/repo/a.md", "/repo/src/b.ts", "/repo/src/ui/c.ts", "/etc/hosts")).toEqual([
+      ["", ["a.md"]],
+      ["/etc", ["hosts"]],
+      ["src", ["b.ts"]],
+      ["src/ui", ["c.ts"]],
+    ]);
+  });
+
+  it("names folders less deep when there are many", () => {
+    const paths = Array.from({ length: 13 }, (_, index) => `/repo/games/part${index}/x.ts`);
+    expect(group(...paths)).toEqual([
+      ["games", Array.from({ length: 13 }, (_, index) => `part${index}/x.ts`)],
+    ]);
   });
 });

@@ -4,6 +4,10 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+### Changed
+
+- **The agent map's changed files are easier to read.** Each agent has its own card with its model, whether it is the main agent or a helper, and what it is doing. Files are grouped by folder, and long lists start folded. An agent that worked alone says so.
+
 ## 0.4.14 (2026-12-31)
 
 ### Added
