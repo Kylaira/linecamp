@@ -4,6 +4,8 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+## 0.4.14 (2026-12-31)
+
 ### Added
 
 - **Send a queued skill now.** A message that starts a skill has to wait for the current turn to end. When you choose **Steer** on it, LineCamp now offers to stop the current turn and run the skill right away.
