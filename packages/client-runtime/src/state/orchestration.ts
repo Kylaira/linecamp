@@ -256,6 +256,14 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       staleTimeMs: 0,
       idleTtlMs: 0,
     }),
+    // Mounted only while the agent map's file list is open, where running agents keep adding files.
+    threadFileChanges: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:orchestration:thread-file-changes",
+      tag: ORCHESTRATION_V2_WS_METHODS.getThreadFileChanges,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+      refreshIntervalMs: 10_000,
+    }),
     stopWorkflow: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:orchestration:stop-workflow",
       tag: ORCHESTRATION_V2_WS_METHODS.stopWorkflow,

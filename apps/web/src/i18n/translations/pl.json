@@ -5201,6 +5201,9 @@
   "d567966a45ff32be": "Praca subagenta",
   "4740c38b2edd194d": "Tylko do odczytu. Te subagenty nie mogą przyjmować wiadomości.",
   "5a0125dd9241cdec": "Wczytywanie…",
+  "50ae13e86e90e6b7": "Zmienione także w folderze",
+  "d73643f2330809c2": "Git zauważył te zmiany w czasie pracy agentów. Mógł je zapisać skrypt uruchomiony przez jednego z nich albo ktoś inny w tym samym folderze.",
+  "a724a8bc307ee7e5": "Pliku zapisanego przez skrypt może brakować na liście agenta.",
   "292cccd1075abd6e": "Dostawca nie ma zapisu, które subagenty uruchomiło to wywołanie.",
   "893bb44a7b9c9094": "Odśwież",
   "9c1ae7fa9c9b2d0d": "Wcześniejsze kroki nie są widoczne.",
@@ -13606,6 +13609,11 @@
   "492f50deedf08fbb": "Bezczynny",
   "a069b8e067b76254": "Czeka na ciebie",
   "c796799f8f16e80d": "Gotowe, do sprawdzenia",
+  "e99415bce01b1962": "Utworzono",
+  "4f2eea92d1368cf3": "Edytowano",
+  "a994d4e4accede16": "Usunięto",
+  "c67a42ee8df723af": "Przeniesiono",
+  "f19e9319e14f738a": "Zmieniono",
   "2d84f2abd5fe5225": "Plan gotowy",
   "65ecad0da667f33a": "Osiągnięto limit użycia",
   "7824dde59d0c4997": "Uruchomiono:",
@@ -13614,6 +13622,26 @@
   "6921db32286d478d": "Wczytywanie prośby…",
   "8f8f343c71bbf387": "Sprawdź prośbę",
   "d724018f131468ba": "Oznacz jako widziane",
+  "0b03bc2c5d351a8e": "Zmienione pliki",
+  "04e394e62c88a317": ["Pliki zmienione przez: ", ["title"]],
+  "3e1cf07e2c050679": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " plik został zmieniony przez więcej niż jednego agenta."],
+        "few": [["count"], " pliki zostały zmienione przez więcej niż jednego agenta."],
+        "many": [["count"], " plików zostało zmienionych przez więcej niż jednego agenta."],
+        "other": [["count"], " pliku zostało zmienionych przez więcej niż jednego agenta."]
+      }
+    ]
+  ],
+  "849bd6ba79b0da78": ["Podczas pracy: ", ["during"]],
+  "ed7c7481d8892268": [["count", "plural", { "one": [["count"], " starszy plik nie jest pokazany."], "few": [["count"], " starsze pliki nie są pokazane."], "many": [["count"], " starszych plików nie jest pokazanych."], "other": [["count"], " starszego pliku nie jest pokazane."] }]],
+  "ecff7f0e12c370b8": "Nie znaleziono",
+  "b765b755f10cd52c": "poleceniem",
+  "81d97baaae0b8e82": ["Zmienione także przez: ", ["others"]],
+  "f4a7e8551853ab07": "Komputer tego pomocnika wymaga nowszej wersji LineCamp, aby wyświetlić zmienione pliki.",
   "059bed4035ea3129": "Otwórz swoje LineCamp Wrapped 2026",
   "aa37cfe878d39377": "LineCamp instaluje własną kopię Codex, a potem loguje Cię przez przeglądarkę.",
   "5c7fd2f1eee7fb1a": "Powiadomienia są zablokowane dla tej witryny. Zezwól na nie w ustawieniach przeglądarki lub systemu, a potem włącz alerty ponownie.",

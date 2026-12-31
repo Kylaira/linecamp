@@ -31,6 +31,7 @@ import { RelativeTime } from "../RelativeTime";
 import { WorkingDuration } from "../sidebar/SidebarThreadRow";
 import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { AgentMapFilesButton } from "./AgentMapFiles";
 
 export const AGENT_MAP_TONE_STYLES: Record<
   AgentMapTone,
@@ -209,7 +210,7 @@ export function AgentMapBox({
             <RelativeTime timestamp={since} />
           )}
         </span>
-        <span className="relative z-10 ms-auto flex shrink-0 items-center">
+        <span className="relative z-10 ms-auto flex shrink-0 items-center gap-1">
           {status === "approval" ? (
             <ApprovalButton thread={thread} />
           ) : node.canMarkSeen ? (
@@ -225,6 +226,7 @@ export function AgentMapBox({
               <InlineButton onClick={() => markThreadUnread(ref)}>{gt`Mark unread`}</InlineButton>
             </span>
           ) : null}
+          <AgentMapFilesButton node={node} />
         </span>
       </div>
     </article>

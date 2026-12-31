@@ -2056,6 +2056,7 @@ export const OrchestrationV2TurnItemStatus = Schema.Literals([
 export type OrchestrationV2TurnItemStatus = typeof OrchestrationV2TurnItemStatus.Type;
 
 export const OrchestrationV2FileOperation = Schema.Literals(["create", "edit", "delete", "move"]);
+export type OrchestrationV2FileOperation = typeof OrchestrationV2FileOperation.Type;
 
 export const OrchestrationV2FileChangeDetail = Schema.Struct({
   operation: TrimmedNonEmptyString,
@@ -4633,6 +4634,7 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   getThreadProjection: "orchestration.getThreadProjection",
   getWorkflowScript: "orchestration.getWorkflowScript",
   getNativeChildWork: "orchestration.getNativeChildWork",
+  getThreadFileChanges: "orchestration.getThreadFileChanges",
   stopWorkflow: "orchestration.stopWorkflow",
   forceStopThread: "orchestration.forceStopThread",
   getTurnItem: "orchestration.getTurnItem",
@@ -5308,6 +5310,69 @@ export class OrchestrationV2GetNativeChildWorkError extends Schema.TaggedError<O
   }
 }
 
+export const OrchestrationV2GetThreadFileChangesInput = Schema.Struct({ threadId: ThreadId });
+export type OrchestrationV2GetThreadFileChangesInput =
+  typeof OrchestrationV2GetThreadFileChangesInput.Type;
+
+export const OrchestrationV2AgentFileChange = Schema.Struct({
+  /** Absolute, unless the agent named a relative path and its folder is no longer known. */
+  path: Schema.NonEmptyString,
+  /** What the agent's changes add up to. Absent when its tool did not say. */
+  operation: Schema.optionalKey(OrchestrationV2FileOperation),
+  /** Read from the text of the commands it ran; none of its edit tools reported the file. */
+  byCommand: Schema.optionalKey(Schema.Literal(true)),
+  edits: NonNegativeInt,
+  changedAt: IsoDateTime,
+});
+export type OrchestrationV2AgentFileChange = typeof OrchestrationV2AgentFileChange.Type;
+
+export const OrchestrationV2AgentFileChanges = Schema.Struct({
+  threadId: ThreadId,
+  title: Schema.String,
+  /** Generations below the thread that was asked about, which is 0. */
+  depth: NonNegativeInt,
+  /** The folder the agent works in, for shortening paths. */
+  folder: Schema.NullOr(Schema.String),
+  files: Schema.Array(OrchestrationV2AgentFileChange),
+  /** Larger than `files` when the list was cut. */
+  fileCount: NonNegativeInt,
+});
+export type OrchestrationV2AgentFileChanges = typeof OrchestrationV2AgentFileChanges.Type;
+
+/**
+ * A file Git saw change during a turn that is in no agent's list: a script an agent ran wrote it,
+ * or someone else working in the same folder. Git cannot say which, so it belongs to no agent.
+ */
+export const OrchestrationV2FolderFileChange = Schema.Struct({
+  /** Relative to the repository, as Git prints it. */
+  path: Schema.NonEmptyString,
+  folder: Schema.String,
+  changedAt: IsoDateTime,
+  /** The agents whose turns the change fell in. */
+  duringThreadIds: Schema.Array(ThreadId),
+});
+export type OrchestrationV2FolderFileChange = typeof OrchestrationV2FolderFileChange.Type;
+
+/** The files a thread and every subagent below it changed, parents before their children. */
+export const OrchestrationV2ThreadFileChanges = Schema.Struct({
+  agents: Schema.Array(OrchestrationV2AgentFileChanges),
+  folderFiles: Schema.Array(OrchestrationV2FolderFileChange),
+  folderFileCount: NonNegativeInt,
+});
+export type OrchestrationV2ThreadFileChanges = typeof OrchestrationV2ThreadFileChanges.Type;
+
+export class OrchestrationV2GetThreadFileChangesError extends Schema.TaggedError<OrchestrationV2GetThreadFileChangesError>()(
+  "OrchestrationV2GetThreadFileChangesError",
+  {
+    threadId: ThreadId,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    return "Failed to read the changed files.";
+  }
+}
+
 const WORKFLOW_FILE_ERROR_MESSAGES = {
   "invalid-path": "Workflow files must be absolute paths with the expected extension.",
   "root-unavailable": "Workflow file root unavailable.",
@@ -5517,6 +5582,10 @@ export const OrchestrationV2RpcSchemas = {
   getNativeChildWork: {
     input: OrchestrationV2GetNativeChildWorkInput,
     output: OrchestrationV2GetNativeChildWorkResult,
+  },
+  getThreadFileChanges: {
+    input: OrchestrationV2GetThreadFileChangesInput,
+    output: OrchestrationV2ThreadFileChanges,
   },
   getTurnItem: {
     input: OrchestrationV2GetTurnItemInput,

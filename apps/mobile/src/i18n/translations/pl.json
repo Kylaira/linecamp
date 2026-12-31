@@ -6974,6 +6974,9 @@
   "8aecbd38f1facf71": "Zatwierdź dostęp w przeglądarce. Następnie otworzy się strona, która może się nie wczytać: skopiuj adres tej strony i wklej go tutaj.",
   "4740c38b2edd194d": "Tylko do odczytu. Te subagenty nie mogą odbierać wiadomości.",
   "5a0125dd9241cdec": "Ładowanie…",
+  "50ae13e86e90e6b7": "Zmienione także w folderze",
+  "d73643f2330809c2": "Git zauważył te zmiany w czasie pracy agentów. Mógł je zapisać skrypt uruchomiony przez jednego z nich albo ktoś inny w tym samym folderze.",
+  "a724a8bc307ee7e5": "Pliku zapisanego przez skrypt może brakować na liście agenta.",
   "292cccd1075abd6e": "Dostawca nie ma zapisu, które subagenty uruchomiło to wywołanie.",
   "9c1ae7fa9c9b2d0d": "Wcześniejsze kroki nie są wyświetlane.",
   "19074843c7d134dc": "Brak transkrypcji.",
@@ -8912,7 +8915,30 @@
   "492f50deedf08fbb": "Bezczynny",
   "a069b8e067b76254": "Czeka na ciebie",
   "c796799f8f16e80d": "Gotowe, do sprawdzenia",
+  "e99415bce01b1962": "Utworzono",
+  "4f2eea92d1368cf3": "Edytowano",
+  "a994d4e4accede16": "Usunięto",
+  "c67a42ee8df723af": "Przeniesiono",
+  "f19e9319e14f738a": "Zmieniono",
   "d724018f131468ba": "Oznacz jako obejrzane",
+  "3e1cf07e2c050679": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " plik został zmieniony przez więcej niż jednego agenta."],
+        "few": [["count"], " pliki zostały zmienione przez więcej niż jednego agenta."],
+        "many": [["count"], " plików zostało zmienionych przez więcej niż jednego agenta."],
+        "other": [["count"], " pliku zostało zmienionych przez więcej niż jednego agenta."]
+      }
+    ]
+  ],
+  "849bd6ba79b0da78": ["Podczas pracy: ", ["during"]],
+  "ed7c7481d8892268": [["count", "plural", { "one": [["count"], " starszy plik nie jest pokazany."], "few": [["count"], " starsze pliki nie są pokazane."], "many": [["count"], " starszych plików nie jest pokazanych."], "other": [["count"], " starszego pliku nie jest pokazane."] }]],
+  "ecff7f0e12c370b8": "Nie znaleziono",
+  "b765b755f10cd52c": "poleceniem",
+  "81d97baaae0b8e82": ["Zmienione także przez: ", ["others"]],
+  "f4a7e8551853ab07": "Komputer tego pomocnika wymaga nowszej wersji LineCamp, aby wyświetlić zmienione pliki.",
   "25a5f752be33f3ec": [["count", "plural", { "few": [["count"], " czekają na ciebie"], "many": [["count"], " czeka na ciebie"], "one": [["count"], " czeka na ciebie"], "other": [["count"], " czeka na ciebie"] }]],
   "7fbaa7be6a057182": [["count", "plural", { "few": [["count"], " do sprawdzenia"], "many": [["count"], " do sprawdzenia"], "one": [["count"], " do sprawdzenia"], "other": [["count"], " do sprawdzenia"] }]],
   "981cb47b93cc6bda": [["count", "plural", { "few": [["count"], " pracują"], "many": [["count"], " pracuje"], "one": [["count"], " pracuje"], "other": [["count"], " pracuje"] }]],

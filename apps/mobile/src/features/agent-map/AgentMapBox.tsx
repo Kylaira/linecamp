@@ -15,7 +15,7 @@ import { scopeThreadRef } from "@linecamp/client-runtime/environment";
 import type { ServerProvider } from "@linecamp/contracts/server";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { msg, useGT, useMessages } from "gt-react-native";
-import { memo } from "react";
+import { memo, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { ProviderIcon } from "../../components/ProviderIcon";
@@ -24,10 +24,11 @@ import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { Menu } from "../../components/ui/Menu";
 import { cn } from "../../lib/cn";
-import { readThreadShell } from "../../state/entities";
+import { readThreadShell, useServerConfigs } from "../../state/entities";
 import { startOpeningEnvironmentThread, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ThreadRowStatus, threadRowStatusLabel } from "../threads/thread-list-items";
+import { AgentMapFilesSheet } from "./AgentMapFilesSheet";
 
 export const AGENT_MAP_BOX_PADDING = 10;
 export const AGENT_MAP_BOX_TITLE_GAP = 2;
@@ -86,6 +87,10 @@ export const AgentMapBox = memo(function AgentMapBox(props: {
     tone === "working" || node.since === null
       ? ""
       : formatRelativeTimeLabel(node.since, m, toServerClock(thread.environmentId, props.nowMs));
+  const listsFiles =
+    useServerConfigs().get(thread.environmentId)?.environment.capabilities.threadFileChanges ===
+    true;
+  const [showingFiles, setShowingFiles] = useState(false);
   const canMarkUnread = !node.canMarkSeen && canMarkThreadUnread(thread);
 
   const open = () => {
@@ -122,12 +127,14 @@ export const AgentMapBox = memo(function AgentMapBox(props: {
 
   const accessibilityLabel = [thread.title, statusLabel, ago, meta].filter(Boolean).join(", ");
   const menuActions = [
+    ...(listsFiles ? [{ id: "files", title: gt`Files changed`, image: "doc.text" }] : []),
     ...(node.canMarkSeen ? [{ id: "mark-seen", title: gt`Mark seen`, image: "checkmark" }] : []),
     ...(canMarkUnread
       ? [{ id: "mark-unread", title: gt`Mark unread`, image: "envelope.badge" }]
       : []),
   ];
   const runAction = (id: string) => {
+    if (id === "files") setShowingFiles(true);
     if (id === "mark-seen") markSeen();
     if (id === "mark-unread") markUnread();
   };
@@ -186,6 +193,22 @@ export const AgentMapBox = memo(function AgentMapBox(props: {
             </Text>
           ) : null}
         </View>
+        {listsFiles ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Files changed`}
+            className="active:opacity-60"
+            hitSlop={10}
+            onPress={() => setShowingFiles(true)}
+          >
+            <SymbolView
+              name="doc.text"
+              size={14}
+              tintColorClassName="accent-foreground-muted"
+              type="monochrome"
+            />
+          </Pressable>
+        ) : null}
         {node.canMarkSeen ? (
           <Pressable
             accessibilityRole="button"
@@ -234,6 +257,9 @@ export const AgentMapBox = memo(function AgentMapBox(props: {
           {card}
         </Menu>
       )}
+      {showingFiles ? (
+        <AgentMapFilesSheet node={node} onClose={() => setShowingFiles(false)} />
+      ) : null}
     </View>
   );
 });

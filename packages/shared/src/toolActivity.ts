@@ -1,4 +1,6 @@
 import type {
+  OrchestrationV2FileChangeDetail,
+  OrchestrationV2FileOperation,
   OrchestrationV2Notification,
   OrchestrationV2TurnItem,
 } from "@linecamp/contracts/orchestrationV2";
@@ -56,8 +58,12 @@ export function fileChangeOperation(
   item: Extract<OrchestrationV2TurnItem, { type: "file_change" }>,
 ) {
   if (!item.changes?.length) return item.operation;
-  if (item.changes.length !== 1) return undefined;
-  const change = item.changes[0]!;
+  return item.changes.length === 1 ? fileChangeDetailOperation(item.changes[0]!) : undefined;
+}
+
+export function fileChangeDetailOperation(
+  change: OrchestrationV2FileChangeDetail,
+): OrchestrationV2FileOperation | undefined {
   switch (change.operation) {
     case "add":
     case "added":

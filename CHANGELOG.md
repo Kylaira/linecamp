@@ -4,6 +4,10 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+### Added
+
+- **The agent map shows which files each agent changed.** Select the file icon on a box to see the files that agent and all its helpers changed, and which ones more than one of them touched. See [Agent map](docs/user/agent-map.md).
+
 ## 0.4.12 (2026-12-30)
 
 ### Changed

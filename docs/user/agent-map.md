@@ -17,6 +17,16 @@ Threads you have to act on come first, then finished work, then work under way. 
 - **Mark seen** clears a finished or failed thread from the map. With **Show idle** on, **Mark unread** brings it back.
 - The bars at the bottom show how much of each provider's limits is left. Select them to open [Usage](./usage.md).
 
+## See which files each agent changed
+
+Select the file icon on a box to list the files that agent and every helper below it changed. The list keeps up while they work.
+
+- A file that more than one agent changed says who else changed it.
+- **By command** means the agent wrote the file with a shell command, such as `sed -i` or `>`, and not with its edit tool.
+- **Also changed in the folder** lists files that Git saw change during a turn but that are in no agent's list. A script may have written them, or someone else working in the same folder. It needs a project in Git and fills in when a turn ends.
+
+A file that a script wrote can be missing from an agent's list, and so can one whose name the shell filled in. In a project without Git, such a file is not listed at all.
+
 ## What the map leaves out
 
 - Archived threads, and settled threads once nothing in their family is active.
