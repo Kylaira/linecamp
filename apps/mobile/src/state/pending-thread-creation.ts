@@ -3,6 +3,7 @@ import type { LocalThreadMessage } from "@linecamp/client-runtime/work-log/threa
 import { visibleThreadRefs } from "@linecamp/client-runtime/state/threads";
 import { asLaunchingThread } from "@linecamp/client-runtime/state/thread-inbox";
 import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "@linecamp/client-runtime/state/thread-outbox";
+import type { MessageId } from "@linecamp/contracts/baseSchemas";
 import * as Atom from "effect/reactivity/Atom";
 
 import { mSource } from "gt-react-native";
@@ -93,6 +94,9 @@ export function resolvePendingThreadCreation(input: {
 export const pendingThreadCreationOutcomesAtom = Atom.make<
   Readonly<Record<string, PendingThreadCreationOutcome>>
 >({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:pending-thread-creation:outcomes"));
+
+/** New tasks whose launch is on its way to the server; before that, a hold still stops the send. */
+export const launchingCreationIds = new Set<MessageId>();
 
 export function recordPendingThreadCreationOutcome(outcome: PendingThreadCreationOutcome): void {
   const key = scopedThreadKey(outcome.message.environmentId, outcome.message.threadId);

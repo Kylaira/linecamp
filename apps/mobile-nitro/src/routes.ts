@@ -11,6 +11,7 @@ import type {
   ThreadId,
   TurnItemId,
 } from "@linecamp/contracts/baseSchemas";
+import type { IssueListEntry } from "@linecamp/contracts/issue";
 import type { ThreadGroup } from "@linecamp/contracts/orchestrationV2";
 import type { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import type {
@@ -287,6 +288,7 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly title: string;
     /** The issue on its host, for Open and Share when the detail fails to load. */
     readonly url?: string;
+    readonly initialSummary?: IssueListEntry;
   };
   IssueEdit: Omit<DetailRoutes["Issue"], "title"> & { readonly field: "title" | "body" };
   IssueLabels: Omit<DetailRoutes["Issue"], "title">;

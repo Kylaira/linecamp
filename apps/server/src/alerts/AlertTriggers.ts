@@ -88,7 +88,7 @@ export const makeWithSource = Effect.fn("AlertTriggers.makeWithSource")(function
   roomChanges,
   agentName,
   send,
-}: AgentAwarenessSource & {
+}: Pick<AgentAwarenessSource, "threads" | "projects"> & {
   /** Emits whenever a room may have a new message. */
   readonly roomChanges: Stream.Stream<unknown>;
   /** The name the app shows for the agent a thread runs on, when it has one. */

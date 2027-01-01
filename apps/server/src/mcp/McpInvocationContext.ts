@@ -38,6 +38,9 @@ export interface McpThreadCaller {
   readonly subagent?: boolean;
 }
 
+/** The MCP client name the `linecamp` CLI connects with. */
+export const CLI_CLIENT_NAME = "lc-thread-cli";
+
 export interface McpClientCaller {
   readonly sessionId: string;
   readonly label: string;
@@ -73,6 +76,13 @@ export const MODE_LIMIT_HEADER = "lc-mode-limit";
  * session now ends. Using a link renews it, so the linking side keeps this.
  */
 export const LINK_EXPIRES_AT_HEADER = "lc-link-expires-at";
+
+/**
+ * `LineCamp-Keep-Link-Expiry: 1` marks a peer link's request that its server makes on its own, with
+ * no user behind it. The session is verified as usual but keeps its expiry. Older peers ignore
+ * it; one with the `delegationClaims` capability reads it.
+ */
+export const KEEP_LINK_EXPIRY_HEADER = "lc-keep-link-expiry";
 
 /**
  * `LineCamp-Sender-Thread: <environmentId>/<threadId>/<title>`, each URI-encoded: the

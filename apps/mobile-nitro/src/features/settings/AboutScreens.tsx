@@ -1,10 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
+import { appCommitUrl, COMMIT_TAP_COUNT } from "@linecamp/client-runtime/app-commit";
 import { STORE_LISTED, storeReviewUrl } from "@linecamp/client-runtime/app-store";
 import { runAtomCommand } from "@linecamp/client-runtime/state/runtime";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import { formatBytes } from "@linecamp/shared/formatBytes";
 import { msg } from "gt-i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
 import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
@@ -40,6 +41,8 @@ export function AboutScreen() {
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const m = useMessages();
   const storeUpdate = useAtomValue(storeUpdateAtom);
+  const versionTaps = useRef(0);
+  const [commitShown, setCommitShown] = useState(false);
   const isAndroid = Platform.OS === "android";
   return (
     <SettingsPage>
@@ -59,7 +62,20 @@ export function AboutScreen() {
           icon="info.circle"
           title={m(msg("Version"))}
           detail={lcPlatform().appVersion()}
+          onPress={() => {
+            versionTaps.current += 1;
+            if (versionTaps.current === COMMIT_TAP_COUNT) setCommitShown(true);
+          }}
         />
+        {commitShown && LINECAMP_COMMIT ? (
+          <GroupedRow
+            icon="git.commit"
+            title={m(msg({ context: "a git commit" })`Commit`)}
+            detail={LINECAMP_COMMIT}
+            chevron
+            onPress={() => openUrl(appCommitUrl(LINECAMP_COMMIT))}
+          />
+        ) : null}
         {storeUpdate === null ? null : (
           <GroupedRow
             icon="arrow.down.circle"

@@ -7,6 +7,7 @@ import {
   type KeybindingCommand,
 } from "@linecamp/contracts/keybindings";
 import { hiddenSettingsTitle } from "@linecamp/client-runtime/hidden-settings";
+import { PHONE_ALERT_HOLD_TITLE } from "@linecamp/client-runtime/phone-alert-hold";
 import { languageSearchTerms } from "@linecamp/client-runtime/locales";
 import type { EnvironmentConnectionPhase } from "@linecamp/client-runtime/connection";
 import {
@@ -85,6 +86,7 @@ export interface SettingsSearchItem {
   readonly peerLinksOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly deleteOldToolCallsOnly?: boolean;
+  readonly phoneAlertHoldOnly?: boolean;
   /** Listed only while the hidden Labs section shows. */
   readonly hiddenOnly?: boolean;
   readonly agentFeedbackOnly?: boolean;
@@ -105,6 +107,7 @@ export interface SettingsSearchAvailability {
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
   readonly hasDeleteOldToolCallsEnvironment?: boolean;
+  readonly hasPhoneAlertHoldEnvironment?: boolean;
   readonly hiddenSettingsVisible?: boolean;
   readonly hasAgentFeedbackEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
@@ -939,6 +942,13 @@ const SETTINGS_ROWS = [
     title: msg("Only when a thread needs you"),
     to: "/settings/general",
     searchTerms: [msg("notification sound quiet completion finished approval input failure")],
+  },
+  {
+    id: "phone-alert-hold",
+    title: PHONE_ALERT_HOLD_TITLE,
+    to: "/settings/general",
+    phoneAlertHoldOnly: true,
+    searchTerms: [msg("mobile push notification delay quiet mute read active desk away")],
   },
   {
     id: "host-request-notifications",
@@ -1871,6 +1881,7 @@ const SETTINGS_SUBSECTIONS = {
     rows: [
       "thread-notifications",
       "notifications-only-when-needed",
+      "phone-alert-hold",
       "in-app-notifications",
       "host-request-notifications",
     ],
@@ -2262,6 +2273,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.deleteOldToolCallsOnly || availability.hasDeleteOldToolCallsEnvironment === true) &&
+      (!item.phoneAlertHoldOnly || availability.hasPhoneAlertHoldEnvironment === true) &&
       (!item.hiddenOnly || availability.hiddenSettingsVisible === true) &&
       (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&

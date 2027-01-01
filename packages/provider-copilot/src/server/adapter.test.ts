@@ -2,6 +2,7 @@ import { CopilotClient } from "@microsoft/copilot-sdk";
 import { assert, describe, it, vi } from "@effect/vitest";
 import { ThreadId } from "@linecamp/contracts/baseSchemas";
 import type { ModelSelection } from "@linecamp/contracts/modelSelection";
+import { TOOL_STOPPED_AWAITING_APPROVAL } from "@linecamp/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@linecamp/contracts/providerInstance";
 import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import { makeProviderFailure } from "@linecamp/provider-core/server/failure";
@@ -623,6 +624,38 @@ describe("CopilotAdapter", () => {
           assert.equal(result, "refused");
         }),
       ),
+    );
+
+    it.effect.each([false, true])(
+      "marks a stopped edit as never run only while its approval is unanswered (approved: %s)",
+      (approved) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const { harness, thread } = yield* open({
+              runtimeMode: "approval-required",
+              onSend: (session, message) => {
+                session.readPrompt(message);
+                session.emit("tool.execution_start", {
+                  toolCallId: "write-1",
+                  toolName: "edit",
+                  arguments: { path: `${CWD}/a.ts`, old_str: "a", new_str: "b" },
+                });
+                void askToWrite(session, `${CWD}/a.ts`);
+              },
+            });
+            const turn = yield* thread.startTurn("Edit it");
+            const pending = yield* turn.awaitRequest();
+            if (approved) yield* turn.respond({ requestId: pending.id, decision: "accept" });
+            yield* turn.interrupt();
+            yield* turn.awaitTerminal();
+            const edit = harness.turnItems(turn).find(({ type }) => type === "file_change");
+            assert.equal(edit?.status, "interrupted");
+            assert.equal(
+              edit?.toolNonExecutionKind,
+              approved ? undefined : TOOL_STOPPED_AWAITING_APPROVAL,
+            );
+          }),
+        ),
     );
 
     it.effect("asks for the consent an MCP server wants and passes the answer on", () =>

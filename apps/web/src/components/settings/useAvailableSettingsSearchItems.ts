@@ -1,5 +1,6 @@
 import { useMessages } from "gt-react";
 import { hiddenSettingsVisible } from "@linecamp/client-runtime/hidden-settings";
+import { phoneAlertHoldTargets } from "@linecamp/client-runtime/phone-alert-hold";
 import { hasFeatureFlag } from "@linecamp/client-runtime/state/server";
 import { AuthEnvironmentMaintainScope } from "@linecamp/contracts/auth";
 
@@ -73,6 +74,12 @@ export function useAvailableSettingsSearchItems() {
   const canMaintain = useEnvironmentScope(primaryEnvironmentId, AuthEnvironmentMaintainScope);
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
   const cloudLinkState = usePrimaryCloudLinkState().data;
+  const hasPhoneAlertHoldEnvironment =
+    phoneAlertHoldTargets(
+      environments,
+      () => true,
+      cloudLinkState?.publishAgentActivity === true ? primaryEnvironmentId : null,
+    ).length > 0;
   // Same fallback as the Connections row: older servers imply a tunnel from `linked`.
   const managedTunnelActive =
     cloudLinkState?.linkRevoked !== true &&
@@ -99,6 +106,7 @@ export function useAvailableSettingsSearchItems() {
     hasPeerLinkHost,
     hasFastWorktreeCheckoutEnvironment,
     hasDeleteOldToolCallsEnvironment,
+    hasPhoneAlertHoldEnvironment,
     hiddenSettingsVisible: showsHiddenSettings,
     hasAgentFeedbackEnvironment,
     hasTextGeneratorsEnvironment,

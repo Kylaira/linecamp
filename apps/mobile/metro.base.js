@@ -10,6 +10,7 @@ const generatedLicenseModuleRoot = path.join(__dirname, ".generated", "third-par
 const escapedWorkspaceRoot = workspaceRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const generatedDeviceStreamRoot = path.join(__dirname, ".generated", "device-stream");
 const generatedPreviewStreamRoot = path.join(__dirname, ".generated", "preview-stream");
+const generatedBuildInfoRoot = path.join(__dirname, ".generated", "build-info");
 
 // LineCamp has no account sign-in and sends no reports, so these packages stay out of the app:
 // their native code is excluded in package.json (`expo.autolinking`), and without it the real
@@ -40,6 +41,7 @@ config.resolver = {
     "@linecamp/mobile-third-party-licenses": generatedLicenseModuleRoot,
     "@linecamp/mobile-device-stream": generatedDeviceStreamRoot,
     "@linecamp/mobile-preview-stream": generatedPreviewStreamRoot,
+    "@linecamp/mobile-build-info": generatedBuildInfoRoot,
   },
   resolveRequest: (context, moduleName, platform) =>
     Object.hasOwn(leftOutModules, moduleName)

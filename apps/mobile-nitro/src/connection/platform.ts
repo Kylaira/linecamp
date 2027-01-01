@@ -6,7 +6,7 @@ import {
 } from "@linecamp/client-runtime/connection";
 import { ClientCapabilities, PlatformConnectionSource } from "@linecamp/client-runtime/platform";
 import {
-  managedRelayAccountChanges,
+  managedRelayCredentialWakeups,
   managedRelaySessionAtom,
 } from "@linecamp/client-runtime/relay";
 import * as Clock from "effect/Clock";
@@ -121,13 +121,7 @@ const applicationActiveChanges = Stream.callback<
 const layerWakeups = Wakeups.layer({
   appState: { current: currentAppState, onChange: onAppStateChange },
   changes: Stream.mergeAll(
-    [
-      applicationActiveChanges,
-      networkPathChanges,
-      managedRelayAccountChanges(appAtomRegistry).pipe(
-        Stream.map(() => "credentials-changed" as const),
-      ),
-    ],
+    [applicationActiveChanges, networkPathChanges, managedRelayCredentialWakeups(appAtomRegistry)],
     { concurrency: "unbounded" },
   ),
 });

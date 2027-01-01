@@ -467,6 +467,10 @@ const LINECAMP_MCP_TOOL_DEFINITIONS = {
     ["Import", "Importing", "Imported", "a thread from another environment"],
     "thread-create",
   ),
+  lc_thread_delegation_claims: tool(
+    ["Update", "Updating", "Updated", "LineCamp thread metadata"],
+    "thread-update",
+  ),
   lc_project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
   lc_project_read: tool(["Read", "Reading", "Read", "a project"], "project-read"),
   lc_project_create: tool(["Register", "Registering", "Registered", "a project"], "project-create"),

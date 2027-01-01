@@ -10,7 +10,8 @@
     "@linecamp/contracts": "workspace:*",
     "@linecamp/shared": "workspace:*",
     "@linecamp/source-control-core": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",

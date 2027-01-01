@@ -1,4 +1,5 @@
 import { pastedSecretReferenceFiles } from "@linecamp/client-runtime/secret-request";
+import { withLiteralBareMarkers } from "@linecamp/client-runtime/user-message";
 import type { OrchestrationMessageContext } from "@linecamp/contracts/composerContext";
 import { collectAssistantCitations } from "@linecamp/shared/assistantCitations";
 import {
@@ -94,6 +95,7 @@ export function userMessageMarkdown(source: string, shown: string): string | nul
       // Leading blank lines go, but not the indent that makes a first line code.
       .replace(/^(?:[ \t]*\n)+/, "")
       .trimEnd();
+    markdown = withLiteralBareMarkers(markdown);
     cache.set(source, markdown);
   }
   return markdown;

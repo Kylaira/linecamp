@@ -4,7 +4,10 @@ import {
   maintainerEditsChoiceInForce,
   type MaintainerEditsChoice,
 } from "@linecamp/client-runtime/pull-request-editing";
-import type { ChangeRequestTerminology } from "@linecamp/client-runtime/source-control-clients";
+import {
+  changeRequestSigil,
+  type ChangeRequestTerminology,
+} from "@linecamp/client-runtime/source-control-clients";
 import { squashAtomCommandFailure } from "@linecamp/client-runtime/state/runtime";
 import type { EnvironmentId } from "@linecamp/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@linecamp/contracts/environment";
@@ -114,6 +117,7 @@ export function PullRequestActionsMenu({
   pullRequestKey: string;
   detail: Pick<
     PullRequestDetail,
+    | "provider"
     | "url"
     | "state"
     | "isDraft"
@@ -494,7 +498,7 @@ export function PullRequestActionsMenu({
         <MenuItem
           onClick={() =>
             copyReference(
-              `#${reference.number}`,
+              `${changeRequestSigil(detail.provider)}${reference.number}`,
               resolve(
                 msg`Failed to copy ${select(
                   { term: changeRequestTermKind(terminology) },

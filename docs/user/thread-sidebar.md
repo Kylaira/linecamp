@@ -31,7 +31,7 @@ Threads don't require a project. Pick **No project** (or press `mod+alt+n` on we
 
 ## Move a thread on the same machine
 
-Choose **Move to project…** from an idle thread's menu or the command palette. The thread keeps its conversation and link. The next message runs in the destination project folder. Files stay in the folder where you left them.
+Choose **Move to project…** from an idle thread's menu or the command palette. The thread keeps its conversation, its side chats and [subagents](./subagents.md), and its link. The next message runs in the destination project folder. Files stay in the folder where you left them. A side chat or subagent that is still working, or a subagent with its own worktree, blocks the move.
 
 If a turn fails because its workspace folder is missing, LineCamp pauses sending and shows recovery options at the end of the conversation. If you restore the folder yourself, use **Check again** to re-enable sending.
 

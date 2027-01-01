@@ -14,7 +14,6 @@ import type { RuntimeMode } from "@linecamp/contracts/providerPolicy";
 import type { ServerConfig as LCServerConfig } from "@linecamp/contracts/server";
 import { resolveReportedProviderEnabled } from "@linecamp/contracts/settings";
 import { normalizeSelectionOptions } from "@linecamp/shared/model";
-import { withStoredModelOptions } from "@linecamp/client-runtime/model-option-memory";
 import { resolveModelShortName } from "@linecamp/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@linecamp/client-runtime/providerSkills";
 import { resolveUnstartedThreadModelSelection } from "@linecamp/client-runtime/state/unstarted-thread-model";
@@ -320,18 +319,6 @@ export function resolveThreadModelSelection(
       stickySelection: null,
       modelOptions: buildModelOptions(config, null, undefined, thread.projectId),
     }),
-  );
-}
-
-// Rows built after a pick on another instance carry no options for the thread's own model.
-export function withStoredThreadModelOptions(
-  option: ModelOption,
-  stored: ModelSelection,
-): ModelSelection {
-  return normalizeSelectionOptions(
-    withStoredModelOptions(option.selection, stored),
-    option.providerDriver,
-    option.capabilities,
   );
 }
 

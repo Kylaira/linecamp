@@ -5,7 +5,7 @@ import {
   Wakeups,
 } from "@linecamp/client-runtime/connection";
 import {
-  managedRelayAccountChanges,
+  managedRelayCredentialWakeups,
   managedRelaySessionAtom,
 } from "@linecamp/client-runtime/relay";
 import * as Clock from "effect/Clock";
@@ -64,9 +64,7 @@ const layerWakeups = Wakeups.layer({
           (subscription) => Effect.sync(() => subscription.remove()),
         ).pipe(Effect.asVoid),
       ),
-      managedRelayAccountChanges(appAtomRegistry).pipe(
-        Stream.map(() => "credentials-changed" as const),
-      ),
+      managedRelayCredentialWakeups(appAtomRegistry),
       networkPathChanges,
     ],
     { concurrency: "unbounded" },
