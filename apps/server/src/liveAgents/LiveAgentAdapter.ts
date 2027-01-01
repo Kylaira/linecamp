@@ -1,14 +1,24 @@
-import type { LiveAgentActivityItem } from "@linecamp/contracts/liveAgent";
+import type {
+  LiveAgentActivityItem,
+  LiveAgentPermission,
+  LiveAgentPermissionDecision,
+} from "@linecamp/contracts/liveAgent";
 import type {
   OrchestrationV2ConversationMessage,
+  OrchestrationV2ExecutionNode,
   OrchestrationV2ProviderCapabilities,
   OrchestrationV2ProviderSession,
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderTurn,
+  OrchestrationV2RuntimeRequest,
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemStatus,
 } from "@linecamp/contracts/orchestrationV2";
 import { ProviderDriverKind, type ProviderInstanceId } from "@linecamp/contracts/providerInstance";
+import type {
+  ProviderApprovalDecision,
+  ProviderRequestKind,
+} from "@linecamp/contracts/providerPolicy";
 import { makeProviderFailure } from "@linecamp/provider-core/server/failure";
 import * as IdAllocator from "@linecamp/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@linecamp/provider-core/server/ProviderAdapter";
@@ -29,7 +39,7 @@ export const LIVE_AGENT_DRIVER = ProviderDriverKind.make("live");
 const STOP_TIMEOUT = "10 seconds";
 
 export const LiveAgentCapabilities = {
-  // The agent's own tool decides what it may do. LineCamp only passes messages.
+  // The agent's own tool decides what it may do and when it asks. LineCamp only passes that on.
   runtimePolicy: { enforcement: "client-boundary" },
   sessions: {
     supportsMultipleProviderThreadsPerSession: false,
@@ -74,13 +84,13 @@ export const LiveAgentCapabilities = {
     supportsDynamicToolCallbacks: false,
   },
   approvals: {
-    supportsCommandApproval: false,
-    supportsFileReadApproval: false,
-    supportsFileChangeApproval: false,
-    supportsApplyPatchApproval: false,
-    approvalsHaveNativeRequestIds: false,
+    supportsCommandApproval: true,
+    supportsFileReadApproval: true,
+    supportsFileChangeApproval: true,
+    supportsApplyPatchApproval: true,
+    approvalsHaveNativeRequestIds: true,
     approvalCallbacksAreLiveOnly: true,
-    approvalsCanOriginateFromSubagents: false,
+    approvalsCanOriginateFromSubagents: true,
   },
   planning: {
     emitsPlanUpdated: false,
@@ -119,7 +129,7 @@ export const LiveAgentCapabilities = {
     nativeThreadIds: "strong",
     nativeTurnIds: "strong",
     nativeItemIds: "strong",
-    nativeRequestIds: "none",
+    nativeRequestIds: "strong",
   },
 } satisfies OrchestrationV2ProviderCapabilities;
 
@@ -128,6 +138,16 @@ export const liveAgentSelectionTransition = (input: ProviderSelectionTransitionI
   input.current.model === input.target.model
     ? ({ type: "apply_on_next_turn" } as const)
     : ({ type: "create_with_handoff" } as const);
+
+type ApprovalItem = Extract<OrchestrationV2TurnItem, { type: "approval_request" }>;
+interface PendingApproval {
+  readonly key: string;
+  request: OrchestrationV2RuntimeRequest;
+  node: OrchestrationV2ExecutionNode;
+  item: ApprovalItem;
+  /** Set before the agent hears it, because the agent can go on before this does. */
+  decision?: ProviderApprovalDecision;
+}
 
 interface ActiveTurn {
   readonly input: ProviderAdapter.ProviderAdapterTurnInput;
@@ -142,6 +162,8 @@ interface ActiveTurn {
     }
   >;
   readonly ordinals: Map<string, number>;
+  /** What the agent waits for, by the key its add-on gave it. */
+  readonly asking: Map<string, PendingApproval>;
   providerTurn: OrchestrationV2ProviderTurn;
   deliveryId: string | undefined;
   stopRequested: boolean;
@@ -153,6 +175,21 @@ const nativeRef = (nativeId: string) => ({
   strength: "strong" as const,
 });
 const words = (text: string) => text.replaceAll(/\s+/g, " ").trim();
+
+const permissionKind = (action: string): ProviderRequestKind =>
+  /edit|write|patch/i.test(action)
+    ? "file-change"
+    : /^(read|glob|grep|external_directory)$/i.test(action)
+      ? "file-read"
+      : /shell|bash|exec/i.test(action)
+        ? "command"
+        : "permission";
+const permissionDecision = (decision: ProviderApprovalDecision): LiveAgentPermissionDecision =>
+  decision === "accept"
+    ? "once"
+    : decision === "acceptForSession" || decision === "acceptAlways"
+      ? "always"
+      : "deny";
 
 export const makeLiveAgentAdapter = Effect.fn("makeLiveAgentAdapter")(function* (options: {
   readonly instanceId: ProviderInstanceId;
@@ -284,12 +321,133 @@ export const makeLiveAgentAdapter = Effect.fn("makeLiveAgentAdapter")(function* 
       yield* emit({ type: "turn_item.updated", driver, turnItem });
     });
 
+    const emitApproval = Effect.fnUntraced(function* (turn: ActiveTurn, entry: PendingApproval) {
+      yield* emit({
+        type: "runtime_request.updated",
+        driver,
+        threadId: turn.input.threadId,
+        runtimeRequest: entry.request,
+      });
+      yield* emit({ type: "node.updated", driver, node: entry.node });
+      yield* emit({ type: "turn_item.updated", driver, turnItem: entry.item });
+    });
+    const askPerson = Effect.fnUntraced(function* (
+      turn: ActiveTurn,
+      permission: LiveAgentPermission,
+    ) {
+      const requestId = yield* ids.allocate.runtimeRequest({
+        driver,
+        providerTurnId: turn.providerTurn.id,
+        nativeRequestId: permission.key,
+      });
+      const time = yield* DateTime.now;
+      const base = itemBase(turn, `permission:${requestId}`);
+      const nodeId = ids.derive.approvalNode({ requestId });
+      const kind = permissionKind(permission.action);
+      const always = permission.elsewhere ? "" : words(permission.always ?? "");
+      const reason = [
+        permission.reason?.trim(),
+        always === "" ? undefined : `Always allow would cover: ${always}`,
+        permission.elsewhere
+          ? "LineCamp cannot answer this one. Answer it in the agent's own session."
+          : undefined,
+      ]
+        .filter(Boolean)
+        .join("\n");
+      const entry: PendingApproval = {
+        key: permission.key,
+        request: {
+          id: requestId,
+          nodeId,
+          providerTurnId: turn.providerTurn.id,
+          nativeRequestRef: nativeRef(permission.key),
+          kind,
+          status: "pending",
+          responseCapability: { type: "live", providerSessionId: input.providerSessionId },
+          createdAt: time,
+          resolvedAt: null,
+        },
+        node: {
+          id: nodeId,
+          threadId: base.threadId,
+          runId: base.runId,
+          parentNodeId: turn.input.rootNodeId,
+          rootNodeId: turn.input.rootNodeId,
+          kind: "approval_request",
+          status: "waiting",
+          countsForRun: false,
+          providerThreadId: base.providerThreadId,
+          providerTurnId: base.providerTurnId,
+          nativeItemRef: nativeRef(permission.key),
+          runtimeRequestId: requestId,
+          checkpointScopeId: null,
+          startedAt: time,
+          completedAt: null,
+        },
+        item: {
+          ...base,
+          id: ids.derive.approvalTurnItem({ requestId }),
+          nodeId,
+          nativeItemRef: nativeRef(permission.key),
+          status: "waiting",
+          title: permission.action,
+          startedAt: time,
+          completedAt: null,
+          updatedAt: time,
+          type: "approval_request",
+          requestId,
+          requestKind: kind,
+          prompt: permission.detail?.trim() || permission.action,
+          ...(reason === "" ? {} : { reason }),
+          options: permission.elsewhere
+            ? []
+            : [
+                { decision: "decline", label: "Decline" },
+                ...(always === ""
+                  ? []
+                  : [
+                      {
+                        decision: "acceptAlways" as const,
+                        label: `Always allow ${always}`,
+                        // The agent's tool saves this for the whole project.
+                        scope: "project" as const,
+                      },
+                    ]),
+                { decision: "accept", label: "Approve" },
+              ],
+        },
+      };
+      turn.asking.set(permission.key, entry);
+      yield* emitApproval(turn, entry);
+      yield* updateSession("waiting");
+    });
+    /** Without a decision, someone answered at the agent's own computer, or the work ended. */
+    const settleApproval = Effect.fnUntraced(function* (turn: ActiveTurn, entry: PendingApproval) {
+      if (turn.asking.get(entry.key) !== entry) return;
+      turn.asking.delete(entry.key);
+      const time = yield* DateTime.now;
+      const { decision } = entry;
+      const status = decision === undefined ? ("cancelled" as const) : ("completed" as const);
+      entry.request = {
+        ...entry.request,
+        ...(decision === undefined ? {} : { decision }),
+        status: decision === undefined ? "cancelled" : "resolved",
+        resolvedAt: time,
+        responseCapability: { type: "not_resumable", reason: "The agent no longer asks this." },
+      };
+      entry.node = { ...entry.node, status, completedAt: time };
+      entry.item = { ...entry.item, status, completedAt: time, updatedAt: time };
+      yield* emitApproval(turn, entry);
+      if (turn.asking.size === 0) yield* updateSession("running");
+    });
+
     const finish = Effect.fnUntraced(function* (
       turn: ActiveTurn,
       status: "completed" | "interrupted" | "failed",
       detail?: string,
     ) {
       if (active !== turn) return;
+      for (const entry of turn.asking.values()) yield* settleApproval(turn, entry);
       const completedAt = yield* DateTime.now;
       turn.providerTurn = { ...turn.providerTurn, status, completedAt };
       yield* emit({
@@ -334,7 +492,14 @@ export const makeLiveAgentAdapter = Effect.fn("makeLiveAgentAdapter")(function* 
             ? "interrupted"
             : "failed";
       for (const item of state.items) yield* show(turn, item, state.ended ? outcome : undefined);
-      if (!state.ended) return;
+      const open = new Set(state.ended ? [] : state.permissions.map(({ key }) => key));
+      for (const entry of turn.asking.values())
+        if (!open.has(entry.key)) yield* settleApproval(turn, entry);
+      if (!state.ended) {
+        for (const permission of state.permissions)
+          if (!turn.asking.has(permission.key)) yield* askPerson(turn, permission);
+        return;
+      }
       const answer = state.answer ?? "";
       const said = words(
         state.items.flatMap((item) => (item.kind === "text" ? [item.text ?? ""] : [])).join("\n"),
@@ -369,6 +534,7 @@ export const makeLiveAgentAdapter = Effect.fn("makeLiveAgentAdapter")(function* 
         done: yield* Deferred.make<void>(),
         shown: new Map(),
         ordinals: new Map(),
+        asking: new Map(),
         deliveryId: undefined,
         stopRequested: false,
         providerTurn: {
@@ -528,14 +694,35 @@ export const makeLiveAgentAdapter = Effect.fn("makeLiveAgentAdapter")(function* 
           ),
         );
       }),
-      respondToRuntimeRequest: (args) =>
-        Effect.fail(
-          new ProviderAdapter.ProviderAdapterRuntimeRequestResponseError({
+      respondToRuntimeRequest: Effect.fn("LiveAgentAdapter.respondToRuntimeRequest")(
+        function* (args) {
+          const turn = active;
+          const entry = turn
+            ? [...turn.asking.values()].find(({ request }) => request.id === args.requestId)
+            : undefined;
+          const gone = new ProviderAdapter.ProviderAdapterRuntimeRequestResponseError({
             driver,
             requestId: args.requestId,
-            cause: "A connected agent asks its questions in its own session.",
-          }),
-        ),
+            cause: "The agent no longer asks this.",
+          });
+          if (!turn || turn.deliveryId === undefined || !entry || args.decision === undefined)
+            return yield* gone;
+          if (entry.item.options?.length === 0) return yield* gone;
+          // A second answer must not change the first.
+          if (entry.decision !== undefined) return yield* gone;
+          entry.decision = args.decision;
+          const heard = yield* turns.decide(
+            turn.deliveryId,
+            entry.key,
+            permissionDecision(args.decision),
+          );
+          if (!heard) {
+            delete entry.decision;
+            return yield* gone;
+          }
+          yield* settleApproval(turn, entry);
+        },
+      ),
       readThreadSnapshot: (args) =>
         Effect.fail(
           new ProviderAdapter.ProviderAdapterReadThreadSnapshotError({

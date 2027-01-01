@@ -9,9 +9,10 @@ import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import { layerServices, setup } from "./LiveAgents.testkit.ts";
 import * as LiveAgentThreads from "./LiveAgentThreads.ts";
+import { taskTitleFromMessage } from "./taskTitle.ts";
 
 it("names a task after its message", () => {
-  const name = (text: string) => LiveAgentThreads.taskTitleFromMessage(text, "Ava");
+  const name = (text: string) => taskTitleFromMessage(text, "Ava");
   expect(name("@Ava, fix the login page\nIt is broken.")).toBe("fix the login page");
   expect(name("@Ava")).toBe("Room task");
   const long = name(`Please look at ${"every single page ".repeat(9)}`);

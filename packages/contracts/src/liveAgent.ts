@@ -109,6 +109,8 @@ export const LiveAgentPollRequest = Schema.Struct({
   busy: Schema.optionalKey(Schema.Boolean),
   /** The message being worked on. The server then holds a busy request until someone stops it. */
   id: Schema.optionalKey(DeliveryId),
+  /** With `busy`, also answers as soon as another message waits for the agent. */
+  next: Schema.optionalKey(Schema.Boolean),
   /** A file on the agent's computer with which curl can open the agent's rooms. */
   roomFile: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(1000))),
 });
@@ -124,6 +126,8 @@ export const LiveAgentPollResult = Schema.Struct({
   ),
   /** Someone stopped the message named in a busy request. */
   stop: Schema.optionalKey(Schema.Boolean),
+  /** Another message waits for the agent. */
+  next: Schema.optionalKey(Schema.Boolean),
 });
 export type LiveAgentPollResult = typeof LiveAgentPollResult.Type;
 export const LIVE_AGENT_ACTIVITY_MAX_ITEMS = 50;
@@ -149,6 +153,36 @@ export const LiveAgentActivity = Schema.Struct({
   ),
 });
 export type LiveAgentActivity = typeof LiveAgentActivity.Type;
+/** What the agent's own tool will not do until a person allows it. */
+export const LiveAgentPermission = Schema.Struct({
+  /** The same for as long as the tool asks this. */
+  key: Label,
+  /** The tool or the rule that asks, such as `bash`. */
+  action: Label,
+  /** What exactly it would do, such as the command or the files. */
+  detail: Schema.optionalKey(ActivityText),
+  reason: Schema.optionalKey(ActivityText),
+  /** What the tool would stop asking about, when it can remember that. */
+  always: Schema.optionalKey(ActivityText),
+  /** Only the agent's own session can answer, so people are told where to go. */
+  elsewhere: Schema.optionalKey(Schema.Boolean),
+});
+export type LiveAgentPermission = typeof LiveAgentPermission.Type;
+/** The server holds this until someone answers, and the add-on repeats it while the tool still asks. */
+export const LiveAgentPermissionRequest = Schema.Struct({
+  id: DeliveryId,
+  permission: LiveAgentPermission,
+});
+export type LiveAgentPermissionRequest = typeof LiveAgentPermissionRequest.Type;
+export const LiveAgentPermissionDecision = Schema.Literals(["once", "always", "deny"]);
+export type LiveAgentPermissionDecision = typeof LiveAgentPermissionDecision.Type;
+export const LiveAgentPermissionResult = Schema.Struct({
+  /** Null while nobody has answered. */
+  decision: Schema.NullOr(LiveAgentPermissionDecision),
+  /** Someone stopped the message this belongs to. */
+  stop: Schema.optionalKey(Schema.Boolean),
+});
+export type LiveAgentPermissionResult = typeof LiveAgentPermissionResult.Type;
 export const LiveAgentReport = Schema.Struct({
   id: DeliveryId,
   status: Schema.Literals(["delivered", "replied", "failed"]),

@@ -5,6 +5,7 @@ import {
   LiveAgentError,
   LiveAgentInviteCheck,
   LiveAgentJoinRequest,
+  LiveAgentPermissionRequest,
   LiveAgentPollRequest,
   LiveAgentReport,
 } from "@linecamp/contracts/liveAgent";
@@ -21,6 +22,7 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import { rawAsset } from "../rawAsset.ts";
 import { RoomRead } from "../rooms/agentRoom.ts";
 import { LiveAgents } from "./LiveAgents.ts";
+import { permissionInCodex, permissionInHook } from "./permissionHook.ts";
 import { stepsInToolLog } from "./toolLog.ts";
 
 const NO_STORE = { "cache-control": "no-store" };
@@ -30,6 +32,7 @@ const MAX_BODY_BYTES = 1024 * 1024;
 const decodeInviteCheck = Schema.decodeUnknownEffect(LiveAgentInviteCheck);
 const decodeJoin = Schema.decodeUnknownEffect(LiveAgentJoinRequest);
 const decodePoll = Schema.decodeUnknownEffect(LiveAgentPollRequest);
+const decodePermission = Schema.decodeUnknownEffect(LiveAgentPermissionRequest);
 const decodeActivity = Schema.decodeUnknownEffect(LiveAgentActivity);
 // curl sends every field as text.
 const decodeRoom = Schema.decodeUnknownEffect(
@@ -95,9 +98,11 @@ const readInput = Effect.gen(function* () {
   if (!request.headers["content-type"].startsWith("application/x-www-form-urlencoded"))
     return yield* request.json.pipe(limit, Effect.mapError(invalid));
   const form = new URLSearchParams(yield* request.text.pipe(limit, Effect.mapError(invalid)));
-  const { event, busy, log, ...fields } = Object.fromEntries(form);
+  const { event, busy, log, hook, key, codex, ...fields } = Object.fromEntries(form);
   return {
     ...fields,
+    ...(hook === undefined ? {} : { permission: permissionInHook(key ?? "", hook) }),
+    ...(codex === undefined ? {} : { permission: permissionInCodex(codex) }),
     ...(busy === undefined ? {} : { busy: busy === "1" }),
     ...(event === undefined ? {} : { text: answerIn(event) }),
     ...(log === undefined ? {} : { items: stepsInToolLog(log) }),
@@ -153,7 +158,13 @@ const pollRoute = api(
   Effect.gen(function* () {
     const token = yield* bearer;
     const input = yield* readInput.pipe(Effect.flatMap(decodePoll), Effect.mapError(invalid));
-    return yield* (yield* LiveAgents).poll(token, input.busy === true, input.id, input.roomFile);
+    return yield* (yield* LiveAgents).poll(
+      token,
+      input.busy === true,
+      input.id,
+      input.roomFile,
+      input.next,
+    );
   }),
   ({ delivery }) => (delivery ? [delivery.id, delivery.prompt, ""] : []),
 );
@@ -165,6 +176,15 @@ const activityRoute = api(
     return yield* (yield* LiveAgents).activity(token, input);
   }),
   ({ stop }) => (stop ? ["stop", ""] : []),
+);
+const permissionRoute = api(
+  "permission",
+  Effect.gen(function* () {
+    const token = yield* bearer;
+    const input = yield* readInput.pipe(Effect.flatMap(decodePermission), Effect.mapError(invalid));
+    return yield* (yield* LiveAgents).permission(token, input);
+  }),
+  ({ decision, stop }) => [stop ? "stop" : (decision ?? "wait"), ""],
 );
 const roomRoute = api(
   "room",
@@ -223,6 +243,7 @@ export const layer = Layer.mergeAll(
   checkInviteRoute,
   pollRoute,
   activityRoute,
+  permissionRoute,
   roomRoute,
   reportRoute,
   download("install.sh", SHELL, () => rawAsset("liveAgents/addons/install.raw.sh")),

@@ -96,6 +96,9 @@ JSON
     ],
     "PreToolUse": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" step" }] }],
     "PostToolUse": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" step" }] }],
+    "PermissionRequest": [
+      { "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/linecamp.sh\" permit", "timeout": 2000000 }] }
+    ],
     "Stop": [
       {
         "hooks": [

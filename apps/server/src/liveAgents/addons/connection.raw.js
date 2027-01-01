@@ -202,10 +202,9 @@ function linecampToolStep(key, title, status, input, output) {
 }
 
 /**
- * Takes one message at a time. `ask` puts the text in the session, calls `accepted` once the
- * session has it, and returns the agent's final answer. It gives `show` a function that lists the
- * steps so far, and ends the agent's run when `halted` aborts. `working` hears when a message comes in
- * and when LineCamp has its answer. Returns a function that stops the loop.
+ * Takes one message at a time. `ask` puts the text in the session and returns the agent's answer. It
+ * calls `accepted` once the session has the message, and `permit` to let people answer what the tool
+ * asks. `next` aborts once another message waits. `working` hears when a message comes in and when LineCamp has its answer.
  */
 function runLinecampConnection(connection, { ask, disconnected, working = () => {} }) {
   const stopped = new AbortController();
@@ -228,14 +227,22 @@ function runLinecampConnection(connection, { ask, disconnected, working = () => 
   const answer = async ({ id, prompt }) => {
     const finished = new AbortController();
     const halted = new AbortController();
+    const next = new AbortController();
     const until = AbortSignal.any([signal, finished.signal]);
     // LineCamp holds this request until someone stops the work.
     const stayBusy = async () => {
       while (!until.aborted) {
         const asked = Date.now();
         try {
-          const body = halted.signal.aborted ? { busy: true } : { busy: true, id };
-          if ((await send("poll", body, until)).stop) halted.abort();
+          const body = halted.signal.aborted
+            ? { busy: true }
+            : { busy: true, id, ...(next.signal.aborted ? {} : { next: true }) };
+          const found = await send("poll", body, until);
+          if (found.stop) halted.abort();
+          if (found.next) {
+            next.abort();
+            continue;
+          }
         } catch (error) {
           // Disconnect ends the work too. After any other error, the next request says the same.
           if (refused(error)) halted.abort();
@@ -275,14 +282,42 @@ function runLinecampConnection(connection, { ask, disconnected, working = () => 
         }
       }
     };
+    const permit = async (permission, asking) => {
+      const waiting = AbortSignal.any([until, asking]);
+      const shown = {
+        ...permission,
+        action: permission.action.slice(0, 200) || "permission",
+        ...(permission.detail ? { detail: linecampCut(permission.detail, linecampStepLimit) } : {}),
+        ...(permission.always ? { always: linecampCut(permission.always, 1_000) } : {}),
+      };
+      for (let wait = 1_000; !waiting.aborted;) {
+        const asked = Date.now();
+        try {
+          const found = await send("permission", { id, permission: shown }, waiting);
+          if (found.stop) halted.abort();
+          if (found.stop || found.decision) return found.decision ?? undefined;
+          wait = 1_000;
+        } catch (error) {
+          if (waiting.aborted) return undefined;
+          if (refused(error)) halted.abort();
+          // An older server has no place for this, and the tool still asks in its own session.
+          if (error.status >= 400 && error.status < 500) return undefined;
+          wait = Math.min(wait * 2, 10_000);
+        }
+        if (Date.now() - asked < 1_000) await linecampPause(wait, waiting);
+      }
+      return undefined;
+    };
     const background = [stayBusy(), followSteps()];
     let result;
     try {
       const text = await ask(prompt, {
         signal,
         halted: halted.signal,
+        next: next.signal,
         accepted: () => report({ id, status: "delivered" }),
         show: (list) => (steps = list),
+        permit,
       });
       result = { id, status: "replied", text: linecampCut(text, linecampReplyLimit) };
     } catch (error) {

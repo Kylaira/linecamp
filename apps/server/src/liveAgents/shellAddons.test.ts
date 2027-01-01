@@ -9,9 +9,11 @@ import * as NodePath from "node:path";
 
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 
 import { address, layerHttp, replyTo, setup, until, workOn } from "./LiveAgents.testkit.ts";
 import * as LiveAgentTurns from "./LiveAgentTurns.ts";
+import { permissionInCodex } from "./permissionHook.ts";
 
 const CURL = `#!/bin/sh
 for option in "$@"; do
@@ -504,6 +506,24 @@ it.live("answers from an open Claude Code session", () =>
       yield* workOn("c:ava", (turn) => turn.items.every((item) => item.status === "completed")),
     ).toEqual([said, { ...used, status: "completed", text: "a.txt" }]);
     expect(yield* leftTheSession).not.toMatch(/thought|Sealed/);
+    // A person in LineCamp can answer what Claude Code asks.
+    const turns = yield* LiveAgentTurns.LiveAgentTurns;
+    const permit = yield* hook("one", ["permit"], {
+      tool_name: "Bash",
+      tool_input: { command: "git push", description: "Publish" },
+    });
+    const { permissions } = yield* turns.watch("c:ava").pipe(
+      Stream.filter((turn) => turn.permissions.length === 1),
+      Stream.runHead,
+      Effect.flatMap(Effect.fromOption),
+      Effect.timeout("10 seconds"),
+    );
+    expect(permissions[0]).toMatchObject({ action: "Bash", detail: "git push", reason: "Publish" });
+    yield* turns.decide("c:ava", permissions[0]!.key, "once");
+    expect(JSON.parse((yield* permit.ended).stdout).hookSpecificOutput).toEqual({
+      hookEventName: "PermissionRequest",
+      decision: { behavior: "allow" },
+    });
     // Claude Code can only be stopped around a tool.
     expect((yield* run("one", ["step"])).stdout).toBe("");
     yield* (yield* LiveAgentTurns.LiveAgentTurns).stop("c:ava");
@@ -834,3 +854,45 @@ it.live("keeps what a Claude Code session did before a message out of the room",
     ]);
   }).pipe(Effect.scoped, Effect.provide(layerHttp)),
 );
+
+it("reads what Codex asks from what its service said", () => {
+  // The next message's header ends up behind each message on its line.
+  const line = (message: unknown) => `${JSON.stringify(message)}\u0081~}`;
+  const asked = (method: string, params: unknown) => line({ method, id: 4, params });
+  expect(
+    permissionInCodex(
+      asked("item/commandExecution/requestApproval", {
+        itemId: "call_1",
+        command: 'echo "}"',
+        reason: "Needs the network",
+      }),
+    ),
+  ).toEqual({
+    key: "call_1",
+    action: "shell",
+    detail: 'echo "}"',
+    reason: "Needs the network",
+  });
+  const item = {
+    id: "call_2",
+    type: "fileChange",
+    changes: [{ path: "/a.ts" }, { path: "/b.ts" }],
+  };
+  expect(
+    permissionInCodex(
+      [
+        asked("item/fileChange/requestApproval", { itemId: "call_2", reason: null }),
+        line({ method: "item/started", params: { item } }),
+      ].join("\n"),
+    ),
+  ).toEqual({ key: "call_2", action: "edit", detail: "/a.ts\n/b.ts" });
+  // Yes or no is not enough here, so the person has to answer in the session.
+  expect(
+    permissionInCodex(
+      asked("item/tool/requestUserInput", {
+        itemId: "call_3",
+        questions: [{ question: "Which?" }],
+      }),
+    ),
+  ).toMatchObject({ key: "call_3", detail: "Which?", elsewhere: true });
+});

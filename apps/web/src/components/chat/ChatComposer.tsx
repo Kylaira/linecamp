@@ -5512,7 +5512,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     citationVoiceDraft={citationVoiceDraft}
                     onPaste={onComposerPasteStable}
                     placeholder={
-                      isComposerApprovalState
+                      isComposerApprovalState && activePendingApproval?.options?.length !== 0
                         ? activePendingApproval?.supportsFeedback
                           ? gt`Send feedback to decline this request`
                           : gt`Send a message to decline and redirect the agent`

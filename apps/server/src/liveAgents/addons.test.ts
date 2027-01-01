@@ -311,6 +311,9 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     let fail = false;
     let typing = false;
     let busy = false;
+    let helping = false;
+    const helped = Promise.withResolvers<void>();
+    const replies: unknown[] = [];
     let interrupted = Promise.withResolvers<void>();
     type Command = { execute: (input: unknown) => Promise<void> };
     let command: Command | undefined;
@@ -342,6 +345,19 @@ it.live("runs the OpenCode add-on inside an open session", () =>
             log.push({ id: `${id}a`, type: "assistant", content });
             return { id };
           }
+          if (helping) {
+            const state = {
+              status: "completed",
+              metadata: { sessionID: "ses_help", status: "running" },
+            };
+            const content = [
+              { type: "tool", name: "subagent", state },
+              { type: "text", text: "Started" },
+            ];
+            log.push({ id: `${id}a`, type: "assistant", finish: "stop", content });
+            log.push({ id: `${id}i`, type: "idle", outcome: "succeeded" });
+            return { id };
+          }
           if (typing) log.push({ id: `${id}p`, type: "user", text: "my own work" });
           if (!fail)
             log.push({
@@ -353,7 +369,8 @@ it.live("runs the OpenCode add-on inside an open session", () =>
           log.push({ id: `${id}i`, type: "idle", outcome: fail ? "failed" : "succeeded" });
           return { id };
         },
-        wait: async () => {
+        wait: async ({ sessionID }: { sessionID: string }) => {
+          if (sessionID === "ses_help") return helped.promise;
           if ((log.at(-1) as { type: string }).type !== "idle") await interrupted.promise;
         },
         interrupt: async () => {
@@ -361,6 +378,29 @@ it.live("runs the OpenCode add-on inside an open session", () =>
           interrupted.resolve();
         },
         context: async () => log,
+      },
+      permission: {
+        list: async ({ sessionID }: { sessionID: string }) =>
+          helping && sessionID === "ses_help" && replies.length === 0
+            ? [
+                {
+                  id: "per_1",
+                  sessionID,
+                  action: "external_directory",
+                  resources: ["/tmp/*"],
+                  save: ["/tmp/*"],
+                },
+              ]
+            : [],
+        reply: async (answer: unknown) => {
+          replies.push(answer);
+          const metadata = { source: "subagent", childID: "ses_help" };
+          log.push({ id: "msg_back", type: "synthetic", metadata });
+          const content = [{ type: "text", text: "With the help" }];
+          log.push({ id: "msg_more", type: "assistant", finish: "stop", content });
+          log.push({ id: "msg_done", type: "idle", outcome: "succeeded" });
+          helped.resolve();
+        },
       },
     };
     const cleanup = yield* Effect.promise(() => addon.setup(ctx) as Promise<() => void>);
@@ -402,6 +442,27 @@ it.live("runs the OpenCode add-on inside an open session", () =>
     busy = false;
     yield* (yield* LiveAgentTurns.LiveAgentTurns).stop("task:ava");
     yield* Effect.promise(() => interrupted.promise).pipe(Effect.timeout("10 seconds"));
+
+    // A subagent works on after the agent's first answer, and what it asks still reaches LineCamp.
+    helping = true;
+    interrupted = Promise.withResolvers<void>();
+    yield* post("help", "Get help");
+    const turns = yield* LiveAgentTurns.LiveAgentTurns;
+    const waiting = yield* turns.watch("help:ava").pipe(
+      Stream.filter((turn) => turn.permissions.length === 1),
+      Stream.runHead,
+      Effect.flatMap(Effect.fromOption),
+      Effect.timeout("10 seconds"),
+    );
+    expect(waiting.status).toBe("delivered");
+    expect(waiting.permissions).toEqual([
+      { key: "per_1", action: "external_directory", detail: "/tmp/*", always: "/tmp/*" },
+    ]);
+    yield* turns.decide("help:ava", "per_1", "once");
+    yield* until(room, messages, replyTo("help"));
+    expect((yield* messages).at(-1)?.text).toBe("With the help");
+    expect(replies).toEqual([{ sessionID: "ses_help", requestID: "per_1", decision: "once" }]);
+    helping = false;
 
     // What the session's own person typed into the same turn must not reach the room.
     typing = true;

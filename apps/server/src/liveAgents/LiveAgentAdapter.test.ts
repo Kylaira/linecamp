@@ -3,6 +3,7 @@ import { RunId, ThreadId } from "@linecamp/contracts/baseSchemas";
 import {
   LIVE_AGENT_INSTANCE_ID,
   type LiveAgentActivityItem,
+  type LiveAgentPermission,
   type LiveAgentReport,
 } from "@linecamp/contracts/liveAgent";
 import * as AdapterContract from "@linecamp/provider-testing/adapterContract";
@@ -12,6 +13,9 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import { LIVE_AGENT_DRIVER, makeLiveAgentAdapter } from "./LiveAgentAdapter.ts";
 import { layerServices, setup } from "./LiveAgents.testkit.ts";
@@ -70,7 +74,18 @@ AdapterContract.suite("LiveAgentAdapter", {
   basicTurn: () => connected(answer).pipe(Effect.orDie),
   multiTurn: () => connected(answer).pipe(Effect.orDie),
   interruptTurn: () => working.pipe(Effect.orDie),
-  runtimeRequest: { unsupported: "The agent asks its questions in its own session." },
+  runtimeRequest: () =>
+    Effect.gen(function* () {
+      const agent = yield* connected({ report: null });
+      yield* Effect.gen(function* () {
+        const id = yield* Deferred.await(agent.taken);
+        const permission = { key: "1", action: "bash", detail: "make" };
+        const { decision } = yield* agent.live.permission(agent.token, { id, permission });
+        if (decision !== "once") return;
+        yield* agent.live.report(agent.token, { id, status: "replied", text: "Made." });
+      }).pipe(Effect.orDie, Effect.forkScoped);
+      return agent;
+    }).pipe(Effect.orDie),
   turnFailure: () => connected({ report: { status: "failed" } }).pipe(Effect.orDie),
   usageLimitFailure: { unsupported: "Add-ons do not report why an agent stopped." },
   transportCrashMidTurn: () =>
@@ -171,5 +186,58 @@ it.effect("goes on with the same message after a restart, and refuses what canno
     );
     yield* agent.live.disconnect(agent.caller, "ava");
     expect(yield* refusal({ runId: RunId.make("run:b") })).toContain("Ava is not connected");
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("lets a person answer what the agent's tool asks, here or in its own session", () =>
+  Effect.gen(function* () {
+    const agent = yield* connected({ report: null });
+    yield* agent.post("fix", "Fix the thing");
+    const id = yield* Deferred.await(agent.taken);
+    const ask = (permission: LiveAgentPermission) =>
+      agent.live.permission(agent.token, { id, permission }).pipe(Effect.forkScoped);
+    const bash = { key: "1", action: "bash", detail: "git push", always: "git *" };
+    const first = yield* ask(bash);
+    // Only a thread can show the question, so the message gets one without waiting a minute.
+    const turns = yield* LiveAgentTurns.LiveAgentTurns;
+    yield* turns.watch(id).pipe(
+      Stream.filter((turn) => turn.permissions.length === 1),
+      Stream.runHead,
+    );
+    const threadId = ThreadId.make((yield* agent.taskThread("fix"))!);
+    const harness = yield* AdapterHarness.open(agent.adapter, { threadId, model: "ava" });
+    const turn = yield* (yield* harness.ensureThread()).startTurn("Fix the thing");
+    const asked = yield* turn.awaitRequest();
+    yield* turn.respond({ requestId: asked.id, decision: "acceptAlways" });
+    expect((yield* Fiber.join(first)).decision).toBe("always");
+    // The add-on asks again when the answer got lost on its way.
+    expect((yield* Fiber.join(yield* ask(bash))).decision).toBe("always");
+
+    const second = yield* ask({ key: "2", action: "question", detail: "Which?", elsewhere: true });
+    const question = yield* turn.awaitRequest();
+    expect(
+      Exit.isFailure(
+        yield* Effect.exit(turn.respond({ requestId: question.id, decision: "accept" })),
+      ),
+    ).toBe(true);
+    // The add-on stops asking once the person answered in the session itself.
+    yield* Fiber.interrupt(second);
+    yield* TestClock.adjust("10 seconds");
+    yield* turns.watch(id).pipe(
+      Stream.filter((state) => state.permissions.length === 0),
+      Stream.runHead,
+    );
+    yield* agent.live.report(agent.token, { id, status: "replied", text: "Fixed." });
+    expect((yield* turn.awaitTerminal()).status).toBe("completed");
+    expect(
+      harness
+        .turnItems(turn)
+        .flatMap((item) =>
+          item.type === "approval_request" ? [[item.prompt, item.options?.length]] : [],
+        ),
+    ).toEqual([
+      ["git push", 3],
+      ["Which?", 0],
+    ]);
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );

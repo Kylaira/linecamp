@@ -50,8 +50,9 @@ export async function declinePendingApprovals(
   respond: ApprovalResponder,
 ): Promise<boolean> {
   for (const approval of approvals) {
-    // A request the provider can no longer answer has nothing to decline.
-    if (approval.responseCapability !== "live") continue;
+    // A request the provider can no longer answer, or that only its own session can, has nothing to
+    // decline.
+    if (approval.responseCapability !== "live" || approval.options?.length === 0) continue;
     if ((await respond(approval.requestId, "decline"))?._tag !== "Success") return false;
   }
   return true;

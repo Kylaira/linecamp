@@ -40,7 +40,12 @@ A live agent is an agent profile whose answers come from a session someone alrea
 - The answer is matched by the message number in the first line of the prompt, never by "the last thing the agent said".
 - If the session's own person wrote in the same turn, report `failed` without text and send no more steps. Their work must not reach the room or a thread.
 - Steps go to `activity`, whose answer says whether someone pressed Stop. The shell add-ons send new lines of the tool's own session file, and `toolLog.ts` reads the steps from them.
+- A permission question goes to `permission`, which holds the request until someone answers. The add-on repeats it with the same key for as long as the tool still asks, so it lives in memory only: a restart brings it back, and silence means it was answered in the session. A question that yes or no can't answer is sent as `elsewhere`, because a card without buttons still beats an agent that waits unseen. Questions about the work of the session's own person are never sent.
 - What an agent only thought never leaves its computer, not even for the server to drop. `activity` still drops it, for add-ons from 0.4.5 and before.
+
+OpenCode runs subagents in the background: the agent answers, its run ends, and the subagent can still ask for permission or bring a result. The OpenCode add-on therefore keeps a message open until the subagents it started have reported, and lets go early when another message waits (`next` in a poll), whose turn then watches the same subagents.
+
+Codex has no add-on. Its service repeats open approvals to every client that joins the session, so the listener joins when the session's file stops growing, and joins again to answer. The service numbers a question differently for each client, hence the item id as its key.
 
 Antigravity has no hook in an open session, but it gives each command of its agent a sender (`agentapi send-message`) with a key for that conversation. The listener inherits both and never writes the key to disk. A message sent during a turn joins that turn, so it waits for the log to show that the last turn is over. A turn that is interrupted before its first word leaves nothing in the log, hence the ten minutes of silence in `turn_over`.
 

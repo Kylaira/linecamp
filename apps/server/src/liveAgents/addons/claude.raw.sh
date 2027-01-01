@@ -106,20 +106,21 @@ transcript() {
   sed -n 's/.*"transcript_path" *: *"\([^"]*\)".*/\1/p'
 }
 # Where our message ended up: still waiting, answered in a turn of its own, or in one turn with
-# something the session's own person typed.
+# something the session's own person typed. FILE is what Claude Code gave the hook.
+# find_message FILE
 find_message() {
   awk -v marker="message $(cat "$folder/marker")]" '
     /"type":"queue-operation"/ { next }
     index($0, marker) { found = 1; if (/"type":"queued_command"/) mixed = 1 }
     found && /"type":"queued_command"/ && /"commandMode":"prompt"/ { mixed = 1 }
     END { print mixed ? "mixed" : found ? "answered" : "waiting" }
-  ' "$(transcript <"$folder/finished")" 2>/dev/null
+  ' "$(transcript <"$1")" 2>/dev/null
 }
 finish() {
   rm -f "$folder/busy"
   [ -f "$folder/working" ] || return 0
   cat >"$folder/finished"
-  case $(find_message) in
+  case $(find_message "$folder/finished") in
     # An answer to both can be about the person's own work, so it stays in the session.
     mixed) set -- failed ;;
     answered) set -- "$1" "$folder/finished" ;;
@@ -138,9 +139,52 @@ step() {
   [ -f "$folder/stop" ] || return 0
   rm "$folder/stop"
   cat >"$folder/finished"
-  [ -f "$folder/working" ] && [ "$(find_message)" = answered ] || return 0
+  [ -f "$folder/working" ] && [ "$(find_message "$folder/finished")" = answered ] || return 0
   rm -f "$folder/busy" "$folder/working" "$folder/answering" "$folder/finished"
   printf '{"continue":false,"stopReason":"Someone stopped this in LineCamp."}\n'
+}
+decide() {
+  printf '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{%s}}}\n' "$1"
+}
+# Claude Code runs this when it asks its person for permission, and takes the first answer.
+permit() {
+  [ -f "$folder/answering" ] && [ -f "$folder/working" ] || return 0
+  hook=$folder/permission.$$
+  trap 'rm -f "$hook" "$hook.answer"' EXIT
+  trap 'exit 0' HUP INT TERM
+  cat >"$hook"
+  # Claude Code can write our message down a moment after it asks.
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    found=$(find_message "$hook")
+    [ "$found" = waiting ] || break
+    sleep 1
+  done
+  [ "$found" = answered ] || return 0
+  address=$(cat "$folder/address")
+  asked=$(date +%s)
+  while [ -f "$folder/working" ] && kill -0 "$PPID" 2>/dev/null; do
+    status=$(send_as_agent permission "$hook.answer" --data-urlencode "id@$folder/working" \
+      --data "key=hook-$$-$asked" --data-urlencode "hook@$hook")
+    case $status in
+      200) ;;
+      # An older server has no place for this.
+      4*) return 0 ;;
+      *)
+        sleep 5
+        continue
+        ;;
+    esac
+    case $(head -n 1 "$hook.answer") in
+      once | always) decide '"behavior":"allow"' ;;
+      deny) decide '"behavior":"deny","message":"A person declined this in LineCamp."' ;;
+      stop) decide '"behavior":"deny","message":"Someone stopped this in LineCamp.","interrupt":true' ;;
+      *)
+        sleep 1
+        continue
+        ;;
+    esac
+    return 0
+  done
 }
 
 case ${1:-} in
@@ -175,6 +219,7 @@ case ${1:-} in
     fi
     ;;
   step) step ;;
+  permit) permit ;;
   answered) finish replied ;;
   stopped) finish failed ;;
   start)

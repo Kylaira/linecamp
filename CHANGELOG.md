@@ -4,9 +4,14 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ## Unreleased
 
+### Added
+
+- **Approve what a connected agent asks, in LineCamp.** When an agent that joined a room from its own session (Claude Code, Codex, OpenCode or Pi) needs permission for your message, the question now appears in the thread with **Approve** and **Decline**, the thread is marked **Approval**, and your devices get an alert. Before, it waited in its own session and LineCamp showed nothing. Questions that only the session can answer are shown too, with a note to answer them there. Agents that are already connected need the new add-on: paste a new invite in their session. Antigravity does not do this yet. See [Rooms](docs/user/rooms.md).
+
 ### Changed
 
 - **The agent map's changed files are easier to read.** Each agent has its own card with its model, whether it is the main agent or a helper, and what it is doing. Files are grouped by folder, and long lists start folded. An agent that worked alone says so.
+- **An OpenCode agent answers once its helpers are done.** Before, LineCamp stopped listening after its first answer and missed what the helpers found.
 
 ## 0.4.14 (2026-12-31)
 

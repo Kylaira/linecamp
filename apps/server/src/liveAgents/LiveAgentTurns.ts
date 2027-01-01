@@ -1,10 +1,16 @@
 import type { RunAttemptId, RunId, ThreadId } from "@linecamp/contracts/baseSchemas";
-import type { LiveAgentActivityItem, LiveAgentDeliveryStatus } from "@linecamp/contracts/liveAgent";
+import type {
+  LiveAgentActivityItem,
+  LiveAgentDeliveryStatus,
+  LiveAgentPermission,
+  LiveAgentPermissionDecision,
+} from "@linecamp/contracts/liveAgent";
 import type { ProviderAdapterTurnMessage } from "@linecamp/provider-core/server/ProviderAdapter";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Hex from "effect/encoding/Hex";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -21,6 +27,9 @@ const MAX_ITEMS = 2_000;
 const MAX_MESSAGES = 100;
 /** For one message. An add-on cuts a tool's output at 8,000 characters, so a long task still fits. */
 const MAX_CHARACTERS = 20_000_000;
+const MAX_PERMISSIONS = 50;
+/** An add-on that stops asking had its answer at the agent's own computer, or lost its connection. */
+const PERMISSION_LAPSE = Duration.seconds(10);
 const characters = (item: LiveAgentActivityItem) =>
   (item.text?.length ?? 0) + (item.input?.length ?? 0);
 
@@ -37,6 +46,16 @@ export interface LiveAgentTurn {
   readonly ended: boolean;
   readonly answer: string | null;
   readonly items: ReadonlyArray<LiveAgentActivityItem>;
+  /** What the agent's tool is waiting for a person to allow. */
+  readonly permissions: ReadonlyArray<LiveAgentPermission>;
+}
+interface AskedPermission {
+  readonly permission: LiveAgentPermission;
+  readonly answer: Deferred.Deferred<LiveAgentPermissionDecision>;
+  decided: boolean;
+  /** The add-on's requests that wait for the answer now, and a mark that each one changes. */
+  waiting: number;
+  visit: object;
 }
 
 /**
@@ -68,6 +87,17 @@ export class LiveAgentTurns extends Context.Service<
       id: string,
       items: ReadonlyArray<LiveAgentActivityItem>,
     ) => Effect.Effect<void>;
+    /** Shows what the agent's tool asks, and waits for the answer of a person. */
+    readonly ask: (
+      id: string,
+      permission: LiveAgentPermission,
+    ) => Effect.Effect<LiveAgentPermissionDecision>;
+    /** False when the agent's tool no longer asks this. */
+    readonly decide: (
+      id: string,
+      key: string,
+      decision: LiveAgentPermissionDecision,
+    ) => Effect.Effect<boolean>;
     /** Gives a room message a thread, unless it already has one. */
     readonly asTask: (id: string, title: string) => Effect.Effect<void, LiveAgentTurnError>;
     /** Forgets the work of a message that no thread will show. */
@@ -83,6 +113,10 @@ const make = Effect.gen(function* () {
   const recorded = yield* PubSub.unbounded<string>();
   // In memory only: a thread stores each step it shows, and later steps still arrive after a restart.
   const work = new Map<string, Map<string, LiveAgentActivityItem>>();
+
+  // In memory too: after a restart, the add-on's next request brings back what is still open.
+  const asked = new Map<string, Map<string, AskedPermission>>();
+  const scope = yield* Effect.scope;
 
   const storage = (cause: unknown) =>
     new LiveAgentTurnError({ message: "LineCamp could not read this agent's messages.", cause });
@@ -175,7 +209,14 @@ const make = Effect.gen(function* () {
       Effect.mapError(storage),
     );
     const row = rows[0] ?? { status: "cancelled" as const, answer: null };
-    return { ...row, ended: !isOpen(row.status), items: [...(work.get(id)?.values() ?? [])] };
+    return {
+      ...row,
+      ended: !isOpen(row.status),
+      items: [...(work.get(id)?.values() ?? [])],
+      permissions: [...(asked.get(id)?.values() ?? [])]
+        .filter((entry) => !entry.decided)
+        .map((entry) => entry.permission),
+    };
   });
   const watch = (id: string) =>
     Stream.unwrap(
@@ -202,7 +243,11 @@ const make = Effect.gen(function* () {
       WHERE id = ${id} AND status IN ('queued','sent','delivered')`.pipe(Effect.mapError(storage));
     yield* changes.notify;
   });
-  const forget = (id: string) => Effect.sync(() => void work.delete(id));
+  const forget = (id: string) =>
+    Effect.sync(() => {
+      work.delete(id);
+      asked.delete(id);
+    });
   const release = Effect.fn("LiveAgentTurns.release")(function* (id: string) {
     yield* forget(id);
     yield* sql`UPDATE live_agent_deliveries SET answer = NULL WHERE id = ${id}`.pipe(
@@ -231,6 +276,61 @@ const make = Effect.gen(function* () {
     yield* PubSub.publish(recorded, id);
   });
 
+  const ask = Effect.fn("LiveAgentTurns.ask")(function* (
+    id: string,
+    permission: LiveAgentPermission,
+  ) {
+    const open = asked.get(id) ?? new Map<string, AskedPermission>();
+    asked.set(id, open);
+    let entry = open.get(permission.key);
+    if (!entry) {
+      if (open.size >= MAX_PERMISSIONS) open.delete([...open.keys()][0]!);
+      entry = {
+        permission,
+        answer: yield* Deferred.make<LiveAgentPermissionDecision>(),
+        decided: false,
+        waiting: 0,
+        visit: {},
+      };
+      open.set(permission.key, entry);
+      yield* PubSub.publish(recorded, id);
+    }
+    const current = entry;
+    const visit = {};
+    const lapse = Effect.gen(function* () {
+      yield* Effect.sleep(PERMISSION_LAPSE);
+      if (current.decided || current.waiting > 0 || current.visit !== visit) return;
+      if (open.get(permission.key) === current) open.delete(permission.key);
+      yield* PubSub.publish(recorded, id);
+    });
+    return yield* Effect.acquireUseRelease(
+      Effect.sync(() => {
+        current.waiting += 1;
+        current.visit = visit;
+      }),
+      () => Deferred.await(current.answer),
+      () =>
+        Effect.suspend(() => {
+          current.waiting -= 1;
+          return current.waiting > 0 || current.decided
+            ? Effect.void
+            : lapse.pipe(Effect.forkIn(scope), Effect.asVoid);
+        }),
+    );
+  });
+  const decide = Effect.fn("LiveAgentTurns.decide")(function* (
+    id: string,
+    key: string,
+    decision: LiveAgentPermissionDecision,
+  ) {
+    const entry = asked.get(id)?.get(key);
+    if (!entry || entry.decided) return false;
+    entry.decided = true;
+    yield* Deferred.succeed(entry.answer, decision);
+    yield* PubSub.publish(recorded, id);
+    return true;
+  });
+
   const asTask = Effect.fn("LiveAgentTurns.asTask")(function* (id: string, title: string) {
     const hash = yield* digest
       .digest(Digest.sha256, new TextEncoder().encode(id))
@@ -241,7 +341,18 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return LiveAgentTurns.of({ agents, open, watch, stop, release, record, asTask, forget });
+  return LiveAgentTurns.of({
+    agents,
+    open,
+    watch,
+    stop,
+    release,
+    record,
+    ask,
+    decide,
+    asTask,
+    forget,
+  });
 });
 
 export const layer = Layer.effect(LiveAgentTurns, make).pipe(Layer.provide(LiveAgentChanges.layer));

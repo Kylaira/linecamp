@@ -9,6 +9,8 @@ import {
   type LiveAgentInviteCreate,
   type LiveAgentJoinRequest,
   type LiveAgentJoinResult,
+  type LiveAgentPermissionRequest,
+  type LiveAgentPermissionResult,
   type LiveAgentPollResult,
   type LiveAgentReport,
   type LiveAgentsSnapshot,
@@ -47,6 +49,7 @@ import * as LiveAgentChanges from "./LiveAgentChanges.ts";
 import { freeName, invitedName, makeLiveAgentInvites } from "./liveAgentInvites.ts";
 import { liveAgentPrompt, liveAgentThreadPrompt } from "./liveAgentPrompt.ts";
 import * as LiveAgentTurns from "./LiveAgentTurns.ts";
+import { taskTitleFromMessage } from "./taskTitle.ts";
 
 type Caller = Parameters<WorkspaceOwner.WorkspaceOwner["Service"]["requireOwner"]>[0];
 type Failure = LiveAgentError | WorkspaceOwnerError;
@@ -102,12 +105,19 @@ export class LiveAgents extends Context.Service<
       working?: string,
       /** What curl on the agent's computer opens its rooms with. */
       roomFile?: string,
+      /** With `busy`, also answer once another message waits. */
+      next?: boolean,
     ) => Effect.Effect<LiveAgentPollResult, LiveAgentError>;
     /** What the agent did so far on its message. Answers whether someone stopped it. */
     readonly activity: (
       token: string,
       input: LiveAgentActivity,
     ) => Effect.Effect<{ readonly stop: boolean }, LiveAgentError>;
+    /** What the agent's own tool asks a person, waiting a while for the answer. */
+    readonly permission: (
+      token: string,
+      input: LiveAgentPermissionRequest,
+    ) => Effect.Effect<LiveAgentPermissionResult, LiveAgentError>;
     /** What the agent reads or writes in a room by itself, as text. */
     readonly room: (
       token: string,
@@ -572,11 +582,25 @@ const make = Effect.gen(function* () {
     return rows[0]?.status === "cancelled";
   });
 
+  const hasQueued = Effect.fn("LiveAgents.hasQueued")(function* (profileId: string) {
+    const rows = yield* sql`SELECT id FROM live_agent_deliveries
+      WHERE profile_id = ${profileId} AND status = 'queued' LIMIT 1`.pipe(Effect.mapError(storage));
+    return rows.length > 0;
+  });
+  const waitForStop = Effect.fnUntraced(function* (
+    subscription: PubSub.Subscription<void>,
+    profileId: string,
+    id: string,
+  ) {
+    while (!(yield* stopped(profileId, id))) yield* PubSub.take(subscription);
+  });
+
   const poll = Effect.fn("LiveAgents.poll")(function* (
     token: string,
     busy: boolean,
     working?: string,
     roomFile?: string,
+    next?: boolean,
   ) {
     return yield* Effect.scoped(
       Effect.gen(function* () {
@@ -592,11 +616,16 @@ const make = Effect.gen(function* () {
           );
         const first = yield* claim(token, busy, true, roomFile);
         if (busy && working !== undefined) {
-          const waitForStop = Effect.gen(function* () {
-            while (!(yield* stopped(first.profileId, working))) yield* PubSub.take(subscription);
-            return { delivery: null, stop: true };
+          const waitForNext = Effect.gen(function* () {
+            // The other waiter needs every wake too.
+            const wakes = yield* PubSub.subscribe(changes.hub);
+            while (!(yield* hasQueued(first.profileId))) yield* PubSub.take(wakes);
+            return { delivery: null, next: true };
           });
-          return yield* waitForStop.pipe(
+          const waitStop = waitForStop(subscription, first.profileId, working).pipe(
+            Effect.as({ delivery: null, stop: true }),
+          );
+          return yield* (next ? Effect.raceFirst(waitStop, waitForNext) : waitStop).pipe(
             Effect.timeoutOrElse({
               duration: POLL_WAIT,
               orElse: () => Effect.succeed({ delivery: null }),
@@ -651,6 +680,47 @@ const make = Effect.gen(function* () {
         break;
       }
     return { stop: false };
+  });
+
+  const permission = Effect.fn("LiveAgents.permission")(function* (
+    token: string,
+    input: LiveAgentPermissionRequest,
+  ) {
+    const agent = yield* authenticate(token);
+    return yield* Effect.scoped(
+      Effect.gen(function* () {
+        // Subscribed before the first read, so a stop in between is not missed.
+        const subscription = yield* PubSub.subscribe(changes.hub);
+        const rows = yield* sql<{ status: string; threadId: string | null; text: string | null }>`
+          SELECT d.status, d.thread_id AS "threadId", m.text FROM live_agent_deliveries d
+          LEFT JOIN room_messages m ON m.id = d.message_id
+          WHERE d.id = ${input.id} AND d.profile_id = ${agent.profileId}`.pipe(
+          Effect.mapError(storage),
+        );
+        const delivery = rows[0];
+        if (!delivery) return yield* new LiveAgentError({ reason: "not_found" });
+        if (delivery.status !== "delivered")
+          return { decision: null, stop: delivery.status === "cancelled" };
+        // Only a thread can show the question, so a room message gets one right away.
+        if (delivery.threadId === null) {
+          yield* turns
+            .asTask(input.id, taskTitleFromMessage(delivery.text ?? "", agent.name))
+            .pipe(Effect.mapError(storage));
+          yield* changes.notify;
+        }
+        return yield* Effect.raceFirst(
+          turns.ask(input.id, input.permission).pipe(Effect.map((decision) => ({ decision }))),
+          waitForStop(subscription, agent.profileId, input.id).pipe(
+            Effect.as({ decision: null, stop: true }),
+          ),
+        ).pipe(
+          Effect.timeoutOrElse({
+            duration: POLL_WAIT,
+            orElse: () => Effect.succeed({ decision: null }),
+          }),
+        );
+      }),
+    );
   });
 
   const report = Effect.fn("LiveAgents.report")(function* (token: string, input: LiveAgentReport) {
@@ -734,6 +804,7 @@ const make = Effect.gen(function* () {
     subscribe,
     join,
     poll,
+    permission,
     activity,
     report,
   });

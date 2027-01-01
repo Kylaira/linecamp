@@ -12,6 +12,7 @@ import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as LiveAgentChanges from "./LiveAgentChanges.ts";
 import * as LiveAgentTurns from "./LiveAgentTurns.ts";
+import { taskTitleFromMessage } from "./taskTitle.ts";
 
 /** An agent that works this long on a message is doing a task, whether or not it said so. */
 const TASK_AFTER = Duration.seconds(60);
@@ -19,26 +20,6 @@ const CHECK_EVERY = Duration.seconds(15);
 /** Older messages are not worth a thread that starts with yesterday's work. */
 const START_WITHIN = Duration.hours(24);
 const MAX_ATTEMPTS = 5;
-const MAX_TITLE_LENGTH = 60;
-
-/** Names a task after the message that asked for it. */
-export function taskTitleFromMessage(text: string, agentName: string): string {
-  const words = text
-    .replaceAll(`@${agentName}`, " ")
-    .split("\n")
-    .map((line) =>
-      line
-        .replaceAll(/\s+/g, " ")
-        .replace(/^[\s,:;.!?-]+/, "")
-        .trim(),
-    )
-    .find((line) => line !== "");
-  if (words === undefined) return "Room task";
-  if (words.length <= MAX_TITLE_LENGTH) return words;
-  const cut = words.slice(0, MAX_TITLE_LENGTH + 1);
-  const end = cut.lastIndexOf(" ");
-  return `${cut.slice(0, end > MAX_TITLE_LENGTH / 2 ? end : MAX_TITLE_LENGTH)}…`;
-}
 
 /** Opens a thread for each task a connected agent takes on in a room. */
 export const layer = Layer.effectDiscard(

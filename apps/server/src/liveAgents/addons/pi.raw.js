@@ -72,8 +72,62 @@ export default function linecampLiveAgent(pi) {
   let context;
   let settled = () => {};
   let writing;
+  // While the agent works on our message: shows people in LineCamp what an extension asks.
+  let permit;
+  let dialogs = 0;
+  let waitingElsewhere;
 
-  const ask = async (prompt, { signal, halted, accepted, show }) => {
+  // Pi itself never asks. Extensions that guard its tools do, with a dialog that all of them share.
+  const shareConfirm = (ui) => {
+    const confirm = ui.confirm?.linecampOriginal ?? ui.confirm;
+    if (!confirm) return;
+    ui.confirm = async (title, message, options) => {
+      if (!permit) return confirm(title, message, options);
+      const answeredHere = new AbortController();
+      const answeredThere = new AbortController();
+      const signals = [answeredThere.signal, ...(options?.signal ? [options.signal] : [])];
+      let decision;
+      void permit(
+        { key: `dialog-${NodeCrypto.randomUUID()}`, action: title, detail: message || title },
+        answeredHere.signal,
+      ).then(
+        (found) => {
+          decision = found;
+          if (found) answeredThere.abort();
+        },
+        () => {},
+      );
+      try {
+        const here = await confirm(title, message, {
+          ...options,
+          signal: AbortSignal.any(signals),
+        });
+        return decision ? decision !== "deny" : here;
+      } finally {
+        answeredHere.abort();
+      }
+    };
+    ui.confirm.linecampOriginal = confirm;
+  };
+  // The other dialogs need more than yes or no, so LineCamp only says that the agent waits.
+  pi.on("ui_prompt_start", (event) => {
+    if (!permit || event.kind === "confirm") return;
+    waitingElsewhere?.abort();
+    waitingElsewhere = new AbortController();
+    const title = event.title || "The agent is waiting for an answer.";
+    void permit(
+      {
+        key: `prompt-${++dialogs}-${Date.now()}`,
+        action: "question",
+        detail: title,
+        elsewhere: true,
+      },
+      waitingElsewhere.signal,
+    ).catch(() => {});
+  });
+  pi.on("ui_prompt_end", () => waitingElsewhere?.abort());
+
+  const ask = async (prompt, { signal, halted, accepted, show, permit: showPermission }) => {
     const turn = () => findPiTurn(context.sessionManager.getBranch(), prompt);
     const answer = new Promise((resolve, reject) => {
       const sentAt = Date.now();
@@ -104,10 +158,19 @@ export default function linecampLiveAgent(pi) {
     });
     // Reported below, after the message is confirmed.
     answer.catch(() => {});
-    pi.sendUserMessage(prompt, { deliverAs: "followUp" });
-    await accepted();
-    show(() => listPiSteps(turn(), writing));
-    return await answer;
+    // Before the message, because a dialog can open before LineCamp has heard that it arrived.
+    permit = async (...asked) => {
+      const found = turn();
+      return found.started && !found.shared ? showPermission(...asked) : undefined;
+    };
+    try {
+      pi.sendUserMessage(prompt, { deliverAs: "followUp" });
+      await accepted();
+      show(() => listPiSteps(turn(), writing));
+      return await answer;
+    } finally {
+      permit = undefined;
+    }
   };
   const showStatus = () =>
     context?.ui.setStatus("linecamp", connection ? `LineCamp: ${connection.name}` : undefined);
@@ -175,6 +238,7 @@ export default function linecampLiveAgent(pi) {
     context = ctx;
     // A one-off `pi -p` run must not answer for the open session.
     if (ctx.mode !== "tui" && ctx.mode !== "rpc") return;
+    shareConfirm(ctx.ui);
     const session = ctx.sessionManager.getSessionId();
     // Pi does not tell a command that a person runs which session it is in. The invite script reads this.
     process.env.LINECAMP_PI_SESSION = session;

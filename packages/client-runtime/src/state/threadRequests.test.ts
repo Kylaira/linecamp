@@ -83,7 +83,10 @@ describe("declining approvals before sending", () => {
     const respond = vi.fn(async () => AsyncResult.success(undefined));
     expect(
       await declinePendingApprovals(
-        [{ ...approval, responseCapability: "not_resumable" }],
+        [
+          { ...approval, responseCapability: "not_resumable" },
+          { ...approval, options: [] },
+        ],
         respond,
       ),
     ).toBe(true);
