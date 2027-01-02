@@ -10,6 +10,7 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ### Changed
 
+- **Cards from connected services no longer ask for every step in threads with Full access.** A card such as Higgsfield's image generator can use its own service's tools right away, as the agent in that thread already could. Threads with any other access still ask. Sending a message or saving a file from a card still asks everywhere.
 - **The agent map's changed files are easier to read.** Each agent has its own card with its model, whether it is the main agent or a helper, and what it is doing. Files are grouped by folder, and long lists start folded. An agent that worked alone says so.
 - **An OpenCode agent answers once its helpers are done.** Before, LineCamp stopped listening after its first answer and missed what the helpers found.
 

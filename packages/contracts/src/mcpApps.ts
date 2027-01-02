@@ -31,6 +31,10 @@ export type McpAppToolInfoInput = typeof McpAppToolInfoInput.Type;
 
 export const McpAppToolInfo = Schema.Struct({
   callable: Schema.Boolean,
+  /**
+   * The app may run the tool without asking: it only reads, or the thread has Full access.
+   * Keeps its first name because released phone apps decide on it. `tool` has the server's own hint.
+   */
   readOnly: Schema.Boolean,
   title: Schema.optional(Schema.String),
   tool: Schema.optional(Schema.Unknown),
