@@ -16,6 +16,8 @@ it("removes URL credentials, query parameters, and fragments from error transpor
 
 it.each([
   ["git@github.com:Kylaira/linecamp.git", "Kylaira/linecamp"],
+  ["git@[2001:db8::1]:Team/Repo.git", "Team/Repo"],
+  ["[git@2001:db8::1]:Team/Repo.git", "Team/Repo"],
   ["gitlab.com:Kylaira/platform/linecamp", "Kylaira/platform/linecamp"],
   ["https://github.com/Kylaira/linecamp.git", "Kylaira/linecamp"],
   ["https://dev.azure.com/Acme/My Project/_git/My Repo", "Acme/My Project/_git/My Repo"],

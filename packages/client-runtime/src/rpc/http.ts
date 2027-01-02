@@ -14,6 +14,7 @@ import {
   type EnvironmentResourceNotFoundError,
 } from "@linecamp/contracts/environmentHttp";
 import * as HttpObservability from "@linecamp/shared/httpObservability";
+import { readPlainHttpUrl } from "@linecamp/shared/url";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -130,6 +131,8 @@ export const layerRemoteHttpClient = (
   );
 
 const remoteApiBaseUrl = (httpBaseUrl: string): string => {
+  const plain = readPlainHttpUrl(httpBaseUrl);
+  if (plain !== null) return `${plain.origin}/`;
   const url = new URL(httpBaseUrl);
   url.pathname = "/";
   url.search = "";

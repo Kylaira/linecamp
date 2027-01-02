@@ -7,6 +7,9 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 ### Added
 
 - **Approve what a connected agent asks, in LineCamp.** When an agent that joined a room from its own session (Claude Code, Codex, OpenCode or Pi) needs permission for your message, the question now appears in the thread with **Approve** and **Decline**, the thread is marked **Approval**, and your devices get an alert. Before, it waited in its own session and LineCamp showed nothing. Questions that only the session can answer are shown too, with a note to answer them there. Agents that are already connected need the new add-on: paste a new invite in their session. Antigravity does not do this yet. See [Rooms](docs/user/rooms.md).
+- **Let one thread run your other threads (early test).** Turn on **Settings → Labs → LineCamp Captains** and make a thread a captain. It hands work to other threads, follows them and comes to you when something needs your answer. Off by default.
+- **Grok Build does much more.** It asks for approval in the restricted modes, shows and follows goals, asks you questions with choices, takes images while it works, writes review guides, and a fork keeps the whole conversation.
+- **Agents can hand a task to another project on the same computer.**
 - **Copy a thread's link from the command palette.** Highlight a thread and press `Cmd+C` or `Ctrl+C`.
 
 ### Changed
@@ -18,7 +21,7 @@ What changed in each version of LineCamp, newest first. Versions follow [semanti
 
 ### Fixed
 
-- **About 320 more fixes and speed-ups from T3 Code.** Long OpenCode replies stay whole after a reconnect, and finished commands are no longer recorded twice. A message that a restart cut off is sent to Claude again. Side chats and helper threads move along when you move their thread to another project. Checkpoints in large repositories finish faster. A full disk now says so when you attach a file.
+- **About 700 more fixes and speed-ups from T3 Code.** New worktree threads start faster on Linux, and busy servers write less to disk. Dictation survives a dropped connection. Changing an MCP server no longer blocks messages to Claude. Long OpenCode replies stay whole after a reconnect. A message that a restart cut off is sent to Claude again. Side chats and helper threads move along when you move their thread to another project. A full disk now says so when you attach a file.
 
 ## 0.4.14 (2026-12-31)
 

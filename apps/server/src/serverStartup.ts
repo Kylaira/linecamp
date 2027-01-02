@@ -1,6 +1,7 @@
 import * as NodeUtil from "node:util";
 
 import * as HostProcess from "@linecamp/shared/HostProcess";
+import { formatHostForUrl } from "@linecamp/shared/hostClassification";
 import { PosixProbeTimeoutStart } from "@linecamp/shared/shell";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -59,7 +60,8 @@ export const runServer = Layer.launch(
     ServeError: (error) => {
       const { address, code, errno, hostname, port } = error.cause as NodeJS.ErrnoException &
         Partial<Record<"address" | "hostname" | "port", string | number>>;
-      const at = [address ?? hostname, port].filter((part) => part !== undefined).join(":");
+      const host = address ?? hostname;
+      const at = port === undefined ? host : `${formatHostForUrl(String(host))}:${port}`;
       const reason = errno ? ` on ${at}: ${NodeUtil.getSystemErrorMessage(errno)} (${code})` : "";
       return new CliError.UserError({
         cause: error,

@@ -39,8 +39,10 @@ model.
   set headers does not wait for the ticket: its first socket authenticates the upgrade like an HTTP
   request. That may fail without a reason, or never be answered, so the ticket path runs beside it
   as it does without headers. Only the socket with the ticket holds back, until the one with headers
-  has failed or is slow. Do not start the ticket path later than that: by then the address may be
-  another machine's, and its time limits no longer match. The socket with headers carries the
+  has failed or is slow. Once [headers have worked at an address](../../packages/client-runtime/src/connection/headerAddressStore.ts),
+  the ticket path waits too, and a later ticket request checks a plain HTTP address again first, since
+  by then it may be another machine's. Only the connect that made a check may rely on it, before it
+  expires (`ATTEMPT_CHECK_TTL_MS`) and on the same network. The socket with headers carries the
   long-lived token to a new connection, so it is cancelled when the device leaves the network it
   checked the address on. A client whose sockets cannot be cancelled while they connect must not
   send headers. Code that must know before a socket opens (a route check, the updater) asks for a

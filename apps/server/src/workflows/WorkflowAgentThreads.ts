@@ -18,7 +18,7 @@ import {
   subagentResultForRun,
 } from "@linecamp/provider-core/server/subagentProjection";
 import { latestRootProviderFailure } from "@linecamp/shared/orchestrationV2ThreadError";
-import { replaceHiddenModel } from "@linecamp/shared/listedModels";
+import { firstListedModel, replaceHiddenModel } from "@linecamp/shared/listedModels";
 import { resolveProjectSettings } from "@linecamp/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@linecamp/shared/usageLimits";
 import * as Clock from "effect/Clock";
@@ -259,11 +259,9 @@ const make = Effect.gen(function* () {
       const modelSelection: ModelSelection | undefined =
         input.model === undefined
           ? (resolveNewThreadModelSelection({
-              defaultSelection: replaceHiddenModel(
-                models,
-                projectId,
-                defaults.defaultModelSelection,
-              ),
+              defaultSelection:
+                replaceHiddenModel(models, projectId, defaults.defaultModelSelection) ??
+                firstListedModel(models, projectId, null),
               fallbackSelection: replaceHiddenModel(
                 models,
                 projectId,
@@ -305,9 +303,7 @@ const make = Effect.gen(function* () {
             : { workflowRun: { environmentId: here, ...input.origin } }),
         })
         .pipe(Effect.mapError(failed("Could not start the thread")));
-      const run = launched.projection.runs.find(
-        (candidate) => candidate.userMessageId === messageId,
-      );
+      const run = ThreadLaunch.initialRun(launched, messageId);
       if (run === undefined) {
         return yield* new WorkflowAgentError({
           reason: `Thread ${launched.threadId} started without a turn for its first message.`,

@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import { useAtomMount, useAtomSubscribe, useAtomValue } from "@effect/atom-react";
 import { resolveFilesystemReadAccess } from "@linecamp/client-runtime/state/filesystem";
 import {
@@ -24,6 +25,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { whenLaunchQuietOnScreen } from "../lib/launchSettled";
 import { projectFaviconDatabaseCache } from "../lib/projectFaviconDatabaseCache";
 import { type AssetUrlState, deriveAssetUrlState } from "./asset-url-state";
 import { appAtomRegistry } from "./atom-registry";
@@ -40,6 +42,7 @@ export const assetEnvironment = createAssetEnvironmentAtoms(connectionAtomRuntim
 export const projectFaviconUrlAtom = createProjectFaviconUrlAtomFamily({
   runtime: connectionAtomRuntime,
   imageCache: projectFaviconDatabaseCache,
+  beforeMint: Effect.promise(whenLaunchQuietOnScreen),
   projectClones: environmentProjectCloneListAtom,
 });
 

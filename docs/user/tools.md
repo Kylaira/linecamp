@@ -86,7 +86,7 @@ fails, open the command palette and select **Restart agent session**, or start a
 
 A server stops soon after the agent that used it disconnects, or after about ten minutes if LineCamp
 can't tell, and starts again on the next call. Changing or switching off a server stops it in open sessions too.
-Codex picks up changes to servers in **Settings → Tools** on your next message in the same thread.
+Codex and Claude pick up changes to servers in **Settings → Tools** on your next message in the same thread, once background work finishes.
 If the thread has background work, Codex waits until the first new message after that work finishes.
 For other agents, select **Restart agent session** if the change hasn't taken effect.
 
@@ -115,8 +115,8 @@ supported yet.
 ## Skills
 
 `"disabledSkills": ["grill-me"]` hides those skills from agents on the environment. Use each skill's
-exact name. Only Claude, Codex, OpenCode and GitHub Copilot apply it; other agents have no way to hide one skill, so they
-can still use it.
+exact name. Only Claude, Codex, Grok Build, OpenCode and GitHub Copilot apply it; other agents
+have no way to hide one skill, so they can still use it.
 
 ## Per project
 

@@ -601,6 +601,16 @@ const SETTINGS_ROWS = [
     ],
   },
   {
+    id: "captains",
+    title: msg("LineCamp Captains"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    hiddenOnly: true,
+    searchTerms: [
+      msg("beta captain coordinator orchestrator manager agents delegate threads message user"),
+    ],
+  },
+  {
     id: "boring-sidebar-multiline",
     title: msg("Two-line folder rows"),
     to: "/settings/general",
@@ -799,7 +809,7 @@ const SETTINGS_ROWS = [
     id: "speech-post-processing-model",
     title: msg("Cleanup model"),
     to: "/settings/voice",
-    scope: "environment",
+    scope: "environment-defaults",
     searchTerms: [msg("speech voice transcript cleanup provider model post-processing")],
   },
   {
@@ -1178,7 +1188,7 @@ const SETTINGS_ROWS = [
   },
   {
     id: "add-project-starts-in",
-    title: msg("Add project starts in"),
+    title: msg("Projects folder"),
     to: "/settings/threads",
     scope: "environment-defaults",
     searchTerms: [msg("base directory folder browser path home")],
@@ -2081,7 +2091,10 @@ const SETTINGS_SUBSECTIONS = {
       "delete-old-tool-calls",
     ],
   },
-  "hidden-settings": { title: hiddenSettingsTitle, rows: ["fold-background-updates"] },
+  "hidden-settings": {
+    title: hiddenSettingsTitle,
+    rows: ["captains", "fold-background-updates"],
+  },
   about: {
     title: msg("App"),
     rows: ["app-version", "update-track", "cli-command", "welcome-page"],

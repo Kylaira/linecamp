@@ -4,6 +4,7 @@ import {
   type FileTreeIcons,
 } from "@pierre/trees";
 import { LINECAMP_FILE_ICON_SPRITE, LINECAMP_PIERRE_ICONS } from "@linecamp/shared/fileTreeIcons";
+import { INLINE_CODE_POSITION_PATTERN } from "@linecamp/shared/markdownLinks";
 import { fileIconPathForMimeType } from "@linecamp/shared/mediaPreview";
 import { fileBasename } from "@linecamp/shared/path";
 
@@ -76,7 +77,10 @@ export function resolvePierreIconForEntry(
 function resolveFileIcon(pathValue: string) {
   // @pierre/trees only splits paths on `/` and reads extensions from plain objects
   // (so `.constructor` resolves to Object.prototype).
-  const icon = completeIconResolver.resolveIcon("file-tree-icon-file", fileBasename(pathValue));
+  const icon = completeIconResolver.resolveIcon(
+    "file-tree-icon-file",
+    fileBasename(pathValue).replace(INLINE_CODE_POSITION_PATTERN, ""),
+  );
   const token: unknown = icon?.token;
   return token === undefined || typeof token === "string"
     ? icon

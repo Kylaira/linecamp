@@ -121,7 +121,10 @@ Traps that have broken multiple adapters:
   process replacement.
 - **Terminal settlement.** Every terminal path (completion, Stop, provider error, process exit) must
   settle open tool calls, subagents, and pending requests.
-- **Usage limits.** Classify quota/rate-limit errors as `usage_limit` (with reset time when
-  available) rather than generic failures.
+- **Usage limits.** Classify quota errors as `usage_limit` (with reset time when available) rather
+  than generic failures. When the provider tells a short rate limit apart, keep the ordinary failure
+  class and set `rateLimited` on the event.
+- **Captains.** A captain only talks and coordinates. Leave out LineCamp's general instructions and
+  remove the agent's own tools where the provider allows it. Never narrow the modes of its threads.
 - **Symlinked workspaces.** Test symlinked paths (such as macOS `/tmp`); providers that compare
   canonical paths break if cwd handling disagrees.

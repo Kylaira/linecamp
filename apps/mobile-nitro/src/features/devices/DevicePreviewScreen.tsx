@@ -6,6 +6,7 @@ import {
 } from "@linecamp/client-runtime/state/device";
 import { atomCommandFailureMessage, runAtomCommand } from "@linecamp/client-runtime/state/runtime";
 import type { EnvironmentId, ThreadId } from "@linecamp/contracts/baseSchemas";
+import { flattenThemeColor } from "@linecamp/shared/mobileTheme";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { useEffect, useRef, useState, type RefObject } from "react";
@@ -271,7 +272,8 @@ export function DevicePreviewScreen(props?: { readonly inspector?: DevicePreview
     }
   };
 
-  const { ink, scheme } = browserInk(theme.sheet);
+  // The controls sit on GlassSurface, not the sheet; browserInk reads only hex.
+  const { ink, scheme } = browserInk(flattenThemeColor(theme.glassFallback, theme.sheetSolid));
 
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.sheet }}>

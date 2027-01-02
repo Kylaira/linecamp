@@ -96,6 +96,7 @@ export type LCMcpToolSummaryAction =
   | "html-preview"
   | "html-render"
   | "send-to-user"
+  | "status-update"
   | "feedback"
   | "tool-search";
 
@@ -415,6 +416,11 @@ const LINECAMP_MCP_TOOL_DEFINITIONS = {
   lc_thread_search: tool(["Search", "Searching", "Searched", "thread content"], "thread-search"),
   lc_thread_transfers: tool(["Read", "Reading", "Read", "thread transfers"], "thread-transfers"),
   lc_thread_organize: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
+  lc_captain_thread: tool(["Take over", "Taking over", "Took over", "a thread"], "thread-organize"),
+  lc_captain_thread_give_back: tool(
+    ["Give back", "Giving back", "Gave back", "a thread"],
+    "thread-organize",
+  ),
   lc_thread_group: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
   lc_thread_update: tool(
     ["Update", "Updating", "Updated", "LineCamp thread metadata"],
@@ -471,6 +477,10 @@ const LINECAMP_MCP_TOOL_DEFINITIONS = {
     ["Update", "Updating", "Updated", "LineCamp thread metadata"],
     "thread-update",
   ),
+  lc_thread_captain_claim: tool(
+    ["Update", "Updating", "Updated", "LineCamp thread metadata"],
+    "thread-update",
+  ),
   lc_project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
   lc_project_read: tool(["Read", "Reading", "Read", "a project"], "project-read"),
   lc_project_create: tool(["Register", "Registering", "Registered", "a project"], "project-create"),
@@ -489,6 +499,8 @@ const LINECAMP_MCP_TOOL_DEFINITIONS = {
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
+  message_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
+  user_status_update: tool(["Update", "Updating", "Updated", "its status"], "status-update"),
   lc_feedback: tool(["Write", "Writing", "Wrote", "LineCamp feedback"], "feedback"),
   tool_search: tool(["Search", "Searching", "Searched", "LineCamp tools"], "tool-search"),
 } satisfies Record<string, LCMcpToolDefinition>;
@@ -573,6 +585,7 @@ const asSummaryInput = (input: unknown): SummaryInput | undefined =>
 /** Action tools present each call as the single-purpose tool its action replaced. */
 const ACTION_TOOLS: Readonly<Record<string, (action: string) => string | undefined>> = {
   preview_act: (action) => `preview_${action}`,
+  lc_captain_thread: (action) => `lc_captain_thread_${action}`,
   lc_queue: (action) => `lc_queue_${action}`,
   lc_pending_request: (action) => `lc_pending_request_${action}`,
   lc_thread_transfer: (action) =>

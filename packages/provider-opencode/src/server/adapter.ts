@@ -67,9 +67,9 @@ import * as Stream from "effect/Stream";
 
 import { brokenVersionDetail } from "@linecamp/provider-core/server/compatibility";
 import * as ProviderHost from "@linecamp/provider-core/server/ProviderHost";
+import * as McpProviderSession from "@linecamp/provider-core/server/mcpSession";
 import { mcpToolPresentation } from "@linecamp/provider-core/server/mcpToolPresentation";
 import * as McpProviderSessions from "@linecamp/provider-core/server/McpProviderSessions";
-import * as McpProviderSession from "@linecamp/provider-core/server/mcpSession";
 import * as ProviderEventLoggers from "@linecamp/provider-core/server/ProviderEventLoggers";
 import {
   structuralProtocolMethod,
@@ -1360,8 +1360,9 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
 
         const mcpSession = yield* mcpSessions.read(input.threadId);
         const hasLCMcp = mcpSession !== undefined && !connection.external;
+        const captain = McpProviderSession.isCaptainSession(mcpSession);
         const orchestrationSystemPrompt = lcOrchestrationSystemPrompt(
-          hasLCMcp,
+          hasLCMcp && !captain,
           mcpSession?.capabilities?.has("device") === true,
           mcpSession?.capabilities?.has("preview") === true,
         );
@@ -4155,6 +4156,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
               reasoningEffort: variant,
               agentFeedback: hasLCMcp ? turn.agentFeedback : "off",
               runtimePolicy: turn.runtimePolicy,
+              pullRequestLinking: !captain,
             }),
           ]
             .filter(Boolean)
@@ -4917,6 +4919,9 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
           driver: OPENCODE_PROVIDER,
           providerSessionId: input.providerSessionId,
           providerSession: sessionEntity,
+          ...(connection.external || connection.exitCode === null
+            ? {}
+            : { processExit: Effect.asVoid(connection.exitCode) }),
           events: Stream.fromEffectRepeat(Queue.take(events)),
           hasPendingBackgroundWork: Effect.sync(
             () =>

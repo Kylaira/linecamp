@@ -31,7 +31,7 @@ http://localhost:13773/new?pr=owner/name/123&prompt=Fix%20the%20failing%20check
 - **`provider` / `model`**: Used if you have set them up. Otherwise you get your default and a notice.
 - **`pr`**: Opens the thread linked to that PR. If there is none, it prepares a new worktree draft on the PR branch after you confirm.
 
-`repo` and `pr` URLs work on any source control host LineCamp supports, such as GitLab or Bitbucket Cloud. Links to other hosts are refused. A repository off GitHub is always shown with its host.
+`repo` and `pr` URLs work on any source control host LineCamp supports, such as GitLab or Bitbucket Cloud. A self-hosted server at an address like `git.example.com` works once you have a project from it and that project's computer is [signed in to the server](./source-control.md). Links to other hosts are refused. A repository off GitHub is always shown with its host.
 
 LineCamp removes invisible characters, such as zero-width and hidden tag characters, and warns you if a prompt had them.
 

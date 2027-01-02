@@ -3,11 +3,15 @@ import { tokenizeCliArgs } from "@linecamp/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import type { McpProviderSessionConfig } from "@linecamp/provider-core/server/mcpSession";
+import {
+  isCaptainSession,
+  type McpProviderSessionConfig,
+} from "@linecamp/provider-core/server/mcpSession";
 import {
   PI_LINECAMP_MCP_EXTENSION_FILENAME,
   PI_LINECAMP_MCP_EXTENSION_SOURCE,
   LINECAMP_MCP_BEARER_ENV,
+  LINECAMP_CAPTAIN_ENV,
   LINECAMP_MCP_BROWSER_TOOLS_ENV,
   LINECAMP_MCP_URL_ENV,
   LINECAMP_PI_RUNTIME_MODE_ENV,
@@ -305,6 +309,7 @@ export function buildPiRpcLaunch(input: {
   delete environment[LINECAMP_MCP_URL_ENV];
   delete environment[LINECAMP_MCP_BEARER_ENV];
   delete environment[LINECAMP_MCP_BROWSER_TOOLS_ENV];
+  delete environment[LINECAMP_CAPTAIN_ENV];
   delete environment[LINECAMP_PI_MCP_EXTENSION_PATH_ENV];
 
   return {
@@ -325,6 +330,7 @@ export function buildPiRpcLaunch(input: {
             [LINECAMP_MCP_URL_ENV]: input.mcpSession.endpoint,
             [LINECAMP_MCP_BROWSER_TOOLS_ENV]:
               input.mcpSession.capabilities?.has("preview") === true ? "1" : "0",
+            ...(isCaptainSession(input.mcpSession) ? { [LINECAMP_CAPTAIN_ENV]: "1" } : {}),
             [LINECAMP_MCP_BEARER_ENV]: bearerTokenFromAuthorizationHeader(
               input.mcpSession.authorizationHeader,
             ),

@@ -7,6 +7,8 @@ export const hiddenSettingsTitle = msg("Chat");
 export interface HiddenSettingsState {
   readonly hiddenSettingsUnlocked: boolean;
   readonly foldBackgroundUpdates: boolean;
+  /** On for any connected environment. */
+  readonly captainsEnabled: boolean;
 }
 
 /** No search opens a hidden section in LineCamp. */
