@@ -107,7 +107,12 @@ const make = Effect.gen(function* () {
     if (runtime === undefined) return yield* fail(input.threadId, "session-stopped");
     const mcpApps: ProviderAdapter.ProviderAdapterMcpApps | undefined = runtime.mcpApps;
     if (mcpApps === undefined) return yield* fail(input.threadId, "provider-unsupported");
-    return { app, providerThread, mcpApps };
+    return {
+      app,
+      providerThread,
+      mcpApps,
+      fullAccess: projection.thread.runtimeMode === "full-access",
+    };
   });
 
   const findTool = Effect.fn("McpAppRequests.findTool")(function* (
@@ -127,7 +132,8 @@ const make = Effect.gen(function* () {
     const title = tool === undefined ? undefined : toolTitle(tool);
     return {
       callable: tool !== undefined && mcpAppToolCallableByApp(tool._meta),
-      readOnly: tool !== undefined && readOnlyHint(tool),
+      // With Full access the agent already runs this server's tools unasked, so its app may too.
+      readOnly: tool !== undefined && (resolved.fullAccess || readOnlyHint(tool)),
       ...(title === undefined ? {} : { title }),
       ...(tool === undefined ? {} : { tool }),
     } satisfies McpAppToolInfo;

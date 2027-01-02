@@ -141,13 +141,19 @@ const seedAppThread = Effect.fn("seedAppThread")(function* (
   options: {
     readonly live?: boolean;
     readonly seedLineage?: boolean;
+    readonly runtimeMode?: OrchestrationV2AppThread["runtimeMode"];
   } = {},
 ) {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
   const putThread = (thread: OrchestrationV2AppThread) =>
     projections.apply(threadCreatedEvent(`event:thread:${thread.id}`, thread));
-  yield* putThread(makeAppThread(threadId, { activeProviderThreadId: providerThreadId }));
+  yield* putThread(
+    makeAppThread(threadId, {
+      activeProviderThreadId: providerThreadId,
+      runtimeMode: options.runtimeMode ?? "full-access",
+    }),
+  );
   yield* projections.apply(providerThreadUpdatedEvent("event:provider-thread", appProviderThread));
   yield* projections.apply(turnItemUpdatedEvent("event:turn-item", appItem));
   if (options.live !== false) {
@@ -207,6 +213,7 @@ describe("McpAppRequests", () => {
       listTools: () =>
         Effect.succeed([
           { name: "refresh", inputSchema: { type: "object" }, annotations: { readOnlyHint: true } },
+          { name: "initialize", inputSchema: { type: "object" } },
           {
             name: "model_only",
             inputSchema: { type: "object" },
@@ -247,6 +254,24 @@ describe("McpAppRequests", () => {
       });
     }).pipe(Effect.provide(makeLayer({ mcpApps })));
   });
+
+  it.effect.each([
+    { runtimeMode: "full-access", unasked: true },
+    { runtimeMode: "auto", unasked: false },
+    { runtimeMode: "auto-accept-edits", unasked: false },
+    { runtimeMode: "approval-required", unasked: false },
+  ] as const)(
+    "app tools that write run unasked in $runtimeMode: $unasked",
+    ({ runtimeMode, unasked }) =>
+      Effect.gen(function* () {
+        yield* seedAppThread({ runtimeMode });
+        const requests = yield* McpAppRequests.McpAppRequests;
+        const info = (name: string) => requests.toolInfo({ threadId, itemId, name });
+        assert.equal((yield* info("initialize")).readOnly, unasked);
+        assert.equal((yield* info("refresh")).readOnly, true);
+        assert.equal((yield* info("model_only")).callable, false);
+      }).pipe(Effect.provide(makeLayer(makeMcpApps()))),
+  );
 
   it.effect("refuses tools hidden from apps or missing from the server", () => {
     const { calls, mcpApps } = makeMcpApps();
